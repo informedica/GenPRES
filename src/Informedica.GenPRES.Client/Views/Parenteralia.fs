@@ -195,11 +195,7 @@ module Parenteralia =
                 <Box sx={markdownSx} >
                     {match parenteralia with
                      | Resolved par
-                     | Refreshing par ->
-                         par.Markdown
-                         |> Markdown.markdown.children
-                         |> List.singleton
-                         |> Feliz.Markdown.Markdown.markdown
+                     | Refreshing par -> par.Markdown |> Components.MarkdownView.view
                      | _ -> null
 
                 }

@@ -338,11 +338,7 @@ module Formulary =
                 <Box sx={markdownBoxSx} >
                     {match formulary with
                      | Resolved form
-                     | Refreshing form ->
-                         form.Markdown
-                         |> Markdown.markdown.children
-                         |> List.singleton
-                         |> Feliz.Markdown.Markdown.markdown
+                     | Refreshing form -> form.Markdown |> Components.MarkdownView.view
                      | _ -> null |> toReact
 
                 }
