@@ -175,7 +175,7 @@ let cachedProviderErrorStateTests =
                 |> Expect.equal "patient rules should be empty" (Ok [||])
             }
 
-            test "getNKFLinkProvider serves FK-only links instead of throwing when loader failed" {
+            test "getNKFLinkProvider serves FTK-only links instead of throwing when loader failed" {
                 // Nothing is registered on a failed load, so `Get` would raise
                 // KeyNotFoundException; a decorative link must not fail a request.
                 let provider = CachedResourceProvider(Logging.noOp, (fun () -> Error [ errMsg "load failed" ]), None)
@@ -184,8 +184,8 @@ let cachedProviderErrorStateTests =
 
                 let label = GenericLabel.fromShorthand "paracetamol"
 
-                getLink (Source.identified "FK") label
-                |> Expect.isSome "FK link is built from the generic name alone"
+                getLink (Source.identified "FTK") label
+                |> Expect.isSome "FTK link is built from the generic name alone"
 
                 getLink (Source.identified "NKF") label
                 |> Expect.isNone "NKF link needs the index, which did not load"
@@ -202,8 +202,8 @@ let cachedProviderErrorStateTests =
 
                 let getLink = Informedica.GenForm.Lib.Api.getNKFLinkProvider (provider :> IResourceProvider)
 
-                getLink (Source.identified "FK") (GenericLabel.fromShorthand "paracetamol")
-                |> Expect.isSome "FK link served instead of KeyNotFoundException"
+                getLink (Source.identified "FTK") (GenericLabel.fromShorthand "paracetamol")
+                |> Expect.isSome "FTK link served instead of KeyNotFoundException"
             }
         ]
 

@@ -33,12 +33,12 @@ module Source =
     let other = Other
 
 
-    /// Returns the Markdown link for the source NKF or FK and the generic label, or None for another
+    /// Returns the Markdown link for the source NKF or FTK and the generic label, or None for another
     /// source or a generic without a link. Only the NKF link reads meds, so an empty list, used when
     /// the NKF index could not be fetched, loses only the NKF links.
     let getLink (meds: NKFMedication list) source gen : string option =
         // The generic name without a brand or form, as in "glycopyrronium (Sialanar)", because the
-        // NKF index and the FK page names use the generic name only.
+        // NKF index and the Farmacotherapeutisch Kompas page names use the generic name only.
         let gen = gen |> GenericLabel.genericName
         let src = source |> toString
         let slug = gen |> String.replace "/" "-"
@@ -56,9 +56,9 @@ module Source =
             |> Option.map (fun m ->
                 $"[Kinderformularium](https://www.kinderformularium.nl/geneesmiddel/%s{m.Id}/%s{slug})"
             )
-        | _ when src = "FK" ->
-            // The FK places each page under the first letter of the lower case generic name, as in
-            // .../preparaatteksten/p/paracetamol. An empty generic name has no page.
+        | _ when src = "FTK" ->
+            // The Farmacotherapeutisch Kompas places each page under the first letter of the lower case
+            // generic name, as in .../preparaatteksten/p/paracetamol. An empty generic name has no page.
             let slug = slug |> String.toLower
 
             if slug |> String.isNullOrWhiteSpace then
@@ -70,5 +70,5 @@ module Source =
 
 
     /// A link provider that never finds a link, for scripts and tests without external links. The
-    /// resources use getLink [] instead when the NKF fetch fails, which keeps the FK links.
+    /// resources use getLink [] instead when the NKF fetch fails, which keeps the FTK links.
     let noLinks: LinkProvider = fun _ _ -> None
