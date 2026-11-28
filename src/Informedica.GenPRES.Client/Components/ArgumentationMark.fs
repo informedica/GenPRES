@@ -23,6 +23,10 @@ module ArgumentationMark =
         |}
 
 
+    /// The tooltip keeps the line breaks of the text as written in the dose dialog.
+    let tooltipSlotProps = {| tooltip = {| sx = {| whiteSpace = "pre-wrap" |} |} |}
+
+
     [<JSX.Component>]
     let View (props: Props) =
         match props.argumentation with
@@ -38,7 +42,7 @@ module ArgumentationMark =
             import Tooltip from '@mui/material/Tooltip';
             import CommentOutlined from '@mui/icons-material/CommentOutlined';
 
-            <Tooltip title={text} arrow>
+            <Tooltip title={text} arrow slotProps={tooltipSlotProps}>
                 <Box sx={markSx} role="img" aria-label={ariaLabel} tabIndex={0}>
                     <CommentOutlined fontSize="small" />
                 </Box>
