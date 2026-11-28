@@ -52,9 +52,7 @@ module Patient =
             |> List.choose id
             |> List.filter (fun s -> s <> "")
             |> String.concat "\n\n"
-            |> Markdown.markdown.children
-            |> List.singleton
-            |> Markdown.Markdown.markdown
+            |> Components.MarkdownView.view
 
 
     open Elmish
