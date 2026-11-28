@@ -405,7 +405,17 @@ module Prescribe =
                         backgroundColor = Mui.Styles.headerBgColor
                         padding = 1
                         borderRadius = 1
+                        display = "flex"
+                        alignItems = "center"
+                        gap = 1
                     |}
+
+                let argumentationMark =
+                    Components.ArgumentationMark.View
+                        {|
+                            argumentation = pr.Argumentation
+                            label = Terms.``Order Argumentation`` |> getTerm "Argumentation"
+                        |}
 
                 let listSx =
                     {|
@@ -449,7 +459,7 @@ module Prescribe =
                         $"""
                     <React.Fragment>
                         <Typography variant="h6" sx={headerSx} >
-                            {caption}
+                            {caption}{argumentationMark}
                         </Typography>
                         <List sx={listSx}>
                             {[|

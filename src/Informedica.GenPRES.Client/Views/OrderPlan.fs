@@ -223,6 +223,13 @@ module OrderPlan =
                 |> Option.map (fun (tp, ctx) -> PlanContextPolicy.lock tp ctx)
                 |> Option.defaultValue PlanContextPolicy.Lock.Unlocked
 
+            let argumentationMark =
+                Components.ArgumentationMark.View
+                    {|
+                        argumentation = planContext |> Option.bind (fun (_, ctx) -> ctx.Argumentation)
+                        label = tr Terms.``Order Argumentation``
+                    |}
+
             // A locked order shows a lock icon instead of the edit icon, with the reason in a tooltip; it opens
             // read-only.
             match lock |> PlanContextPolicy.lockTerm with
@@ -234,16 +241,19 @@ module OrderPlan =
                     import Box from '@mui/material/Box';
                     import Tooltip from '@mui/material/Tooltip';
 
-                    <Tooltip title={lockedText}>
-                        <Box sx={lockSx}>{Mui.Icons.LockIcon}<Box sx={medicationSx}>{value}</Box></Box>
-                    </Tooltip>
+                    <Box sx={lockSx}>
+                        <Tooltip title={lockedText}>
+                            <Box sx={lockSx}>{Mui.Icons.LockIcon}<Box sx={medicationSx}>{value}</Box></Box>
+                        </Tooltip>
+                        {argumentationMark}
+                    </Box>
                     """
             | None ->
                 JSX.jsx
                     $"""
                     import Box from '@mui/material/Box';
 
-                    <Box sx={medicationSx}>{Mui.Icons.CalculateIcon}{value}</Box>
+                    <Box sx={lockSx}><Box sx={medicationSx}>{Mui.Icons.CalculateIcon}{value}</Box>{argumentationMark}</Box>
                     """
 
         // The key of the open cell, made of the row id and the column; at most one cell is open.
