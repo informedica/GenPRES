@@ -7208,7 +7208,7 @@ module Tests =
     /// that may be empty, and `SourceLoader` is the IO leaf that must fail as a `Result`.
     module SourceLinkTests =
 
-        let private fk = Source.identified "FK"
+        let private ftk = Source.identified "FTK"
         let private nkf = Source.identified "NKF"
         let private label = GenericLabel.fromShorthand
 
@@ -7228,26 +7228,26 @@ module Tests =
             testList
                 "Source links"
                 [
-                    test "FK link files the generic under its first letter" {
+                    test "FTK link files the generic under its first letter" {
                         // Verified live: .../preparaatteksten/n/paracetamol is a 404,
                         // .../preparaatteksten/p/paracetamol is the monograph.
                         let exp =
                             "[Farmacotherapeutisch Kompas](https://www.farmacotherapeutischkompas.nl/bladeren/preparaatteksten/p/paracetamol#doseringen)"
 
-                        Source.getLink [] fk (label "paracetamol")
-                        |> Expect.equal $"FK link should be {exp}" (Some exp)
+                        Source.getLink [] ftk (label "paracetamol")
+                        |> Expect.equal $"FTK link should be {exp}" (Some exp)
                     }
 
-                    test "FK link is lower case and slugs '/' to '-'" {
+                    test "FTK link is lower case and slugs '/' to '-'" {
                         let exp =
                             "[Farmacotherapeutisch Kompas](https://www.farmacotherapeutischkompas.nl/bladeren/preparaatteksten/a/amoxicilline-clavulaanzuur#doseringen)"
 
-                        Source.getLink meds fk (label "Amoxicilline/Clavulaanzuur")
-                        |> Expect.equal $"FK link should be {exp}" (Some exp)
+                        Source.getLink meds ftk (label "Amoxicilline/Clavulaanzuur")
+                        |> Expect.equal $"FTK link should be {exp}" (Some exp)
                     }
 
                     test "brand- and form-qualified labels link on the base generic" {
-                        let fkExp =
+                        let ftkExp =
                             "[Farmacotherapeutisch Kompas](https://www.farmacotherapeutischkompas.nl/bladeren/preparaatteksten/p/paracetamol#doseringen)"
 
                         let nkfExp =
@@ -7256,8 +7256,9 @@ module Tests =
                         let brand = GenericLabel.fromGenericBrand "paracetamol" "Panadol"
                         let form = GenericLabel.fromGenericForm "paracetamol" "zetpil"
 
-                        Source.getLink meds fk brand |> Expect.equal "FK, brand qualified" (Some fkExp)
-                        Source.getLink meds fk form |> Expect.equal "FK, form qualified" (Some fkExp)
+                        Source.getLink meds ftk brand
+                        |> Expect.equal "FTK, brand qualified" (Some ftkExp)
+                        Source.getLink meds ftk form |> Expect.equal "FTK, form qualified" (Some ftkExp)
 
                         Source.getLink meds nkf brand
                         |> Expect.equal "NKF, brand qualified" (Some nkfExp)
@@ -7265,15 +7266,20 @@ module Tests =
                         Source.getLink meds nkf form |> Expect.equal "NKF, form qualified" (Some nkfExp)
                     }
 
-                    test "FK link does not need the NKF index" {
-                        Source.getLink [] fk (label "paracetamol")
+                    test "FTK link does not need the NKF index" {
+                        Source.getLink [] ftk (label "paracetamol")
                         |> Expect.equal
                             "same link with and without index"
-                            (Source.getLink meds fk (label "paracetamol"))
+                            (Source.getLink meds ftk (label "paracetamol"))
                     }
 
-                    test "FK link is None for an empty label" {
-                        Source.getLink [] fk (label "") |> Expect.isNone "no page for an empty generic"
+                    test "FTK link is None for an empty label" {
+                        Source.getLink [] ftk (label "") |> Expect.isNone "no page for an empty generic"
+                    }
+
+                    test "the source FK gets no link" {
+                        Source.getLink meds (Source.identified "FK") (label "paracetamol")
+                        |> Expect.isNone "no link"
                     }
 
                     test "NKF link is None when the index is empty" {
@@ -7305,7 +7311,7 @@ module Tests =
                     }
 
                     test "noLinks never finds a link" {
-                        Source.noLinks fk (label "paracetamol") |> Expect.isNone "FK"
+                        Source.noLinks ftk (label "paracetamol") |> Expect.isNone "FTK"
                         Source.noLinks nkf (label "paracetamol") |> Expect.isNone "NKF"
                     }
 
@@ -8207,7 +8213,7 @@ module Tests =
                             [ Warning "not loaded: boom"; Warning "not loaded: meh" ]
                     }
 
-                    test "nkfLinkProvider degrades to FK-only links when the fetch fails" {
+                    test "nkfLinkProvider degrades to FTK-only links when the fetch fails" {
                         // Mirrors the defaultRegistry entry, with the fetch replaced.
                         let reg =
                             Map
@@ -8223,7 +8229,7 @@ module Tests =
                         let getLink: Source.LinkProvider = eng.Resolve Keys.nkfLinkProvider
                         let label = GenericLabel.fromShorthand "paracetamol"
 
-                        getLink (Source.identified "FK") label |> Expect.isSome "FK link survives"
+                        getLink (Source.identified "FTK") label |> Expect.isSome "FTK link survives"
 
                         getLink (Source.identified "NKF") label |> Expect.isNone "NKF link is lost"
 
