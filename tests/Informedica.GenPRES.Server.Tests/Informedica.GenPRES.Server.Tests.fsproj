@@ -21,6 +21,7 @@
     <Compile Include="StubAdapterTests.fs" />
     <Compile Include="StubTestPatientsTests.fs" />
     <Compile Include="DoseCheckTests.fs" />
+    <Compile Include="FormularyServiceTests.fs" />
     <Compile Include="ParenteraliaServiceTests.fs" />
     <Compile Include="TotalsTests.fs" />
     <Compile Include="MappersPatientTests.fs" />

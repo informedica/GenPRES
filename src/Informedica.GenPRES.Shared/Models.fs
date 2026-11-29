@@ -1159,6 +1159,7 @@ module Models =
                 PatientData = None
                 Markdown = ""
                 DoseCheck = [||]
+                Sources = [||]
             }
 
 
