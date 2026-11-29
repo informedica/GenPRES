@@ -70,6 +70,14 @@ module DoseLimit =
     let isNormDose = getNormDose >> Option.isSome
 
 
+    /// The factor a norm dose is multiplied by for the minimum of the range an order of it can take.
+    let normMinFactor = 9N / 10N |> ValueUnit.singleWithUnit Units.Count.times
+
+
+    /// The factor a norm dose is multiplied by for the maximum of the range an order of it can take.
+    let normMaxFactor = 11N / 10N |> ValueUnit.singleWithUnit Units.Count.times
+
+
     /// <summary>Formats a dose range as text in Dutch, followed by a suffix.</summary>
     /// <param name="perDose">The text after the range, such as "/dosis"; may be empty.</param>
     /// <param name="minMax">The range to format.</param>

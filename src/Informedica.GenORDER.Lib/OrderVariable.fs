@@ -219,6 +219,7 @@ module OrderVariable =
     module VariableDto = Variable.Dto
     module Units = ValueUnit.Units
     module Multipliers = ValueUnit.Multipliers
+    module DoseLimit = Informedica.GenForm.Lib.DoseLimit
 
 
     module Constraints =
@@ -263,14 +264,6 @@ module OrderVariable =
         let setMax incl vu (cs: Constraints) = { cs with Max = vu |> Option.map (Maximum.create incl) }
 
 
-        /// The factor that setMinMax multiplies a norm dose with to get the minimum.
-        let normMinFactor = 9N / 10N |> ValueUnit.singleWithUnit Units.Count.times
-
-
-        /// The factor that setMinMax multiplies a norm dose with to get the maximum.
-        let normMaxFactor = 11N / 10N |> ValueUnit.singleWithUnit Units.Count.times
-
-
         /// <summary>
         /// Sets the minimum and maximum of a MinMax as inclusive bounds. A bound the MinMax does not have
         /// is left unchanged.
@@ -294,8 +287,8 @@ module OrderVariable =
                 Option.map Limit.getValueUnit
                 >> Option.map (fun vu -> if isNormDose then vu * factor else vu)
 
-            let min = minMax.Min |> bound normMinFactor
-            let max = minMax.Max |> bound normMaxFactor
+            let min = minMax.Min |> bound DoseLimit.normMinFactor
+            let max = minMax.Max |> bound DoseLimit.normMaxFactor
 
             cs
             |> fun cs -> if min |> Option.isSome then cs |> setMin true min else cs
@@ -320,9 +313,12 @@ module OrderVariable =
         let getNorm (cs: Constraints) =
             match cs.Min |> Option.map Minimum.toValueUnit, cs.Max |> Option.map Maximum.toValueUnit with
             | Some minVu, Some maxVu ->
-                let norm = minVu / normMinFactor
+                let norm = minVu / DoseLimit.normMinFactor
 
-                if norm = maxVu / normMaxFactor then Some norm else None
+                if norm = maxVu / DoseLimit.normMaxFactor then
+                    Some norm
+                else
+                    None
             | _ -> None
 
 
