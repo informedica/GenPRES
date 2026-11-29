@@ -3,6 +3,7 @@ module Informedica.GenPRES.Server.Tests.DoseCheckTests
 open Expecto
 open Expecto.Flip
 open Microsoft.FSharp.Reflection
+open Informedica.Utils.Lib.BCL
 open Informedica.GenForm.Lib
 open Informedica.GenPRES.Shared.Types
 open ServerApi.FormularyService
@@ -13,7 +14,7 @@ module Check = Check
 /// Minimal TextItem parser used by the build function under test.
 /// Avoids pulling in the Mappers module-level formatting state.
 let parseTextItem (s: string) =
-    if System.String.IsNullOrWhiteSpace s then
+    if s |> String.isNullOrWhiteSpace then
         [||]
     else
         [| Normal s |]
