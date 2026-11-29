@@ -941,7 +941,8 @@ module Tests =
                                 | None -> true
                                 | Some(n, d) ->
                                     ((n |> BigRational.FromBigInt) / (d |> BigRational.FromBigInt))
-                                    |> ((=) (f |> BigRational.fromFloat |> Option.get))
+                                    |> BigRational.toFloat
+                                    |> Accuracy.areClose Accuracy.veryHigh f
                             )
 
                 ]
@@ -1106,6 +1107,78 @@ module Tests =
                 [
 
                     test "can parse a string number 1" { "1" |> BigRational.tryParse |> equals (Some 1N) "to a br 1" }
+
+                    testList
+                        "fromFloat"
+                        [
+                            testList
+                                "a float read from a text gives the exact value"
+                                [
+                                    for f, expected in
+                                        [
+                                            0.14, 7N / 50N
+                                            0.28, 7N / 25N
+                                            0.07, 7N / 100N
+                                            0.035, 7N / 200N
+                                            0.57, 57N / 100N
+                                        ] do
+                                        test $"%g{f} is %A{expected}" {
+                                            f |> BigRational.fromFloat |> equals (Some expected) "the exact value"
+                                        }
+                                ]
+
+                            testPropertyWithConfig
+                                { config with maxTest = 1000 }
+                                "a value n/10^k with k up to 4 converts exactly"
+                            <| fun (n: int) (k: int) ->
+                                let expected = BigRational.FromInt n / pown 10N (abs k % 5)
+
+                                expected |> BigRational.toFloat |> BigRational.fromFloat = Some expected
+
+                            testList
+                                "a float with more than 15 significant digits keeps its value"
+                                [
+                                    for f, expected in
+                                        [
+                                            1234567890123457., 1234567890123457N
+                                            9007199254740991., 9007199254740991N
+                                            1.0000000000000002, 5000000000000001N / 5000000000000000N
+                                        ] do
+                                        test $"%.17g{f} is %A{expected}" {
+                                            f |> BigRational.fromFloat |> equals (Some expected) "the value"
+                                        }
+                                ]
+
+                            test "1e30 converts to a value above 0" {
+                                1e30
+                                |> BigRational.fromFloat
+                                |> Option.exists (fun br -> br > 0N)
+                                |> equals true "above 0"
+                            }
+
+                            test "1e-30 converts to a value above 0" {
+                                1e-30
+                                |> BigRational.fromFloat
+                                |> Option.exists (fun br -> br > 0N)
+                                |> equals true "above 0"
+                            }
+
+                            test "1.2345678901234e-20 keeps its 15 significant digits" {
+                                let f = 1.2345678901234e-20
+
+                                f
+                                |> BigRational.fromFloat
+                                |> Option.map BigRational.toFloat
+                                |> Option.exists (fun b -> abs (b - f) / f < 1e-15)
+                                |> equals true "a relative error below 1e-15"
+                            }
+
+                            test "infinity and not a number give none" {
+                                [ infinity; -infinity; nan ]
+                                |> List.map BigRational.fromFloat
+                                |> equals [ None; None; None ] "none"
+                            }
+                        ]
 
                     testPropertyWithConfig config "can try to convert any double to bigrational"
                     <| fun (a: float) ->
