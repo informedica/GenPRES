@@ -104,7 +104,8 @@ module DoseRule =
         /// For the anonymous record in the fold, see https://github.com/dotnet/fsharp/issues/6699.
         /// </remarks>
         /// <param name="getLink">
-        /// Returns the formulary link of a dose rule source and generic; without a link the text is "*Lokaal*".
+        /// Returns the formulary link of a dose rule source and generic; without a link the text is the name of the
+        /// source in italics.
         /// </param>
         /// <param name="rules">The dose rules to write.</param>
         let toMarkdown (getLink: Source.LinkProvider) (rules: DoseRule array) =
@@ -169,11 +170,13 @@ module DoseRule =
                 ("", rules |> Array.groupBy _.DoseType)
                 ||> Array.fold (fun acc (dt, ds) ->
                     let sourceText =
+                        // Without a link, the name of the source is written in italics.
                         let link =
-                            ds
-                            |> Array.tryHead
-                            |> Option.bind (fun dr -> dr.Generic.Label |> getLink dr.Source)
-                            |> Option.defaultValue "*Lokaal*"
+                            let dr = ds |> Array.head
+
+                            dr.Generic.Label
+                            |> getLink dr.Source
+                            |> Option.defaultValue $"*%s{dr.Source |> Source.name}*"
 
                         // A text is written only when all rules of the dose type have the same text.
                         let sameText texts =

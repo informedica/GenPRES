@@ -7602,6 +7602,22 @@ module Tests =
             testList
                 "Source links"
                 [
+                    testList
+                        "Source.name"
+                        [
+                            for source, expected in
+                                [
+                                    nkf, "Kinderformularium"
+                                    ftk, "Farmacotherapeutisch Kompas"
+                                    Source.other "Lareb", "Lareb"
+                                    Source.other "", "Lokaal"
+                                    Source.other " ", "Lokaal"
+                                ] do
+                                test $"%A{source} is %s{expected}" {
+                                    source |> Source.name |> Expect.equal "the name" expected
+                                }
+                        ]
+
                     test "FTK link files the generic under its first letter" {
                         // Verified live: .../preparaatteksten/n/paracetamol is a 404,
                         // .../preparaatteksten/p/paracetamol is the monograph.
@@ -7714,7 +7730,7 @@ module Tests =
                 DataId = "1"
                 GroupId = "1"
                 SortNo = 0
-                Source = Other "test"
+                Source = Other ""
                 SourceText = ""
                 Indication = "Milde pijn en koorts"
                 Generic =
@@ -7800,6 +7816,23 @@ module Tests =
                         |> String.contains "*Lokaal*"
                         |> Expect.isFalse "no source line"
                     }
+
+                    testList
+                        "a source without a link is written by its name in italics"
+                        [
+                            for source, expected in
+                                [
+                                    Source.identified "NKF", "*Kinderformularium*"
+                                    Source.identified "FTK", "*Farmacotherapeutisch Kompas*"
+                                    Source.other "Lareb", "*Lareb*"
+                                    Source.other "", "*Lokaal*"
+                                ] do
+                                test $"%A{source} gives %s{expected}" {
+                                    [| { doseRule patient "" with Source = source } |]
+                                    |> DoseRule.Print.toMarkdown noLink
+                                    |> Expect.stringContains "the source line" $"\n\n%s{expected}: %s{patient}"
+                                }
+                        ]
 
                     test "prints the formulary link of the source" {
                         let link: Source.LinkProvider = fun _ _ -> Some "[Kinderformularium](https://example.org)"

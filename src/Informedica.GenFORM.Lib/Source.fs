@@ -33,9 +33,19 @@ module Source =
     let other = Other
 
 
-    /// Returns the Markdown link for the source NKF or FTK and the generic label, or None for another
-    /// source or a generic without a link. Only the NKF link reads meds, so an empty list, used when
-    /// the NKF index could not be fetched, loses only the NKF links.
+    /// Returns the name of a source as the formulary writes it: Kinderformularium for NKF, Farmacotherapeutisch
+    /// Kompas for FTK, Lokaal for an empty source, and the text of any other source.
+    let name source =
+        match source |> toString with
+        | "NKF" -> "Kinderformularium"
+        | "FTK" -> "Farmacotherapeutisch Kompas"
+        | s when s |> String.isNullOrWhiteSpace -> "Lokaal"
+        | s -> s
+
+
+    /// Returns the Markdown link for the source NKF or FTK and the generic label, with the name of the source as
+    /// the text, or None for another source or a generic without a link. Only the NKF link reads meds, so an empty
+    /// list, used when the NKF index could not be fetched, loses only the NKF links.
     let getLink (meds: NKFMedication list) source gen : string option =
         // The generic name without a brand or form, as in "glycopyrronium (Sialanar)", because the
         // NKF index and the Farmacotherapeutisch Kompas page names use the generic name only.
@@ -54,7 +64,7 @@ module Source =
                 |> String.equalsCapInsens gen
             )
             |> Option.map (fun m ->
-                $"[Kinderformularium](https://www.kinderformularium.nl/geneesmiddel/%s{m.Id}/%s{slug})"
+                $"[%s{source |> name}](https://www.kinderformularium.nl/geneesmiddel/%s{m.Id}/%s{slug})"
             )
         | _ when src = "FTK" ->
             // The Farmacotherapeutisch Kompas places each page under the first letter of the lower case
@@ -64,7 +74,7 @@ module Source =
             if slug |> String.isNullOrWhiteSpace then
                 None
             else
-                $"[Farmacotherapeutisch Kompas](https://www.farmacotherapeutischkompas.nl/bladeren/preparaatteksten/%c{slug[0]}/%s{slug}#doseringen)"
+                $"[%s{source |> name}](https://www.farmacotherapeutischkompas.nl/bladeren/preparaatteksten/%c{slug[0]}/%s{slug}#doseringen)"
                 |> Some
         | _ -> None
 
