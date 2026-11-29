@@ -1,5 +1,5 @@
 ---
-last_commit_released: de9b912262b8b3b3b44bd00e6b8455b6f4576de8
+last_commit_released: f611ae28e26443ef87bd118d71cdf2fd46963e83
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,42 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.63 - 2026-11-29
+
+### 🚀 Features
+
+* *(client)* Ask before Close session discards unsigned work ([e9c5e87f](https://github.com/informedica/GenPRES/commit/e9c5e87fef3e0eeece05ea965cacbca31087cd94))
+* *(genform)* Warn for an ambiguous required link side ([4e5148f9](https://github.com/informedica/GenPRES/commit/4e5148f9f81ad7bfb86396913ffd847e0dfc4e08))
+* *(ui)* Stack the summary bars of nutrition sections ([18c19e48](https://github.com/informedica/GenPRES/commit/18c19e484028de21eee619c5a9827228091d23b3))
+* *(ui)* Give the enteral section a heading ([69b0c414](https://github.com/informedica/GenPRES/commit/69b0c414c3a97306464473ec679a95f58acd7b7d))
+* *(ui)* Line up the nutrition summary chips ([e38de541](https://github.com/informedica/GenPRES/commit/e38de541acc7f703729f3c45ef6eaa8679ac6f89))
+* *(ui)* Show the dose per kg in nutrition summaries ([b1d10cc4](https://github.com/informedica/GenPRES/commit/b1d10cc47fbf13ebd56414480a50219a43503371))
+* *(ui)* Make the nutrition totals table compact ([571b3cc7](https://github.com/informedica/GenPRES/commit/571b3cc7bb94ec11d1f24c9265ae0926ca7617ac))
+* *(ui)* Hide the table tools behind an arrow ([f3092075](https://github.com/informedica/GenPRES/commit/f30920757cf6fefd5a4d3650e9a5ca688925b028))
+* *(ui)* Put the prescribe button in the filter row ([0b240dba](https://github.com/informedica/GenPRES/commit/0b240dbaad1e2b47b4a3071a29828b313be9cbaf))
+* *(ui)* Show the route of each emergency list row ([d5e27413](https://github.com/informedica/GenPRES/commit/d5e274134866ff09c72fdfd31f1116a9c1d56c62))
+* *(ui)* Tell apart emergency list rows of one name ([6850827d](https://github.com/informedica/GenPRES/commit/6850827d96426d221412d3269395e4b8c6877d0e))
+* *(ui)* Show the state of each intake total with an icon ([0cd358e1](https://github.com/informedica/GenPRES/commit/0cd358e1dc59f07e456fbab5efee45fd75246193))
+* *(ui)* Show the label of a totals icon in a tooltip ([45273d5c](https://github.com/informedica/GenPRES/commit/45273d5c84a1350d946715afbc05cdffbf81db93))
+* *(ui)* Mark an order that carries an argumentation ([89ad0106](https://github.com/informedica/GenPRES/commit/89ad0106a5a1aec8a6ae1c1cb2e8ac180d98fd20))
+* *(ui)* Switch parenteral columns on the panel width ([bf59ae47](https://github.com/informedica/GenPRES/commit/bf59ae478397ae0be7770ee131c0ba0ba5b653c9))
+
+### 🐞 Bug Fixes
+
+* *(client)* Let the TPN intake slider follow the dose ([808e4007](https://github.com/informedica/GenPRES/commit/808e4007287490dd7989e5b8f19c9daf0ec44c6a))
+* *(genform)* Group a required link side as it is matched ([6fc4d94f](https://github.com/informedica/GenPRES/commit/6fc4d94fc7bddd7a821f7601f827ff0f6b31959f))
+* *(genform)* Link FTK dose rules to the Farmacotherapeutisch Kompas ([acdd963f](https://github.com/informedica/GenPRES/commit/acdd963f05f454f4d11f2ffa00b84b2f7967d0b6))
+* *(genform)* Apply the dose-check margin as a tolerance ([3c11307f](https://github.com/informedica/GenPRES/commit/3c11307f8d4e66f33134c81552de0a0d81b01957))
+* *(genform)* Grade a dose below the norm minimum as under the norm ([1b0324fa](https://github.com/informedica/GenPRES/commit/1b0324fa53c0119b3ea5335d5a4d58ae4cac757d))
+* *(genorder)* Write the norm of a total with a comma ([240ee802](https://github.com/informedica/GenPRES/commit/240ee802cddf0b6e24c6ac95afb9c49cf68caab0))
+* *(ui)* Keep the focus on the table tools arrow ([149bdc45](https://github.com/informedica/GenPRES/commit/149bdc45e2aa9d41070e0507595bcfc47ea5a81c))
+* *(ui)* Keep the line breaks of an argumentation tooltip ([65abf663](https://github.com/informedica/GenPRES/commit/65abf6638463f6f69fd1657e107eaba33b8498b0))
+* *(ui)* Open the links of the Markdown views in a new tab ([e2f87d88](https://github.com/informedica/GenPRES/commit/e2f87d88d325e0f1d03bc79e73e6ae2332ea37ce))
+* *(ui)* Fit the quantity fields in the parenteral columns ([e421cbf6](https://github.com/informedica/GenPRES/commit/e421cbf6dd9551ee036ac0300a706f5aa4f8cc1f))
+* *(utils)* Keep a Dutch number on one line ([617990f2](https://github.com/informedica/GenPRES/commit/617990f2785349eb4b65b4b55ba6a554bcd5eb0b))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/de9b912262b8b3b3b44bd00e6b8455b6f4576de8..f611ae28e26443ef87bd118d71cdf2fd46963e83)</small></strong>
 
 ## 0.1.2-alpha.62 - 2026-11-27
 
