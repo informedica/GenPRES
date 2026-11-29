@@ -19,6 +19,8 @@ module Check =
 
     type Dosage = Informedica.ZForm.Lib.Types.Dosage
     type DoseRange = Informedica.ZForm.Lib.Types.DoseRange
+    type PatientDosage = Informedica.ZForm.Lib.Types.PatientDosage
+    type GStandDoseRule = Informedica.ZForm.Lib.Types.DoseRule
 
 
     let unitToString = Units.toStringDutchShort >> String.removeBrackets
@@ -221,7 +223,7 @@ module Check =
     type private rte = string
 
     /// Returns the G-Standaard dose rules for the patient data, the generic, the form and the route.
-    type GStandProvider = PatientData -> gen -> frm -> rte -> Informedica.ZForm.Lib.Types.DoseRule seq
+    type GStandProvider = PatientData -> gen -> frm -> rte -> GStandDoseRule seq
 
 
     /// Makes a GStandProvider that maps the route with routeMapping and reads the G-Standaard dose rules.
@@ -500,7 +502,7 @@ module Check =
                 |> Some
 
 
-    let filterPatient (pat: PatientCategory) (pdsg: Informedica.ZForm.Lib.Types.PatientDosage) =
+    let filterPatient (pat: PatientCategory) (pdsg: PatientDosage) =
         let patAge = pat |> PatientCategory.getAge
         // The ZForm age is in months and the GenFORM patient category age in days; both are
         // brought to days before they are intersected.

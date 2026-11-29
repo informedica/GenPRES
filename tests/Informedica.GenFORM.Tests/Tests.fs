@@ -6641,6 +6641,8 @@ module Tests =
         open Informedica.Utils.Lib.BCL
 
         module ZFDR = Informedica.ZForm.Lib.DoseRule
+        module ZFT = Informedica.ZForm.Lib.Types
+        module ZFPatientCategory = Informedica.ZForm.Lib.PatientCategory
 
         let private maxVal (mm: MinMax) =
             mm.Max
@@ -6661,10 +6663,10 @@ module Tests =
         let limitValues (lim: Limit option) = lim |> Option.map (Limit.getValueUnit >> ValueUnit.getValue)
 
         /// A ZForm patient dosage with an age from min months, inclusive, to max months, exclusive.
-        let zformAge min max : Informedica.ZForm.Lib.Types.PatientDosage =
+        let zformAge min max : ZFT.PatientDosage =
             {
                 Patient =
-                    { Informedica.ZForm.Lib.PatientCategory.empty with
+                    { ZFPatientCategory.empty with
                         Age =
                             {
                                 Min = min |> Option.map (month >> Limit.inclusive)
@@ -6697,7 +6699,7 @@ module Tests =
         let private mkMgMax (v: BigRational) =
             { MinMax.empty with Max = v |> ValueUnit.singleWithUnit Units.Mass.milliGram |> Limit.inclusive |> Some }
 
-        let private mkDosage normMax absMax : Informedica.ZForm.Lib.Types.Dosage =
+        let private mkDosage normMax absMax : ZFT.Dosage =
             { ZFDR.Dosage.empty with
                 SingleDosage =
                     { ZFDR.DoseRange.empty with
@@ -6706,8 +6708,7 @@ module Tests =
                     }
             }
 
-        let private mkRiskDosage highRisk : Informedica.ZForm.Lib.Types.Dosage =
-            { mkDosage 1N 1N with HighRisk = highRisk }
+        let private mkRiskDosage highRisk : ZFT.Dosage = { mkDosage 1N 1N with HighRisk = highRisk }
 
         // DI seam: one real DoseRule from the OFFLINE fixtures, so the injected-
         // provider test can exercise checkDoseRuleWithProvider without GStand IO.
@@ -6738,8 +6739,6 @@ module Tests =
                      && dr.DoseType |> DoseType.eqsType (Continuous "")
                  ))
 
-        module ZFT = Informedica.ZForm.Lib.Types
-
         /// A range with an inclusive minimum and maximum, each a value with its unit.
         let private range (min: (BigRational * Unit) option) (max: (BigRational * Unit) option) : MinMax =
             let limit (v, u) = v |> ValueUnit.singleWithUnit u |> Limit.inclusive
@@ -6760,9 +6759,7 @@ module Tests =
         let private providerFor generic route (dosages: ZFT.Dosage list) : Check.GStandProvider =
             fun _ _ _ _ ->
                 let pd: ZFT.PatientDosage =
-                    { ZFDR.PatientDosage.create Informedica.ZForm.Lib.PatientCategory.empty with
-                        SubstanceDosages = dosages
-                    }
+                    { ZFDR.PatientDosage.create ZFPatientCategory.empty with SubstanceDosages = dosages }
 
                 let fd: ZFT.FormDosage =
                     {
