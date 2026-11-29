@@ -423,6 +423,9 @@ module Resources =
         // Returns whether the Formulary marks the product with a GPK as IsAdditive.
         let isAdditive = ResourceKey.create<string -> bool> "isAdditive"
 
+        // The Nederlands Kinder Formularium medication index; empty when the fetch failed.
+        let nkfMedications = ResourceKey.create<Source.NKFMedication list> "nkfMedications"
+
         // The Nederlands Kinder Formularium link lookup, as a function.
         let nkfLinkProvider = ResourceKey.create<Source.LinkProvider> "nkfLinkProvider"
 
@@ -772,19 +775,24 @@ module Resources =
                 // The prescription rules of a patient, cached per load.
                 Keys.prescriptionRuleCache.Name, prescriptionRuleCacheLoader
 
-                // The NKF link lookup is optional like totalsData: the links only annotate a printed
-                // dose rule, and the index is fetched from a third party. A failed fetch gives a warning
-                // in ResourceInfo, and a reload retries it. The fallback is Source.getLink [] and not
-                // Source.noLinks: it loses the NKF links but keeps the Farmacotherapeutisch Kompas
-                // links, which are built from the generic name alone.
-                Keys.nkfLinkProvider.Name,
+                // The NKF index is optional like totalsData: the links only annotate a printed dose rule,
+                // and the index is fetched from a third party. A failed fetch gives a warning in
+                // ResourceInfo, and a reload retries it. The fallback is the empty index and not
+                // Source.noLinks: it loses the NKF links but keeps the Farmacotherapeutisch Kompas links,
+                // which are built from the generic name alone.
+                Keys.nkfMedications.Name,
                 ofResultOrDefault
                     "NKF links not loaded, the Kinderformularium rules show without a link"
-                    (Source.getLink []: Source.LinkProvider)
-                    (fun () ->
-                        SourceLoader.fetchNKFMedications ()
-                        |> Result.map (fun meds -> (Source.getLink meds: Source.LinkProvider))
-                    )
+                    []
+                    SourceLoader.fetchNKFMedications
+
+                // The route words are the routes of the dose rules in lower case.
+                Keys.nkfLinkProvider.Name,
+                derive (fun r ->
+                    let routeWords = r.Get Keys.doseRules |> DoseRule.routes |> Array.map _.ToLower() |> Set.ofArray
+
+                    (Source.getLink routeWords (r.Get Keys.nkfMedications): Source.LinkProvider)
+                )
             ]
 
 
