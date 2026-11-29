@@ -13,6 +13,7 @@ Layout is Fantomas' job, see the formatting instructions. These are the rules it
 - PascalCase for types, modules and public members; camelCase for local bindings. Descriptive names in the public API, short names inside function bodies
 - Do not use an F# reserved word as an identifier. Besides the keywords, that is the OCaml tokens `asr`, `land`, `lor`, `lsl`, `lsr`, `lxor`, `mod`, `sig` and the reserved tokens `break`, `checked`, `component`, `const`, `constraint`, `continue`, `event`, `external`, `include`, `mixin`, `parallel`, `process`, `protected`, `pure`, `sealed`, `tailcall`, `trait`, `virtual`
 - One `namespace` or top-level `module` per file, named after the file. Keep `open` statements few and close to their use; prefer a targeted open over `open System`
+- Avoid a fully qualified name in the body of code, also in tests and scripts. Reach a name from another namespace or module through an `open`, a module alias or a type abbreviation, declared once at the head of the module, after the opens. A namespace cannot be given a module alias; open it, or abbreviate the type
 - Modules and functions over classes; classes only for interop or framework integration
 - `[<RequireQualifiedAccess>]` on DUs and modules
 
