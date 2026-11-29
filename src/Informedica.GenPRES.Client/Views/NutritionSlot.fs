@@ -426,7 +426,7 @@ module NutritionSlot =
     let columnsContainerSx = {| containerType = "inline-size" |}
 
 
-    /// The least width of the quantity field of a component.
+    /// The least width of the quantity field of a component and of the total volume field.
     let cmpQtyMinWidth = 350
 
 
@@ -924,7 +924,7 @@ module NutritionSlot =
                             nav
                             qtyWarning
                             (reCalcOf (OrderContext.Target.Component(cmp.Name, ComponentProperty.OrderableQuantity)))
-                            (Some 400)
+                            (Some cmpQtyMinWidth)
                             qtyVals
 
                     // the range the solver calculated for the component's quantity, from the rules
@@ -1152,7 +1152,7 @@ module NutritionSlot =
 
                 ovar
                 |> ViewHelpers.ovarValsWithRange string 3
-                |> display false totalVolumeLabel None ignore ViewHelpers.noSteps (ovar |> markOf) (Some 400)
+                |> display false totalVolumeLabel None ignore ViewHelpers.noSteps (ovar |> markOf) (Some cmpQtyMinWidth)
             | None -> null
 
         let onClickReset = fun () -> ResetOrderScenario |> dispatch
