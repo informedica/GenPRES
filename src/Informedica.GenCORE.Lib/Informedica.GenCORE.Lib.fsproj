@@ -12,7 +12,6 @@
     <Compile Include="MinMax.fs" />
     <Compile Include="Patient.fs" />
     <None Include="Scripts\load.fsx" />
-    <None Include="Scripts\Scripts.fsx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Informedica.GenUNITS.Lib\Informedica.GenUNITS.Lib.fsproj" />

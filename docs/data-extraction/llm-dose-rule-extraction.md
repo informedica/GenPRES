@@ -250,7 +250,6 @@ decisions. The following safety constraints apply:
 ## References
 
 - [DoseRuleExtract.fsx — full pipeline](../../src/Informedica.NLP.Lib/Scripts/DoseRuleExtract.fsx)
-- [DoseRuleExtractInteractiveDemo.fsx — interactive REPL demo](../../src/Informedica.NLP.Lib/Scripts/DoseRuleExtractInteractiveDemo.fsx)
 - [DoseRuleTests.fsx — benchmark test cases](../../src/Informedica.NLP.Lib/Scripts/DoseRuleTests.fsx)
 - [DoseRuleValidation.fsx — validation logic](../../src/Informedica.NLP.Lib/Scripts/DoseRuleValidation.fsx)
 - [doserule-extraction-prompt.md](doserule-extraction-prompt.md)

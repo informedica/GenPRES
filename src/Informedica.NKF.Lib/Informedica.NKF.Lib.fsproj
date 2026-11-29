@@ -13,8 +13,6 @@
     <Compile Include="WebSiteParser.fs" />
     <Compile Include="Export.fs" />
     <None Include="Scripts\load.fsx" />
-    <None Include="Scripts\PedFormParser.fsx" />
-    <None Include="Scripts\Practocol.fsx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Informedica.ZForm.Lib\Informedica.ZForm.Lib.fsproj" />

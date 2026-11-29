@@ -245,8 +245,8 @@ memoisation section), the
 
 | # | Proposed issue | What to build | Milestone |
 |---|---|---|---|
-| 4.1 | Cycle detection in the production solver | Integrate `LoopDetect.fsx` (`src/Informedica.GenSOLVER.Lib/Scripts/`) into the library: a typed termination reason (`HardLimit` / `CycleDetected` / `PotentialStall`) returned to the caller instead of the bare `MAX_LOOP_COUNT` ceiling. TPN is the most equation-dense scenario, so this is correctness, not polish | M5 |
-| 4.2 | LRU memoisation in the production solver | Integrate `LRUSolverIntegration.fsx` into `OrderProcessor.fs`. Performance only; may be parked past MVP | M5, may be parked |
+| 4.1 | Cycle detection in the production solver | Build on the prototype `LoopDetect.fsx` (removed from `src/Informedica.GenSOLVER.Lib/Scripts/`, last present in commit 13832cd8): a typed termination reason (`HardLimit` / `CycleDetected` / `PotentialStall`) returned to the caller instead of the bare `MAX_LOOP_COUNT` ceiling. TPN is the most equation-dense scenario, so this is correctness, not polish | M5 |
+| 4.2 | LRU memoisation in the production solver | Build on the prototype `LRUSolverIntegration.fsx` (removed from the tree, last present in commit 13832cd8) in `OrderProcessor.fs`. Performance only; may be parked past MVP | M5, may be parked |
 
 ---
 

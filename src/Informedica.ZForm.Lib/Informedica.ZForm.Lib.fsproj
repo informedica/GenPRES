@@ -16,9 +16,6 @@
     <Compile Include="GStand.fs" />
     <Compile Include="Dto.fs" />
     <None Include="Scripts\load.fsx" />
-    <None Include="Scripts\loadDLL.fsx" />
-    <None Include="Scripts\GStand.fsx" />
-    <None Include="Scripts\Scripts.fsx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Informedica.ZIndex.Lib\Informedica.ZIndex.Lib.fsproj" />

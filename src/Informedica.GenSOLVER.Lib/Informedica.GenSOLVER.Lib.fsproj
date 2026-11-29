@@ -17,10 +17,7 @@
     <Compile Include="Constraint.fs" />
     <Compile Include="SolverLogging.fs" />
     <Compile Include="Api.fs" />
-    <None Include="Scripts/loadDLL.fsx" />
     <None Include="Scripts/load.fsx" />
-    <None Include="Scripts\Pick.fsx" />
-    <None Include="Scripts\Solver.fsx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Informedica.GenUNITS.Lib\Informedica.GenUNITS.Lib.fsproj" />

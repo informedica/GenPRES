@@ -150,7 +150,7 @@ Distinct result sets identical throughout.
 **New**
 
 - `src/Informedica.Utils.Lib/BCL/RationalX.fs` — the type, `NumericLiteralN`, alias.
-- `src/Informedica.Utils.Lib/Scripts/RationalXCheck.fsx` — FSI correctness gate.
+- `src/Informedica.Utils.Lib/Scripts/RationalXCheck.fsx` — FSI correctness gate. Removed since; the tests in `tests/Informedica.Utils.Tests` cover RationalX.
 - `benchmark/RationalXBench/`, `benchmark/ValueUnitBench/`, `benchmark/ScenarioBench/` —
   A/B harnesses (ScenarioBench also has `profile` and `trace` modes).
 
