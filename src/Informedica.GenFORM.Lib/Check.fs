@@ -282,10 +282,28 @@ module Check =
     let marginText margin = $" (+%s{(margin - 1N) * 100N |> BigRational.toString}%%)"
 
 
-    /// Checks whether a test range is in a reference range, with its maximum raised by the factor margin when
-    /// margin is Some, and says so in a message that shows the reference range as it is, with the margin when
-    /// the range has a maximum. Either range empty gives None.
-    let checkInRangeOf margin sn (refRange: MinMax) (testRange: MinMax) : bool option * string =
+    /// The outcome of comparing a test range with a reference range.
+    [<RequireQualifiedAccess>]
+    type Comparison =
+        /// The comparison does not apply, since one of the ranges is empty.
+        | NotApplicable
+        /// The test range is in the reference range, with the message that says so.
+        | InRange of string
+        /// The test range goes above the maximum of the reference range, with the message that says so.
+        | Over of string
+        /// The test range goes below the minimum of the reference range, with the message that says so.
+        | Under of string
+        /// The test range goes above the maximum and below the minimum, with a message for each side.
+        | OverAndUnder of over: string * under: string
+        /// The units of the two ranges cannot be compared, so the test range cannot be checked.
+        | CannotCheck
+
+
+    /// Compares a test range with a reference range, with its maximum raised by the factor margin when margin
+    /// is Some. The highest limit of the test range is compared with the maximum and the lowest limit with the
+    /// minimum, and each message shows the reference limit as it is, with the margin when it is a maximum.
+    /// Either range empty gives NotApplicable.
+    let checkInRangeOf margin sn (refRange: MinMax) (testRange: MinMax) =
         let tested =
             match margin with
             | Some m -> refRange |> withMargin m
@@ -298,7 +316,7 @@ module Check =
             | _ -> ""
 
         if testRange |> MinMax.isEmpty || refRange |> MinMax.isEmpty then
-            None, ""
+            Comparison.NotApplicable
         else
             let getTimeUnit mm =
                 match mm.Min |> Option.map Limit.getValueUnit, mm.Max |> Option.map Limit.getValueUnit with
@@ -312,45 +330,57 @@ module Check =
                 |> Option.map unitToString
                 |> Option.defaultValue ""
 
-            ((testRange.Min |> Option.isNone
-              || testRange.Min |> Option.map Limit.getValueUnit |> MinMax.inRange tested)
-             && (testRange.Max |> Option.isNone
-                 || testRange.Max |> Option.map Limit.getValueUnit |> MinMax.inRange tested))
-            |> fun b ->
-                let u =
-                    match testRange.Min, testRange.Max with
-                    | Some l, _
-                    | _, Some l -> l |> Limit.getValueUnit |> ValueUnit.getUnit |> Some
-                    | _ -> None
+            let u =
+                match testRange.Min, testRange.Max with
+                | Some l, _
+                | _, Some l -> l |> Limit.getValueUnit |> ValueUnit.getUnit |> Some
+                | _ -> None
 
-                let toStr mm =
-                    if u |> Option.isNone then
-                        mm
-                    else
-                        let convert = Option.map (Limit.getValueUnit >> ValueUnit.convertTo u.Value >> Limit.inclusive)
+            let toStr mm =
+                if u |> Option.isNone then
+                    mm
+                else
+                    let convert = Option.map (Limit.getValueUnit >> ValueUnit.convertTo u.Value >> Limit.inclusive)
 
-                        {
-                            Min = mm.Min |> convert
-                            Max = mm.Max |> convert
-                        }
-                    |> MinMax.toString "min " "min " "max " "max "
+                    {
+                        Min = mm.Min |> convert
+                        Max = mm.Max |> convert
+                    }
+                |> MinMax.toString "min " "min " "max " "max "
 
-                Some b,
-                $"""%s{sn} {testRange |> toStr} {if b then "" else "niet "}in bereik van %s{refRange |> toStr}%s{shown}"""
-                |> String.replace "<TIMEUNIT>" (testRange |> getTimeUnit)
+            let text s = s |> String.replace "<TIMEUNIT>" (testRange |> getTimeUnit)
 
+            // The highest limit of the test range is over when it is above the maximum, and the lowest limit is
+            // under when it is below the minimum.
+            let highest = testRange.Max |> Option.orElse testRange.Min
+            let lowest = testRange.Min |> Option.orElse testRange.Max
 
-    /// The outcome of comparing a test range with a reference range.
-    [<RequireQualifiedAccess>]
-    type Comparison =
-        /// The comparison does not apply, since one of the ranges is empty.
-        | NotApplicable
-        /// The test range is in the reference range, with the message that says so.
-        | InRange of string
-        /// The test range is not in the reference range, with the message that says so.
-        | OutOfRange of string
-        /// The units of the two ranges cannot be compared, so the test range cannot be checked.
-        | CannotCheck
+            let outside (mm: MinMax) = Option.map Limit.getValueUnit >> MinMax.inRange mm >> not
+
+            let over =
+                if highest |> outside { tested with Min = None } then
+                    let test = { MinMax.empty with Max = highest } |> toStr
+                    let ref = { refRange with Min = None } |> toStr
+                    $"%s{sn} %s{test} boven %s{ref}%s{shown}" |> text |> Some
+                else
+                    None
+
+            let under =
+                if lowest |> outside { tested with Max = None } then
+                    let test = { MinMax.empty with Min = lowest } |> toStr
+                    let ref = { refRange with Max = None } |> toStr
+                    $"%s{sn} %s{test} onder %s{ref}" |> text |> Some
+                else
+                    None
+
+            match over, under with
+            | Some o, Some u -> Comparison.OverAndUnder(o, u)
+            | Some o, None -> Comparison.Over o
+            | None, Some u -> Comparison.Under u
+            | None, None ->
+                $"%s{sn} %s{testRange |> toStr} in bereik van %s{refRange |> toStr}%s{shown}"
+                |> text
+                |> Comparison.InRange
 
 
     /// Compares a test range with a reference range, with its maximum raised by the factor margin when margin
@@ -363,28 +393,30 @@ module Check =
             Comparison.CannotCheck
         else
             try
-                match checkInRangeOf margin sn refRange testRange with
-                | None, _ -> Comparison.NotApplicable
-                | Some true, msg -> Comparison.InRange msg
-                | Some false, msg -> Comparison.OutOfRange msg
+                checkInRangeOf margin sn refRange testRange
             // ValueUnit raises an ArgumentException for values whose units cannot be compared
             with :? System.ArgumentException ->
                 Comparison.CannotCheck
 
 
-    /// Grades a test range from its comparison with the norm range and with the absolute range. A
-    /// breach of the absolute range is OverAbsolute even when the norm range cannot be checked;
-    /// otherwise a comparison that cannot be checked gives IncomparableUnits with the message
-    /// cannotCheck, so that a check that was not done never shows as Within.
+    /// Grades a test range from its comparison with the norm range and with the absolute range, as one
+    /// signal per side that is breached. Above the absolute maximum is OverAbsolute, also when the norm range
+    /// cannot be checked; above the norm maximum is AdvisoryOverNorm and below the norm minimum UnderNorm.
+    /// Otherwise a comparison that cannot be checked gives IncomparableUnits with the message cannotCheck, so
+    /// that a check that was not done never shows as Within. Two empty ranges give no signal.
     let gradeComparisons cannotCheck norm abs =
         match norm, abs with
-        | _, Comparison.OutOfRange amsg -> Some OverAbsolute, amsg
+        | Comparison.Under umsg, Comparison.Over amsg
+        | Comparison.OverAndUnder(_, umsg), Comparison.Over amsg -> [| Some OverAbsolute, amsg; Some UnderNorm, umsg |]
+        | _, Comparison.Over amsg -> [| Some OverAbsolute, amsg |]
         | Comparison.CannotCheck, _
-        | _, Comparison.CannotCheck -> Some IncomparableUnits, cannotCheck
-        | Comparison.NotApplicable, Comparison.NotApplicable -> None, ""
-        | Comparison.InRange nmsg, _ -> Some Within, nmsg
-        | Comparison.NotApplicable, Comparison.InRange amsg -> Some Within, amsg
-        | Comparison.OutOfRange nmsg, _ -> Some AdvisoryOverNorm, nmsg
+        | _, Comparison.CannotCheck -> [| Some IncomparableUnits, cannotCheck |]
+        | Comparison.InRange nmsg, _ -> [| Some Within, nmsg |]
+        | Comparison.NotApplicable, Comparison.InRange amsg -> [| Some Within, amsg |]
+        | Comparison.NotApplicable, _ -> [||]
+        | Comparison.Over nmsg, _ -> [| Some AdvisoryOverNorm, nmsg |]
+        | Comparison.Under umsg, _ -> [| Some UnderNorm, umsg |]
+        | Comparison.OverAndUnder(nmsg, umsg), _ -> [| Some AdvisoryOverNorm, nmsg; Some UnderNorm, umsg |]
 
 
     let maximizeDosages (dosages: Dosage list) =
@@ -752,22 +784,25 @@ module Check =
                 // raised by the margin, because the dose is rounded to a practical amount.
                 let adjustMargin = if gstand.highRisk then None else Some cfg.MarginUpper
 
-                // Grades a test range against the norm range and the absolute range. Above the norm range is
-                // advisory; above the absolute range is OverAbsolute, whatever the norm result.
-                let grade margin msg (normRef: MinMax) (absRef: MinMax) (test: MinMax) : Severity option * string =
+                // Grades a test range against the norm range and against the maximum of the absolute range. The
+                // G-Standaard does not fill an absolute minimum, so the check leaves it out.
+                let grade margin msg (normRef: MinMax) (absRef: MinMax) (test: MinMax) =
                     let cannotCheck =
                         $"{gstand.doseLimitTarget}\t{r}\t{p}\t{msg}: eenheden niet vergelijkbaar (kan niet worden gecontroleerd)"
 
-                    gradeComparisons cannotCheck (inRangeOf margin msg normRef test) (inRangeOf margin msg absRef test)
+                    gradeComparisons
+                        cannotCheck
+                        (inRangeOf margin msg normRef test)
+                        (inRangeOf margin msg { absRef with Min = None } test)
 
                 // Grades only against the ranges with the adjust unit of the test range, and puts that unit in
                 // the message.
-                let gradeAdjust margin (msgFor: string -> string) normRef absRef test : Severity option * string =
+                let gradeAdjust margin (msgFor: string -> string) normRef absRef test =
                     let na = test |> checkAdjustUnit normRef
                     let aa = test |> checkAdjustUnit absRef
 
                     match na, aa with
-                    | None, None -> None, ""
+                    | None, None -> [||]
                     | _ ->
                         let adj = (na |> Option.orElse aa |> Option.get) |> unitToString
                         let normRef = if na |> Option.isSome then normRef else MinMax.empty
@@ -840,6 +875,7 @@ module Check =
                             |> normDoseRange
                             |> gradeAdjust adjustMargin adjMsg gstand.quantityAdjustNorm gstand.quantityAdjustAbs
                         |]
+                        |> Array.concat
 
                     let perTimeChecks () =
                         let adjMsg adj = $"dosering per %s{adj} per <TIMEUNIT>"
@@ -864,6 +900,7 @@ module Check =
                             |> normDoseRange
                             |> gradeAdjust adjustMargin adjMsg gstand.perTimeAdjustNorm gstand.perTimeAdjustAbs
                         |]
+                        |> Array.concat
 
                     // The G-Standaard dose check does not cover the rate, so cfg.RateCheckMode drops the rows
                     // or labels them, and the rate gets no margin.
@@ -886,6 +923,7 @@ module Check =
                                 |> normDoseRange
                                 |> gradeAdjust None adjMsg rates.rateAdjustNorm rates.rateAdjustAbs
                             |]
+                            |> Array.concat
 
                         match cfg.RateCheckMode with
                         | DropRateChecks -> [||]

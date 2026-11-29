@@ -157,7 +157,7 @@ Statuses used: **Fit** (requirement covered, possibly in adapted form),
 | 4.6.1.4 | For risk substances, show narrow-TI texts (tekst 1→5, 3→6) | Partial | Messages built in `grade`/`quantityChecks` etc. do not mention "smalle therapeutische breedte"; `highRisk` is available at that point (`Check.fs`, `Check.fs`) | Severity is identical; only the wording requirement is unmet |
 | 4.6.1.5 | Presentation: show how far the limit is exceeded; show whether an abs max exists when norm is breached; optional abs-only checking mode | Partial | Severity → color mapping (`ServerApi.Services.fs`: Alert/Warning/Caution/Valid); messages show both ranges (`Check.fs`) | No exceedance percentage, no configurable "check abs max only" mode. The norm-vs-abs distinction itself is visible (orange vs red) |
 | 4.6.2.1 / .3 / .5 | Build norm max / abs max / norm min with m²→kg→plain priority; missing weight/BSA at limit time → tekst 10/11 | Fit (adapted) | `pickAdjust` + `grade`/`gradeAdjust` with adjust-unit gating (`checkAdjustUnit`, `Check.fs`, `Check.fs`) | GenPRES compares adjusted *ranges* (per kg / per m²) directly instead of multiplying by the patient's weight/BSA, so the "weight/BSA unknown" branches don't arise; a kg-vs-m² mismatch yields an explicit `UnitMismatch` row (`Check.fs`) |
-| 4.6.2.2 / .4 / .6 | Flow: dose > norm max → check abs max (tekst 3 if breached, else tekst 1); else dose < norm min → tekst 2; else silent | Partial | `gradeComparisons` decision table (`Check.fs`) | Severities: `OverAbsolute` (tekst 3 ≙ red), `AdvisoryOverNorm` (tekst 1 ≙ orange), `Within` (silent/green). A dose below the norm minimum is graded `AdvisoryOverNorm`, not `UnderNorm` (tekst 2), see #2116 |
+| 4.6.2.2 / .4 / .6 | Flow: dose > norm max → check abs max (tekst 3 if breached, else tekst 1); else dose < norm min → tekst 2; else silent | Fit | `checkInRangeOf` and `gradeComparisons` (`Check.fs`) | Severities: `OverAbsolute` (tekst 3 ≙ red), `AdvisoryOverNorm` (tekst 1 ≙ orange), `UnderNorm` (tekst 2 ≙ orange), `Within` (silent/green). The highest dose of a rule is compared with the maximums and the lowest with the norm minimum (IR 3.4.1), one signal per side; the absolute range is compared on its maximum only (#2116) |
 
 ## 3. Gap register
 
@@ -268,7 +268,7 @@ patient-data entry flow.
 | HIGH-1 margin on risk substances | 4.6.1.3/4 | Fixed — `withMargin` + `HighRisk` threading; the margin is a tolerance on the per kg and per m2 maximums (#2117) |
 | HIGH-2 rate checks out of scope | 1.3.2 | Fixed — `RateCheckMode`, default labeled |
 | MEDIUM-1 m²/kg priority inverted | 4.6.1 | Fixed — `pickAdjust` |
-| MEDIUM-2 no norm/abs severity flow | 4.6.2 | Partial — `Severity` + `gradeComparisons`/`grade`; a dose below the norm minimum is not graded `UnderNorm`, see #2116 |
+| MEDIUM-2 no norm/abs severity flow | 4.6.2 | Fixed — `Severity` + `checkInRangeOf`/`gradeComparisons`/`grade`; below the norm minimum is `UnderNorm` (#2116) |
 | MEDIUM-3 months→days | 3.3 | Fixed — `monthsMinMaxToDays` |
 | LOW-1 category aggregation | 4.5 | Open (accepted divergence; see G-1/G-2/G-4/G-5 for the per-dimension breakdown) |
 | LOW-2 gender not passed | 4.2.4 | Open — G-3 |

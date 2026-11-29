@@ -6797,22 +6797,32 @@ module Tests =
             |> Array.distinct
 
         /// The signals of the check of the sample dose rule, a norm dose of exactly 50 mg/kg per dose, against a
-        /// G-Standaard dosage with a norm maximum and an absolute maximum in mg/kg per dose, marked high risk
-        /// when highRisk is true.
-        let private signalsAt highRisk normMax absMax =
-            let mgPerKg v =
-                range None (Some(v, Units.Mass.milliGram)), Units.Weight.kiloGram
+        /// G-Standaard dosage with a norm range and an absolute range in mg/kg per dose, each an optional minimum
+        /// and maximum, marked high risk when highRisk is true.
+        let private signalsIn highRisk (normMin, normMax) (absMin, absMax) =
+            let mgPerKg min max =
+                let mg = Option.map (fun v -> v, Units.Mass.milliGram)
+                range (mg min) (mg max), Units.Weight.kiloGram
 
             let dosage =
                 { amoxDosage
                       { ZFDR.DoseRange.empty with
-                          NormWeight = mgPerKg normMax
-                          AbsWeight = mgPerKg absMax
+                          NormWeight = mgPerKg normMin normMax
+                          AbsWeight = mgPerKg absMin absMax
                       } with
                     HighRisk = highRisk
                 }
 
             (Check.checkDoseRuleWithProvider (providerOf [ dosage ]) TestPatient.unknown sampleDoseRule.Value).signals
+
+        /// The severities of the signals of signalsIn.
+        let private severitiesIn highRisk norm abs = signalsIn highRisk norm abs |> Array.map fst |> Set.ofArray
+
+        /// The messages of the signals of signalsIn.
+        let private messagesIn highRisk norm abs = signalsIn highRisk norm abs |> Array.map snd
+
+        /// The signals of signalsIn against a norm maximum and an absolute maximum only.
+        let private signalsAt highRisk normMax absMax = signalsIn highRisk (None, Some normMax) (None, Some absMax)
 
         /// The severities of the signals of signalsAt.
         let private severitiesAt highRisk normMax absMax =
@@ -7124,7 +7134,7 @@ module Tests =
                                 | c -> failtest $"10 mg is in a range up to 20 mg, not %A{c}"
                             }
 
-                            test "a range over the reference range is out of range" {
+                            test "a range over the reference range is over" {
                                 match
                                     Check.compareRanges
                                         None
@@ -7132,35 +7142,44 @@ module Tests =
                                         (range None (Some(20N, mg)))
                                         (range None (Some(30N, mg)))
                                 with
-                                | Check.Comparison.OutOfRange _ -> ()
+                                | Check.Comparison.Over _ -> ()
                                 | c -> failtest $"30 mg is over a range up to 20 mg, not %A{c}"
                             }
 
-                            let over = Check.Comparison.OutOfRange "over"
+                            let over = Check.Comparison.Over "over"
+                            let under = Check.Comparison.Under "under"
+                            let both = Check.Comparison.OverAndUnder("over", "under")
                             let within = Check.Comparison.InRange "within"
                             let cannot = Check.Comparison.CannotCheck
                             let na = Check.Comparison.NotApplicable
 
                             for norm, abs, expected in
                                 [
-                                    cannot, over, Some Check.OverAbsolute
-                                    over, over, Some Check.OverAbsolute
-                                    cannot, within, Some Check.IncomparableUnits
-                                    within, cannot, Some Check.IncomparableUnits
-                                    over, cannot, Some Check.IncomparableUnits
-                                    cannot, cannot, Some Check.IncomparableUnits
-                                    cannot, na, Some Check.IncomparableUnits
-                                    na, na, None
-                                    within, within, Some Check.Within
-                                    na, within, Some Check.Within
-                                    within, na, Some Check.Within
-                                    over, within, Some Check.AdvisoryOverNorm
-                                    over, na, Some Check.AdvisoryOverNorm
+                                    cannot, over, [ Check.OverAbsolute ]
+                                    over, over, [ Check.OverAbsolute ]
+                                    cannot, within, [ Check.IncomparableUnits ]
+                                    within, cannot, [ Check.IncomparableUnits ]
+                                    over, cannot, [ Check.IncomparableUnits ]
+                                    cannot, cannot, [ Check.IncomparableUnits ]
+                                    cannot, na, [ Check.IncomparableUnits ]
+                                    na, na, []
+                                    within, within, [ Check.Within ]
+                                    na, within, [ Check.Within ]
+                                    within, na, [ Check.Within ]
+                                    over, within, [ Check.AdvisoryOverNorm ]
+                                    over, na, [ Check.AdvisoryOverNorm ]
+                                    under, within, [ Check.UnderNorm ]
+                                    under, na, [ Check.UnderNorm ]
+                                    both, within, [ Check.AdvisoryOverNorm; Check.UnderNorm ]
+                                    under, over, [ Check.OverAbsolute; Check.UnderNorm ]
+                                    both, over, [ Check.OverAbsolute; Check.UnderNorm ]
+                                    under, cannot, [ Check.IncomparableUnits ]
                                 ] do
                                 test $"norm %A{norm} and absolute %A{abs} grade as %A{expected}" {
                                     Check.gradeComparisons "cannot check" norm abs
-                                    |> fst
-                                    |> Expect.equal "the severity" expected
+                                    |> Array.choose fst
+                                    |> Array.toList
+                                    |> Expect.equal "the severities" expected
                                 }
 
                             test "a norm range that cannot be checked is blue, not green" {
@@ -7239,6 +7258,16 @@ module Tests =
                             let mg v = v |> ValueUnit.singleWithUnit Units.Mass.milliGram
                             let limitValue = Option.map (Limit.getValueUnit >> ValueUnit.getValue)
 
+                            // The message of a comparison, both messages when it is over and under.
+                            let messageOf =
+                                function
+                                | Check.Comparison.InRange msg
+                                | Check.Comparison.Over msg
+                                | Check.Comparison.Under msg -> msg
+                                | Check.Comparison.OverAndUnder(over, under) -> $"%s{over} %s{under}"
+                                | Check.Comparison.NotApplicable
+                                | Check.Comparison.CannotCheck -> ""
+
                             test "a norm dose is tested from 0.9 to 1.1 times the dose" {
                                 let mm = mg 100N |> Some |> Check.normDoseRange
 
@@ -7277,7 +7306,7 @@ module Tests =
                                         Min = mg 5N |> Limit.inclusive |> Some
                                         Max = mg 5N |> Limit.inclusive |> Some
                                     }
-                                |> snd
+                                |> messageOf
                                 |> String.contains "(+"
                                 |> Expect.isFalse "no margin text"
                             }
@@ -7294,7 +7323,7 @@ module Tests =
                                         Min = mg 11N |> Limit.inclusive |> Some
                                         Max = mg 11N |> Limit.inclusive |> Some
                                     }
-                                |> snd
+                                |> messageOf
                                 |> Expect.stringContains "the margin text" "max 10 mg (+20%)"
                             }
 
@@ -7310,7 +7339,7 @@ module Tests =
                                         Min = mg 11N |> Limit.inclusive |> Some
                                         Max = mg 11N |> Limit.inclusive |> Some
                                     }
-                                |> snd
+                                |> messageOf
                                 |> String.contains "(+"
                                 |> Expect.isFalse "no margin text"
                             }
@@ -7321,7 +7350,7 @@ module Tests =
 
                             test "the message shows the G-Standaard maximum and the margin" {
                                 messagesAt false 45N 100N
-                                |> Array.exists (String.contains "niet in bereik van max 45 mg/kg (+20%)")
+                                |> Array.exists (String.contains "max 55 mg/kg boven max 45 mg/kg (+20%)")
                                 |> Expect.isTrue "the G-Standaard maximum with the margin"
                             }
 
@@ -7424,6 +7453,120 @@ module Tests =
                                     let absMax = limitOf highRisk - n / (n + 1N)
 
                                     severitiesAt highRisk (absMax / 2N) absMax |> Set.contains Check.OverAbsolute
+                                )
+                        ]
+
+                    testList
+                        "a dose below the norm minimum"
+                        [
+                            let mg = Units.Mass.milliGram
+
+                            let compare refRange testRange = Check.compareRanges None "" refRange testRange
+
+                            test "a range under the minimum is under, and says so" {
+                                match
+                                    compare
+                                        (range (Some(10N, mg)) (Some(20N, mg)))
+                                        (range (Some(5N, mg)) (Some(15N, mg)))
+                                with
+                                | Check.Comparison.Under msg ->
+                                    msg |> Expect.stringContains "the message" "min 5 mg onder min 10 mg"
+                                | c -> failtest $"5 mg is under a minimum of 10 mg, not %A{c}"
+                            }
+
+                            test "a range over the maximum says so" {
+                                match compare (range None (Some(20N, mg))) (range None (Some(30N, mg))) with
+                                | Check.Comparison.Over msg ->
+                                    msg |> Expect.stringContains "the message" "max 30 mg boven max 20 mg"
+                                | c -> failtest $"30 mg is over a maximum of 20 mg, not %A{c}"
+                            }
+
+                            test "a range over the maximum and under the minimum is both" {
+                                match
+                                    compare
+                                        (range (Some(10N, mg)) (Some(20N, mg)))
+                                        (range (Some(5N, mg)) (Some(30N, mg)))
+                                with
+                                | Check.Comparison.OverAndUnder(over, under) ->
+                                    over |> Expect.stringContains "the top" "max 30 mg boven max 20 mg"
+                                    under |> Expect.stringContains "the bottom" "min 5 mg onder min 10 mg"
+                                | c -> failtest $"5 to 30 mg is under 10 and over 20 mg, not %A{c}"
+                            }
+
+                            test "a minimum alone over the maximum is over" {
+                                match compare (range None (Some(20N, mg))) (range (Some(30N, mg)) None) with
+                                | Check.Comparison.Over _ -> ()
+                                | c -> failtest $"at least 30 mg is over a maximum of 20 mg, not %A{c}"
+                            }
+
+                            // The sample dose rule is a norm dose of 50 mg/kg, so an order of it takes 45 to 55 mg/kg.
+                            test "a norm dose whose order can go below the norm minimum is under the norm" {
+                                // 45 < 50
+                                severitiesIn false (Some 50N, Some 100N) (None, Some 200N)
+                                |> Expect.equal "under the norm" (set [ Check.Within; Check.UnderNorm ])
+                            }
+
+                            test "the message says the dose is below the norm minimum" {
+                                messagesIn false (Some 50N, Some 100N) (None, Some 200N)
+                                |> Array.exists (String.contains "min 45 mg/kg onder min 50 mg/kg")
+                                |> Expect.isTrue "under the norm minimum"
+                            }
+
+                            test "a norm dose whose order stays on the norm minimum is green" {
+                                severitiesIn false (Some 45N, Some 100N) (None, Some 200N)
+                                |> Expect.equal "within" (set [ Check.Within ])
+                            }
+
+                            test "a dose below an absolute minimum gives no signal" {
+                                severitiesIn false (Some 40N, Some 100N) (Some 60N, Some 200N)
+                                |> Expect.equal "within" (set [ Check.Within ])
+                            }
+
+                            test
+                                "a norm dose whose order can go over the norm maximum and below the norm minimum gives both" {
+                                // high risk, no margin: 45 < 48 and 55 > 52
+                                severitiesIn true (Some 48N, Some 52N) (None, Some 200N)
+                                |> Expect.equal
+                                    "both sides"
+                                    (set [ Check.Within; Check.AdvisoryOverNorm; Check.UnderNorm ])
+                            }
+
+                            test "a dose under the norm minimum and over the absolute maximum gives both" {
+                                // high risk, no margin: 45 < 48 and 55 > 54; over the absolute maximum replaces over
+                                // the norm
+                                severitiesIn true (Some 48N, Some 52N) (None, Some 54N)
+                                |> Expect.equal "both sides" (set [ Check.Within; Check.OverAbsolute; Check.UnderNorm ])
+                            }
+
+                            // The margin raises only a maximum, so the minimum is the same for both kinds of
+                            // substance. 45 * n / (n + 1) is below 45 and 45 + n / (n + 1) is above it.
+                            testProperty
+                                "a norm dose whose order stays above the norm minimum is green"
+                                (fun (highRisk: bool) (under: PositiveInt) ->
+                                    let n = BigRational.fromInt under.Get
+                                    let normMin = 45N * n / (n + 1N)
+
+                                    severitiesIn highRisk (Some normMin, Some 100N) (None, Some 200N) =
+                                        set [ Check.Within ]
+                                )
+
+                            testProperty
+                                "a norm dose whose order can go below the norm minimum is always under the norm"
+                                (fun (highRisk: bool) (over: PositiveInt) ->
+                                    let n = BigRational.fromInt over.Get
+                                    let normMin = 45N + n / (n + 1N)
+
+                                    severitiesIn highRisk (Some normMin, Some 100N) (None, Some 200N)
+                                    = set [ Check.Within; Check.UnderNorm ]
+                                )
+
+                            testProperty
+                                "an absolute minimum never gives a signal"
+                                (fun (highRisk: bool) (extra: NonNegativeInt) ->
+                                    let absMin = 45N + BigRational.fromInt extra.Get
+
+                                    severitiesIn highRisk (Some 40N, Some 100N) (Some absMin, Some 200N)
+                                    = set [ Check.Within ]
                                 )
                         ]
                 ]
