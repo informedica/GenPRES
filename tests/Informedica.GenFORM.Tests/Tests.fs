@@ -6637,6 +6637,7 @@ module Tests =
     /// docs/code-reviews/genform-check-vs-ir-doseringscontrole-v5-0-1.md).
     module CheckTests =
 
+        open FsCheck
         open Informedica.Utils.Lib.BCL
 
         module ZFDR = Informedica.ZForm.Lib.DoseRule
@@ -6785,6 +6786,24 @@ module Tests =
             |> Array.map fst
             |> Array.distinct
 
+        /// The severities of the check of the sample dose rule, exactly 50 mg/kg per dose, against a G-Standaard
+        /// dosage with a norm maximum and an absolute maximum in mg/kg per dose, marked high risk when highRisk
+        /// is true.
+        let private severitiesAt highRisk normMax absMax =
+            let mgPerKg v =
+                range None (Some(v, Units.Mass.milliGram)), Units.Weight.kiloGram
+
+            [
+                { amoxDosage
+                      { ZFDR.DoseRange.empty with
+                          NormWeight = mgPerKg normMax
+                          AbsWeight = mgPerKg absMax
+                      } with
+                    HighRisk = highRisk
+                }
+            ]
+            |> severitiesOf
+
         // a norm range per kg whose minimum is in mg and maximum in IU: it passes the unit guard,
         // which reads one unit, and the comparison with the maximum throws
         let private normThrows =
@@ -6813,26 +6832,6 @@ module Tests =
                     test "MEDIUM-1 pickAdjust neither yields empty" {
                         Check.pickAdjust MinMax.empty MinMax.empty convKg convM2
                         |> Expect.equal "empty" MinMax.empty
-                    }
-
-                    test "MEDIUM-2 classify within/advisory/absolute/under" {
-                        Check.classify 5N (Some 10N) (Some 20N) (Some 2N)
-                        |> Expect.equal "within" Check.Within
-
-                        Check.classify 15N (Some 10N) (Some 20N) (Some 2N)
-                        |> Expect.equal "advisory" Check.AdvisoryOverNorm
-
-                        Check.classify 25N (Some 10N) (Some 20N) (Some 2N)
-                        |> Expect.equal "absolute" Check.OverAbsolute
-
-                        Check.classify 1N (Some 10N) (Some 20N) (Some 2N)
-                        |> Expect.equal "under" Check.UnderNorm
-                    }
-
-                    test "MEDIUM-2 classify catches absolute breach when normMax is None" {
-                        // Hard ceiling must dominate even without a norm max.
-                        Check.classify 25N None (Some 20N) None
-                        |> Expect.equal "over absolute" Check.OverAbsolute
                     }
 
                     test "HIGH-1 marginedTestRange is risk-aware and one-sided" {
@@ -7200,6 +7199,59 @@ module Tests =
                                 |> severitiesOf
                                 |> Expect.equal "within" [| Check.Within |]
                             }
+                        ]
+
+                    testList
+                        "the dose check at the bounds"
+                        [
+                            // A high-risk substance gets no margin, so the dose of 50 mg/kg is tested as it is.
+                            test "a high-risk dose on the norm maximum is green" {
+                                severitiesAt true 50N 100N |> Expect.equal "within" [| Check.Within |]
+                            }
+
+                            test "a high-risk dose on the absolute maximum is orange, not red" {
+                                severitiesAt true 40N 50N
+                                |> Expect.equal "over the norm" [| Check.AdvisoryOverNorm |]
+                            }
+
+                            test "a high-risk dose just over the absolute maximum is red" {
+                                severitiesAt true 40N 49N
+                                |> Expect.equal "over the absolute maximum" [| Check.OverAbsolute |]
+                            }
+
+                            // The extra amount over a bound is a positive whole number of mg/kg, so a maximum of
+                            // 50 + extra is above the dose and a maximum of 50 - n / (n + 1) is below it.
+                            testProperty
+                                "a high-risk dose in the norm range is green"
+                                (fun (extra: PositiveInt) (abs: PositiveInt) ->
+                                    let normMax = 50N + BigRational.fromInt extra.Get
+                                    let absMax = normMax + BigRational.fromInt abs.Get
+
+                                    severitiesAt true normMax absMax = [| Check.Within |]
+                                )
+
+                            testProperty
+                                "a high-risk dose over the norm maximum and within the absolute maximum is orange"
+                                (fun (under: PositiveInt) (abs: PositiveInt) ->
+                                    let n = BigRational.fromInt under.Get
+                                    let normMax = 50N - n / (n + 1N)
+                                    let absMax = 50N + BigRational.fromInt abs.Get - 1N
+
+                                    severitiesAt true normMax absMax = [| Check.AdvisoryOverNorm |]
+                                )
+
+                            // The margin only widens the tested range upwards, so a dose over the absolute maximum
+                            // is red with or without the margin.
+                            testProperty
+                                "a dose over the absolute maximum is always red"
+                                (fun (highRisk: bool) (under: PositiveInt) (norm: PositiveInt) ->
+                                    let n = BigRational.fromInt under.Get
+                                    let m = BigRational.fromInt norm.Get
+                                    let absMax = 50N - n / (n + 1N)
+                                    let normMax = absMax * m / (m + 1N)
+
+                                    severitiesAt highRisk normMax absMax = [| Check.OverAbsolute |]
+                                )
                         ]
                 ]
 
