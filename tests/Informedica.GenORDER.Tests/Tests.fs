@@ -1185,6 +1185,107 @@ module DosePrintoutTests =
                     ]
             ]
 
+
+module PrintColourTests =
+
+    open FsCheck
+
+    module Name = Informedica.GenSolver.Lib.Variable.Name
+    module ValueRange = Informedica.GenSolver.Lib.Variable.ValueRange
+    module ValueSet = ValueRange.ValueSet
+    module Constraints = OrderVariable.Constraints
+
+
+    let private mL v = [| v |] |> ValueUnit.withUnit Units.Volume.milliLiter
+
+
+    /// An order variable in mL with the value v, defined as at most 10 mL and calculated as at most
+    /// calculated mL, or 10 mL when calculated is None.
+    let private ovarOf calculated v =
+        let cs max =
+            Constraints.create None None (mL max |> ValueRange.Maximum.create true |> Some) None
+
+        let ovar = OrderVariable.createNew ("x" |> Name.createExc) Units.Volume.milliLiter
+
+        { ovar with
+            DefinedConstraints = cs 10N
+            CalculatedConstraints = calculated |> Option.defaultValue 10N |> cs
+            Variable = { ovar.Variable with Values = mL v |> ValueSet.create |> ValSet }
+        }
+
+
+    let private within = ovarOf None 5N
+    let private over = ovarOf None 12N
+
+
+    let tests =
+        testList
+            "the text block of an order variable outside its constraints"
+            [
+                test "a value within the constraints is green" {
+                    "5 mL"
+                    |> Order.Print.wrap Alert [ within ]
+                    |> Expect.equal "valid" (Valid "5 mL")
+                }
+
+                test "a value over the maximum gets the given block" {
+                    "12 mL"
+                    |> Order.Print.wrap Alert [ over ]
+                    |> Expect.equal "alert" (Alert "12 mL")
+                    "12 mL"
+                    |> Order.Print.wrap Warning [ over ]
+                    |> Expect.equal "warning" (Warning "12 mL")
+                }
+
+                test "a value on the maximum is green" {
+                    "10 mL"
+                    |> Order.Print.wrap Alert [ ovarOf None 10N ]
+                    |> Expect.equal "valid" (Valid "10 mL")
+                }
+
+                test "one variable over its maximum gives the block for all the variables" {
+                    "x"
+                    |> Order.Print.wrap Alert [ within; over ]
+                    |> Expect.equal "alert" (Alert "x")
+                }
+
+                test "no variables is green" { "x" |> Order.Print.wrap Alert [] |> Expect.equal "valid" (Valid "x") }
+
+                test "a variable without constraints is green" {
+                    let ovar =
+                        { OrderVariable.createNew ("x" |> Name.createExc) Units.Volume.milliLiter with
+                            Variable = over.Variable
+                        }
+
+                    "x" |> Order.Print.wrap Alert [ ovar ] |> Expect.equal "valid" (Valid "x")
+                }
+
+                // The block follows the defined constraints, the limits of the rule, not the calculated ones.
+                test "a value over the calculated maximum and within the defined maximum is green" {
+                    "8 mL"
+                    |> Order.Print.wrap Alert [ ovarOf (Some 6N) 8N ]
+                    |> Expect.equal "valid" (Valid "8 mL")
+                }
+
+                testProperty
+                    "a value over the defined maximum always gets the given block"
+                    (fun (extra: PositiveInt) ->
+                        "x"
+                        |> Order.Print.wrap Alert [ ovarOf None (10N + BigRational.fromInt extra.Get) ]
+                            =
+                            Alert "x"
+                    )
+
+                // 10 * n / (n + 1) is below 10 mL for every positive n.
+                testProperty
+                    "a value under the defined maximum is always green"
+                    (fun (under: PositiveInt) ->
+                        let n = BigRational.fromInt under.Get
+                        "x" |> Order.Print.wrap Alert [ ovarOf None (10N * n / (n + 1N)) ] = Valid "x"
+                    )
+            ]
+
+
 module TypeTests =
 
     /// Bare values for the order plan types: an empty context, empty totals.
@@ -6806,6 +6907,7 @@ let tests =
             OrderContextRuleTests.tests
             OrderPlanTests.totalsOverTests
             DosePrintoutTests.tests
+            PrintColourTests.tests
             PatientConstructorTests.tests
             PatientAgeTests.tests
             OrderVariableTests.tests
