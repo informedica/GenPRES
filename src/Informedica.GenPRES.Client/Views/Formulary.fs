@@ -248,6 +248,17 @@ module Formulary =
                     """
                 |> toReact
 
+        // The heading names the sources of the dose rules when the dose rule text is shown.
+        let heading =
+            let term = Formulary |> getTerm "Formulary"
+
+            match formulary with
+            | Resolved form
+            | Refreshing form when form.Sources |> Array.isEmpty |> not ->
+                let names = form.Sources |> String.concat ", "
+                $"%s{term} %s{names}"
+            | _ -> term
+
         let content =
             JSX.jsx
                 $"""
@@ -260,7 +271,7 @@ module Formulary =
                 <Stack direction="column" spacing={3}>
 
                     <Typography sx={ {| fontSize = 14 |} } color="text.secondary" gutterBottom>
-                        {Formulary |> getTerm "Formulary"}
+                        {heading}
                     </Typography>
                     {match formulary with
                      | Resolved form

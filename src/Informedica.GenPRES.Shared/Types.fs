@@ -671,6 +671,9 @@ module Types =
             PatientData: PatientData option
             Markdown: string
             DoseCheck: TextBlock[]
+            /// The names of the sources of the dose rules in Markdown, each name once, in the order of the rules;
+            /// empty when there is no dose rule text.
+            Sources: string[]
         }
 
 

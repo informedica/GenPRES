@@ -19,7 +19,7 @@ module FormularyService =
         form.PatientData
         |> ServerApi.Patient.toCoreOrUnknown today
         |> Result.map (fun pat ->
-            { Informedica.GenForm.Lib.Filter.doseFilter with
+            { Filter.doseFilter with
                 Generic = form.Generic
                 Indication = form.Indication
                 Route = form.Route
@@ -130,8 +130,12 @@ module FormularyService =
             | xs -> xs
 
 
-    /// Fills the formulary with the dose rules the filter selects. Adds the markdown and the dose check
-    /// only when a generic, an indication and a route are selected.
+    /// Returns the name of the source of each dose rule, each name once, in the order of the rules.
+    let sourceNames (rules: DoseRule[]) = rules |> Array.map (_.Source >> Source.name) |> Array.distinct
+
+
+    /// Fills the formulary with the dose rules the filter selects. Adds the markdown, the dose check and the
+    /// names of the sources only when a generic, an indication and a route are selected.
     let getFiltered provider (form: Formulary) (filter: DoseFilter) =
         $"""
 
@@ -186,16 +190,16 @@ DoseType : {filter.DoseType |> Option.map DoseType.toDescription |> Option.defau
                     writeDebugMessage $"finished checking {dsrs |> Array.length} rules"
 
                     { form with
-                        Markdown =
-                            dsrs
-                            |> DoseRule.Print.toMarkdown (Informedica.GenForm.Lib.Api.getNKFLinkProvider provider)
+                        Markdown = dsrs |> DoseRule.Print.toMarkdown (Api.getNKFLinkProvider provider)
                         DoseCheck = doseCheck
+                        Sources = dsrs |> sourceNames
                     }
 
                 | _ ->
                     { form with
                         Markdown = ""
                         DoseCheck = [||]
+                        Sources = [||]
                     }
 
         $"""
