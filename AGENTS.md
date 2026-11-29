@@ -108,7 +108,7 @@ Expecto with Expecto.Flip, as in the F# coding instructions. Shared scenarios in
 
 ## Script-Based Development Workflow
 
-Every library has a `Scripts/` directory with `load.fsx`, which `#r`s the compiled DLLs of the libraries below and `#load`s the library's own `.fs` files, and development scripts (`Solver.fsx`, `MedicationYaml.fsx`, ...). One script can therefore add functions to several libraries at once; a change to an existing function is seen only by callers in the script. Rebuild first (`dotnet run build`) so `load.fsx` finds the DLLs.
+Every library has a `Scripts/` directory with `load.fsx`, which `#r`s the compiled DLLs of the libraries below and `#load`s the library's own `.fs` files, and development scripts (`MedicationYaml.fsx`, `CreateCache.fsx`, ...). One script can therefore add functions to several libraries at once; a change to an existing function is seen only by callers in the script. Rebuild first (`dotnet run build`) so `load.fsx` finds the DLLs.
 
 ```fsharp
 #r "nuget: MathNet.Numerics.FSharp"

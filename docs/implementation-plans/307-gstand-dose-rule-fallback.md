@@ -2,7 +2,7 @@
 
 **Date**: 2026-04-17
 
-**Status**: Proposed — prototype exists in `src/Informedica.GenFORM.Lib/Scripts/GStandDoseRules.fsx`, not yet migrated
+**Status**: Proposed — the prototype `src/Informedica.GenFORM.Lib/Scripts/GStandDoseRules.fsx` was not migrated and is removed from the tree; commit 13832cd8 is the last commit that has it
 
 **Confidence**: Medium
 
@@ -70,7 +70,7 @@ no adult rule exists in the Google Sheet dataset.
 
 ### Prototype location
 
-`src/Informedica.GenFORM.Lib/Scripts/GStandDoseRules.fsx` — 434-line FSI
+`src/Informedica.GenFORM.Lib/Scripts/GStandDoseRules.fsx` in commit 13832cd8, removed from the tree since — an FSI
 prototype that demonstrates the full pipeline from missing-rule detection
 through ZForm query and type conversion.
 

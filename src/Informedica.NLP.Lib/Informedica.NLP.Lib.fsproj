@@ -15,7 +15,6 @@
     <Compile Include="OpenAI.fs" />
     <Compile Include="Fireworks.fs" />
     <Compile Include="Ollama.fs" />
-    <None Include="Scripts\OpenAI.fsx" />
     <Folder Include="Notebooks\" />
   </ItemGroup>
   <ItemGroup>

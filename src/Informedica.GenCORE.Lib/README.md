@@ -92,8 +92,7 @@ src/Informedica.GenCore.Lib/
 ├── Validus.fs            # Validation patterns
 ├── ValueUnit.fs          # Type-safe value-unit pairs
 └── Scripts/              # Development and testing scripts
-    ├── load.fsx
-    └── Scripts.fsx
+    └── load.fsx
 ```
 
 ## Development
@@ -113,7 +112,6 @@ Tests are typically located in separate test projects that reference this librar
 The `Scripts/` folder contains F# scripts for interactive development and testing:
 
 - `load.fsx`: Loads the library for interactive development
-- `Scripts.fsx`: Contains development and testing scripts
 
 ## Integration
 

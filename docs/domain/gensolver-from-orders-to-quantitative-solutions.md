@@ -166,8 +166,8 @@ cycle from a solve that simply needed more iterations, and it reports neither to
 
 > **Prototype, not yet in production.** A finer-grained scheme — fingerprinting solver state across
 > iterations and terminating with a typed `TerminationReason` of `CycleDetected` or `PotentialStall`
-> — exists in `src/Informedica.GenSOLVER.Lib/Scripts/LoopDetect.fsx`. That script is not in the
-> library's `<Compile>` list, so none of it runs in production; `Solver.fs` still has only the
+> — was written as the script `src/Informedica.GenSOLVER.Lib/Scripts/LoopDetect.fsx`. The script was never
+> migrated and is removed from the tree; commit 13832cd8 is the last commit that has it. `Solver.fs` still has only the
 > `MAX_LOOP_COUNT` ceiling. See [GenSOLVER Stability Analysis](gensolver-stability-analysis.md) for
 > the gap analysis; the migration status is tracked in the issue tracker.
 
@@ -205,7 +205,7 @@ It can run as:
 
 ### Session-Level LRU Memoization
 
-A prototype session-level memoization avoids redundant re-solving of equivalent equation systems across multiple patients or scenarios within the same server session. It lives in `src/Informedica.GenSOLVER.Lib/Scripts/` (`LRUCache.fsx`, `MemoCanon.fsx`, `LRUSolverIntegration.fsx`) and remains pending integration into the production solver.
+A prototype session-level memoization avoids redundant re-solving of equivalent equation systems across multiple patients or scenarios within the same server session. It was written as scripts in `src/Informedica.GenSOLVER.Lib/Scripts/` (`LRUCache.fsx`, `LRUSolverIntegration.fsx`) and was never integrated into the production solver. The scripts are removed from the tree; commit 13832cd8 is the last commit that has them.
 
 Key design points of the prototype:
 
