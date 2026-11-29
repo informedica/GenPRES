@@ -2,6 +2,7 @@ module Informedica.GenPRES.Server.Tests.DoseCheckTests
 
 open Expecto
 open Expecto.Flip
+open Microsoft.FSharp.Reflection
 open Informedica.GenForm.Lib
 open Informedica.GenPRES.Shared.Types
 open ServerApi.FormularyService
@@ -31,6 +32,21 @@ let ctorName =
 
 /// A graded dose-check signal (Severity, raw tab-separated line).
 let sigOf sev target route pat msg = sev, tab target route pat msg
+
+
+/// The text block every severity gets: green Valid, blue Caution, orange Warning or red Alert.
+let colours =
+    [
+        Check.Within, "Valid"
+        Check.AdvisoryOverNorm, "Warning"
+        Check.OverAbsolute, "Alert"
+        Check.UnderNorm, "Warning"
+        Check.UnitMismatch, "Caution"
+        Check.IncomparableUnits, "Caution"
+        Check.NotComparable, "Caution"
+        Check.FrequencyMismatch, "Warning"
+        Check.NoMonitoring, "Caution"
+    ]
 
 
 let doseCheckTests =
@@ -71,57 +87,20 @@ let doseCheckTests =
                 |> Expect.isTrue "both Caution"
             }
 
-            test "frequency mismatch → Warning" {
-                let lines =
-                    [|
-                        sigOf Check.FrequencyMismatch "paracetamol" "oraal" "0-1 jaar" "frequenties tekst 24"
-                    |]
-
-                let result = lines |> DoseCheck.build parseTextItem false
-
-                result
-                |> Array.forall (fun tb -> ctorName tb = "Warning")
-                |> Expect.isTrue "all Warning"
+            test "every severity has a colour in the table" {
+                FSharpType.GetUnionCases typeof<Check.Severity>
+                |> Array.map _.Name
+                |> Set.ofArray
+                |> Expect.equal "the severities" (colours |> List.map (fst >> string) |> Set.ofList)
             }
 
-            test "advisory norm-max breach → Warning (orange)" {
-                let lines =
-                    [|
-                        sigOf Check.AdvisoryOverNorm "paracetamol" "oraal" "0-1 jaar" "keer dosering niet in bereik"
-                    |]
-
-                let result = lines |> DoseCheck.build parseTextItem true
-
-                result
-                |> Array.forall (fun tb -> ctorName tb = "Warning")
-                |> Expect.isTrue "advisory is orange, not red"
-            }
-
-            test "absolute-max breach → Alert (red)" {
-                let lines =
-                    [|
-                        sigOf Check.OverAbsolute "paracetamol" "oraal" "0-1 jaar" "keer dosering niet in bereik"
-                    |]
-
-                let result = lines |> DoseCheck.build parseTextItem true
-
-                result
-                |> Array.forall (fun tb -> ctorName tb = "Alert")
-                |> Expect.isTrue "all Alert"
-            }
-
-            test "unit mismatch → Caution (blue)" {
-                let lines =
-                    [|
-                        sigOf Check.UnitMismatch "paracetamol" "oraal" "0-1 jaar" "eenheden verschillen (kg vs m2)"
-                    |]
-
-                let result = lines |> DoseCheck.build parseTextItem true
-
-                result
-                |> Array.forall (fun tb -> ctorName tb = "Caution")
-                |> Expect.isTrue "all Caution"
-            }
+            for sev, colour in colours do
+                test $"a signal %A{sev} gives one %s{colour} block" {
+                    [| sigOf sev "paracetamol" "oraal" "0-1 jaar" "keer dosering" |]
+                    |> DoseCheck.build parseTextItem true
+                    |> Array.map ctorName
+                    |> Expect.equal "the block" [| colour |]
+                }
 
             test "mixed advisory + absolute → graded per line (Warning and Alert)" {
                 let lines =
