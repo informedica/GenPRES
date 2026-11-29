@@ -88,12 +88,19 @@ module BigRational =
     let fixPrecision n = toDouble >> (Double.fixPrecision n)
 
 
-    /// Try to convert a float f to
-    /// a BigRational.
+    /// Converts a float to a BigRational through decimal, so that a float read from a text such as 0.14 gives the
+    /// exact value 7/50. A float that the decimal does not give back exactly, or that is beyond the range of a
+    /// decimal, is converted with Double.floatToFract. None for infinity and not a number.
     let fromFloat f =
-        f
-        |> Double.floatToFract
-        |> Option.bind (fun (n, d) -> BigRational.FromBigInt(n) / BigRational.FromBigInt(d) |> Some)
+        // The conversion of a float to a decimal rounds to 15 significant digits, and a decimal has 28 digits after
+        // the point. When the decimal gives the same float back, it is the shortest decimal value of the float;
+        // otherwise it would change the value.
+        if abs f < float Decimal.MaxValue && float (decimal f) = f then
+            f |> decimal |> BigRational.FromDecimal |> Some
+        else
+            f
+            |> Double.floatToFract
+            |> Option.map (fun (n, d) -> BigRational.FromBigInt(n) / BigRational.FromBigInt(d))
 
 
     /// Convert a BigRational to a float

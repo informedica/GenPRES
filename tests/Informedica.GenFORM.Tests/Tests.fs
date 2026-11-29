@@ -2728,11 +2728,20 @@ module Tests =
     module DoseLimitTests =
 
         open Informedica.Utils.Lib.BCL
+        open Informedica.GenForm.Lib.Utils
 
         let tests =
             testList
                 "Dose limit printing and norm dose"
                 [
+
+                    test "a maximum read from the text 0.57 is 57/100, so a dose of 57/100 is not over it" {
+                        match "0.57" |> BigRational.toBrs with
+                        | [| max |] ->
+                            max |> Expect.equal "the maximum" (57N / 100N)
+                            57N / 100N > max |> Expect.isFalse "the dose is not over the maximum"
+                        | brs -> brs |> failtestf "expected one maximum, got %A"
+                    }
 
                     test "printMinMaxDose with empty MinMax returns empty string" {
                         DoseLimit.printMinMaxDose "/dosis" MinMax.empty
