@@ -62,15 +62,15 @@ module Api =
     /// Returns the link lookup for the Nederlands Kinderformularium, used by DoseRule.Print.toMarkdown.
     /// </summary>
     /// <remarks>
-    /// When the resource load failed, Get raises KeyNotFoundException and this returns Source.getLink [] instead,
-    /// so a missing link never fails a request. A single Get call avoids the race of an IsLoaded check
+    /// When the resource load failed, Get raises KeyNotFoundException and this returns Source.getLink Set.empty []
+    /// instead, so a missing link never fails a request. A single Get call avoids the race of an IsLoaded check
     /// followed by Get while a reload fails.
     /// </remarks>
     let getNKFLinkProvider (provider: IResourceProvider) : Source.LinkProvider =
         try
             provider.Get Keys.nkfLinkProvider
         with :? System.Collections.Generic.KeyNotFoundException ->
-            Source.getLink []
+            Source.getLink Set.empty []
 
 
     let getDoseRules (provider: IResourceProvider) = provider.GetDoseRules()

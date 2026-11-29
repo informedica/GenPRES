@@ -7624,7 +7624,7 @@ module Tests =
                         let exp =
                             "[Farmacotherapeutisch Kompas](https://www.farmacotherapeutischkompas.nl/bladeren/preparaatteksten/p/paracetamol#doseringen)"
 
-                        Source.getLink [] ftk (label "paracetamol")
+                        Source.getLink Set.empty [] ftk "ORAAL" (label "paracetamol")
                         |> Expect.equal $"FTK link should be {exp}" (Some exp)
                     }
 
@@ -7632,7 +7632,7 @@ module Tests =
                         let exp =
                             "[Farmacotherapeutisch Kompas](https://www.farmacotherapeutischkompas.nl/bladeren/preparaatteksten/a/amoxicilline-clavulaanzuur#doseringen)"
 
-                        Source.getLink meds ftk (label "Amoxicilline/Clavulaanzuur")
+                        Source.getLink Set.empty meds ftk "ORAAL" (label "Amoxicilline/Clavulaanzuur")
                         |> Expect.equal $"FTK link should be {exp}" (Some exp)
                     }
 
@@ -7646,34 +7646,37 @@ module Tests =
                         let brand = GenericLabel.fromGenericBrand "paracetamol" "Panadol"
                         let form = GenericLabel.fromGenericForm "paracetamol" "zetpil"
 
-                        Source.getLink meds ftk brand
+                        Source.getLink Set.empty meds ftk "ORAAL" brand
                         |> Expect.equal "FTK, brand qualified" (Some ftkExp)
-                        Source.getLink meds ftk form |> Expect.equal "FTK, form qualified" (Some ftkExp)
+                        Source.getLink Set.empty meds ftk "ORAAL" form
+                        |> Expect.equal "FTK, form qualified" (Some ftkExp)
 
-                        Source.getLink meds nkf brand
+                        Source.getLink Set.empty meds nkf "ORAAL" brand
                         |> Expect.equal "NKF, brand qualified" (Some nkfExp)
 
-                        Source.getLink meds nkf form |> Expect.equal "NKF, form qualified" (Some nkfExp)
+                        Source.getLink Set.empty meds nkf "ORAAL" form
+                        |> Expect.equal "NKF, form qualified" (Some nkfExp)
                     }
 
                     test "FTK link does not need the NKF index" {
-                        Source.getLink [] ftk (label "paracetamol")
+                        Source.getLink Set.empty [] ftk "ORAAL" (label "paracetamol")
                         |> Expect.equal
                             "same link with and without index"
-                            (Source.getLink meds ftk (label "paracetamol"))
+                            (Source.getLink Set.empty meds ftk "ORAAL" (label "paracetamol"))
                     }
 
                     test "FTK link is None for an empty label" {
-                        Source.getLink [] ftk (label "") |> Expect.isNone "no page for an empty generic"
+                        Source.getLink Set.empty [] ftk "ORAAL" (label "")
+                        |> Expect.isNone "no page for an empty generic"
                     }
 
                     test "the source FK gets no link" {
-                        Source.getLink meds (Source.identified "FK") (label "paracetamol")
+                        Source.getLink Set.empty meds (Source.identified "FK") "ORAAL" (label "paracetamol")
                         |> Expect.isNone "no link"
                     }
 
                     test "NKF link is None when the index is empty" {
-                        Source.getLink [] nkf (label "paracetamol")
+                        Source.getLink Set.empty [] nkf "ORAAL" (label "paracetamol")
                         |> Expect.isNone "empty index (site unreachable) drops NKF links"
                     }
 
@@ -7681,28 +7684,177 @@ module Tests =
                         let exp =
                             "[Kinderformularium](https://www.kinderformularium.nl/geneesmiddel/456/amoxicilline-clavulaanzuur)"
 
-                        Source.getLink meds nkf (label "amoxicilline/clavulaanzuur")
+                        Source.getLink Set.empty meds nkf "ORAAL" (label "amoxicilline/clavulaanzuur")
                         |> Expect.equal $"NKF link should be {exp}" (Some exp)
                     }
 
                     test "NKF index match is case-insensitive" {
-                        Source.getLink meds nkf (label "Paracetamol")
+                        Source.getLink Set.empty meds nkf "ORAAL" (label "Paracetamol")
                         |> Option.map (String.contains "/geneesmiddel/123/")
                         |> Expect.equal "matched entry 123" (Some true)
                     }
 
                     test "NKF link is None when the generic is not in the index" {
-                        Source.getLink meds nkf (label "ibuprofen") |> Expect.isNone "not indexed"
+                        Source.getLink Set.empty meds nkf "ORAAL" (label "ibuprofen")
+                        |> Expect.isNone "not indexed"
                     }
 
                     test "other sources have no link" {
-                        Source.getLink meds (Source.other "Lokaal") (label "paracetamol")
+                        Source.getLink Set.empty meds (Source.other "Lokaal") "ORAAL" (label "paracetamol")
                         |> Expect.isNone "no external formulary"
                     }
 
+                    testList
+                        "an NKF name with an addition in parentheses"
+                        [
+                            // The NKF index entries as the loader stores them: trimmed and in lower case.
+                            let meds: Source.NKFMedication list =
+                                [
+                                    "paracetamol", "123"
+                                    "adrenaline (epinefrine)", "441"
+                                    "(fos)aprepitant", "500"
+                                    "beclometason+formoterol (combinatiepreparaat)", "600"
+                                    "ibuprofen", "700"
+                                    "ibuprofen (neonataal)", "701"
+                                    "aciclovir (cutaan)", "801"
+                                    "aciclovir (oculair)", "802"
+                                    "aciclovir (oraal en intraveneus)", "803"
+                                    "hydroxocobalamine (antidotum)", "901"
+                                    "hydroxocobalamine (vitamine b12)", "902"
+                                ]
+                                |> List.map (fun (generic, id) ->
+                                    {
+                                        Generic = generic
+                                        Id = id
+                                    }
+                                )
+
+                            let nkfLink id slug =
+                                Some
+                                    $"[Kinderformularium](https://www.kinderformularium.nl/geneesmiddel/%s{id}/%s{slug})"
+
+                            test "a generic that equals the whole NKF name links that entry" {
+                                Source.getLink Set.empty meds nkf "ORAAL" (label "paracetamol")
+                                |> Expect.equal "the link" (nkfLink "123" "paracetamol")
+                            }
+
+                            test "a generic that equals the NKF name without its addition links that entry" {
+                                Source.getLink Set.empty meds nkf "INTRAVENEUS" (label "adrenaline")
+                                |> Expect.equal "the link" (nkfLink "441" "adrenaline")
+                            }
+
+                            test "an addition in front of the name is left out too" {
+                                Source.getLink Set.empty meds nkf "ORAAL" (label "aprepitant")
+                                |> Expect.equal "the link" (nkfLink "500" "aprepitant")
+                            }
+
+                            test "a combination with an addition links on the generics joined by a slash" {
+                                Source.getLink Set.empty meds nkf "INHALATIE" (label "beclometason/formoterol")
+                                |> Expect.equal "the link" (nkfLink "600" "beclometason-formoterol")
+                            }
+
+                            test "an entry with the whole name goes before an entry with an addition" {
+                                Source.getLink Set.empty meds nkf "INTRAVENEUS" (label "ibuprofen")
+                                |> Expect.equal "the link" (nkfLink "700" "ibuprofen")
+                            }
+
+                            for route, id in [ "CUTAAN", "801"; "OCULAIR", "802"; "ORAAL", "803"; "INTRAVENEUS", "803" ] do
+                                test $"the route %s{route} chooses entry %s{id} of the entries with the same name" {
+                                    Source.getLink Set.empty meds nkf route (label "aciclovir")
+                                    |> Expect.equal "the link" (nkfLink id "aciclovir")
+                                }
+
+                            test "a route that is in no addition gives no link" {
+                                Source.getLink Set.empty meds nkf "RECTAAL" (label "aciclovir")
+                                |> Expect.isNone "no link"
+                            }
+
+                            test "additions that are not routes give no link" {
+                                Source.getLink Set.empty meds nkf "INTRAMUSCULAIR" (label "hydroxocobalamine")
+                                |> Expect.isNone "no link"
+                            }
+
+                            test "a generic that is not in the index gives no link" {
+                                Source.getLink Set.empty meds nkf "ORAAL" (label "epinefrine")
+                                |> Expect.isNone "no link"
+                            }
+
+                            test "the FTK link does not use the route" {
+                                Source.getLink Set.empty meds ftk "" (label "aciclovir")
+                                |> Expect.equal
+                                    "the same link"
+                                    (Source.getLink Set.empty meds ftk "OCULAIR" (label "aciclovir"))
+                            }
+                        ]
+
+                    testList
+                        "Source.tryFindNKFMedication with the route words of the dose rules"
+                        [
+                            // The route words as the resources build them from the routes of the dose rules.
+                            let routeWords =
+                                [| "INTRAVENEUS"; "NASAAL"; "OCULAIR"; "Cutaan"; "TRANSDERMAAL" |]
+                                |> Array.map String.toLower
+                                |> Set.ofArray
+
+                            // The NKF index entries as the loader stores them: trimmed and in lower case.
+                            let meds: Source.NKFMedication list =
+                                [
+                                    "adrenaline (epinefrine)", "441"
+                                    "ferricarboxymaltose (ijzer parenteraal)", "450"
+                                    "fentanyl (transdermaal en nasaal)", "3"
+                                    "fentanyl  parenteraal", "543"
+                                    "aciclovir (cutaan)", "801"
+                                    "aciclovir (oculair)", "802"
+                                    "aciclovir (oraal en intraveneus)", "803"
+                                ]
+                                |> List.map (fun (generic, id) ->
+                                    {
+                                        Generic = generic
+                                        Id = id
+                                    }
+                                )
+
+                            let idOf route gen =
+                                gen |> Source.tryFindNKFMedication routeWords meds route |> Option.map _.Id
+
+                            test "a single entry with an addition without a route word links" {
+                                "adrenaline" |> idOf "INTRAVENEUS" |> Expect.equal "the entry" (Some "441")
+                            }
+
+                            test "an addition that is not a route word, as parenteraal, links" {
+                                "ferricarboxymaltose"
+                                |> idOf "INTRAVENEUS"
+                                |> Expect.equal "the entry" (Some "450")
+                            }
+
+                            test "a single entry with the route of the rule in its addition links" {
+                                "fentanyl" |> idOf "NASAAL" |> Expect.equal "the entry" (Some "3")
+                            }
+
+                            test "a single entry with another route in its addition gives no link" {
+                                "fentanyl" |> idOf "INTRAVENEUS" |> Expect.isNone "no link"
+                            }
+
+                            test "a word that is a route of no dose rule does not block the link" {
+                                "fentanyl"
+                                |> Source.tryFindNKFMedication Set.empty meds "INTRAVENEUS"
+                                |> Option.map _.Id
+                                |> Expect.equal "the entry" (Some "3")
+                            }
+
+                            test "the route still chooses between entries with the same name" {
+                                "aciclovir" |> idOf "OCULAIR" |> Expect.equal "the entry" (Some "802")
+                            }
+
+                            test "getLink passes the route words on" {
+                                Source.getLink routeWords meds nkf "INTRAVENEUS" (label "fentanyl")
+                                |> Expect.isNone "no link"
+                            }
+                        ]
+
                     test "noLinks never finds a link" {
-                        Source.noLinks ftk (label "paracetamol") |> Expect.isNone "FTK"
-                        Source.noLinks nkf (label "paracetamol") |> Expect.isNone "NKF"
+                        Source.noLinks ftk "ORAAL" (label "paracetamol") |> Expect.isNone "FTK"
+                        Source.noLinks nkf "ORAAL" (label "paracetamol") |> Expect.isNone "NKF"
                     }
 
                     test "fetchNKFMedicationsFrom returns Error, not an exception, when unreachable" {
@@ -7761,7 +7913,7 @@ module Tests =
             }
 
 
-        let noLink: Source.LinkProvider = fun _ _ -> None
+        let noLink: Source.LinkProvider = fun _ _ _ -> None
 
 
         let patient = "Kinderen 1 tot 18 jaar"
@@ -7835,7 +7987,7 @@ module Tests =
                         ]
 
                     test "prints the formulary link of the source" {
-                        let link: Source.LinkProvider = fun _ _ -> Some "[Kinderformularium](https://example.org)"
+                        let link: Source.LinkProvider = fun _ _ _ -> Some "[Kinderformularium](https://example.org)"
 
                         [| doseRule patient schedule |]
                         |> DoseRule.Print.toMarkdown link
@@ -8621,24 +8773,30 @@ module Tests =
                     }
 
                     test "nkfLinkProvider degrades to FTK-only links when the fetch fails" {
-                        // Mirrors the defaultRegistry entry, with the fetch replaced.
+                        // Mirrors the defaultRegistry entries, with the fetch replaced and no route words.
                         let reg =
                             Map
                                 [
-                                    Keys.nkfLinkProvider.Name,
+                                    Keys.nkfMedications.Name,
                                     ofResultOrDefault
                                         "NKF links not loaded"
-                                        (Source.getLink []: Source.LinkProvider)
+                                        ([]: Source.NKFMedication list)
                                         (fun () -> Error [ ErrorMsg("kinderformularium.nl down", None) ])
+                                    Keys.nkfLinkProvider.Name,
+                                    derive (fun r ->
+                                        (Source.getLink Set.empty (r.Get Keys.nkfMedications): Source.LinkProvider)
+                                    )
                                 ]
 
                         let eng = LoadEngine reg
                         let getLink: Source.LinkProvider = eng.Resolve Keys.nkfLinkProvider
                         let label = GenericLabel.fromShorthand "paracetamol"
 
-                        getLink (Source.identified "FTK") label |> Expect.isSome "FTK link survives"
+                        getLink (Source.identified "FTK") "ORAAL" label
+                        |> Expect.isSome "FTK link survives"
 
-                        getLink (Source.identified "NKF") label |> Expect.isNone "NKF link is lost"
+                        getLink (Source.identified "NKF") "ORAAL" label
+                        |> Expect.isNone "NKF link is lost"
 
                         eng.Warnings
                         |> Expect.equal

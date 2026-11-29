@@ -184,10 +184,10 @@ let cachedProviderErrorStateTests =
 
                 let label = GenericLabel.fromShorthand "paracetamol"
 
-                getLink (Source.identified "FTK") label
+                getLink (Source.identified "FTK") "ORAAL" label
                 |> Expect.isSome "FTK link is built from the generic name alone"
 
-                getLink (Source.identified "NKF") label
+                getLink (Source.identified "NKF") "ORAAL" label
                 |> Expect.isNone "NKF link needs the index, which did not load"
             }
 
@@ -202,7 +202,7 @@ let cachedProviderErrorStateTests =
 
                 let getLink = Informedica.GenForm.Lib.Api.getNKFLinkProvider (provider :> IResourceProvider)
 
-                getLink (Source.identified "FTK") (GenericLabel.fromShorthand "paracetamol")
+                getLink (Source.identified "FTK") "ORAAL" (GenericLabel.fromShorthand "paracetamol")
                 |> Expect.isSome "FTK link served instead of KeyNotFoundException"
             }
         ]
