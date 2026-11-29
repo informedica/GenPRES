@@ -85,7 +85,7 @@ Statuses used: **Fit** (requirement covered, possibly in adapted form),
 
 | IR § | Requirement | Status | Evidence | Notes |
 |---|---|---|---|---|
-| 1.3.1 (1) | Min/max keerdosis per GPK base unit, with *norm* vs *absoluut* max distinction | Fit | `Check.fs` (`Severity`, `classify`), `Check.fs` (`grade`); bst649 fields parsed `ZIndex/DoseRule.fs` | Norm breach → `AdvisoryOverNorm`, absolute breach → `OverAbsolute` |
+| 1.3.1 (1) | Min/max keerdosis per GPK base unit, with *norm* vs *absoluut* max distinction | Fit | `Check.fs` (`Severity`, `gradeComparisons`, `grade`); bst649 fields parsed `ZIndex/DoseRule.fs` | Norm breach → `AdvisoryOverNorm`, absolute breach → `OverAbsolute` |
 | 1.3.1 (2,3) | Check on aantal per tijdseenheid and tijdseenheid | Fit | `Check.fs` (`freqRow`) | Compares GenFORM frequency set against G-Standaard set |
 | 1.3.1 (4) | Age categories in months | Fit | `ZIndex/DoseRule.fs`; `Check.fs`, `Check.fs` | Months→days at 30 d/mo before intersecting (IR 3.3) |
 | 1.3.1 (5) | Weight and BSA categories | Partial | Weight: `Check.fs`; BSA: **not** intersected in `filterPatient` (`Check.fs`) and `bsa = None` passed (`Check.fs`) | BSA *categories* (bst643 GPDM2M/GPDM2X) never filter; BSA-*adjusted limits* (per m²) are compared, which is a different thing |
@@ -151,13 +151,13 @@ Statuses used: **Fit** (requirement covered, possibly in adapted form),
 |---|---|---|---|---|
 | 4.6.1 | Limit priority: per m² → per kg → absolute (use the first present) | Fit | `pickAdjust` (`Check.fs`); applied to quantity/perTime adjust mappings (`Check.fs`) and `rateFieldsFor` (`Check.fs`) | Prior MEDIUM-1, fixed (incl. BUG-A) |
 | 4.6.1.1 | Field value 0 = not filled; all nines = no upper bound | Fit | `createMinMax`: `0 → None`, all-nines → `None` (`ZIndex/DoseRule.fs`) | Also guards `max < min` data errors |
-| 4.6.1.2 | Norm max = advisory bound; absolute max = hard ceiling; absolute min never filled | Fit | `classify` (`Check.fs`) and `grade` (`Check.fs`): abs ceiling checked first so inconsistent data can never downgrade an over-absolute dose | Prior MEDIUM-2, fixed. `AbsKg`/`AbsM2` min fields are parsed but, per IR, never populated by Z-Index |
-| 4.6.1.3 | Configurable upper margin (e.g. 120%) for normal substances, weight/BSA dosing | Fit | `marginedTestRange` (`Check.fs`), `CheckConfig.MarginUpper` default 12/10 (`Check.fs`) | Prior HIGH-1, fixed. One-sided (max only), provider-configurable. Applied via `getNormDose` (fixed-point adjusted doses), i.e. exactly the weight/BSA-dosing case the IR targets |
+| 4.6.1.2 | Norm max = advisory bound; absolute max = hard ceiling; absolute min never filled | Fit | `gradeComparisons` and `grade` (`Check.fs`): abs ceiling checked first so inconsistent data can never downgrade an over-absolute dose | Prior MEDIUM-2, fixed. `AbsKg`/`AbsM2` min fields are parsed but, per IR, never populated by Z-Index |
+| 4.6.1.3 | Configurable upper margin (e.g. 120%) for normal substances, weight/BSA dosing | Partial | `marginedTestRange` (`Check.fs`), `CheckConfig.MarginUpper` default 12/10 (`Check.fs`) | Prior HIGH-1, fixed. One-sided (max only), provider-configurable. Applied via `getNormDose` (fixed-point adjusted doses), i.e. exactly the weight/BSA-dosing case the IR targets. The margin works the wrong way round: the dose up to 120% must fit under the maximum, so a signal comes from about 83% of the maximum instead of above 120%, see #2117 |
 | 4.6.1.4 | No margin for narrow-TI substances (GPRISC = \*) | Fit | `isRisk` branch in `marginedTestRange` (`Check.fs`); `HighRisk` from bst640.GPRISC (`ZIndex/DoseRule.fs`) → ZForm `Dosage.HighRisk` (`ZForm/Types.fs`, `ZForm/GStand.fs`) → OR-merged (`Check.fs`) | |
 | 4.6.1.4 | For risk substances, show narrow-TI texts (tekst 1→5, 3→6) | Partial | Messages built in `grade`/`quantityChecks` etc. do not mention "smalle therapeutische breedte"; `highRisk` is available at that point (`Check.fs`, `Check.fs`) | Severity is identical; only the wording requirement is unmet |
 | 4.6.1.5 | Presentation: show how far the limit is exceeded; show whether an abs max exists when norm is breached; optional abs-only checking mode | Partial | Severity → color mapping (`ServerApi.Services.fs`: Alert/Warning/Caution/Valid); messages show both ranges (`Check.fs`) | No exceedance percentage, no configurable "check abs max only" mode. The norm-vs-abs distinction itself is visible (orange vs red) |
 | 4.6.2.1 / .3 / .5 | Build norm max / abs max / norm min with m²→kg→plain priority; missing weight/BSA at limit time → tekst 10/11 | Fit (adapted) | `pickAdjust` + `grade`/`gradeAdjust` with adjust-unit gating (`checkAdjustUnit`, `Check.fs`, `Check.fs`) | GenPRES compares adjusted *ranges* (per kg / per m²) directly instead of multiplying by the patient's weight/BSA, so the "weight/BSA unknown" branches don't arise; a kg-vs-m² mismatch yields an explicit `UnitMismatch` row (`Check.fs`) |
-| 4.6.2.2 / .4 / .6 | Flow: dose > norm max → check abs max (tekst 3 if breached, else tekst 1); else dose < norm min → tekst 2; else silent | Fit | `classify` (`Check.fs`); `grade` decision table (`Check.fs`) | Severities: `OverAbsolute` (tekst 3 ≙ red), `AdvisoryOverNorm` (tekst 1 ≙ orange), `UnderNorm` (tekst 2 ≙ orange), `Within` (silent/green) |
+| 4.6.2.2 / .4 / .6 | Flow: dose > norm max → check abs max (tekst 3 if breached, else tekst 1); else dose < norm min → tekst 2; else silent | Partial | `gradeComparisons` decision table (`Check.fs`) | Severities: `OverAbsolute` (tekst 3 ≙ red), `AdvisoryOverNorm` (tekst 1 ≙ orange), `Within` (silent/green). A dose below the norm minimum is graded `AdvisoryOverNorm`, not `UnderNorm` (tekst 2), see #2116 |
 
 ## 3. Gap register
 
@@ -265,10 +265,10 @@ patient-data entry flow.
 
 | Finding | IR § | Status in current source |
 |---|---|---|
-| HIGH-1 margin on risk substances | 4.6.1.3/4 | Fixed — `marginedTestRange` + `HighRisk` threading |
+| HIGH-1 margin on risk substances | 4.6.1.3/4 | Partial — `marginedTestRange` + `HighRisk` threading; for other substances the margin signals below the maximum instead of above it, see #2117 |
 | HIGH-2 rate checks out of scope | 1.3.2 | Fixed — `RateCheckMode`, default labeled |
 | MEDIUM-1 m²/kg priority inverted | 4.6.1 | Fixed — `pickAdjust` |
-| MEDIUM-2 no norm/abs severity flow | 4.6.2 | Fixed — `Severity` + `classify`/`grade` |
+| MEDIUM-2 no norm/abs severity flow | 4.6.2 | Partial — `Severity` + `gradeComparisons`/`grade`; a dose below the norm minimum is not graded `UnderNorm`, see #2116 |
 | MEDIUM-3 months→days | 3.3 | Fixed — `monthsMinMaxToDays` |
 | LOW-1 category aggregation | 4.5 | Open (accepted divergence; see G-1/G-2/G-4/G-5 for the per-dimension breakdown) |
 | LOW-2 gender not passed | 4.2.4 | Open — G-3 |

@@ -47,20 +47,6 @@ module Check =
         | NoMonitoring
 
 
-    /// Grades a dose against the norm maximum, the absolute maximum and the norm minimum. The absolute maximum
-    /// is checked first, so a dose above it is OverAbsolute also when there is no norm maximum.
-    let classify (dose: BigRational) normMax absMax normMin : Severity =
-        match absMax with
-        | Some a when dose > a -> OverAbsolute
-        | _ ->
-            match normMax with
-            | Some n when dose > n -> AdvisoryOverNorm
-            | _ ->
-                match normMin with
-                | Some n when dose < n -> UnderNorm
-                | _ -> Within
-
-
     /// Picks the per m2 range when present, else the per kg range, else an empty range. The picked range
     /// gets its units from convBSA or convWeight.
     let pickAdjust
