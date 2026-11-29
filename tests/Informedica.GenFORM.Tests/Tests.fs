@@ -10631,6 +10631,27 @@ module Tests =
                                 |> List.length
                                 |> Expect.equal "two" 2
                             }
+
+                            // rows with the same rule key fields and a dose range in different units map to two
+                            // solution rules, but are grouped as one
+                            test "two rows with a dose range in different units give one warning" {
+                                [|
+                                    { solutionRow "gen" [ "NaCl 0,45%" ] with
+                                        MinDose = Some 1N
+                                        MaxDose = Some 2N
+                                        Substance = "a"
+                                        Unit = "mg"
+                                    }
+                                    { solutionRow "gen" [ "NaCl 0,45%" ] with
+                                        MinDose = Some 1N
+                                        MaxDose = Some 2N
+                                        Substance = "b"
+                                        Unit = "mmol"
+                                    }
+                                |]
+                                |> SolutionRule.missingDiluents parenteral
+                                |> Expect.hasLength "one warning" 1
+                            }
                         ]
 
                     testList

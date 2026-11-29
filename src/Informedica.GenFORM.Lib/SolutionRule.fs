@@ -745,53 +745,55 @@ module SolutionRule =
         |> List.map Warning
 
 
-    /// Maps one SolutionRules row on its own to its solution rule, without the source text; None when the row does not
-    /// map. The source text does not identify a rule, so rows of one rule with different source texts give one rule.
-    let ruleOfRow parenteral r =
-        match [| r |] |> map [||] parenteral [||] with
-        | Ok [| solRule |] -> Some { solRule with SourceText = "" }
-        | _ -> None
+    /// Groups SolutionRules rows by their rule key fields, the fields the RuleId is a hash of. The groups and the
+    /// rows in each group keep the order of the rows.
+    let rowsByRuleKeyFields data = data |> Array.groupBy ruleKeyFields |> Array.map snd
+
+
+    /// Maps rows together to solution rules and returns the warning label of the first solution rule; None when the
+    /// rows map to no solution rule. Rows with the same rule key fields and a dose range in different units map to
+    /// more than one solution rule.
+    let warningLabelOfRows parenteral rows =
+        match rows |> map [||] parenteral [||] with
+        | Ok rules -> rules |> Array.tryHead |> Option.map label
+        | Error _ -> None
 
 
     /// One warning per solution rule whose Diluents cell names no parenteral product, so the rule
-    /// loads without diluents. Each row is mapped on its own and grouped by the rule without its
-    /// dilution limits, so a rule of several rows gives one warning.
-    let missingDiluents parenteral (data: SolutionRuleData[]) =
+    /// loads without diluents.
+    let missingDiluents parenteral data =
         data
         |> Array.filter (fun r -> r.Diluents |> List.exists String.notEmpty)
-        |> Array.choose (fun r ->
-            r
-            |> ruleOfRow parenteral
-            |> Option.filter (_.Diluents >> Array.isEmpty)
-            |> Option.map (fun solRule -> { solRule with DilutionLimits = [||] }, r.Diluents)
-        )
-        |> Array.groupBy fst
-        |> Array.map (fun (solRule, xs) ->
+        |> Array.filter (diluentProducts parenteral >> Array.isEmpty)
+        |> rowsByRuleKeyFields
+        |> Array.choose (fun rows ->
             let diluents =
-                xs
-                |> Array.collect (snd >> List.toArray)
+                rows
+                |> Array.collect (_.Diluents >> List.toArray)
                 |> Array.filter String.notEmpty
                 |> Array.distinct
                 |> String.concat "|"
 
-            Warning $"%s{solRule |> label}: no parenteral product matches the diluents %s{diluents}"
+            rows
+            |> warningLabelOfRows parenteral
+            |> Option.map (fun warningLabel ->
+                Warning $"%s{warningLabel}: no parenteral product matches the diluents %s{diluents}"
+            )
         )
         |> Array.toList
 
 
     /// One warning per solution rule with a diluent row but no diluent, because its Diluents cell is
     /// empty or names no parenteral product. The diluent row then limits nothing.
-    let diluentRowsWithoutDiluent parenteral (data: SolutionRuleData[]) =
+    let diluentRowsWithoutDiluent parenteral data =
         data
-        |> Array.filter isDiluentRow
+        |> rowsByRuleKeyFields
+        |> Array.filter (Array.exists (fun r -> r |> isDiluentRow && r |> diluentProducts parenteral |> Array.isEmpty))
         |> Array.choose (
-            ruleOfRow parenteral
-            >> Option.filter (_.Diluents >> Array.isEmpty)
-            >> Option.map (fun solRule -> { solRule with DilutionLimits = [||] })
-        )
-        |> Array.distinct
-        |> Array.map (fun solRule ->
-            Warning $"%s{solRule |> label}: a diluent row but no diluent, so the diluent row limits nothing"
+            warningLabelOfRows parenteral
+            >> Option.map (fun warningLabel ->
+                Warning $"%s{warningLabel}: a diluent row but no diluent, so the diluent row limits nothing"
+            )
         )
         |> Array.toList
 
@@ -803,44 +805,42 @@ module SolutionRule =
 
 
     /// One warning per solution rule with a row that has a volume or a quantity per adjust but no adjust unit,
-    /// so the limit is left out. A rule of several such rows gives one warning.
-    let missingAdjustUnits parenteral (data: SolutionRuleData[]) =
+    /// so the limit is left out.
+    let missingAdjustUnits parenteral data =
         data
-        |> Array.filter (fun r -> r |> hasLimitPerAdjust && r.AdjustUnit |> Units.adjustUnit |> Option.isNone)
-        |> Array.choose (
-            ruleOfRow parenteral
-            >> Option.map (fun solRule -> { solRule with DilutionLimits = [||] })
+        |> rowsByRuleKeyFields
+        |> Array.filter (
+            Array.exists (fun r -> r |> hasLimitPerAdjust && r.AdjustUnit |> Units.adjustUnit |> Option.isNone)
         )
-        |> Array.distinct
-        |> Array.map (fun solRule ->
-            Warning(
-                $"%s{solRule |> label}: a volume or a quantity per adjust without an adjust unit, "
-                + "so the limit is left out"
+        |> Array.choose (
+            warningLabelOfRows parenteral
+            >> Option.map (fun warningLabel ->
+                Warning(
+                    $"%s{warningLabel}: a volume or a quantity per adjust without an adjust unit, "
+                    + "so the limit is left out"
+                )
             )
         )
         |> Array.toList
 
 
+    /// Returns the rule key fields of a row without the adjust unit and the volume per adjust. Rows with the same
+    /// fields have the same rule key fields when they also give the same adjust unit and the same volume per adjust.
+    let ruleKeyFieldsWithoutAdjust (r: SolutionRuleData) =
+        { r with
+            AdjustUnit = ""
+            MinVolAdj = None
+            MaxVolAdj = None
+        }
+        |> ruleKeyFields
+
+
     /// One warning per solution rule whose rows give different adjust units, so the rows form separate rules.
-    /// Each row is mapped on its own and grouped by the rule without its adjust unit and its limits per adjust.
-    let mixedAdjustUnits parenteral (data: SolutionRuleData[]) =
+    let mixedAdjustUnits parenteral data =
         data
-        |> Array.choose (
-            ruleOfRow parenteral
-            >> Option.map (fun solRule ->
-                { solRule with
-                    // the id is a hash of the adjust unit and the limits per adjust too
-                    Id = ""
-                    AdjustUnit = None
-                    SolutionLimit = { solRule.SolutionLimit with VolumeAdjust = MinMax.empty }
-                    DilutionLimits = [||]
-                },
-                solRule.AdjustUnit
-            )
-        )
-        |> Array.groupBy fst
-        |> Array.choose (fun (solRule, xs) ->
-            let units = xs |> Array.map snd |> Array.distinct
+        |> Array.groupBy ruleKeyFieldsWithoutAdjust
+        |> Array.choose (fun (_, rows) ->
+            let units = rows |> Array.map (_.AdjustUnit >> Units.adjustUnit) |> Array.distinct
 
             if units |> Array.length > 1 then
                 let text =
@@ -852,8 +852,11 @@ module SolutionRule =
                     )
                     |> String.concat ", "
 
-                Warning $"%s{solRule |> label}: the rows give the adjust units %s{text}, so they form separate rules"
-                |> Some
+                rows
+                |> warningLabelOfRows parenteral
+                |> Option.map (fun warningLabel ->
+                    Warning $"%s{warningLabel}: the rows give the adjust units %s{text}, so they form separate rules"
+                )
             else
                 None
         )
