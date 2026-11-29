@@ -1,6 +1,7 @@
 namespace Views
 
 
+module Client = Informedica.GenPRES.Client.Core.Client
 module Trail = Informedica.GenPRES.Client.Core.Trail
 
 #nowarn "1104"
@@ -14,6 +15,7 @@ module NutritionSlot =
     open Informedica.GenPRES.Client.Core.Helpers
     open Informedica.GenPRES.Client.Core.Policies
     open Informedica.GenPRES.Client.Core.StateMachines
+    open Informedica.GenPRES.Client.Core.MachinePolicies
 
     open Fable.Core
     open Fable.Core.JsInterop
@@ -48,19 +50,13 @@ module NutritionSlot =
 
 
     /// Returns the order context a nutrition slot shows; None without patient data.
-    let contextOf (slot: Informedica.GenPRES.Client.Core.Client.SlotView) =
-        slot.Context |> OrderContextMachine.OrderContextView.context
+    let contextOf (slot: Client.SlotView) = slot.Context |> OrderContextMachine.OrderContextView.context
 
 
     /// Returns the prescribe action of a nutrition slot, or None. The action exists only when the slot
     /// names the order it adds, no change to the plan is under way and the page is not busy, because the
     /// plan takes one change at a time.
-    let prescribeOf
-        (nutrition: AppEnv.INutrition)
-        planChanging
-        held
-        (slot: Informedica.GenPRES.Client.Core.Client.SlotView)
-        =
+    let prescribeOf (nutrition: AppEnv.INutrition) planChanging held (slot: Client.SlotView) =
         match slot.PrescribeOrderId with
         | Some orderId when not planChanging && not held -> Some(fun () -> nutrition.Prescribe(slot.Id, orderId))
         | Some _
@@ -425,57 +421,73 @@ module NutritionSlot =
 
     let flexEndSx = {| alignItems = "flex-end" |}
 
+    /// Makes an element the container whose width decides whether the component rows show their columns
+    /// side by side.
+    let columnsContainerSx = {| containerType = "inline-size" |}
+
+
+    /// The least width of the quantity field of a component and of the total volume field.
+    let cmpQtyMinWidth = 350
+
+
+    /// The least width of a component row with its three columns side by side: the quantity column has 4.5
+    /// of the 12 parts of the row and holds the quantity field with the room for its severity mark on
+    /// its left, and the row has two gaps of 16px.
+    let columnsMinWidth = (cmpQtyMinWidth + Components.QuantityField.markWidth) * 12 * 2 / 9 + 2 * 16
+
+
+    /// The container query that holds while the component rows show their columns side by side.
+    let columnsQuery = $"@container (min-width: %i{columnsMinWidth}px)"
+
+
+    /// Lays out a component row as a grid with its items under each other, and with its three columns side
+    /// by side while the container is wide enough for them. The row has the given display while it stacks,
+    /// so a row that only makes sense with the columns side by side can be hidden then.
+    let cmpRowSxWith display alignItems =
+        createObj
+            [
+                "display" ==> display
+                "gridTemplateColumns" ==> "minmax(0, 1fr)"
+                "gap" ==> 2
+                "alignItems" ==> alignItems
+                columnsQuery
+                ==> {|
+                        display = "grid"
+                        gridTemplateColumns = "minmax(0, 3fr) minmax(0, 4.5fr) minmax(0, 4.5fr)"
+                    |}
+            ]
+
+
     // The component rows have three columns: name, quantity and range, the last two of equal width.
-    // Below the large breakpoint the columns stack, because the quantity column is then narrower than
-    // the 400px of the quantity field.
-    let cmpLabelSize =
-        {|
-            xs = 12
-            lg = 3
-        |}
+    // When the panel is narrower than the columns need, the columns stack. The width of the panel decides
+    // this, not the width of the window, so an open side menu is taken into account.
+    let cmpRowSx = cmpRowSxWith "grid" "center"
 
-    let cmpQtySize =
-        {|
-            xs = 12
-            lg = 4.5
-        |}
 
-    let cmpRangeSize =
-        {|
-            xs = 12
-            lg = 4.5
-        |}
+    // the administration row lines its fields up at the bottom
+    let cmpRowEndSx = cmpRowSxWith "grid" "flex-end"
+
 
     // A quantity field ends with the room for its severity mark, so the middle column gets the same
     // padding on its left while the columns are side by side.
     let cmpMiddleSx =
-        {|
-            paddingLeft =
-                {|
-                    xs = "0px"
-                    lg = $"%i{Components.QuantityField.markWidth}px"
-                |}
-        |}
+        createObj
+            [
+                columnsQuery ==> {| paddingLeft = $"%i{Components.QuantityField.markWidth}px" |}
+            ]
 
     // The controls in the right column take its full width, so they have equal widths; a field fits
     // the room for its severity mark within that width.
     let cmpRightSx = {| ``& .MuiFormControl-root`` = {| width = "100%" |} |}
 
     // the column headings only make sense while the columns stand side by side
-    let cmpHeaderSx =
-        {|
-            display =
-                {|
-                    xs = "none"
-                    lg = "flex"
-                |}
-        |}
+    let cmpHeaderSx = cmpRowSxWith "none" "center"
 
     // The name is in the first column, so the caption of the field is hidden from sight. The caption
     // stays in the page for screen readers, and the field uses it as the id of its select.
     let cmpQtySx =
         {|
-            minWidth = 350
+            minWidth = cmpQtyMinWidth
             ``& .MuiFormControl-root`` = {| width = "100%" |}
             ``& [data-part="label"]`` =
                 {|
@@ -489,14 +501,7 @@ module NutritionSlot =
         |}
 
     // When the columns stack, the headings are hidden, so the range shows its own caption.
-    let cmpRangeCaptionSx =
-        {|
-            display =
-                {|
-                    xs = "block"
-                    lg = "none"
-                |}
-        |}
+    let cmpRangeCaptionSx = createObj [ "display" ==> "block"; columnsQuery ==> {| display = "none" |} ]
 
     let alignCenterSx = {| alignItems = "center" |}
 
@@ -919,7 +924,7 @@ module NutritionSlot =
                             nav
                             qtyWarning
                             (reCalcOf (OrderContext.Target.Component(cmp.Name, ComponentProperty.OrderableQuantity)))
-                            (Some 400)
+                            (Some cmpQtyMinWidth)
                             qtyVals
 
                     // the range the solver calculated for the component's quantity, from the rules
@@ -934,35 +939,34 @@ module NutritionSlot =
 
                     JSX.jsx
                         $"""
-                    import Grid from '@mui/material/Grid';
                     import Box from '@mui/material/Box';
                     import Typography from '@mui/material/Typography';
-                    <Grid container spacing={{2}} sx={alignCenterSx}>
-                        <Grid size={cmpLabelSize}>
+                    <Box sx={cmpRowSx}>
+                        <Box>
                             {labelCell}
-                        </Grid>
-                        <Grid size={cmpQtySize} sx={cmpMiddleSx}>
+                        </Box>
+                        <Box sx={cmpMiddleSx}>
                             <Box sx={cmpQtySx}>
                                 {qtyControl}
                             </Box>
-                        </Grid>
-                        <Grid size={cmpRangeSize}>
+                        </Box>
+                        <Box>
                             <Typography variant="caption" color="text.secondary" sx={cmpRangeCaptionSx}>{rangeCaption}</Typography>
                             <Typography variant="body1" color="text.primary">{range}</Typography>
-                        </Grid>
-                    </Grid>
+                        </Box>
+                    </Box>
                     """
 
                 // A row for an additive that is not in the order: only its checkbox and its name.
                 let leftOutRow labelCell =
                     JSX.jsx
                         $"""
-                    import Grid from '@mui/material/Grid';
-                    <Grid container spacing={{2}} sx={alignCenterSx}>
-                        <Grid size={cmpLabelSize}>
+                    import Box from '@mui/material/Box';
+                    <Box sx={cmpRowSx}>
+                        <Box>
                             {labelCell}
-                        </Grid>
-                    </Grid>
+                        </Box>
+                    </Box>
                     """
 
                 let componentOf name = cmps |> Array.tryFind (fun c -> c.Name = name)
@@ -1148,7 +1152,7 @@ module NutritionSlot =
 
                 ovar
                 |> ViewHelpers.ovarValsWithRange string 3
-                |> display false totalVolumeLabel None ignore ViewHelpers.noSteps (ovar |> markOf) (Some 400)
+                |> display false totalVolumeLabel None ignore ViewHelpers.noSteps (ovar |> markOf) (Some cmpQtyMinWidth)
             | None -> null
 
         let onClickReset = fun () -> ResetOrderScenario |> dispatch
@@ -1169,18 +1173,18 @@ module NutritionSlot =
         let headerRow =
             JSX.jsx
                 $"""
-            import Grid from '@mui/material/Grid';
-            <Grid container spacing={{2}} sx={cmpHeaderSx}>
-                <Grid size={cmpLabelSize}>
+            import Box from '@mui/material/Box';
+            <Box sx={cmpHeaderSx}>
+                <Box>
                     {componentHeading}
-                </Grid>
-                <Grid size={cmpQtySize} sx={cmpMiddleSx}>
+                </Box>
+                <Box sx={cmpMiddleSx}>
                     {quantityHeading}
-                </Grid>
-                <Grid size={cmpRangeSize}>
+                </Box>
+                <Box>
                     {rangeHeading}
-                </Grid>
-            </Grid>
+                </Box>
+            </Box>
             """
 
         // The reset discards the changes to the order. The action bar shows it narrow and on the left,
@@ -1233,10 +1237,7 @@ module NutritionSlot =
                         title = None
                         message =
                             Terms.``Plan Context Locked``
-                            |> getTerm (
-                                Informedica.GenPRES.Client.Core.MachinePolicies.SigningPolicy.english
-                                    Terms.``Plan Context Locked``
-                            )
+                            |> getTerm (SigningPolicy.english Terms.``Plan Context Locked``)
                         action = None
                         onClose = None
                     |}

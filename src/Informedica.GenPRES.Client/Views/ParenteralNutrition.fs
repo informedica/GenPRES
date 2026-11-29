@@ -1,6 +1,8 @@
 namespace Views
 
 
+module Client = Informedica.GenPRES.Client.Core.Client
+
 #nowarn "1104"
 
 /// Shows the parenteral part of the nutrition page: a collapsible slot per TPN, lipid or
@@ -75,22 +77,22 @@ module ParenteralNutrition =
         // The dose, the rate and the time in the columns of the component rows, stacked as those are.
         // The time has no buttons, so it drops the room for them.
         let administrationRow =
-            let containerSx = {| Components.QuantityField.dropUnusedSlotsSx with alignItems = "flex-end" |}
-
             JSX.jsx
                 $"""
-            import Grid from '@mui/material/Grid';
-            <Grid container spacing={{2}} sx={containerSx}>
-                <Grid size={cmpLabelSize}>
-                    {slot.DoseQuantityControl}
-                </Grid>
-                <Grid size={cmpQtySize} sx={cmpMiddleSx}>
-                    {slot.RateField}
-                </Grid>
-                <Grid size={cmpRangeSize} sx={cmpRightSx}>
-                    {slot.TimeDisplay}
-                </Grid>
-            </Grid>
+            import Box from '@mui/material/Box';
+            <Box sx={Components.QuantityField.dropUnusedSlotsSx}>
+                <Box sx={cmpRowEndSx}>
+                    <Box>
+                        {slot.DoseQuantityControl}
+                    </Box>
+                    <Box sx={cmpMiddleSx}>
+                        {slot.RateField}
+                    </Box>
+                    <Box sx={cmpRightSx}>
+                        {slot.TimeDisplay}
+                    </Box>
+                </Box>
+            </Box>
             """
 
         // The share of the full intake the TPN gives, beside its total volume. The slider sets the
@@ -114,22 +116,21 @@ module ParenteralNutrition =
         let totalVolumeRow =
             JSX.jsx
                 $"""
-            import Grid from '@mui/material/Grid';
             import Box from '@mui/material/Box';
             import Typography from '@mui/material/Typography';
-            <Grid container spacing={{2}} sx={alignCenterSx}>
-                <Grid size={cmpLabelSize}>
+            <Box sx={cmpRowSx}>
+                <Box>
                     <Typography variant="body1">Totaal volume</Typography>
-                </Grid>
-                <Grid size={cmpQtySize} sx={cmpMiddleSx}>
+                </Box>
+                <Box sx={cmpMiddleSx}>
                     <Box sx={cmpQtySx}>
                         {slot.TotalVolumeDisplay}
                     </Box>
-                </Grid>
-                <Grid size={cmpRangeSize}>
+                </Box>
+                <Box>
                     {intakeSlider}
-                </Grid>
-            </Grid>
+                </Box>
+            </Box>
             """
 
         // every slot ends in one bar: reset on the left, prescribe on the right
@@ -160,7 +161,7 @@ module ParenteralNutrition =
                 $"""
             import Stack from '@mui/material/Stack';
             import Box from '@mui/material/Box';
-            <Stack direction={"column"} spacing={1} >
+            <Stack direction={"column"} spacing={1} sx={columnsContainerSx}>
                 {preparationSection}
                 {slot.AdministrationHeading}
                 {administrationRow}
@@ -170,32 +171,26 @@ module ParenteralNutrition =
             </Stack>
             """
 
-        let filterSx = {| marginBottom = 2 |}
+        let filterSx = {| columnsContainerSx with marginBottom = 2 |}
 
-        // on a large screen the composition spans the component and quantity columns and ends
-        // where the quantity fields end, before the room of their severity mark
-        let compositionSize =
-            {|
-                xs = 12
-                md = 6
-                lg = 7.5
-            |}
-
-        let doseTypeSize =
-            {|
-                xs = 12
-                md = 6
-                lg = 4.5
-            |}
+        // While the component rows show their columns side by side, the composition spans the component
+        // and quantity columns and ends where the quantity fields end, before the room of their severity
+        // mark; the dose type takes the range column.
+        let compositionRowSx =
+            createObj
+                [
+                    "display" ==> "grid"
+                    "gridTemplateColumns" ==> "minmax(0, 1fr)"
+                    "gap" ==> 2
+                    columnsQuery ==> {| gridTemplateColumns = "minmax(0, 7.5fr) minmax(0, 4.5fr)" |}
+                ]
 
         let compositionSx =
-            {|
-                paddingRight =
-                    {|
-                        xs = "0px"
-                        lg = $"%i{Components.QuantityField.markWidth}px"
-                    |}
-            |}
+            createObj
+                [
+                    columnsQuery
+                    ==> {| paddingRight = $"%i{Components.QuantityField.markWidth}px" |}
+                ]
 
         // the composition and the dose type side by side, once there is a dose type to choose
         let compositionRow =
@@ -204,15 +199,15 @@ module ParenteralNutrition =
             else
                 JSX.jsx
                     $"""
-                import Grid from '@mui/material/Grid';
-                <Grid container spacing={{2}}>
-                    <Grid size={compositionSize} sx={compositionSx}>
+                import Box from '@mui/material/Box';
+                <Box sx={compositionRowSx}>
+                    <Box sx={compositionSx}>
                         {genericFilter}
-                    </Grid>
-                    <Grid size={doseTypeSize}>
+                    </Box>
+                    <Box>
                         {doseTypeFilter}
-                    </Grid>
-                </Grid>
+                    </Box>
+                </Box>
                 """
 
         let filterControls =
@@ -297,7 +292,7 @@ module ParenteralNutrition =
         (props:
             {|
                 plan: OrderPlan
-                slots: Informedica.GenPRES.Client.Core.Client.SlotView list
+                slots: Client.SlotView list
                 nutrition: AppEnv.INutrition
                 // True while a change to the plan is under way; no slot can be prescribed then.
                 planChanging: bool
@@ -330,7 +325,7 @@ module ParenteralNutrition =
                 (slotsShown |> List.map snd |> List.toArray)
 
         // A slot that is being prescribed takes no input, its remove button included.
-        let slotOf (slot: Informedica.GenPRES.Client.Core.Client.SlotView, nc: OrderContext) =
+        let slotOf (slot: Client.SlotView, nc: OrderContext) =
             SlotView
                 {|
                     nutritionContext = nc
