@@ -779,7 +779,7 @@ module Resources =
                 // links, which are built from the generic name alone.
                 Keys.nkfLinkProvider.Name,
                 ofResultOrDefault
-                    "NKF links not loaded, falling back to \"*Lokaal*\""
+                    "NKF links not loaded, the Kinderformularium rules show without a link"
                     (Source.getLink []: Source.LinkProvider)
                     (fun () ->
                         SourceLoader.fetchNKFMedications ()
