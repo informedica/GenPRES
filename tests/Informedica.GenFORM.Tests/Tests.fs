@@ -6646,10 +6646,6 @@ module Tests =
             mm.Max
             |> Option.map (Limit.getValueUnit >> ValueUnit.getValue >> Array.map BigRational.toDouble)
 
-        let private minVal (mm: MinMax) =
-            mm.Min
-            |> Option.map (Limit.getValueUnit >> ValueUnit.getValue >> Array.map BigRational.toDouble)
-
         let private mk v u = v |> ValueUnit.singleWithUnit u |> Limit.inclusive
 
         let private mmOf vmin vmax u =
@@ -6724,12 +6720,23 @@ module Tests =
         // value this reads three files and runs the loader in this module's static
         // constructor, during test discovery, where a throw costs the whole assembly
         // its results rather than failing the one test that needs this.
-        let private sampleDoseRule =
+        let private fixtureDoseRules =
             lazy
                 (let data = fixture<DoseRuleData[]> "doserules.json"
                  let rm = fixture<RouteMapping[]> "routemappings.json"
                  let prods = fixture<ProductComponent[]> "products.json"
-                 DoseRuleLoader.fromData rm [||] prods [||] data |> fst |> Array.head)
+                 DoseRuleLoader.fromData rm [||] prods [||] data |> fst)
+
+        let private sampleDoseRule = lazy (fixtureDoseRules.Value |> Array.head)
+
+        /// The furosemide IV continuous dose rule of the fixtures, at most 2 mg/kg per day.
+        let private furosemideCont =
+            lazy
+                (fixtureDoseRules.Value
+                 |> Array.find (fun dr ->
+                     dr.Generic |> Generic.toString = "furosemide"
+                     && dr.DoseType |> DoseType.eqsType (Continuous "")
+                 ))
 
         module ZFT = Informedica.ZForm.Lib.Types
 
@@ -6749,8 +6756,8 @@ module Tests =
                 SingleDosage = single
             }
 
-        /// A G-Standaard provider that gives the dosages for the route of the sample dose rule.
-        let private providerOf (dosages: ZFT.Dosage list) : Check.GStandProvider =
+        /// A G-Standaard provider that gives the dosages of a generic for a route.
+        let private providerFor generic route (dosages: ZFT.Dosage list) : Check.GStandProvider =
             fun _ _ _ _ ->
                 let pd: ZFT.PatientDosage =
                     { ZFDR.PatientDosage.create Informedica.ZForm.Lib.PatientCategory.empty with
@@ -6767,7 +6774,7 @@ module Tests =
 
                 let rd: ZFT.RouteDosage =
                     {
-                        Route = sampleDoseRule.Value.Route
+                        Route = route
                         FormDosages = [ fd ]
                     }
 
@@ -6777,7 +6784,10 @@ module Tests =
                         RouteDosages = [ rd ]
                     }
 
-                seq { { ZFDR.create "amoxicilline" [] "" "" "" "" "" [] with IndicationsDosages = [ id ] } }
+                seq { { ZFDR.create generic [] "" "" "" "" "" [] with IndicationsDosages = [ id ] } }
+
+        /// A G-Standaard provider that gives the dosages for the sample dose rule, amoxicillin IV.
+        let private providerOf dosages = dosages |> providerFor "amoxicilline" sampleDoseRule.Value.Route
 
         /// The severities of the signals the check of the sample dose rule, amoxicillin IV at most
         /// 50 mg/kg per dose, gives for the dosages.
@@ -6786,14 +6796,14 @@ module Tests =
             |> Array.map fst
             |> Array.distinct
 
-        /// The severities of the check of the sample dose rule, exactly 50 mg/kg per dose, against a G-Standaard
-        /// dosage with a norm maximum and an absolute maximum in mg/kg per dose, marked high risk when highRisk
-        /// is true.
-        let private severitiesAt highRisk normMax absMax =
+        /// The signals of the check of the sample dose rule, a norm dose of exactly 50 mg/kg per dose, against a
+        /// G-Standaard dosage with a norm maximum and an absolute maximum in mg/kg per dose, marked high risk
+        /// when highRisk is true.
+        let private signalsAt highRisk normMax absMax =
             let mgPerKg v =
                 range None (Some(v, Units.Mass.milliGram)), Units.Weight.kiloGram
 
-            [
+            let dosage =
                 { amoxDosage
                       { ZFDR.DoseRange.empty with
                           NormWeight = mgPerKg normMax
@@ -6801,8 +6811,37 @@ module Tests =
                       } with
                     HighRisk = highRisk
                 }
-            ]
-            |> severitiesOf
+
+            (Check.checkDoseRuleWithProvider (providerOf [ dosage ]) TestPatient.unknown sampleDoseRule.Value).signals
+
+        /// The severities of the signals of signalsAt.
+        let private severitiesAt highRisk normMax absMax =
+            signalsAt highRisk normMax absMax |> Array.map fst |> Set.ofArray
+
+        /// The messages of the signals of signalsAt.
+        let private messagesAt highRisk normMax absMax = signalsAt highRisk normMax absMax |> Array.map snd
+
+        /// The severities of the check of the furosemide continuous dose rule against a G-Standaard rate with a
+        /// norm maximum normMax in mg/kg per day, marked high risk when highRisk is true.
+        let private rateSeveritiesAt highRisk normMax =
+            let rate =
+                { ZFDR.DoseRange.empty with
+                    NormWeight = range None (Some(normMax, Units.Mass.milliGram)), Units.Weight.kiloGram
+                }
+
+            let dosage =
+                { ZFDR.Dosage.empty with
+                    Name = "furosemide"
+                    HighRisk = highRisk
+                    RateDosage = rate, Units.Time.day
+                }
+
+            let dr = furosemideCont.Value
+
+            (Check.checkDoseRuleWithProvider (providerFor "furosemide" dr.Route [ dosage ]) TestPatient.unknown dr)
+                .signals
+            |> Array.map fst
+            |> Set.ofArray
 
         // a norm range per kg whose minimum is in mg and maximum in IU: it passes the unit guard,
         // which reads one unit, and the comparison with the maximum throws
@@ -6832,22 +6871,6 @@ module Tests =
                     test "MEDIUM-1 pickAdjust neither yields empty" {
                         Check.pickAdjust MinMax.empty MinMax.empty convKg convM2
                         |> Expect.equal "empty" MinMax.empty
-                    }
-
-                    test "HIGH-1 marginedTestRange is risk-aware and one-sided" {
-                        let vu = 100N |> ValueUnit.singleWithUnit Units.Mass.milliGram |> Some
-
-                        Check.marginedTestRange true (12N / 10N) vu
-                        |> maxVal
-                        |> Expect.equal "risk: no margin" (Some [| 100.0 |])
-
-                        Check.marginedTestRange false (12N / 10N) vu
-                        |> maxVal
-                        |> Expect.equal "non-risk: 120%" (Some [| 120.0 |])
-
-                        Check.marginedTestRange false (12N / 10N) vu
-                        |> minVal
-                        |> Expect.equal "min unchanged" (Some [| 100.0 |])
                     }
 
                     testList
@@ -7071,17 +7094,18 @@ module Tests =
                             let kg = Units.Weight.kiloGram
 
                             test "ranges whose units cannot be compared cannot be checked" {
-                                Check.compareRanges "" (range None (Some(20N, iu))) (range None (Some(10N, mg)))
+                                Check.compareRanges None "" (range None (Some(20N, iu))) (range None (Some(10N, mg)))
                                 |> Expect.equal "cannot check" Check.Comparison.CannotCheck
                             }
 
                             test "an empty range does not apply" {
-                                Check.compareRanges "" MinMax.empty (range None (Some(10N, mg)))
+                                Check.compareRanges None "" MinMax.empty (range None (Some(10N, mg)))
                                 |> Expect.equal "not applicable" Check.Comparison.NotApplicable
                             }
 
                             test "a range in units of another group cannot be checked" {
                                 Check.compareRanges
+                                    None
                                     ""
                                     (range (Some(10N, iu)) (Some(20N, iu)))
                                     (range None (Some(10N, mg)))
@@ -7090,7 +7114,11 @@ module Tests =
 
                             test "a range in the reference range is in range" {
                                 match
-                                    Check.compareRanges "" (range None (Some(20N, mg))) (range None (Some(10N, mg)))
+                                    Check.compareRanges
+                                        None
+                                        ""
+                                        (range None (Some(20N, mg)))
+                                        (range None (Some(10N, mg)))
                                 with
                                 | Check.Comparison.InRange _ -> ()
                                 | c -> failtest $"10 mg is in a range up to 20 mg, not %A{c}"
@@ -7098,7 +7126,11 @@ module Tests =
 
                             test "a range over the reference range is out of range" {
                                 match
-                                    Check.compareRanges "" (range None (Some(20N, mg))) (range None (Some(30N, mg)))
+                                    Check.compareRanges
+                                        None
+                                        ""
+                                        (range None (Some(20N, mg)))
+                                        (range None (Some(30N, mg)))
                                 with
                                 | Check.Comparison.OutOfRange _ -> ()
                                 | c -> failtest $"30 mg is over a range up to 20 mg, not %A{c}"
@@ -7202,55 +7234,196 @@ module Tests =
                         ]
 
                     testList
-                        "the dose check at the bounds"
+                        "the dose check margin"
                         [
-                            // A high-risk substance gets no margin, so the dose of 50 mg/kg is tested as it is.
-                            test "a high-risk dose on the norm maximum is green" {
-                                severitiesAt true 50N 100N |> Expect.equal "within" [| Check.Within |]
+                            let mg v = v |> ValueUnit.singleWithUnit Units.Mass.milliGram
+                            let limitValue = Option.map (Limit.getValueUnit >> ValueUnit.getValue)
+
+                            test "a norm dose is tested from 0.9 to 1.1 times the dose" {
+                                let mm = mg 100N |> Some |> Check.normDoseRange
+
+                                mm.Min |> limitValue |> Expect.equal "the minimum" (Some [| 90N |])
+                                mm.Max |> limitValue |> Expect.equal "the maximum" (Some [| 110N |])
                             }
 
-                            test "a high-risk dose on the absolute maximum is orange, not red" {
-                                severitiesAt true 40N 50N
-                                |> Expect.equal "over the norm" [| Check.AdvisoryOverNorm |]
+                            test "no norm dose gives an empty range" {
+                                None |> Check.normDoseRange |> Expect.equal "empty" MinMax.empty
                             }
 
-                            test "a high-risk dose just over the absolute maximum is red" {
-                                severitiesAt true 40N 49N
-                                |> Expect.equal "over the absolute maximum" [| Check.OverAbsolute |]
+                            test "the margin raises the maximum and keeps the minimum" {
+                                let mm =
+                                    {
+                                        Min = mg 10N |> Limit.inclusive |> Some
+                                        Max = mg 100N |> Limit.exclusive |> Some
+                                    }
+                                    |> Check.withMargin (12N / 10N)
+
+                                mm.Min |> limitValue |> Expect.equal "the minimum" (Some [| 10N |])
+                                mm.Max |> limitValue |> Expect.equal "the maximum" (Some [| 120N |])
+                                mm.Max
+                                |> Option.map Limit.isInclusive
+                                |> Expect.equal "still exclusive" (Some false)
                             }
 
-                            // The extra amount over a bound is a positive whole number of mg/kg, so a maximum of
-                            // 50 + extra is above the dose and a maximum of 50 - n / (n + 1) is below it.
+                            test "a range without a maximum shows no margin" {
+                                Check.checkInRangeOf
+                                    (Some(12N / 10N))
+                                    ""
+                                    {
+                                        Min = mg 10N |> Limit.inclusive |> Some
+                                        Max = None
+                                    }
+                                    {
+                                        Min = mg 5N |> Limit.inclusive |> Some
+                                        Max = mg 5N |> Limit.inclusive |> Some
+                                    }
+                                |> snd
+                                |> String.contains "(+"
+                                |> Expect.isFalse "no margin text"
+                            }
+
+                            test "a range with a maximum shows the margin" {
+                                Check.checkInRangeOf
+                                    (Some(12N / 10N))
+                                    ""
+                                    {
+                                        Min = None
+                                        Max = mg 10N |> Limit.inclusive |> Some
+                                    }
+                                    {
+                                        Min = mg 11N |> Limit.inclusive |> Some
+                                        Max = mg 11N |> Limit.inclusive |> Some
+                                    }
+                                |> snd
+                                |> Expect.stringContains "the margin text" "max 10 mg (+20%)"
+                            }
+
+                            test "no margin shows no margin" {
+                                Check.checkInRangeOf
+                                    None
+                                    ""
+                                    {
+                                        Min = None
+                                        Max = mg 10N |> Limit.inclusive |> Some
+                                    }
+                                    {
+                                        Min = mg 11N |> Limit.inclusive |> Some
+                                        Max = mg 11N |> Limit.inclusive |> Some
+                                    }
+                                |> snd
+                                |> String.contains "(+"
+                                |> Expect.isFalse "no margin text"
+                            }
+
+                            test "a margin of 1.2 is shown as +20%" {
+                                Check.marginText (12N / 10N) |> Expect.equal "the text" " (+20%)"
+                            }
+
+                            test "the message shows the G-Standaard maximum and the margin" {
+                                messagesAt false 45N 100N
+                                |> Array.exists (String.contains "niet in bereik van max 45 mg/kg (+20%)")
+                                |> Expect.isTrue "the G-Standaard maximum with the margin"
+                            }
+
+                            test "the message of a high-risk substance shows no margin" {
+                                messagesAt true 45N 100N
+                                |> Array.exists (String.contains "(+")
+                                |> Expect.isFalse "no margin"
+                            }
+
+                            // The rule rate of at most 2 mg/kg per day is under 1.2 * 1.8 = 2.16, so with a margin
+                            // it would be green.
+                            test "a rate gets no margin" {
+                                rateSeveritiesAt false (18N / 10N)
+                                |> Expect.equal "over the norm" (set [ Check.AdvisoryOverNorm ])
+                            }
+
+                            test "a rate within the norm maximum is green" {
+                                rateSeveritiesAt false 2N |> Expect.equal "within" (set [ Check.Within ])
+                            }
+
+                            // The sample dose rule is a norm dose of 50 mg/kg, so an order of it takes 45 to 55
+                            // mg/kg. With the margin, a maximum of m mg/kg is tested as 1.2 m.
+                            testList
+                                "a substance that is not high risk"
+                                [
+                                    test "a norm dose on the norm maximum is green" {
+                                        severitiesAt false 50N 100N |> Expect.equal "within" (set [ Check.Within ])
+                                    }
+
+                                    test "a norm dose whose order can reach over 1.2 times the norm maximum is orange" {
+                                        // 55 > 1.2 * 45 = 54
+                                        severitiesAt false 45N 100N
+                                        |> Expect.equal "over the norm" (set [ Check.Within; Check.AdvisoryOverNorm ])
+                                    }
+
+                                    test "a norm dose on the absolute maximum is orange, not red" {
+                                        // 55 <= 1.2 * 50 = 60
+                                        severitiesAt false 40N 50N
+                                        |> Expect.equal "over the norm" (set [ Check.AdvisoryOverNorm ])
+                                    }
+
+                                    test "a norm dose whose order can reach over 1.2 times the absolute maximum is red" {
+                                        // 55 > 1.2 * 45 = 54
+                                        severitiesAt false 40N 45N
+                                        |> Expect.equal
+                                            "over the absolute maximum"
+                                            (set [ Check.AdvisoryOverNorm; Check.OverAbsolute ])
+                                    }
+                                ]
+
+                            testList
+                                "a high-risk substance"
+                                [
+                                    test "a norm dose whose order can reach over the norm maximum is orange" {
+                                        // 55 > 50
+                                        severitiesAt true 50N 100N
+                                        |> Expect.equal "over the norm" (set [ Check.Within; Check.AdvisoryOverNorm ])
+                                    }
+
+                                    test "a norm dose whose order stays within the norm maximum is green" {
+                                        severitiesAt true 55N 100N |> Expect.equal "within" (set [ Check.Within ])
+                                    }
+
+                                    test "a norm dose whose order can reach over the absolute maximum is red" {
+                                        // 55 > 52
+                                        severitiesAt true 40N 52N
+                                        |> Expect.equal
+                                            "over the absolute maximum"
+                                            (set [ Check.AdvisoryOverNorm; Check.OverAbsolute ])
+                                    }
+                                ]
+
+                            // extra and the n / (n + 1) amounts put a maximum just above or just below the limit
+                            // that an order of 55 mg/kg reaches: 55 for a high-risk substance and 55 / 1.2 for
+                            // another substance.
+                            let limitOf highRisk = if highRisk then 55N else 55N / (12N / 10N)
+
                             testProperty
-                                "a high-risk dose in the norm range is green"
-                                (fun (extra: PositiveInt) (abs: PositiveInt) ->
-                                    let normMax = 50N + BigRational.fromInt extra.Get
+                                "a norm dose whose order stays within the norm maximum is green"
+                                (fun (highRisk: bool) (extra: NonNegativeInt) (abs: NonNegativeInt) ->
+                                    let normMax = limitOf highRisk + BigRational.fromInt extra.Get
                                     let absMax = normMax + BigRational.fromInt abs.Get
 
-                                    severitiesAt true normMax absMax = [| Check.Within |]
+                                    severitiesAt highRisk normMax absMax = set [ Check.Within ]
                                 )
 
                             testProperty
-                                "a high-risk dose over the norm maximum and within the absolute maximum is orange"
-                                (fun (under: PositiveInt) (abs: PositiveInt) ->
+                                "a norm dose whose order can reach over the norm maximum is orange"
+                                (fun (highRisk: bool) (under: PositiveInt) ->
                                     let n = BigRational.fromInt under.Get
-                                    let normMax = 50N - n / (n + 1N)
-                                    let absMax = 50N + BigRational.fromInt abs.Get - 1N
+                                    let normMax = limitOf highRisk - n / (n + 1N)
 
-                                    severitiesAt true normMax absMax = [| Check.AdvisoryOverNorm |]
+                                    severitiesAt highRisk normMax 100N |> Set.contains Check.AdvisoryOverNorm
                                 )
 
-                            // The margin only widens the tested range upwards, so a dose over the absolute maximum
-                            // is red with or without the margin.
                             testProperty
-                                "a dose over the absolute maximum is always red"
-                                (fun (highRisk: bool) (under: PositiveInt) (norm: PositiveInt) ->
+                                "a norm dose whose order can reach over the absolute maximum is always red"
+                                (fun (highRisk: bool) (under: PositiveInt) ->
                                     let n = BigRational.fromInt under.Get
-                                    let m = BigRational.fromInt norm.Get
-                                    let absMax = 50N - n / (n + 1N)
-                                    let normMax = absMax * m / (m + 1N)
+                                    let absMax = limitOf highRisk - n / (n + 1N)
 
-                                    severitiesAt highRisk normMax absMax = [| Check.OverAbsolute |]
+                                    severitiesAt highRisk (absMax / 2N) absMax |> Set.contains Check.OverAbsolute
                                 )
                         ]
                 ]

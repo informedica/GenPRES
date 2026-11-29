@@ -118,30 +118,23 @@ module Check =
         | LabelRateChecksOutOfScope -> Some $"[buiten G-Standaard doseringscontrole] {msg}"
 
 
-    /// Makes the range a dose is tested with: from the dose to the dose times marginUpper, or the dose alone
-    /// when isRisk is true for a high-risk substance (GPRISC "*"). No dose gives an empty range.
-    let marginedTestRange (isRisk: bool) (marginUpper: BigRational) (vuOpt: ValueUnit option) : MinMax =
+    /// Makes the range an order of a norm dose can take: from the norm dose times normMinFactor to the norm dose
+    /// times normMaxFactor. No norm dose gives an empty range.
+    let normDoseRange vuOpt =
         match vuOpt with
         | None -> MinMax.empty
-        | Some vu when isRisk ->
-            {
-                Min = Some(vu |> Limit.inclusive)
-                Max = Some(vu |> Limit.inclusive)
-            }
         | Some vu ->
-            let factor = [| marginUpper |] |> ValueUnit.withUnit Units.Count.times
-
             {
-                Min = Some(vu |> Limit.inclusive)
-                Max = Some(vu * factor |> Limit.inclusive)
+                Min = vu * DoseLimit.normMinFactor |> Limit.inclusive |> Some
+                Max = vu * DoseLimit.normMaxFactor |> Limit.inclusive |> Some
             }
 
 
     /// The settings of checkDoseRuleWith: the upper margin and the handling of the rate checks.
     type CheckConfig =
         {
-            /// The factor the dose is multiplied by for the top of the tested range, for a substance that is not
-            /// high risk.
+            /// The factor the per kg and per m2 maximums of the G-Standaard are raised by for a substance that is
+            /// not high risk, so that a dose rounded to a practical amount gives no signal.
             MarginUpper: BigRational
             /// Whether the rate checks are dropped or labelled as outside the G-Standaard dose check.
             RateCheckMode: RateCheckMode
@@ -278,7 +271,32 @@ module Check =
         | _ -> true
 
 
-    let checkInRangeOf sn (refRange: MinMax) (testRange: MinMax) : bool option * string =
+    /// Raises the maximum of a range by the factor margin. The minimum is not changed.
+    let withMargin margin (mm: MinMax) =
+        let factor = [| margin |] |> ValueUnit.withUnit Units.Count.times
+
+        { mm with Max = mm.Max |> Option.map (Limit.apply ((*) factor) ((*) factor)) }
+
+
+    /// The text that says a limit is raised by the factor margin, such as " (+20%)".
+    let marginText margin = $" (+%s{(margin - 1N) * 100N |> BigRational.toString}%%)"
+
+
+    /// Checks whether a test range is in a reference range, with its maximum raised by the factor margin when
+    /// margin is Some, and says so in a message that shows the reference range as it is, with the margin when
+    /// the range has a maximum. Either range empty gives None.
+    let checkInRangeOf margin sn (refRange: MinMax) (testRange: MinMax) : bool option * string =
+        let tested =
+            match margin with
+            | Some m -> refRange |> withMargin m
+            | None -> refRange
+
+        // The margin raises only a maximum, so a range without a maximum shows no margin.
+        let shown =
+            match margin, refRange.Max with
+            | Some m, Some _ -> m |> marginText
+            | _ -> ""
+
         if testRange |> MinMax.isEmpty || refRange |> MinMax.isEmpty then
             None, ""
         else
@@ -295,9 +313,9 @@ module Check =
                 |> Option.defaultValue ""
 
             ((testRange.Min |> Option.isNone
-              || testRange.Min |> Option.map Limit.getValueUnit |> MinMax.inRange refRange)
+              || testRange.Min |> Option.map Limit.getValueUnit |> MinMax.inRange tested)
              && (testRange.Max |> Option.isNone
-                 || testRange.Max |> Option.map Limit.getValueUnit |> MinMax.inRange refRange))
+                 || testRange.Max |> Option.map Limit.getValueUnit |> MinMax.inRange tested))
             |> fun b ->
                 let u =
                     match testRange.Min, testRange.Max with
@@ -318,7 +336,7 @@ module Check =
                     |> MinMax.toString "min " "min " "max " "max "
 
                 Some b,
-                $"""%s{sn} {testRange |> toStr} {if b then "" else "niet "}in bereik van %s{refRange |> toStr}"""
+                $"""%s{sn} {testRange |> toStr} {if b then "" else "niet "}in bereik van %s{refRange |> toStr}%s{shown}"""
                 |> String.replace "<TIMEUNIT>" (testRange |> getTimeUnit)
 
 
@@ -335,16 +353,17 @@ module Check =
         | CannotCheck
 
 
-    /// Compares a test range with a reference range. Ranges whose units cannot be compared give
-    /// CannotCheck; any other exception is a defect and is not caught.
-    let compareRanges sn refRange testRange =
+    /// Compares a test range with a reference range, with its maximum raised by the factor margin when margin
+    /// is Some. Ranges whose units cannot be compared give CannotCheck; any other exception is a defect and is
+    /// not caught.
+    let compareRanges margin sn refRange testRange =
         // Both the guard and the catch are needed: ValueUnit compares a value without a unit by its number
         // alone, and the guard reads only one limit of each range.
         if rangesComparable refRange testRange |> not then
             Comparison.CannotCheck
         else
             try
-                match checkInRangeOf sn refRange testRange with
+                match checkInRangeOf margin sn refRange testRange with
                 | None, _ -> Comparison.NotApplicable
                 | Some true, msg -> Comparison.InRange msg
                 | Some false, msg -> Comparison.OutOfRange msg
@@ -442,8 +461,8 @@ module Check =
                                     |> List.distinct
                             }
                     Rules = rest |> List.collect _.Rules |> List.append dosage.Rules
-                    // The merged dosage is high risk when any of the dosages is, so marginedTestRange
-                    // adds no margin.
+                    // The merged dosage is high risk when any of the dosages is, so the check adds no
+                    // margin.
                     HighRisk = dosage.HighRisk || (rest |> List.exists _.HighRisk)
                 }
                 |> Some
@@ -726,23 +745,24 @@ module Check =
                 let p = m.doseRule.PatientCategory |> PatientCategory.toString
                 let r = m.doseRule.Route
 
-                let inRangeOf msg refRange testRange =
-                    compareRanges $"{gstand.doseLimitTarget}\t{r}\t{p}\t{msg}: " refRange testRange
+                let inRangeOf margin msg refRange testRange =
+                    compareRanges margin $"{gstand.doseLimitTarget}\t{r}\t{p}\t{msg}: " refRange testRange
 
-                // A high-risk substance (GPRISC "*") gets no margin on the norm dose.
-                let toMinMax vuOpt = vuOpt |> marginedTestRange gstand.highRisk cfg.MarginUpper
+                // A dose per kg or per m2 of a substance that is not high risk is tested against the maximums
+                // raised by the margin, because the dose is rounded to a practical amount.
+                let adjustMargin = if gstand.highRisk then None else Some cfg.MarginUpper
 
                 // Grades a test range against the norm range and the absolute range. Above the norm range is
                 // advisory; above the absolute range is OverAbsolute, whatever the norm result.
-                let grade msg (normRef: MinMax) (absRef: MinMax) (test: MinMax) : Severity option * string =
+                let grade margin msg (normRef: MinMax) (absRef: MinMax) (test: MinMax) : Severity option * string =
                     let cannotCheck =
                         $"{gstand.doseLimitTarget}\t{r}\t{p}\t{msg}: eenheden niet vergelijkbaar (kan niet worden gecontroleerd)"
 
-                    gradeComparisons cannotCheck (inRangeOf msg normRef test) (inRangeOf msg absRef test)
+                    gradeComparisons cannotCheck (inRangeOf margin msg normRef test) (inRangeOf margin msg absRef test)
 
                 // Grades only against the ranges with the adjust unit of the test range, and puts that unit in
                 // the message.
-                let gradeAdjust (msgFor: string -> string) normRef absRef test : Severity option * string =
+                let gradeAdjust margin (msgFor: string -> string) normRef absRef test : Severity option * string =
                     let na = test |> checkAdjustUnit normRef
                     let aa = test |> checkAdjustUnit absRef
 
@@ -752,7 +772,7 @@ module Check =
                         let adj = (na |> Option.orElse aa |> Option.get) |> unitToString
                         let normRef = if na |> Option.isSome then normRef else MinMax.empty
                         let absRef = if aa |> Option.isSome then absRef else MinMax.empty
-                        grade (msgFor adj) normRef absRef test
+                        grade margin (msgFor adj) normRef absRef test
 
                 match dt with
                 | NoDoseType ->
@@ -800,15 +820,16 @@ module Check =
                                 Some FrequencyMismatch,
                                 $"{m.doseRule.Generic |> Generic.toString}\t{r}\t{p}\tfrequenties {s1} t.o.v. {s2}: %s{freqMsg aantalDiff eenheidDiff}"
 
-                    // Each row combines the norm and the absolute check. The last row tests the norm dose
-                    // with the margin.
+                    // Each row combines the norm and the absolute check. The last row tests the range an order
+                    // of a norm dose can take.
                     let quantityChecks () =
                         let adjMsg adj = $"keer dosering per %s{adj}"
 
                         [|
-                            grade "keer dosering" gstand.quantityNorm gstand.quantityAbs dl.genForm.Quantity
+                            grade None "keer dosering" gstand.quantityNorm gstand.quantityAbs dl.genForm.Quantity
 
                             gradeAdjust
+                                adjustMargin
                                 adjMsg
                                 gstand.quantityAdjustNorm
                                 gstand.quantityAdjustAbs
@@ -816,17 +837,23 @@ module Check =
 
                             dl.genForm.QuantityAdjust
                             |> DoseLimit.getNormDose
-                            |> toMinMax
-                            |> gradeAdjust adjMsg gstand.quantityAdjustNorm gstand.quantityAdjustAbs
+                            |> normDoseRange
+                            |> gradeAdjust adjustMargin adjMsg gstand.quantityAdjustNorm gstand.quantityAdjustAbs
                         |]
 
                     let perTimeChecks () =
                         let adjMsg adj = $"dosering per %s{adj} per <TIMEUNIT>"
 
                         [|
-                            grade "dosering per <TIMEUNIT>" gstand.perTimeNorm gstand.perTimeAbs dl.genForm.PerTime
+                            grade
+                                None
+                                "dosering per <TIMEUNIT>"
+                                gstand.perTimeNorm
+                                gstand.perTimeAbs
+                                dl.genForm.PerTime
 
                             gradeAdjust
+                                adjustMargin
                                 adjMsg
                                 gstand.perTimeAdjustNorm
                                 gstand.perTimeAdjustAbs
@@ -834,25 +861,30 @@ module Check =
 
                             dl.genForm.PerTimeAdjust
                             |> DoseLimit.getNormDose
-                            |> toMinMax
-                            |> gradeAdjust adjMsg gstand.perTimeAdjustNorm gstand.perTimeAdjustAbs
+                            |> normDoseRange
+                            |> gradeAdjust adjustMargin adjMsg gstand.perTimeAdjustNorm gstand.perTimeAdjustAbs
                         |]
 
                     // The G-Standaard dose check does not cover the rate, so cfg.RateCheckMode drops the rows
-                    // or labels them.
+                    // or labels them, and the rate gets no margin.
                     let rateChecks () =
                         let adjMsg adj = $"dosering per %s{adj} per <TIMEUNIT>"
 
                         let rows =
                             [|
-                                grade "infusiesnelheid per <TIMEUNIT>" rates.rateNorm rates.rateAbs dl.genForm.Rate
+                                grade
+                                    None
+                                    "infusiesnelheid per <TIMEUNIT>"
+                                    rates.rateNorm
+                                    rates.rateAbs
+                                    dl.genForm.Rate
 
-                                gradeAdjust adjMsg rates.rateAdjustNorm rates.rateAdjustAbs dl.genForm.RateAdjust
+                                gradeAdjust None adjMsg rates.rateAdjustNorm rates.rateAdjustAbs dl.genForm.RateAdjust
 
                                 dl.genForm.RateAdjust
                                 |> DoseLimit.getNormDose
-                                |> toMinMax
-                                |> gradeAdjust adjMsg rates.rateAdjustNorm rates.rateAdjustAbs
+                                |> normDoseRange
+                                |> gradeAdjust None adjMsg rates.rateAdjustNorm rates.rateAdjustAbs
                             |]
 
                         match cfg.RateCheckMode with
