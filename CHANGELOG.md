@@ -1,5 +1,5 @@
 ---
-last_commit_released: f611ae28e26443ef87bd118d71cdf2fd46963e83
+last_commit_released: 2ab462c3263309c2e4f42aefe909c0728696cc0d
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,20 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.64 - 2026-11-29
+
+### 🚀 Features
+
+* *(ui)* Name the dose rule sources in the formulary heading ([87ab7463](https://github.com/informedica/GenPRES/commit/87ab746378a6d5e01558936871aa9995894c23be))
+
+### 🐞 Bug Fixes
+
+* *(genform)* Write the source name when a rule has no link ([2c5effed](https://github.com/informedica/GenPRES/commit/2c5effed81835e305e0a688a21faf3d9bfaac46f))
+* *(genform)* Link an NKF name with an addition in parentheses ([4de2ba94](https://github.com/informedica/GenPRES/commit/4de2ba946b75d59c18653926020e5661441ccb33))
+* *(utils)* Read a float as its exact decimal value ([6f2fbf25](https://github.com/informedica/GenPRES/commit/6f2fbf258de45c130a15e85fcc409a07c6c63d71))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/f611ae28e26443ef87bd118d71cdf2fd46963e83..2ab462c3263309c2e4f42aefe909c0728696cc0d)</small></strong>
 
 ## 0.1.2-alpha.63 - 2026-11-29
 
