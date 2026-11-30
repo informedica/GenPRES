@@ -14,7 +14,201 @@ module Totals =
     open Types
 
 
+    /// Sets and resets the norm of a total for the patient.
+    type NormEdit =
+        {|
+            // Sets the norm of the total with the name of the norm.
+            setNorm: TotalNorm -> unit
+            // Removes the norm set for the total with this name.
+            resetNorm: string -> unit
+            // whether a plan request runs; the plan ignores a change then, so the pencils and Ok are disabled
+            isBusy: bool
+        |}
+
+
     let private rows = TotalsDisplay.intakeRows
+
+
+    // reads a bound with a decimal comma or a decimal point: None for an empty field, an error for anything
+    // but a number of zero or more
+    let private parseBound (text: string) =
+        if System.String.IsNullOrWhiteSpace text then
+            Ok None
+        else
+            match System.Decimal.TryParse(text.Trim().Replace(",", ".")) with
+            | true, value when value >= 0m -> Ok(Some value)
+            | _ -> Error()
+
+
+    let private boundText (bound: decimal option) = bound |> Option.map string |> Option.defaultValue ""
+
+
+    let private popupHeaderSx =
+        {|
+            backgroundColor = Mui.Styles.headerBgColor
+            paddingY = 1
+        |}
+
+
+    let private popupContentSx = {| padding = 2 |}
+
+
+    let private popupTitleSlotProps = {| title = {| variant = "h6" |} |}
+
+
+    let private boundSlotProps = {| htmlInput = {| inputMode = "decimal" |} |}
+
+
+    /// The popup that sets the minimum and the maximum of the norm of a total. A field with a bound that is not
+    /// a number of zero or more, or a minimum above the maximum, shows the error colour, and the norm cannot be
+    /// confirmed then. The standard norm action removes a norm that was set.
+    [<JSX.Component>]
+    let NormDialog
+        (props:
+            {|
+                title: string
+                norm: TotalNorm
+                isSet: bool
+                isBusy: bool
+                getTerm: string -> Terms -> string
+                onSet: TotalNorm -> unit
+                onReset: unit -> unit
+                onClose: unit -> unit
+            |})
+        =
+        let minText, setMinText = React.useState (props.norm.Min |> boundText)
+        let maxText, setMaxText = React.useState (props.norm.Max |> boundText)
+        let min = parseBound minText
+        let max = parseBound maxText
+
+        let minInvalid =
+            match min, max with
+            | Ok(Some mn), Ok(Some mx) -> mn > mx
+            | _ -> Result.isError min
+
+        let maxInvalid = Result.isError max
+        let isValid = not minInvalid && not maxInvalid
+
+        let handleConfirm () =
+            props.onSet
+                { props.norm with
+                    Min = min |> Result.defaultValue None
+                    Max = max |> Result.defaultValue None
+                }
+
+        let getTerm = props.getTerm
+        let minimum = Terms.``Totals Minimum`` |> getTerm "Minimum"
+        let maximum = Terms.``Totals Maximum`` |> getTerm "Maximum"
+
+        let handleMinChange (e: Browser.Types.Event) = setMinText (e.target?value: string)
+        let handleMaxChange (e: Browser.Types.Event) = setMaxText (e.target?value: string)
+
+        let action label kind onClick disabled : Components.ActionBar.Action =
+            {|
+                label = label
+                kind = kind
+                onClick = onClick
+                disabled = disabled
+                icon = None
+            |}
+
+        let actions =
+            Components.ActionBar.View
+                {|
+                    actions =
+                        [|
+                            action
+                                (Terms.Cancel |> getTerm "Cancel")
+                                Components.ActionBar.Kind.Secondary
+                                props.onClose
+                                false
+                            action
+                                (Terms.``Totals Standard Norm`` |> getTerm "Standard norm")
+                                Components.ActionBar.Kind.Secondary
+                                props.onReset
+                                (not props.isSet || props.isBusy)
+                            action
+                                (Terms.``Ok `` |> getTerm "Ok")
+                                Components.ActionBar.Kind.Primary
+                                handleConfirm
+                                (not isValid || props.isBusy)
+                        |]
+                |}
+
+        let card =
+            JSX.jsx
+                $"""
+            import Card from '@mui/material/Card';
+            import CardHeader from '@mui/material/CardHeader';
+            import CardContent from '@mui/material/CardContent';
+            import CardActions from '@mui/material/CardActions';
+            import Stack from '@mui/material/Stack';
+            import TextField from '@mui/material/TextField';
+
+            <Card variant="outlined" raised={true}>
+                <CardHeader sx={popupHeaderSx} title={props.title} slotProps={popupTitleSlotProps}></CardHeader>
+                <CardContent sx={popupContentSx}>
+                    <Stack direction="column" spacing={3}>
+                        <TextField size="small" label={minimum} value={minText} error={minInvalid} slotProps={boundSlotProps} onChange={handleMinChange} />
+                        <TextField size="small" label={maximum} value={maxText} error={maxInvalid} slotProps={boundSlotProps} onChange={handleMaxChange} />
+                    </Stack>
+                </CardContent>
+                <CardActions>
+                    {actions}
+                </CardActions>
+            </Card>
+            """
+
+        Components.DialogShell.View
+            {|
+                isOpen = true
+                onClose = props.onClose
+                maxWidth = 400
+                children = card
+            |}
+
+
+    let private editCellSx =
+        {|
+            width = "1.75rem"
+            paddingX = 0
+        |}
+
+
+    let private editButtonSx = {| padding = "2px" |}
+
+
+    /// The pencil that opens the norm editor of a total; in the primary colour for a norm the prescriber set.
+    [<JSX.Component>]
+    let EditNormButton
+        (props:
+            {|
+                label: string
+                isSet: bool
+                disabled: bool
+                onClick: unit -> unit
+            |})
+        =
+        let color = if props.isSet then "primary" else "default"
+        let handleClick = fun _ -> props.onClick ()
+
+        JSX.jsx
+            $"""
+        import IconButton from '@mui/material/IconButton';
+        import Tooltip from '@mui/material/Tooltip';
+        import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
+
+        <Tooltip title={props.label} arrow>
+            <span>
+            <IconButton size="small" color={color} sx={editButtonSx} aria-label={props.label} disabled={props.disabled} onClick={handleClick}>
+                <EditOutlinedIcon fontSize="inherit" />
+            </IconButton>
+            </span>
+        </Tooltip>
+        """
+
+
+    let private adjustedNoticeSx = {| marginBottom = 2 |}
 
 
     let private splitIntoColumns maxCols (arr: 'a[]) =
@@ -128,8 +322,25 @@ module Totals =
                 source: string
                 totals: Totals
                 stateLabels: Components.TotalStateIcon.Labels
+                // The norms of the plan, which the totals are calculated with.
+                norms: TotalNorm[]
+                // None where the norms cannot be set, such as the totals of the workbench order on the Prescribe page.
+                normEdit: NormEdit option
+                getTerm: string -> Terms -> string
             |})
         =
+        // the name of the row whose norm the editor shows
+        let editing, setEditing = React.useState (None: string option)
+
+        // the norm of the total of a row, when the total has a norm of a Totals row
+        let normOf name =
+            name
+            |> TotalsDisplay.substanceToTotal props.totals
+            |> Option.map _.Norm
+            |> Option.filter (fun norm -> norm.Name <> "")
+
+        let isSet (norm: TotalNorm) = props.norms |> TotalNorm.isSet norm.Name
+
         let seenRef = React.useRef (TotalsChangePolicy.initial props.source props.totals)
         let timerRef = React.useRef (None: int option)
 
@@ -203,6 +414,22 @@ module Totals =
                                 |}
                             |> cell iconCellSx
                             [| items |> Array.last |] |> typoGraphy None |> cell noFlashSx
+                            match props.normEdit, normOf name with
+                            | Some edit, Some norm ->
+                                EditNormButton
+                                    {|
+                                        label =
+                                            if isSet norm then
+                                                Terms.``Totals Change Adjusted Norm``
+                                                |> props.getTerm "Change the adjusted norm"
+                                            else
+                                                Terms.``Totals Adjust Norm`` |> props.getTerm "Adjust the norm"
+                                        isSet = isSet norm
+                                        disabled = edit.isBusy
+                                        onClick = fun () -> setEditing (Some name)
+                                    |}
+                                |> cell editCellSx
+                            | _ -> ()
                         |]
                 |}
             )
@@ -222,6 +449,75 @@ module Totals =
             |> Array.mapi (fun i col ->
                 $"table{i + 1}", Components.BasicTable.View {| rows = mapRow props.totals col |} |> toReact
             )
+
+        // the totals shown whose norm the prescriber set, so an adjusted norm is not overlooked
+        let adjustedNotice =
+            let adjusted =
+                activeRows
+                |> Array.map Array.head
+                |> Array.filter (fun name -> normOf name |> Option.exists isSet)
+
+            if adjusted |> Array.isEmpty then
+                Unchecked.defaultof<JSX.Element>
+            else
+                let names = adjusted |> String.concat ", "
+
+                let adjustedFor =
+                    Terms.``Totals Norm Adjusted For``
+                    |> props.getTerm "The norm is adjusted for this patient for"
+
+                let notice =
+                    Components.Notice.View
+                        {|
+                            kind = Components.Notice.Kind.Warning
+                            title = None
+                            message = $"%s{adjustedFor}: %s{names}"
+                            action = None
+                            onClose = None
+                        |}
+
+                JSX.jsx
+                    $"""
+                import Box from '@mui/material/Box';
+
+                <Box sx={adjustedNoticeSx}>{notice}</Box>
+                """
+
+        let closeEditor () = setEditing None
+
+        let normEditor =
+            match
+                props.normEdit,
+                editing
+                |> Option.bind (fun name -> normOf name |> Option.map (fun n -> name, n))
+            with
+            | Some edit, Some(name, norm) ->
+                let unit =
+                    rows
+                    |> Array.tryFind (fun cells -> cells[0] = name)
+                    |> Option.map Array.last
+                    |> Option.defaultValue ""
+
+                let normTerm = Terms.``Totals Norm`` |> props.getTerm "Norm"
+
+                NormDialog
+                    {|
+                        title = $"%s{normTerm} %s{name} (%s{unit})"
+                        norm = norm
+                        isSet = isSet norm
+                        isBusy = edit.isBusy
+                        getTerm = props.getTerm
+                        onSet =
+                            fun norm ->
+                                edit.setNorm norm
+                                closeEditor ()
+                        onReset =
+                            fun () ->
+                                edit.resetNorm norm.Name
+                                closeEditor ()
+                        onClose = closeEditor
+                    |}
+            | _ -> Unchecked.defaultof<JSX.Element>
 
         let isMobile = Mui.Hooks.useIsMobile ()
 
@@ -250,8 +546,10 @@ module Totals =
             import Stack from '@mui/material/Stack';
             import Box from '@mui/material/Box';
             <Box sx={sxBox}>
+                {adjustedNotice}
                 <Stack sx={sxStack} direction="row" spacing={3} >
                     {content |> withKey}
                 </Stack>
+                {normEditor}
             </Box>
             """

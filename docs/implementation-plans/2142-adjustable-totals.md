@@ -36,8 +36,9 @@ when the sheet changes.
 - **Only the norm per kg per time** can be set. The norm per time of the row stays as it is.
 - **The plan holds the norms**: `OrderPlan.Norms`, empty when every total has the norm of its row. `Totals.adjust`
   replaces `MinPerTimeAdj` and `MaxPerTimeAdj` of every row whose name matches a norm, ignoring case, and
-  `OrderPlan.recalculate` adjusts the rows before it calculates the totals. The totals query of a single order in the
-  order dialog sends the norms of the plan as well, so the totals there match the totals bar.
+  `OrderPlan.recalculate` adjusts the rows before it calculates the totals. The totals query of the nutrition page,
+  which adds the orders of the nutrition slots to the plan, sends the norms of the plan as well, so the totals there
+  match the totals bar.
 - **Each total carries the norm it was checked against**: `IntakeTotal.Norm`. The client starts the editor from this
   norm, so it needs no copy of the Totals sheet.
 - **The norm text** of a norm with only a minimum reads "(min x)"; today `normText` writes no text for it.
@@ -178,20 +179,25 @@ Client UI code, without a script.
 - `src/Informedica.GenPRES.Client/AppEnv.fs` and `App.fs`: `SetNorm` and `ResetNorm` on `IOrderPlan`, which dispatch
   the plan changes.
 - `src/Informedica.GenPRES.Client/Pages/GenPres.fs`: the totals bar of the plan and the nutrition page get the norm
-  editor; the totals of a single order in the order dialog do not.
+  editor; the totals of the workbench order on the Prescribe page do not.
 - `src/Informedica.GenPRES.Client/Views/Totals.fs`: a pencil beside each total that has a norm, in the primary
   colour when the prescriber set the norm; it opens a popup with a field for the minimum and for the maximum, and the
   actions cancel, standard norm (reset, only for a norm that was set) and OK (only for a valid norm). A field with a
-  bound that is not valid shows the error colour.
+  bound that is not valid shows the error colour. While a plan request runs, the pencils, OK and standard norm are
+  disabled, since the plan ignores a change then.
 - `src/Informedica.GenPRES.Client/Views/Totals.fs`: a warning notice above the totals that names each total whose
-  norm the prescriber set, wherever the totals are calculated with the norms of the plan: the totals bar, the
-  nutrition page and the totals of an order in the order dialog, where the notice shows without the pencils. The
-  print view does not show the notice yet; that follows in a later issue.
+  norm the prescriber set, wherever the totals are calculated with the norms of the plan: the totals bar of the plan
+  and the nutrition page. The totals of the workbench order on the Prescribe page are calculated with the norms of the
+  Totals sheet and show no notice; calculating them with the norms of the plan follows in a later issue. The print
+  view does not show the notice yet; that follows in a later issue.
 - The labels of the pencil and the popup and the text of the notice as terms in `Terms.fs` and `localization.tsv`.
 
-About 200 changed source lines. No test project covers the Fable views, so this step is checked by hand: set a norm,
-see the norm text and the state of the total change and the notice appear, reset it and see the notice go, sign the plan and open the signed version, and try a
-negative bound and a minimum above the maximum.
+About 290 changed source lines, above the limit of 200: the pull request waives the limit. The pencil, the popup and
+the notice only work together, and without the notice the pencil and the popup alone take about 250 lines, so a split
+would leave a pencil that opens nothing. No test project covers the Fable views, so this step is checked by hand: set
+a norm, see the norm text and the state of the total change and the notice appear, reset it and see the notice go,
+sign the plan and open the signed version, try a negative bound and a minimum above the maximum, and see the pencils
+and OK disabled while a plan request runs.
 
 ### Step 5: step buttons and linked bounds in the norm editor
 

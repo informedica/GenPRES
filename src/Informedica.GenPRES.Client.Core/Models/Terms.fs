@@ -363,6 +363,14 @@ type Terms =
     | ``Totals Below Norm``
     | ``Totals Above Norm``
     | ``Totals Outside Norm``
+    // the norm editor of an intake total and the notice of the norms set for the patient
+    | ``Totals Adjust Norm``
+    | ``Totals Change Adjusted Norm``
+    | ``Totals Norm``
+    | ``Totals Minimum``
+    | ``Totals Maximum``
+    | ``Totals Standard Norm``
+    | ``Totals Norm Adjusted For``
     // the section header of the parenteral nutrition print
     | ``Nutrition Parenteral Print Header``
     // the shell: the demo mark of the window title, the login and logout buttons, and the close

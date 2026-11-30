@@ -597,6 +597,14 @@ type private Projection(state: State, dispatch: Msg -> unit) =
             Messages.plan (OrderPlanMsg.Change(OrderPlanChange.FilterRows ids, Elmish.newRequest ()))
             |> dispatch
 
+        member _.SetNorm norm =
+            Messages.plan (OrderPlanMsg.Change(OrderPlanChange.SetNorm norm, Elmish.newRequest ()))
+            |> dispatch
+
+        member _.ResetNorm name =
+            Messages.plan (OrderPlanMsg.Change(OrderPlanChange.ResetNorm name, Elmish.newRequest ()))
+            |> dispatch
+
     interface AppEnv.INutrition with
         member _.Slots = Client.slots state
 
