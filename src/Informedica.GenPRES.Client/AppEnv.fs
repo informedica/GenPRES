@@ -84,6 +84,10 @@ type IOrderPlan =
     abstract SelectContext: string option -> unit
     /// Shows only the rows of the contexts with these ids; the totals are calculated for those rows.
     abstract FilterRows: string[] -> unit
+    /// Sets the norm of the total with the name of the norm for the patient; the totals are checked against it.
+    abstract SetNorm: TotalNorm -> unit
+    /// Removes the norm set for the total with this name, so the total has the norm of the Totals sheet again.
+    abstract ResetNorm: name: string -> unit
     /// Whether the orders were calculated for other patient data than the panel shows; such a plan
     /// cannot be signed.
     abstract PlanBehind: bool

@@ -131,9 +131,11 @@ module GenPres =
         let isMobile = Mui.Hooks.useIsMobile ()
 
         let localizationTerms = (AppEnv.asEnv<AppEnv.ILocalization> props.appEnv).LocalizationTerms
+        let getTerm = Global.getLocalizedTerm localizationTerms lang
 
         let orderContext = (AppEnv.asEnv<AppEnv.IOrderContext> props.appEnv).OrderContext
-        let orderPlan = (AppEnv.asEnv<AppEnv.IOrderPlan> props.appEnv).OrderPlan
+        let planEnv = AppEnv.asEnv<AppEnv.IOrderPlan> props.appEnv
+        let orderPlan = planEnv.OrderPlan
         let auth = AppEnv.asEnv<AppEnv.IAuthentication> props.appEnv
         let busy = AppEnv.asEnv<AppEnv.IBusy> props.appEnv
 
@@ -186,7 +188,7 @@ module GenPres =
                 </Box>
                 """
 
-        let demoText = Global.getLocalizedTerm localizationTerms lang "DEMO VERSION!" Terms.``Demo Version``
+        let demoText = Terms.``Demo Version`` |> getTerm "DEMO VERSION!"
 
         let title =
             let s = $"GenPRES {props.page |> Global.pageToString localizationTerms lang}"
@@ -285,7 +287,21 @@ module GenPres =
                         """
                 |}
 
-        let stateLabels = Components.TotalStateIcon.labels (Global.getLocalizedTerm localizationTerms lang)
+        let stateLabels = Components.TotalStateIcon.labels getTerm
+
+        // every total is calculated with the norms of the plan, also the totals of an order in the order dialog
+        let planNorms =
+            match orderPlan with
+            | OrderPlanView.Settled(tp, _)
+            | OrderPlanView.Changing(tp, _) -> tp.Norms
+            | OrderPlanView.NoPatientData -> [||]
+
+        // the norms can be set where the totals of the plan show, not in the order dialog
+        let normEdit: Views.Totals.NormEdit =
+            {|
+                setNorm = planEnv.SetNorm
+                resetNorm = planEnv.ResetNorm
+            |}
 
         let totalsContent =
             match props.page with
@@ -299,6 +315,9 @@ module GenPres =
                             source = "context"
                             totals = pr.Totals
                             stateLabels = stateLabels
+                            norms = planNorms
+                            normEdit = None
+                            getTerm = getTerm
                         |}
                     |> Some
                 | OrderContextView.NoPatientData -> None
@@ -312,6 +331,9 @@ module GenPres =
                             source = "nutrition"
                             totals = totals
                             stateLabels = stateLabels
+                            norms = planNorms
+                            normEdit = Some normEdit
+                            getTerm = getTerm
                         |}
                 )
             | Global.Pages.OrderPlan ->
@@ -323,6 +345,9 @@ module GenPres =
                             source = "plan"
                             totals = tp.Totals
                             stateLabels = stateLabels
+                            norms = planNorms
+                            normEdit = Some normEdit
+                            getTerm = getTerm
                         |}
                     |> Some
                 | OrderPlanView.NoPatientData -> None

@@ -189,9 +189,11 @@ Client UI code, without a script.
   print view does not show the notice yet; that follows in a later issue.
 - The labels of the pencil and the popup and the text of the notice as terms in `Terms.fs` and `localization.tsv`.
 
-About 200 changed source lines. No test project covers the Fable views, so this step is checked by hand: set a norm,
-see the norm text and the state of the total change and the notice appear, reset it and see the notice go, sign the plan and open the signed version, and try a
-negative bound and a minimum above the maximum.
+About 270 changed source lines, above the limit of 200: the pull request waives the limit. The pencil, the popup and
+the notice only work together, and without the notice the pencil and the popup alone take about 230 lines, so a split
+would leave a pencil that opens nothing. No test project covers the Fable views, so this step is checked by hand: set
+a norm, see the norm text and the state of the total change and the notice appear, reset it and see the notice go,
+sign the plan and open the signed version, and try a negative bound and a minimum above the maximum.
 
 ### Step 5: step buttons and linked bounds in the norm editor
 
