@@ -1,6 +1,6 @@
 /// The state and the severity of a total against the bounds of its Totals row, the units a total shows in, the
-/// Dto of the totals, the orders that count in the totals by the Totals column of the FormRoute rows, and the
-/// text of the norm after a total.
+/// Dto of the totals, the orders that count in the totals by the Totals column of the FormRoute rows, the text
+/// of the norm after a total, and the norms the prescriber sets for a patient.
 module TotalsSeverityTests
 
 open MathNet.Numerics
@@ -160,6 +160,7 @@ module Fixtures =
     /// A total with a text block, within its norm for a Valid block and above it for any other block.
     let intakeTotal text : IntakeTotal =
         {
+            Norm = Totals.noNorm
             Text = text
             State =
                 match text with
@@ -227,6 +228,20 @@ module Fixtures =
             Unit = Some Units.Mass.milliGram
             TimeUnit = Some Units.Time.minute
         }
+
+
+    /// A norm for the Totals row with the name, with the minimum and the maximum per kg per time.
+    let norm name min max : TotalNorm =
+        {
+            Name = name
+            Min = min
+            Max = max
+        }
+
+
+    /// The state of the volume of the infusion, 0.525 to 2.1 mL/kg/day for a patient of 32 kg, against the
+    /// row adjusted by the norms.
+    let stateWith norms row = [| row |] |> Totals.adjust norms |> Array.exactlyOne |> stateOf
 
 
 open Fixtures
@@ -552,6 +567,7 @@ let dtoTests =
                     Fat =
                         Some
                             {
+                                Norm = Totals.noNorm |> Totals.Dto.normToDto
                                 Text =
                                     {
                                         Kind = "loud"
@@ -569,6 +585,7 @@ let dtoTests =
                     Fat =
                         Some
                             {
+                                Norm = Totals.noNorm |> Totals.Dto.normToDto
                                 Text =
                                     {
                                         Kind = "valid"
@@ -595,6 +612,7 @@ let dtoTests =
                             Fat =
                                 Some
                                     {
+                                        Norm = Totals.noNorm
                                         Text = Valid "1"
                                         State = state
                                     }
@@ -758,11 +776,211 @@ let normTextTests =
                 |> Expect.equal "should be (max 1,5)" (Some "(max 1,5)")
             }
 
-            test "a norm with only a minimum shows no norm" {
-                Totals.normText (Some 2N) None |> Expect.isNone "should be None"
+            test "a norm with only a minimum shows min" {
+                Totals.normText (Some 2N) None
+                |> Expect.equal "should be (min 2)" (Some "(min 2)")
             }
 
             test "no norm shows no norm" { Totals.normText None None |> Expect.isNone "should be None" }
+        ]
+
+
+let isValidNormTests =
+    testList
+        "isValidNorm"
+        [
+            test "a minimum below its maximum is valid" {
+                norm "volume" (Some 1N) (Some 2N) |> Totals.isValidNorm |> Expect.isTrue "valid"
+            }
+
+            test "a minimum equal to its maximum is valid" {
+                norm "volume" (Some 2N) (Some 2N) |> Totals.isValidNorm |> Expect.isTrue "valid"
+            }
+
+            test "a minimum above its maximum is not valid" {
+                norm "volume" (Some 3N) (Some 2N)
+                |> Totals.isValidNorm
+                |> Expect.isFalse "not valid"
+            }
+
+            test "a negative minimum is not valid" {
+                norm "volume" (Some -1N) None
+                |> Totals.isValidNorm
+                |> Expect.isFalse "not valid"
+            }
+
+            test "a negative maximum is not valid" {
+                norm "volume" None (Some -1N)
+                |> Totals.isValidNorm
+                |> Expect.isFalse "not valid"
+            }
+
+            test "a bound of zero is valid" {
+                norm "volume" (Some 0N) (Some 0N) |> Totals.isValidNorm |> Expect.isTrue "valid"
+            }
+
+            test "a norm with only a minimum is valid" {
+                norm "volume" (Some 1N) None |> Totals.isValidNorm |> Expect.isTrue "valid"
+            }
+
+            test "a norm with only a maximum is valid" {
+                norm "volume" None (Some 1N) |> Totals.isValidNorm |> Expect.isTrue "valid"
+            }
+
+            test "a norm without bounds is valid" { Totals.noNorm |> Totals.isValidNorm |> Expect.isTrue "valid" }
+        ]
+
+
+let adjustTests =
+    testList
+        "adjust"
+        [
+            test "a norm replaces the bounds per kg per time of the row with its name" {
+                [| adj (Some 100N) (Some 120N) |]
+                |> Totals.adjust [| norm "volume" (Some 60N) (Some 80N) |]
+                |> Array.map (fun row -> row.MinPerTimeAdj, row.MaxPerTimeAdj)
+                |> Expect.equal "the norm" [| Some 60N, Some 80N |]
+            }
+
+            test "the name of a norm matches the row ignoring case" {
+                [| adj (Some 100N) (Some 120N) |]
+                |> Totals.adjust [| norm "Volume" (Some 60N) (Some 80N) |]
+                |> Array.map _.MinPerTimeAdj
+                |> Expect.equal "the norm" [| Some 60N |]
+            }
+
+            test "a norm without a bound removes that bound of the row" {
+                [| adj (Some 100N) (Some 120N) |]
+                |> Totals.adjust [| norm "volume" None (Some 80N) |]
+                |> Array.map (fun row -> row.MinPerTimeAdj, row.MaxPerTimeAdj)
+                |> Expect.equal "only a maximum" [| None, Some 80N |]
+            }
+
+            test "the norm per time of the row stays" {
+                [| { (adj (Some 100N) (Some 120N)) with MaxPerTime = Some 1000N } |]
+                |> Totals.adjust [| norm "volume" (Some 60N) (Some 80N) |]
+                |> Array.map _.MaxPerTime
+                |> Expect.equal "per time" [| Some 1000N |]
+            }
+
+            test "a row without a norm with its name keeps its bounds" {
+                [| adj (Some 100N) (Some 120N); carbohydrate |]
+                |> Totals.adjust [| norm "energie" (Some 60N) (Some 80N) |]
+                |> Expect.equal "unchanged" [| adj (Some 100N) (Some 120N); carbohydrate |]
+            }
+
+            test "an invalid norm leaves its row" {
+                [| adj (Some 100N) (Some 120N) |]
+                |> Totals.adjust [| norm "volume" (Some 80N) (Some 60N) |]
+                |> Expect.equal "unchanged" [| adj (Some 100N) (Some 120N) |]
+            }
+
+            test "no norms leave every row" {
+                [| adj (Some 100N) (Some 120N); carbohydrate |]
+                |> Totals.adjust [||]
+                |> Expect.equal "unchanged" [| adj (Some 100N) (Some 120N); carbohydrate |]
+            }
+
+            test "a total within the norm of its row is below a higher norm set for the patient" {
+                adj (Some(1N / 2N)) (Some 3N)
+                |> stateWith [||]
+                |> Expect.equal "within the row" (Some TotalState.WithinNorm)
+
+                adj (Some(1N / 2N)) (Some 3N)
+                |> stateWith [| norm "volume" (Some 1N) (Some 3N) |]
+                |> Expect.equal "below the patient's norm" (Some TotalState.BelowNorm)
+            }
+
+            test "a total above the norm of its row is within a higher norm set for the patient" {
+                adj None (Some 1N)
+                |> stateWith [||]
+                |> Expect.equal "above the row" (Some TotalState.AboveNorm)
+
+                adj None (Some 1N)
+                |> stateWith [| norm "volume" None (Some 3N) |]
+                |> Expect.equal "within the patient's norm" (Some TotalState.WithinNorm)
+            }
+        ]
+
+
+let totalNormTests =
+    testList
+        "the norm of a total"
+        [
+            test "a total carries the norm per kg per time of its row" {
+                adj (Some 1N) (Some 3N)
+                |> volumeOf
+                |> Option.map _.Norm
+                |> Expect.equal "the row's norm" (Some(norm "volume" (Some 1N) (Some 3N)))
+            }
+
+            test "a total of an adjusted row carries the norm set for the patient" {
+                [| adj (Some 1N) (Some 3N) |]
+                |> Totals.adjust [| norm "volume" (Some 2N) None |]
+                |> Array.exactlyOne
+                |> volumeOf
+                |> Option.map _.Norm
+                |> Expect.equal "the patient's norm" (Some(norm "volume" (Some 2N) None))
+            }
+
+            test "the text of a total of an adjusted row shows the norm set for the patient" {
+                [| adj (Some 1N) (Some 3N) |]
+                |> Totals.adjust [| norm "volume" (Some 2N) None |]
+                |> Array.exactlyOne
+                |> volumeOf
+                |> Option.map (_.Text >> Order.Print.unwrap >> String.contains "(min 2)")
+                |> Expect.equal "min 2" (Some true)
+            }
+        ]
+
+
+let normDtoTests =
+    testList
+        "the Dto of a norm"
+        [
+            test "a norm round trips through its Dto" {
+                let n = norm "volume" (Some(1N / 10N)) (Some 150N)
+
+                n |> Totals.Dto.normToDto |> Totals.Dto.normFromDto |> Expect.equal "the same" n
+            }
+
+            test "a bound that is no decimal round trips through the canonical JSON exactly" {
+                let n = norm "volume" (Some(1N / 3N)) (Some(2N / 3N))
+
+                n
+                |> Totals.Dto.normToDto
+                |> Canonical.serialize
+                |> Canonical.deserialize<Totals.Dto.NormDto>
+                |> Totals.Dto.normFromDto
+                |> Expect.equal "the same" n
+            }
+
+            test "a norm without bounds round trips through its Dto" {
+                Totals.noNorm
+                |> Totals.Dto.normToDto
+                |> Totals.Dto.normFromDto
+                |> Expect.equal "the same" Totals.noNorm
+            }
+
+            test "a norm Dto with a null name reads with the empty name" {
+                { Totals.Dto.normToDto (norm "volume" None None) with Name = null }
+                |> Totals.Dto.normFromDto
+                |> Expect.equal "empty name" Totals.noNorm
+            }
+
+            test "a total round trips through its Dto with its norm" {
+                let t: IntakeTotal =
+                    {
+                        Norm = norm "volume" (Some 120N) (Some 150N)
+                        Text = Warning "142 ml/kg/dag (120 - 150)"
+                        State = TotalState.AboveNorm
+                    }
+
+                t
+                |> Totals.Dto.totalToDto
+                |> Totals.Dto.totalFromDto
+                |> Expect.equal "the same" (Ok t)
+            }
         ]
 
 
@@ -777,4 +995,8 @@ let tests =
             dtoTests
             isTotalsOrderTests
             normTextTests
+            isValidNormTests
+            adjustTests
+            totalNormTests
+            normDtoTests
         ]

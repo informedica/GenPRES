@@ -260,14 +260,15 @@ module OrderPlan =
 
     module CorePatientData = Informedica.GenCore.Lib.Patients.PatientData
 
-    /// Creates a plan for the patient data with the contexts, an empty filter and empty totals. The contexts
-    /// are not evaluated.
+    /// Creates a plan for the patient data with the contexts, an empty filter, empty totals and no norms. The
+    /// contexts are not evaluated.
     let create (patientData: PatientData) (contexts: PlanContext[]) : OrderPlan =
         {
             PatientData = patientData
             Filtered = [||]
             Contexts = contexts
             Totals = Totals.empty
+            Norms = [||]
         }
 
 
@@ -292,10 +293,12 @@ module OrderPlan =
         |> OrderContext.totalsFor routeMapping formRoutes totalsData patientData
 
 
-    /// Calculates the totals of every context and of the plan again for the patient data of the plan. The
-    /// plan totals cover the filtered contexts. The patient data of a context can be older than that of the
-    /// plan, so it is not used.
+    /// Calculates the totals of every context and of the plan again for the patient data of the plan, against
+    /// the Totals rows adjusted by the norms of the plan. The plan totals cover the filtered contexts. The patient
+    /// data of a context can be older than that of the plan, so it is not used.
     let recalculate routeMapping formRoutes totalsData (plan: OrderPlan) =
+        let totalsData = totalsData |> Totals.adjust plan.Norms
+
         let contextTotals = OrderContext.contextTotalsFor routeMapping formRoutes totalsData plan.PatientData
 
         { plan with
@@ -515,8 +518,8 @@ module OrderPlan =
         |> Array.collect offers
 
 
-    /// The serializable shape of an OrderPlan: the patient data, the filtered ids, every context and the
-    /// totals.
+    /// The serializable shape of an OrderPlan: the patient data, the filtered ids, every context, the totals
+    /// and the norms.
     module Dto =
 
         type Dto =
@@ -525,6 +528,7 @@ module OrderPlan =
                 Filtered: string[]
                 Contexts: PlanContext.Dto.Dto[]
                 Totals: Totals.Dto.Dto
+                Norms: Totals.Dto.NormDto[]
             }
 
 
@@ -534,6 +538,7 @@ module OrderPlan =
                 Filtered = plan.Filtered
                 Contexts = plan.Contexts |> Array.map PlanContext.Dto.toDto
                 Totals = plan.Totals |> Totals.Dto.toDto
+                Norms = plan.Norms |> Array.map Totals.Dto.normToDto
             }
 
 
@@ -565,6 +570,7 @@ module OrderPlan =
                                 Filtered = dto.Filtered |> DtoResult.orEmpty
                                 Contexts = contexts |> List.toArray
                                 Totals = totals
+                                Norms = dto.Norms |> DtoResult.orEmpty |> Array.map Totals.Dto.normFromDto
                             }
 
                         match

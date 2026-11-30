@@ -16,6 +16,8 @@ module OrderPlanMapper =
             Filtered = plan.Filtered
             Contexts = plan.OrderContexts |> Array.map OrderContextMapper.ofModel
             Totals = plan.Totals |> OrderContextMapper.totals
+            // stop-gap until the contract carries the norms of a plan (#2142)
+            Norms = [||]
         }
 
 
@@ -71,6 +73,8 @@ module SessionMapper =
             Filtered = [||]
             Contexts = signed.OrderContexts |> Array.map OrderContextMapper.ofModel
             Totals = Informedica.GenPRES.Shared.Models.Totals.empty |> OrderContextMapper.totals
+            // stop-gap until a signed version carries the norms of a plan (#2142)
+            Norms = [||]
         }
         : OrderPlan.Dto.Dto)
         |> OrderPlan.Dto.fromDto today

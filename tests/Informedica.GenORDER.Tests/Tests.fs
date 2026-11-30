@@ -1359,6 +1359,7 @@ module TypeTests =
                 Filtered = [||]
                 Contexts = contexts
                 Totals = totals
+                Norms = [||]
             }
 
 
@@ -5465,12 +5466,14 @@ module OrderPlanDtoTests =
                 Volume =
                     Some
                         {
+                            Norm = Totals.noNorm
                             Text = Valid "100 ml"
                             State = TotalState.WithinNorm
                         }
                 Energy =
                     Some
                         {
+                            Norm = Totals.noNorm
                             Text = Warning "50 kcal"
                             State = TotalState.AboveNorm
                         }
@@ -5480,6 +5483,7 @@ module OrderPlanDtoTests =
                 Sodium =
                     Some
                         {
+                            Norm = Totals.noNorm
                             Text = Valid "3 mmol"
                             State = TotalState.WithinNorm
                         }
@@ -5517,6 +5521,7 @@ module OrderPlanDtoTests =
                 Filtered = [| "ctx-1" |]
                 Contexts = [| planContext; feeding |]
                 Totals = totals
+                Norms = [||]
             }
 
 

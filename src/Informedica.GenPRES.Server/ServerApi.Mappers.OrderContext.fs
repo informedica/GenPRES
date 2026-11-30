@@ -63,6 +63,7 @@ module OrderContextMapper =
     module ScenarioDto = Informedica.GenOrder.Lib.OrderScenario.Dto
     module ContextDto = Informedica.GenOrder.Lib.OrderContext.Dto
     module PlanContextDto = Informedica.GenOrder.Lib.PlanContext.Dto
+    module GenOrderTotals = Informedica.GenOrder.Lib.Totals
     module TotalsDto = Informedica.GenOrder.Lib.Totals.Dto
     module GenOrderTypes = Informedica.GenOrder.Lib.Types
 
@@ -274,6 +275,8 @@ module OrderContextMapper =
         {
             Text = t.Text |> textBlock
             State = t.State |> totalState |> TotalsDto.stateToString
+            // stop-gap until the contract carries the norm of a total (#2142)
+            Norm = GenOrderTotals.noNorm |> TotalsDto.normToDto
         }
 
 

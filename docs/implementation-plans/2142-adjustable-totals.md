@@ -52,15 +52,17 @@ when the sheet changes.
   the norms as they were signed. A norm set after the last signature is in no version yet: opening a signed
   version, closing the session or leaving the page drops it without asking, since a norm is not plan work. The next
   signature of the plan stores it.
-- **A stored plan or total without norms**, read back from JSON, reads as a plan without norms and a total with a
-  norm without a name and without bounds. GenPRES is in alpha, so this is the only compatibility code.
+- **Stored plans**: the stored JSON of an order plan holds the norms, with each bound written exactly as
+  numerator/denominator. Its structure version goes from 20 to 21, and a stored version 20 row loads as unreadable;
+  GenPRES is in alpha and has no stored data to keep. A plan Dto with null norms reads as a plan without norms, as
+  for the filter.
 
 ## Confidence
 
 High for the library steps. A prototype of all steps (the local worktree `GenPRES-adjustable-totals`, branch
 `proto/adjustable-totals`, not committed and not for merging) builds. Its test run fails 4 tests that the steps
 below must update: the `normText` test that expects no text for a norm with only a minimum (step 1), and 3
-`SqlDatabase` tests of the stored signed version, whose snapshot fixture does not hold the norms (step 2). It
+`SqlDatabase` tests of the stored signed version, whose snapshot fixture does not hold the norms (step 1). It
 changes about 620 lines of source code under `src/`, comments not counted: about 85 in GenORDER, about 100 in Shared
 and Server, about 35 in Client.Core and about 400 in the client UI. The work is therefore split into five steps,
 each of about 200 lines or fewer.
@@ -89,24 +91,32 @@ A migration of `src/Informedica.GenORDER.Lib/Scripts/AdjustableTotals.fsx`.
   - `toTotal` sets the norm of the total from the row;
   - `normText` writes "(min x)" for a norm with only a minimum;
   - `isValidNorm` and `adjust`, which ignores a norm that is not valid;
-  - `Totals.Dto`: `NormDto` with `normToDto` and `normFromDto`; `TotalDto` gets `Norm`, and a total stored without a
-    norm reads as `noNorm`.
+  - `Totals.Dto`: `NormDto` with the bounds as `BigRational option`, with `normToDto` and `normFromDto`; `TotalDto`
+    gets `Norm`.
 - `src/Informedica.GenORDER.Lib/OrderPlan.fs`: `create` with no norms; `recalculate` adjusts the rows by
-  `plan.Norms`; the plan Dto stores the norms, and a plan stored without norms reads with none.
-- `src/Informedica.GenPRES.Server/ServerApi.Mappers.OrderContext.fs`: the shared contract has no norm yet, so
-  `total` sets `noNorm`. This stop-gap goes in step 2 and carries the issue number.
+  `plan.Norms`; the plan Dto stores the norms, and null norms read as none.
+- `src/Informedica.GenPRES.Server/ServerApi.Mappers.OrderContext.fs` and `ServerApi.Mappers.Session.fs`: the shared
+  contract has no norms yet, so `total` sets `noNorm` and both plan Dtos have no norms. These stop-gaps go in step 2
+  and carry the issue number.
+- `src/Informedica.GenPRES.Server/ServerApi.SqlAdapters.fs`: the structure version of the stored order plan goes
+  from 20 to 21.
 - Tests in `tests/Informedica.GenORDER.Tests/`:
   - `TotalsSeverityTests.fs`: the `normText` test "a norm with only a minimum shows no norm" now expects "(min x)";
     `adjust` replaces the norm of the row with the name of a norm, ignoring case, and
     leaves the other rows; an invalid norm leaves its row; a total below a norm set for the patient is `BelowNorm`
     where it was `WithinNorm` against the row; `normText` of a norm with only a minimum; `isValidNorm` for a negative
-    bound, a minimum above the maximum, one bound only and no bounds; the norm Dto round-trips, and a total Dto
-    without a norm reads as `noNorm`;
+    bound, a minimum above the maximum, one bound only and no bounds; the norm Dto round-trips, and a bound that is
+    no decimal round-trips exactly through the canonical JSON; a total carries the norm of its row, or the norm set
+    for the patient;
   - `OrderPlanTests.fs`: `recalculate` checks the totals against the norms of the plan; the plan Dto round-trips the
-    norms, and a plan Dto without norms reads with none;
+    norms, and a plan Dto with null norms reads with none; the infusion and the volume row are shared fixtures;
   - the fixtures that build an `IntakeTotal` or an `OrderPlan` in `Tests.fs` and `OrderPlanTests.fs`.
+- Tests in `tests/Informedica.GenPRES.Server.Tests/`: `SqlRecordTests.fs` reads the fixture `order_plan_v21.json`
+  with a volume norm, with every structure version one higher; a stored version 20 row loads as unreadable, and a
+  signed version keeps its norms. The fixtures that build an `IntakeTotal` or an order plan Dto in
+  `MappersOrderContextTests.fs` and `MappersOrderPlanTests.fs`.
 
-About 90 changed source lines.
+About 80 changed source lines.
 
 ### Step 2: the norms reach the client and are signed
 
@@ -122,19 +132,18 @@ A migration of a script for the shared types, the commands and the mappers, with
   norms, and `totals` adjusts the rows by them.
 - `src/Informedica.GenPRES.Server/ServerApi.Commands.fs`: `SetNorms` recalculates the plan with the norms, or returns
   an error when a norm is not valid; `Open` and the totals query pass the norms.
-- `src/Informedica.GenPRES.Server/ServerApi.Mappers.OrderContext.fs`: `norm` and `normBack`; `total` and `totalBack`
-  map the norm; the stop-gap of step 1 goes.
+- `src/Informedica.GenPRES.Server/ServerApi.Mappers.OrderContext.fs`: `norm` and `normBack` map the decimal bounds
+  of the contract to the BigRational bounds of GenORDER and back; `total` and `totalBack` map the norm; the stop-gap
+  of step 1 goes.
 - `src/Informedica.GenPRES.Server/ServerApi.Mappers.Session.fs`: the plan and the signed version map the norms both
-  ways.
+  ways; the stop-gaps of step 1 go.
 - `src/Informedica.GenPRES.Client.Core`: the pattern matches on `Open` take the third field, and the totals query
   in `Client.fs` sends the norms of the plan, since the build needs both once `Open` and `TotalsQuery` change.
 - Tests in `tests/Informedica.GenPRES.Server.Tests/`: `SetNorms` changes the state of a total and refuses an invalid
   norm (`OrderPlanSwitchTests.fs`); the totals query with norms (`TotalsTests.fs`); the mappers carry the norm of a
   total and the norms of a plan both ways (`MappersOrderContextTests.fs`, `MappersOrderPlanTests.fs`); a signed
-  version opens with its norms; the fixtures and the stub adapter. The `SqlDatabase` snapshot tests of the stored
-  signed version fail once the version stores its norms ("the read snapshot", "the write snapshot" and "a signed
-  version keeps the mark of an order that could not be calculated"); the snapshot fixture gets the norms, and a
-  version stored without norms still reads, with none. In `tests/Informedica.GenPRES.Client.Core.Tests/`
+  version opens with its norms; the fixtures and the stub adapter; a signed version stores the norms of the plan and
+  opens with them. In `tests/Informedica.GenPRES.Client.Core.Tests/`
   the fixtures that build an `OrderPlan`, an `IntakeTotal` or an `Open` command.
 
 About 110 changed source lines.
