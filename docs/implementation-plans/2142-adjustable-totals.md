@@ -44,8 +44,14 @@ when the sheet changes.
 - **One command sets the norms**: `OrderPlanCommand.SetNorms` with the full array, which the server validates and
   refuses with an error when a norm is not valid. The client machine has the changes `SetNorm` and `ResetNorm`, which
   build the new array from the norms of the plan.
+- **A norm is not plan work.** Like the patient data, a norm is an input to the plan: setting or resetting it changes
+  no order, so it does not count as a change to sign and gives no warning when the page is left. It is signed with
+  the next version. The totals view shows instead that a norm was adjusted: a notice above the totals names each
+  total whose norm the prescriber set, and the pencil of that total has the primary colour.
 - **Signing**: a signed version stores the norms, and `OrderPlanCommand.Open` takes them, so a version opens with
-  the norms as they were signed.
+  the norms as they were signed. A norm set after the last signature is in no version yet: opening a signed
+  version, closing the session or leaving the page drops it without asking, since a norm is not plan work. The next
+  signature of the plan stores it.
 - **A stored plan or total without norms**, read back from JSON, reads as a plan without norms and a total with a
   norm without a name and without bounds. GenPRES is in alpha, so this is the only compatibility code.
 
@@ -54,9 +60,10 @@ when the sheet changes.
 High for the library steps. A prototype of all steps (the local worktree `GenPRES-adjustable-totals`, branch
 `proto/adjustable-totals`, not committed and not for merging) builds. Its test run fails 4 tests that the steps
 below must update: the `normText` test that expects no text for a norm with only a minimum (step 1), and 3
-`SqlDatabase` tests of the stored signed version, whose snapshot fixture does not hold the norms (step 2). It changes about 600 lines of source code under `src/`, comments not counted: about 85 in
-GenORDER, about 100 in Shared and Server, about 35 in Client.Core and about 370 in the client UI. The work is
-therefore split into five steps, each under 200 lines.
+`SqlDatabase` tests of the stored signed version, whose snapshot fixture does not hold the norms (step 2). It
+changes about 620 lines of source code under `src/`, comments not counted: about 85 in GenORDER, about 100 in Shared
+and Server, about 35 in Client.Core and about 400 in the client UI. The work is therefore split into five steps,
+each of about 200 lines or fewer.
 
 The prototype was written in the source files. Steps 1 to 3 rewrite its library code as migration scripts with their
 tests, following the script-first policy; the prototype only serves as a reference. The migration also corrects these
@@ -140,14 +147,16 @@ A migration of a script for Client.Core, with its tests.
   `ResetNorm of name`; `OrderPlanChange.command` builds `SetNorms`, and gives `None` for a norm that is not valid;
   `meanwhile` shows the new norms while the request runs; a signed version waits with its norms in `NoPatientData`
   and opens with them.
-- `src/Informedica.GenPRES.Client.Core/Policies/PlanWorkPolicy.fs`: `SetNorms` changes the plan, so the plan is
-  unsigned work.
+- `src/Informedica.GenPRES.Client.Core/Policies/PlanWorkPolicy.fs`: `SetNorms` does not change the plan by itself,
+  as a patient data update does not: a norm is a rule applied to the patient and changes no order. It is signed with
+  the next version.
 - `src/Informedica.GenPRES.Client.Core/Trail.fs`: the trail lines of the two changes and the command.
 - Tests in `tests/Informedica.GenPRES.Client.Core.Tests/`: `OrderPlanMachineTests.fs` for a set norm, a reset norm,
-  an invalid norm that sends nothing and a signed version that opens with its norms; `PlanWorkPolicyTests.fs`;
-  `SessionMachineTests.fs` and the signing fixtures.
+  an invalid norm that sends nothing, a signed version that opens with its norms, and a norm set and not signed
+  that is gone after the signed version is opened again; `PlanWorkPolicyTests.fs`:
+  `SetNorms` leaves the work as it was; `SessionMachineTests.fs` and the signing fixtures.
 
-About 35 changed source lines.
+About 30 changed source lines.
 
 ### Step 4: the norm editor in the totals bar
 
@@ -161,10 +170,14 @@ Client UI code, without a script.
   colour when the prescriber set the norm; it opens a popup with a field for the minimum and for the maximum, and the
   actions cancel, standard norm (reset, only for a norm that was set) and OK (only for a valid norm). A field with a
   bound that is not valid shows the error colour.
-- The labels of the pencil and the popup as terms in `Terms.fs` and `localization.tsv`.
+- `src/Informedica.GenPRES.Client/Views/Totals.fs`: a warning notice above the totals that names each total whose
+  norm the prescriber set, wherever the totals are calculated with the norms of the plan: the totals bar, the
+  nutrition page and the totals of an order in the order dialog, where the notice shows without the pencils. The
+  print view does not show the notice yet; that follows in a later issue.
+- The labels of the pencil and the popup and the text of the notice as terms in `Terms.fs` and `localization.tsv`.
 
-About 180 changed source lines. No test project covers the Fable views, so this step is checked by hand: set a norm,
-see the norm text and the state of the total change, reset it, sign the plan and open the signed version, and try a
+About 200 changed source lines. No test project covers the Fable views, so this step is checked by hand: set a norm,
+see the norm text and the state of the total change and the notice appear, reset it and see the notice go, sign the plan and open the signed version, and try a
 negative bound and a minimum above the maximum.
 
 ### Step 5: step buttons and linked bounds in the norm editor
