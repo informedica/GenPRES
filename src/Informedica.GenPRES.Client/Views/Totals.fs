@@ -85,9 +85,6 @@ module Totals =
         |}
 
 
-    let private boundInputProps = {| inputMode = "decimal" |}
-
-
     let private boundInputSx = {| fontSize = "0.875rem" |}
 
 
@@ -110,6 +107,13 @@ module Totals =
         =
         let handleChange (e: Browser.Types.Event) = props.onChange (e.target?value: string)
         let handleBlur = fun _ -> props.onBlur ()
+
+        // the caption is not linked to the input, so the input carries the label for a screen reader
+        let inputProps =
+            {|
+                inputMode = "decimal"
+                ``aria-label`` = props.label
+            |}
 
         let button step icon =
             QuantityField.plainButton (step |> Option.isNone) (step |> Option.defaultValue ignore) icon
@@ -136,7 +140,7 @@ module Totals =
             <Box sx={QuantityField.innerRowSx}>
                 {down}
                 <Box sx={cellSx}>
-                    <InputBase fullWidth={true} value={props.text} error={props.isInvalid} inputProps={boundInputProps} sx={boundInputSx} onChange={handleChange} onBlur={handleBlur} />
+                    <InputBase fullWidth={true} value={props.text} error={props.isInvalid} inputProps={inputProps} sx={boundInputSx} onChange={handleChange} onBlur={handleBlur} />
                 </Box>
                 {up}
             </Box>
