@@ -192,7 +192,7 @@ Client UI code, without a script.
   view does not show the notice yet; that follows in a later issue.
 - The labels of the pencil and the popup and the text of the notice as terms in `Terms.fs` and `localization.tsv`.
 
-About 290 changed source lines, above the limit of 200: the pull request waives the limit. The pencil, the popup and
+About 280 changed source lines, above the limit of 200: the pull request waives the limit. The pencil, the popup and
 the notice only work together, and without the notice the pencil and the popup alone take about 250 lines, so a split
 would leave a pencil that opens nothing. No test project covers the Fable views, so this step is checked by hand: set
 a norm, see the norm text and the state of the total change and the notice appear, reset it and see the notice go,
@@ -204,8 +204,8 @@ and OK disabled while a plan request runs.
 Client UI code, without a script.
 
 - `src/Informedica.GenPRES.Client/Views/Totals.fs`: each bound field gets the step buttons of `Components.QuantityField`,
-  in steps of 0,1 below 10, 1 below 100 and 10 from 100, and never below 0. A minimum stepped or typed above the
-  maximum takes the maximum with it, and a maximum below the minimum takes the minimum with it. A step up of an
-  absent maximum starts at the minimum.
+  in steps of 0,1 below 10, 1 below 100 and 10 from 100, and never below 0; a step down from 10 or 100 takes the step
+  of the range below, so it undoes a step up. A minimum stepped or typed above the maximum takes the maximum with it,
+  and a maximum below the minimum takes the minimum with it. A step up of an absent maximum starts at the minimum.
 
 About 150 changed source lines, checked by hand: step each bound up and down, past the other bound and to 0.
