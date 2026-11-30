@@ -13,6 +13,8 @@ module Totals =
     open Informedica.GenPRES.Shared
     open Types
 
+    module QuantityField = Components.QuantityField
+
 
     /// Sets and resets the norm of a total for the patient.
     type NormEdit =
@@ -56,12 +58,97 @@ module Totals =
     let private popupTitleSlotProps = {| title = {| variant = "h6" |} |}
 
 
-    let private boundSlotProps = {| htmlInput = {| inputMode = "decimal" |} |}
+    // the step up from a bound: 0.1 below 10, 1 below 100 and 10 from 100
+    let private stepUpOf value =
+        if value < 10m then 0.1m
+        elif value < 100m then 1m
+        else 10m
+
+
+    // the step down from a bound takes the step of the range below, so a step down from 10 or 100 undoes a
+    // step up: 0.1 up to 10, 1 up to 100 and 10 above 100
+    let private stepDownOf value =
+        if value <= 10m then 0.1m
+        elif value <= 100m then 1m
+        else 10m
+
+
+    // the cell of the number between the step buttons, as the value cell of a quantity field in the order popup;
+    // an invalid number has its border in the error colour, above the borders of the buttons
+    let private boundCellSx isInvalid =
+        {| QuantityField.cellSx false "0" with
+            minWidth = 0
+            position = "relative"
+            zIndex = if isInvalid then 1 else 0
+            padding = "0 8px"
+            borderColor = if isInvalid then "error.main" else "divider"
+        |}
+
+
+    let private boundInputProps = {| inputMode = "decimal" |}
+
+
+    let private boundInputSx = {| fontSize = "0.875rem" |}
+
+
+    /// One bound of a norm as a number between a step down and a step up button, laid out as a quantity field of
+    /// the order popup. A missing step handler gives a disabled button.
+    [<JSX.Component>]
+    let BoundField
+        (props:
+            {|
+                label: string
+                text: string
+                isInvalid: bool
+                stepDownTitle: string
+                stepUpTitle: string
+                onChange: string -> unit
+                onBlur: unit -> unit
+                onDown: (unit -> unit) option
+                onUp: (unit -> unit) option
+            |})
+        =
+        let handleChange (e: Browser.Types.Event) = props.onChange (e.target?value: string)
+        let handleBlur = fun _ -> props.onBlur ()
+
+        let button step icon =
+            QuantityField.plainButton (step |> Option.isNone) (step |> Option.defaultValue ignore) icon
+
+        let down =
+            button props.onDown Mui.Icons.RemoveIcon
+            |> QuantityField.slot true true "4px 0 0 4px" props.stepDownTitle
+
+        let up =
+            button props.onUp Mui.Icons.Add
+            |> QuantityField.slot true false "0 4px 4px 0" props.stepUpTitle
+
+        let fieldSx = QuantityField.fieldSx 0 false
+        let cellSx = boundCellSx props.isInvalid
+
+        JSX.jsx
+            $"""
+        import Box from '@mui/material/Box';
+        import InputBase from '@mui/material/InputBase';
+        import Typography from '@mui/material/Typography';
+
+        <Box sx={fieldSx}>
+            <Typography variant="caption" color="text.secondary" sx={QuantityField.innerLabelSx}>{props.label}</Typography>
+            <Box sx={QuantityField.innerRowSx}>
+                {down}
+                <Box sx={cellSx}>
+                    <InputBase fullWidth={true} value={props.text} error={props.isInvalid} inputProps={boundInputProps} sx={boundInputSx} onChange={handleChange} onBlur={handleBlur} />
+                </Box>
+                {up}
+            </Box>
+        </Box>
+        """
 
 
     /// The popup that sets the minimum and the maximum of the norm of a total. A field with a bound that is not
     /// a number of zero or more, or a minimum above the maximum, shows the error colour, and the norm cannot be
-    /// confirmed then. The standard norm action removes a norm that was set.
+    /// confirmed then. The standard norm action removes a norm that was set. A minimum stepped or typed above the
+    /// maximum takes the maximum with it, and a maximum below the minimum takes the minimum with it; a typed
+    /// bound does so when its field loses the focus. A step never goes below 0.
     [<JSX.Component>]
     let NormDialog
         (props:
@@ -100,8 +187,79 @@ module Totals =
         let minimum = Terms.``Totals Minimum`` |> getTerm "Minimum"
         let maximum = Terms.``Totals Maximum`` |> getTerm "Maximum"
 
-        let handleMinChange (e: Browser.Types.Event) = setMinText (e.target?value: string)
-        let handleMaxChange (e: Browser.Types.Event) = setMaxText (e.target?value: string)
+        let setMin value =
+            setMinText (string value)
+
+            match max with
+            | Ok(Some mx) when mx < value -> setMaxText (string value)
+            | _ -> ()
+
+        let setMax value =
+            setMaxText (string value)
+
+            match min with
+            | Ok(Some mn) when mn > value -> setMinText (string value)
+            | _ -> ()
+
+        // a typed bound past the other bound takes the other bound with it, as it was typed
+        let handleMinBlur () =
+            match min, max with
+            | Ok(Some mn), Ok(Some mx) when mn > mx -> setMaxText minText
+            | _ -> ()
+
+        let handleMaxBlur () =
+            match min, max with
+            | Ok(Some mn), Ok(Some mx) when mx < mn -> setMinText maxText
+            | _ -> ()
+
+        let stepDown value = value - stepDownOf value |> Operators.max 0m
+
+        let stepUp value = value + stepUpOf value
+
+        let onDown bound set =
+            match bound with
+            | Ok(Some value) when value > 0m -> Some(fun () -> stepDown value |> set)
+            | _ -> None
+
+        // a step up of an empty minimum starts at 0, of an empty maximum at the minimum
+        let onUp bound start set =
+            match bound with
+            | Ok(Some value) -> Some(fun () -> stepUp value |> set)
+            | Ok None -> Some(fun () -> start |> set)
+            | Error _ -> None
+
+        let minStart = 0m
+        let maxStart = min |> Result.defaultValue None |> Option.defaultValue 0m
+        let stepDownTitle = Terms.``Step down`` |> getTerm "step down"
+        let stepUpTitle = Terms.``Step up`` |> getTerm "step up"
+
+        let minField =
+            BoundField
+                {|
+                    label = minimum
+                    text = minText
+                    isInvalid = minInvalid
+                    stepDownTitle = stepDownTitle
+                    stepUpTitle = stepUpTitle
+                    onChange = setMinText
+                    onBlur = handleMinBlur
+                    onDown = onDown min setMin
+                    onUp = onUp min minStart setMin
+                |}
+
+        let maxField =
+            BoundField
+                {|
+                    label = maximum
+                    text = maxText
+                    isInvalid = maxInvalid
+                    stepDownTitle = stepDownTitle
+                    stepUpTitle = stepUpTitle
+                    onChange = setMaxText
+                    onBlur = handleMaxBlur
+                    onDown = onDown max setMax
+                    onUp = onUp max maxStart setMax
+                |}
 
         let action label kind onClick disabled : Components.ActionBar.Action =
             {|
@@ -143,14 +301,13 @@ module Totals =
             import CardContent from '@mui/material/CardContent';
             import CardActions from '@mui/material/CardActions';
             import Stack from '@mui/material/Stack';
-            import TextField from '@mui/material/TextField';
 
             <Card variant="outlined" raised={true}>
                 <CardHeader sx={popupHeaderSx} title={props.title} slotProps={popupTitleSlotProps}></CardHeader>
                 <CardContent sx={popupContentSx}>
                     <Stack direction="column" spacing={3}>
-                        <TextField size="small" label={minimum} value={minText} error={minInvalid} slotProps={boundSlotProps} onChange={handleMinChange} />
-                        <TextField size="small" label={maximum} value={maxText} error={maxInvalid} slotProps={boundSlotProps} onChange={handleMaxChange} />
+                        {minField}
+                        {maxField}
                     </Stack>
                 </CardContent>
                 <CardActions>
