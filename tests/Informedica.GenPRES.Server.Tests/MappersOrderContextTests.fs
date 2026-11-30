@@ -900,17 +900,37 @@ let totalsTests =
                 |> Expect.equal "no bounds" (None, None)
             }
 
-            test "a bound of a norm without an exact decimal maps back to the decimal of its float value" {
-                ({
+            let normDtoWithMin min : Totals.Dto.NormDto =
+                {
                     Name = "volume"
-                    Min = Some(1N / 3N)
+                    Min = Some min
                     Max = None
                 }
-                : Totals.Dto.NormDto)
+
+            test "a bound of a norm with 16 significant digits maps back to the exact decimal" {
+                1.000000000000001m
+                |> BigRational.fromDecimal
+                |> normDtoWithMin
                 |> OrderContextMapper.normBack
                 |> _.Min
-                |> Option.map (fun d -> System.Math.Round(d, 6))
-                |> Expect.equal "0.333333" (Some 0.333333m)
+                |> Expect.equal "the exact decimal" (Some 1.000000000000001m)
+            }
+
+            test "the largest decimal as a bound of a norm maps back to the largest decimal" {
+                79228162514264337593543950335m
+                |> BigRational.fromDecimal
+                |> normDtoWithMin
+                |> OrderContextMapper.normBack
+                |> _.Min
+                |> Expect.equal "the largest decimal" (Some 79228162514264337593543950335m)
+            }
+
+            test "a bound of a norm without an exact decimal maps back rounded to 28 decimal places" {
+                1N / 3N
+                |> normDtoWithMin
+                |> OrderContextMapper.normBack
+                |> _.Min
+                |> Expect.equal "0.3333333333333333333333333333" (Some 0.3333333333333333333333333333m)
             }
 
             test "a total reads back from its Dto with its state and its norm" {

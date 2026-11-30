@@ -278,13 +278,16 @@ module OrderContextMapper =
         }
 
 
-    /// Maps the norm Dto of GenORDER to the norm. A bound without an exact decimal, such as 1/3, maps to the
-    /// decimal of its float value.
+    /// Maps the norm Dto of GenORDER to the norm. A bound maps to the decimal of its numerator divided by its
+    /// denominator, which is exact for a bound that came from a decimal; a bound such as 1/3 is rounded to 28
+    /// decimal places.
     let normBack (dto: TotalsDto.NormDto) : TotalNorm =
+        let toDecimal (br: BigRational) = decimal br.Numerator / decimal br.Denominator
+
         {
             Name = dto.Name
-            Min = dto.Min |> Option.map BigRational.toDecimal
-            Max = dto.Max |> Option.map BigRational.toDecimal
+            Min = dto.Min |> Option.map toDecimal
+            Max = dto.Max |> Option.map toDecimal
         }
 
 
