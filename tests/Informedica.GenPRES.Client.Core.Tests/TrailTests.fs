@@ -18,6 +18,7 @@ open OrderContextMachine
 module Lanes = Informedica.GenPRES.Client.Core.Lanes
 module Client = Informedica.GenPRES.Client.Core.Client
 module Trail = Informedica.GenPRES.Client.Core.Trail
+module Fixtures = Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 
 
 let at = DateTime(2026, 9, 30, 10, 41, 7, 311)
@@ -289,6 +290,12 @@ let tests =
                         "Change Add ctx-1 pain/paracetamol/oral 0 scenarios 0 linked r-1"
                         "Change Remove 2 r-3"
                     ]
+            }
+
+            test "a norm set or reset reads by the name of its total" {
+                [ OrderPlanChange.SetNorm Fixtures.volume; OrderPlanChange.ResetNorm "energie" ]
+                |> List.map Trail.Part.change
+                |> Expect.equal "the names" [ "SetNorm volume"; "ResetNorm energie" ]
             }
 
             test "a lanes step reads as the step of its machine" {

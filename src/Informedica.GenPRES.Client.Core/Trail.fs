@@ -321,6 +321,8 @@ module Trail =
             | OrderPlanMachine.OrderPlanChange.AddMany contexts -> $"AddMany %i{contexts.Length}"
             | OrderPlanMachine.OrderPlanChange.Remove ids -> $"Remove %i{ids.Length}"
             | OrderPlanMachine.OrderPlanChange.FilterRows ids -> $"FilterRows %i{ids.Length}"
+            | OrderPlanMachine.OrderPlanChange.SetNorm norm -> $"SetNorm %s{norm.Name}"
+            | OrderPlanMachine.OrderPlanChange.ResetNorm name -> $"ResetNorm %s{name}"
             | OrderPlanMachine.OrderPlanChange.OrderDialogCommand(id, cmd) ->
                 $"OrderDialogCommand %s{shortId id} %s{OrderViewCommand.toString (cmd, OrderContext.empty)}"
 

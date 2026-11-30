@@ -29,6 +29,7 @@
     <Compile Include="Models/OrderContextTextTests.fs" />
     <Compile Include="Models/TextBlockParserTests.fs" />
     <Compile Include="Models/TotalsDisplayTests.fs" />
+    <Compile Include="Models/TotalNormTests.fs" />
 
     <!-- policies over the contract -->
     <Compile Include="Policies/LanguagePolicyTests.fs" />

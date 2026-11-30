@@ -12,6 +12,7 @@
 #load "../Models/TextBlockParser.fs"
 #load "../Models/OrderDisplay.fs"
 #load "../Models/TotalsDisplay.fs"
+#load "../Models/TotalNorm.fs"
 #load "../Models/DoseTypeText.fs"
 #load "../Models/OrderContextText.fs"
 #load "../Helpers/Deferred.fs"

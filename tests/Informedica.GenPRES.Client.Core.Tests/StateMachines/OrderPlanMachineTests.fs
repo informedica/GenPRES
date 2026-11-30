@@ -187,7 +187,7 @@ let tests =
                         (stored, effects)
                         |> Expect.equal
                             "stored, nothing asked yet"
-                            (OrderPlanState.withSignedVersion head.PatientData two.OrderContexts, [])
+                            (OrderPlanState.withSignedVersion head.PatientData two.OrderContexts [||], [])
 
                         transition (OrderPlanMsg.PatientDataChanged(Some patient, "r-2")) stored
                         |> Expect.equal
@@ -747,7 +747,7 @@ let versionFollowTests =
                 |> transition (OrderPlanMsg.OpenSignedPlan(version, "r-1"))
                 |> Expect.equal
                     "nothing goes out"
-                    (OrderPlanState.withSignedVersion otherDraft version.OrderContexts, [])
+                    (OrderPlanState.withSignedVersion otherDraft version.OrderContexts [||], [])
             }
         ]
 
@@ -1256,5 +1256,97 @@ let requestOutTests =
             test "the patient cleared still resets it" {
                 transition (OrderPlanMsg.PatientDataChanged(None, "r-2")) busy
                 |> Expect.equal "no patient" (noPatientData, [])
+            }
+        ]
+
+
+/// A norm set or reset sends the norms of the plan, and a signed version opens with its norms.
+[<Tests>]
+let normTests =
+    let withNorms norms (tp: OrderPlan) = { tp with Norms = norms }
+
+    testList
+        "the norms of the plan"
+        [
+            test "a set norm sends the norms of the plan with the new norm, which show meanwhile" {
+                let tp = one |> withNorms [| energy |]
+                let sent = OrderPlanCommand.SetNorms([| volume; energy |], tp)
+
+                let busy, effects =
+                    settled tp None
+                    |> transition (OrderPlanMsg.Change(OrderPlanChange.SetNorm volume, "r-1"))
+
+                effects
+                |> Expect.equal "the norms sent" [ OrderPlanEffect.CallPlan(sent, "r-1") ]
+
+                busy
+                |> OrderPlanState.view
+                |> Expect.equal
+                    "the new norms shown"
+                    (OrderPlanView.Changing(tp |> withNorms [| volume; energy |], None))
+
+                busy |> OrderPlanState.work |> Expect.equal "no plan work" PlanWork.AsSigned
+            }
+
+            test "a reset norm sends the norms of the plan without it" {
+                let tp = one |> withNorms [| volume; energy |]
+
+                settled tp None
+                |> transition (OrderPlanMsg.Change(OrderPlanChange.ResetNorm "volume", "r-1"))
+                |> snd
+                |> Expect.equal
+                    "energy only"
+                    [ OrderPlanEffect.CallPlan(OrderPlanCommand.SetNorms([| energy |], tp), "r-1") ]
+            }
+
+            test "a norm that is not valid sends nothing" {
+                settled one None
+                |> transition (
+                    OrderPlanMsg.Change(OrderPlanChange.SetNorm(totalNorm "volume" (Some 90m) (Some 80m)), "r-1")
+                )
+                |> Expect.equal "unchanged, nothing sent" (settled one None, [])
+            }
+
+            test "a signed version waits with its norms and opens with them" {
+                let signed = { head with Norms = [| volume |] }
+
+                let stored, _ = transition (OrderPlanMsg.OpenSignedPlan(signed, "r-1")) noPatientData
+
+                stored
+                |> Expect.equal
+                    "stored with the norms"
+                    (OrderPlanState.withSignedVersion draft two.OrderContexts [| volume |])
+
+                transition (OrderPlanMsg.PatientDataChanged(Some patient, "r-2")) stored
+                |> Expect.equal
+                    "opened with the norms"
+                    (OrderPlanState.opening patient two.OrderContexts [| volume |] "r-2",
+                     [
+                         OrderPlanEffect.CallPlan(OrderPlanCommand.Open(draft, two.OrderContexts, [| volume |]), "r-2")
+                     ])
+            }
+
+            test "a norm set and not signed is gone when the signed version opens again" {
+                let opened =
+                    settled (two |> withNorms [| volume |]) None
+                    |> transition (OrderPlanMsg.OpenSignedPlan(head, "r-1"))
+                    |> fst
+                    |> transition (OrderPlanMsg.PatientDataChanged(Some patient, "r-2"))
+
+                opened
+                |> snd
+                |> Expect.equal
+                    "opened without the norm"
+                    [
+                        OrderPlanEffect.CallPlan(OrderPlanCommand.Open(draft, two.OrderContexts, [||]), "r-2")
+                    ]
+
+                opened
+                |> fst
+                |> transition (OrderPlanMsg.Answered("r-2", Ok two))
+                |> fst
+                |> OrderPlanState.plan
+                |> Option.map _.Norms
+                |> Expect.equal "no norms" (Some [||])
             }
         ]

@@ -15,6 +15,20 @@ let noNorm: TotalNorm =
         Max = None
     }
 
+/// Builds a norm of the total with this name, with an optional minimum and maximum.
+let totalNorm name min max : TotalNorm =
+    {
+        Name = name
+        Min = min
+        Max = max
+    }
+
+/// The volume norm: from 60.5 to 80.
+let volume = totalNorm "volume" (Some 60.5m) (Some 80m)
+
+/// The energy norm: a minimum of 50 and no maximum.
+let energy = totalNorm "energie" (Some 50m) None
+
 
 let ten = { Informedica.GenPRES.Shared.Models.PatientData.Age.ageZero with Age.Years = 10<year> }
 
