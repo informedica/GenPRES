@@ -158,6 +158,7 @@ module Client =
                 {
                     PatientData = plan.PatientData
                     OrderContexts = Array.append (plan |> Models.OrderPlan.filtered) slotOrders
+                    Norms = plan.Norms
                 }
 
             Some query

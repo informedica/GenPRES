@@ -19,12 +19,14 @@ module PlanWorkPolicy =
     module PlanWork =
 
         /// Whether a plan command changes the plan: evaluating an order context, adding orders, opening a
-        /// new nutrition context and removing contexts do; a row filter and opening a version do not. A
-        /// patient data update does not by itself; the returned plan shows whether the orders changed.
+        /// new nutrition context and removing contexts do; a row filter, the norms of the totals and opening a
+        /// version do not, since a norm is set for the patient, as the patient data are. A patient data update
+        /// does not by itself; the returned plan shows whether the orders changed.
         let changedBy (cmd: OrderPlanCommand) =
             match cmd with
             | OrderPlanCommand.UpdatePatientData _
             | OrderPlanCommand.FilterRows _
+            | OrderPlanCommand.SetNorms _
             | OrderPlanCommand.Open _ -> false
             | OrderPlanCommand.EvaluateContext _
             | OrderPlanCommand.AddOrderContext _

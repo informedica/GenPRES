@@ -7,6 +7,15 @@ open Informedica.GenPRES.Shared.Types
 open Informedica.GenPRES.Shared.Api
 
 
+/// The norm of a total without a norm: no name and no bounds.
+let noNorm: TotalNorm =
+    {
+        Name = ""
+        Min = None
+        Max = None
+    }
+
+
 let ten = { Informedica.GenPRES.Shared.Models.PatientData.Age.ageZero with Age.Years = 10<year> }
 
 /// The data a plan carries, and the patient it is: an age makes the draft a patient.
@@ -112,6 +121,7 @@ let head: SignedOrderPlan =
         PatientId = "p"
         Base = None
         OrderContexts = two.OrderContexts
+        Norms = [||]
         PatientData = draft
         PatientIdentity = None
         Verified = true

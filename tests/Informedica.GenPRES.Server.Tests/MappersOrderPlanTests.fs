@@ -5,11 +5,13 @@ module Informedica.GenPRES.Server.Tests.MappersOrderPlanTests
 open System
 open Expecto
 open Expecto.Flip
+open Informedica.Utils.Lib.BCL
 open Informedica.GenForm.Lib
 open Informedica.GenOrder.Lib
 // after Expecto, whose FocusState has a Normal case too
 open Informedica.GenPRES.Shared.Types
 open ServerApi
+open Informedica.GenPRES.Server.Tests.TestTotals
 
 
 open Informedica.GenPRES.Server.Tests.TestDates
@@ -61,6 +63,7 @@ let context id category name : OrderContext =
                 Volume =
                     Some
                         {
+                            Norm = noNorm
                             Text = Valid [| Normal "10 ml" |]
                             State = TotalState.WithinNorm
                         }
@@ -82,10 +85,19 @@ let plan: OrderPlan =
                 Energy =
                     Some
                         {
+                            Norm = noNorm
                             Text = Valid [| Bold "50 kcal" |]
                             State = TotalState.WithinNorm
                         }
             }
+        Norms =
+            [|
+                {
+                    Name = "volume"
+                    Min = Some 60.5m
+                    Max = Some 80m
+                }
+            |]
     }
 
 
@@ -109,6 +121,7 @@ let signed: SignedOrderPlan =
         PatientId = "stub-patient"
         Base = Some "plan-1"
         OrderContexts = plan.OrderContexts
+        Norms = plan.Norms
         PatientData = StubEhrPatient.contractPatient
         PatientIdentity = None
         Verified = true
@@ -151,6 +164,10 @@ let tests =
                                 Text = Informedica.GenOrder.Lib.Types.Valid "#50 kcal#"
                                 State = Informedica.GenOrder.Lib.Types.TotalState.WithinNorm
                             })
+
+                    p.Norms
+                    |> Array.map (fun n -> n.Name, n.Min, n.Max)
+                    |> Expect.equal "the norms exact" [| "volume", Some(121N / 2N), Some 80N |]
                 | Error e -> failtest $"no order plan: %A{e}"
             }
 

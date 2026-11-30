@@ -5,6 +5,7 @@ module Informedica.GenPRES.Server.Tests.OrderPlanSwitchTests
 
 open Expecto
 open Expecto.Flip
+open Informedica.Utils.Lib.BCL
 open Informedica.GenOrder.Lib
 // after Expecto, whose FocusState has a Normal case too
 open Informedica.GenPRES.Shared.Types
@@ -12,6 +13,9 @@ open ServerApi
 open Informedica.GenPRES.Server.Tests.StubAdapterTests.StubAdapters
 open Informedica.GenPRES.Server.Tests.TestDates
 open Informedica.GenPRES.Server.Tests.TestProviders
+
+
+module GenOrderTypes = Informedica.GenOrder.Lib.Types
 
 
 let patient = StubEhrPatient.contractPatient
@@ -28,6 +32,15 @@ let plan: OrderPlan =
     { Informedica.GenPRES.Shared.Models.OrderPlan.create patient [| ctx |] with Filtered = [| "c-1" |] }
 
 
+/// A norm the prescriber set for the volume.
+let volume: TotalNorm =
+    {
+        Name = "volume"
+        Min = Some 60.5m
+        Max = Some 80m
+    }
+
+
 let answering (seen: string list ref) name (p: Informedica.GenOrder.Lib.Types.OrderPlan) =
     seen.Value <- name :: seen.Value
     async { return Ok p }
@@ -40,9 +53,11 @@ let echoPort seen : OrderPlanPort =
         evaluateContext = fun p _ _ _ -> answering seen "evaluateContext" p
         addOrderContexts = fun p _ _ -> answering seen "addOrderContexts" p
         removeOrderContexts = fun p _ -> answering seen "removeOrderContexts" p
-        openWith = fun pat cs -> answering seen "openWith" (Informedica.GenOrder.Lib.OrderPlan.create pat cs)
+        openWith =
+            fun pat cs norms ->
+                answering seen "openWith" { Informedica.GenOrder.Lib.OrderPlan.create pat cs with Norms = norms }
         totals =
-            fun _ _ ->
+            fun _ _ _ ->
                 seen.Value <- "totals" :: seen.Value
                 async { return Ok Informedica.GenOrder.Lib.Totals.empty }
     }
@@ -89,7 +104,8 @@ let tests =
 
                 let! _ = run (Informedica.GenPRES.Shared.Api.OrderPlanCommand.AddOrderContext(plan, ctx, [||]))
                 let! _ = run (Informedica.GenPRES.Shared.Api.OrderPlanCommand.RemoveOrderContexts(plan, [| "c-1" |]))
-                let! opened = run (Informedica.GenPRES.Shared.Api.OrderPlanCommand.Open(patient, [| ctx |]))
+                let! opened =
+                    run (Informedica.GenPRES.Shared.Api.OrderPlanCommand.Open(patient, [| ctx |], [| volume |]))
 
                 seen.Value
                 |> List.rev
@@ -110,7 +126,56 @@ let tests =
                     |> Expect.equal "the contexts as given" [| "c-1" |]
 
                     p.Filtered |> Expect.isEmpty "nothing filtered on an open"
+                    p.Norms |> Expect.equal "the norms as signed" [| volume |]
                 | Error e -> failtest $"open refused: %A{e}"
+            }
+
+            testAsync "the norms set recalculate the plan with the norms" {
+                let seen = ref []
+
+                let! answer =
+                    OrderPlanCommand.processCmd
+                        (envOver true (echoPort seen))
+                        (Informedica.GenPRES.Shared.Api.OrderPlanCommand.SetNorms([| volume |], plan))
+
+                seen.Value |> Expect.equal "the plan recalculated" [ "recalculate" ]
+                answer |> Result.map _.Norms |> Expect.equal "the norms set" (Ok [| volume |])
+            }
+
+            testAsync "a norm with a minimum above its maximum is refused before the port" {
+                let seen = ref []
+
+                let! answer =
+                    OrderPlanCommand.processCmd
+                        (envOver true (echoPort seen))
+                        (Informedica.GenPRES.Shared.Api.OrderPlanCommand.SetNorms(
+                            [|
+                                volume
+                                { volume with
+                                    Name = "energie"
+                                    Min = Some 90m
+                                }
+                            |],
+                            plan
+                        ))
+
+                answer |> Expect.isError "refused"
+                seen.Value |> Expect.isEmpty "the port never asked"
+            }
+
+            testAsync "a negative bound is refused before the port" {
+                let seen = ref []
+
+                let! answer =
+                    OrderPlanCommand.processCmd
+                        (envOver true (echoPort seen))
+                        (Informedica.GenPRES.Shared.Api.OrderPlanCommand.SetNorms(
+                            [| { volume with Min = Some -1m } |],
+                            plan
+                        ))
+
+                answer |> Expect.isError "refused"
+                seen.Value |> Expect.isEmpty "the port never asked"
             }
 
             testAsync "a patient update calculates the plan for that patient, each context keeping its own" {
@@ -199,12 +264,47 @@ let tests =
                         {
                             PatientData = patient
                             OrderContexts = [| ctx; { ctx with Id = "l-1" } |]
+                            Norms = [||]
                         }
 
                 seen.Value |> Expect.equal "the totals asked" [ "totals" ]
 
                 answer
                 |> Expect.equal "empty totals" (Ok Informedica.GenPRES.Shared.Models.Totals.empty)
+            }
+
+            testAsync "the norms of a totals query reach the plan port as norms of GenORDER" {
+                let received = ref None
+
+                let port =
+                    { echoPort (ref []) with
+                        totals =
+                            fun _ _ norms ->
+                                received.Value <- Some norms
+                                async { return Ok Informedica.GenOrder.Lib.Totals.empty }
+                    }
+
+                let! _ =
+                    OrderPlanCommand.processTotals
+                        (envOver true port)
+                        {
+                            PatientData = patient
+                            OrderContexts = [| ctx |]
+                            Norms = [| volume |]
+                        }
+
+                received.Value
+                |> Expect.equal
+                    "60.5 as 121/2"
+                    (Some
+                        [|
+                            ({
+                                Name = "volume"
+                                Min = Some(121N / 2N)
+                                Max = Some 80N
+                            }
+                            : GenOrderTypes.TotalNorm)
+                        |])
             }
 
             testAsync "a totals query whose own patient is no patient is refused before the port" {
@@ -216,6 +316,7 @@ let tests =
                         {
                             PatientData = Informedica.GenPRES.Shared.Models.PatientData.empty
                             OrderContexts = [| ctx |]
+                            Norms = [||]
                         }
 
                 answer |> Expect.equal "no patient" (Error [| Patient.noPatient |])
@@ -234,6 +335,7 @@ let tests =
                                 [|
                                     { ctx with PatientData = Informedica.GenPRES.Shared.Models.PatientData.empty }
                                 |]
+                            Norms = [||]
                         }
 
                 answer |> Expect.equal "no patient" (Error [| Patient.noPatient |])

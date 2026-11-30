@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="TestDates.fs" />
     <Compile Include="TestProviders.fs" />
+    <Compile Include="TestTotals.fs" />
     <Compile Include="ResourceErrorTests.fs" />
     <Compile Include="../Informedica.GenCORE.Tests/CalculationWeightsAndHeightsFixture.fs" />
     <Compile Include="../Informedica.GenORDER.Tests/SamplePatients.fs" />

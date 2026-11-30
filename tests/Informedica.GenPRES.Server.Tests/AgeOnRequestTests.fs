@@ -429,7 +429,7 @@ let tests =
                             )
                             OrderPlanCommand.AddOrderContext(plan, context, [||])
                             OrderPlanCommand.RemoveOrderContexts(plan, [| "1" |])
-                            OrderPlanCommand.Open(sent, [| context |])
+                            OrderPlanCommand.Open(sent, [| context |], [||])
                         ]
                         |> List.iter (fun cmd ->
                             over (Some identified) cmd

@@ -330,6 +330,7 @@ module Trail =
             match cmd with
             | OrderPlanCommand.UpdatePatientData _ -> "UpdatePatientData"
             | OrderPlanCommand.FilterRows(ids, _) -> $"FilterRows %i{ids.Length}"
+            | OrderPlanCommand.SetNorms(norms, _) -> $"SetNorms %i{norms.Length}"
             | OrderPlanCommand.EvaluateContext(_, id, ctxCmd, ctx) ->
                 // an effect describes the context by its id, which the line already shows
                 let described = describeContext ctx
@@ -338,7 +339,7 @@ module Trail =
             | OrderPlanCommand.AddOrderContext(_, ctx, _) -> $"AddOrderContext %s{describeContext ctx}"
             | OrderPlanCommand.AddOrderContexts(_, contexts) -> $"AddOrderContexts %i{contexts.Length}"
             | OrderPlanCommand.RemoveOrderContexts(_, ids) -> $"RemoveOrderContexts %i{ids.Length}"
-            | OrderPlanCommand.Open(_, contexts) -> $"Open %i{contexts.Length} contexts"
+            | OrderPlanCommand.Open(_, contexts, _) -> $"Open %i{contexts.Length} contexts"
 
 
     /// The session machine.

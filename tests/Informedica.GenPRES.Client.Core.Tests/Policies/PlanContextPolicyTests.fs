@@ -217,6 +217,7 @@ module PlanContextPolicyTests =
                                     Volume =
                                         Some
                                             {
+                                                Norm = noNorm
                                                 Text = Valid [| TextItem.Normal "10 mL" |]
                                                 State = TotalState.WithinNorm
                                             }

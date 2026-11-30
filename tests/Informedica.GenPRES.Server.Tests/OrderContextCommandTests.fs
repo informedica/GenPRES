@@ -754,9 +754,9 @@ let tests =
                                 addOrderContexts = fun p _ _ -> answering "addOrderContexts" p
                                 removeOrderContexts = fun p _ -> answering "removeOrderContexts" p
                                 openWith =
-                                    fun pat cs ->
+                                    fun pat cs _ ->
                                         answering "openWith" (Informedica.GenOrder.Lib.OrderPlan.create pat cs)
-                                totals = fun _ _ -> async { return Ok Informedica.GenOrder.Lib.Totals.empty }
+                                totals = fun _ _ _ -> async { return Ok Informedica.GenOrder.Lib.Totals.empty }
                             }
 
                         let env =

@@ -16,8 +16,7 @@ module OrderPlanMapper =
             Filtered = plan.Filtered
             Contexts = plan.OrderContexts |> Array.map OrderContextMapper.ofModel
             Totals = plan.Totals |> OrderContextMapper.totals
-            // stop-gap until the contract carries the norms of a plan (#2142)
-            Norms = [||]
+            Norms = plan.Norms |> Array.map OrderContextMapper.norm
         }
 
 
@@ -28,6 +27,7 @@ module OrderPlanMapper =
             Filtered = dto.Filtered
             OrderContexts = dto.Contexts |> Array.map (OrderContextMapper.toModel demo)
             Totals = dto.Totals |> OrderContextMapper.totalsBack
+            Norms = dto.Norms |> Array.map OrderContextMapper.normBack
         }
 
 
@@ -73,8 +73,7 @@ module SessionMapper =
             Filtered = [||]
             Contexts = signed.OrderContexts |> Array.map OrderContextMapper.ofModel
             Totals = Informedica.GenPRES.Shared.Models.Totals.empty |> OrderContextMapper.totals
-            // stop-gap until a signed version carries the norms of a plan (#2142)
-            Norms = [||]
+            Norms = signed.Norms |> Array.map OrderContextMapper.norm
         }
         : OrderPlan.Dto.Dto)
         |> OrderPlan.Dto.fromDto today
@@ -123,6 +122,7 @@ module SessionMapper =
             PatientId = v.PatientId
             Base = v.Base
             OrderContexts = plan.Contexts |> Array.map (OrderContextMapper.toModel demo)
+            Norms = plan.Norms |> Array.map OrderContextMapper.normBack
             PatientData = plan.PatientData |> Patient.toModel
             PatientIdentity = whom |> Option.map identity
             Verified = v.Verified

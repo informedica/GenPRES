@@ -774,6 +774,7 @@ module TotalsFixtures =
         {
             PatientData = Informedica.GenPRES.Client.Core.Tests.OrderFixtures.draft
             OrderContexts = [| feeding |]
+            Norms = [||]
         }
 
     let landedTotals n result =

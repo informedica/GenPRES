@@ -421,11 +421,14 @@ module Api =
         | GetDrugNames
 
 
-    /// The patient and the order contexts whose orders are counted in the totals; the plan is not changed.
+    /// The patient and the order contexts whose orders are counted in the totals, and the norms the totals are
+    /// checked against; the plan is not changed.
     type TotalsQuery =
         {
             PatientData: PatientData
             OrderContexts: OrderContext[]
+            /// The norms the prescriber set for the patient, each in place of the norm of the Totals sheet
+            Norms: TotalNorm[]
         }
 
 
@@ -458,6 +461,9 @@ module Api =
         | UpdatePatientData of PatientData * OrderPlan
         // Limits the rows to the contexts with these ids and recalculates the totals over them.
         | FilterRows of ids: string[] * OrderPlan
+        // Sets the norms the prescriber set for the patient and recalculates the totals against them. A norm
+        // with a negative bound or with a minimum above its maximum refuses the command.
+        | SetNorms of TotalNorm[] * OrderPlan
         // Evaluates an order view command on the plan context with this id, for the patient data of
         // that context, and updates the order of that context.
         | EvaluateContext of OrderPlan * contextId: string * OrderViewCommand * OrderContext
@@ -471,8 +477,8 @@ module Api =
         // Removes the contexts with these ids, of every category, each with the contexts linked to it.
         | RemoveOrderContexts of OrderPlan * ids: string[]
         // Opens a signed version as it was, without evaluation: the contexts as given, with their
-        // orders derived from them. Patient data without contexts give an empty plan.
-        | Open of PatientData * OrderContext[]
+        // orders derived from them, and the norms as signed. Patient data without contexts give an empty plan.
+        | Open of PatientData * OrderContext[] * TotalNorm[]
 
 
     module OrderPlanCommand =
@@ -482,11 +488,12 @@ module Api =
             match cmd with
             | OrderPlanCommand.UpdatePatientData _ -> "UpdatePatientData"
             | OrderPlanCommand.FilterRows(ids, _) -> $"FilterRows %i{ids.Length}"
+            | OrderPlanCommand.SetNorms(norms, _) -> $"SetNorms %i{norms.Length}"
             | OrderPlanCommand.EvaluateContext(_, _, ctxCmd, _) -> $"EvaluateContext {ctxCmd}"
             | OrderPlanCommand.AddOrderContext _ -> "AddOrderContext"
             | OrderPlanCommand.AddOrderContexts(_, contexts) -> $"AddOrderContexts %i{contexts.Length}"
             | OrderPlanCommand.RemoveOrderContexts(_, ids) -> $"RemoveOrderContexts %i{ids.Length}"
-            | OrderPlanCommand.Open(_, contexts) -> $"Open %i{contexts.Length}"
+            | OrderPlanCommand.Open(_, contexts, _) -> $"Open %i{contexts.Length}"
 
 
     /// Returns the route of an API function, /api/typeName/method, for both server and client.

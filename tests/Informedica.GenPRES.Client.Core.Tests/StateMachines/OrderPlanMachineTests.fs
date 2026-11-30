@@ -104,7 +104,9 @@ let tests =
                         asked |> Expect.equal "asked" (loading patient [||] "r-1")
 
                         effects
-                        |> Expect.equal "open" [ OrderPlanEffect.CallPlan(OrderPlanCommand.Open(draft, [||]), "r-1") ]
+                        |> Expect.equal
+                            "open"
+                            [ OrderPlanEffect.CallPlan(OrderPlanCommand.Open(draft, [||], [||]), "r-1") ]
 
                         transition (OrderPlanMsg.Answered("r-1", Ok one)) asked
                         |> Expect.equal
@@ -164,7 +166,7 @@ let tests =
                         |> Expect.equal
                             "open with the contexts"
                             [
-                                OrderPlanEffect.CallPlan(OrderPlanCommand.Open(draft, two.OrderContexts), "r-1")
+                                OrderPlanEffect.CallPlan(OrderPlanCommand.Open(draft, two.OrderContexts, [||]), "r-1")
                             ]
 
                         transition (OrderPlanMsg.Answered("r-1", Ok two)) opening
@@ -192,7 +194,7 @@ let tests =
                             "the version's contexts opened for the patient"
                             (loading patient two.OrderContexts "r-2",
                              [
-                                 OrderPlanEffect.CallPlan(OrderPlanCommand.Open(draft, two.OrderContexts), "r-2")
+                                 OrderPlanEffect.CallPlan(OrderPlanCommand.Open(draft, two.OrderContexts, [||]), "r-2")
                              ])
 
                         transition (OrderPlanMsg.PatientDataChanged(None, "r-3")) stored
@@ -522,6 +524,7 @@ let workTests =
             PatientId = "p"
             Base = None
             OrderContexts = one.OrderContexts
+            Norms = [||]
             PatientData = draft
             PatientIdentity = None
             Verified = true
@@ -617,7 +620,7 @@ let versionFollowTests =
                 |> Expect.equal
                     "the version"
                     [
-                        OrderPlanEffect.CallPlan(OrderPlanCommand.Open(otherDraft, version.OrderContexts), "r-1")
+                        OrderPlanEffect.CallPlan(OrderPlanCommand.Open(otherDraft, version.OrderContexts, [||]), "r-1")
                     ]
             }
 

@@ -30,6 +30,7 @@ let signed: SignedOrderPlan =
         PatientId = "stub-patient"
         Base = None
         OrderContexts = [||]
+        Norms = [||]
         PatientData = patient
         PatientIdentity = None
         Verified = true

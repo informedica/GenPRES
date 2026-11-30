@@ -5,6 +5,7 @@ open Expecto.Flip
 open Informedica.GenPRES.Shared.Types
 open Informedica.GenPRES.Shared.Models
 open Informedica.GenPRES.Client.Core.Models
+open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 
 
 let private warning = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
@@ -16,12 +17,14 @@ let private intake =
         Volume =
             Some
                 {
+                    Norm = noNorm
                     Text = warning
                     State = TotalState.AboveNorm
                 }
         Energy =
             Some
                 {
+                    Norm = noNorm
                     Text = valid
                     State = TotalState.WithinNorm
                 }

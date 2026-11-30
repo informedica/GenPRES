@@ -9,6 +9,7 @@ open Informedica.GenOrder.Lib
 // after Expecto, whose FocusState has a Normal case too
 open Informedica.GenPRES.Shared.Types
 open ServerApi
+open Informedica.GenPRES.Server.Tests.TestTotals
 open Informedica.GenPRES.Server.Tests.StubAdapterTests.StubAdapters
 
 type CoreError = Informedica.GenCore.Lib.Patients.PatientDataError
@@ -28,6 +29,7 @@ let ctx: OrderContext =
                 Volume =
                     Some
                         {
+                            Norm = noNorm
                             Text = Valid [| Normal "10 ml" |]
                             State = TotalState.WithinNorm
                         }

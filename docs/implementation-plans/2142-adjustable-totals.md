@@ -123,30 +123,35 @@ About 80 changed source lines.
 A migration of a script for the shared types, the commands and the mappers, with their tests.
 
 - `src/Informedica.GenPRES.Shared/Types.fs`: the record `TotalNorm` with `decimal option` bounds; the field `Norm` on
-  `IntakeTotal`; the field `Norms` on `OrderPlan` and on the signed version.
-- `src/Informedica.GenPRES.Shared/Models.fs`: the module `TotalNorm` with `none`, `isValid`, `set`, `remove` and
-  `isSet`; `OrderPlan.create` with no norms.
+  `IntakeTotal`; the field `Norms` on `OrderPlan` and on `SignedOrderPlan`.
+- `src/Informedica.GenPRES.Shared/Models.fs`: `OrderPlan.create` with no norms.
 - `src/Informedica.GenPRES.Shared/Api.fs`: `TotalsQuery.Norms`; the command `SetNorms of TotalNorm[] * OrderPlan`;
   `Open` takes the norms; `OrderPlanCommand.toString` for both.
 - `src/Informedica.GenPRES.Server/ServerApi.Ports.fs` and `ServerApi.Adapters.fs`: `openWith` and `totals` take the
   norms, and `totals` adjusts the rows by them.
-- `src/Informedica.GenPRES.Server/ServerApi.Commands.fs`: `SetNorms` recalculates the plan with the norms, or returns
-  an error when a norm is not valid; `Open` and the totals query pass the norms.
-- `src/Informedica.GenPRES.Server/ServerApi.Mappers.OrderContext.fs`: `norm` and `normBack` map the decimal bounds
-  of the contract to the BigRational bounds of GenORDER and back; `total` and `totalBack` map the norm; the stop-gap
-  of step 1 goes.
+- `src/Informedica.GenPRES.Server/ServerApi.Commands.fs`: `toNorms` maps the norms to the norms of GenORDER;
+  `validNorms` refuses a norm that `Totals.isValidNorm` of GenORDER refuses; `SetNorms` recalculates the plan with
+  the norms, or returns the error; `Open` and the totals query pass the norms.
+- `src/Informedica.GenPRES.Server/ServerApi.Mappers.OrderContext.fs`: `norm` maps the decimal bounds of the contract
+  to the exact BigRational bounds of GenORDER, `normBack` maps them back to the decimal of their float value; `total` and
+  `totalBack` map the norm; the stop-gap of step 1 goes.
 - `src/Informedica.GenPRES.Server/ServerApi.Mappers.Session.fs`: the plan and the signed version map the norms both
   ways; the stop-gaps of step 1 go.
-- `src/Informedica.GenPRES.Client.Core`: the pattern matches on `Open` take the third field, and the totals query
-  in `Client.fs` sends the norms of the plan, since the build needs both once `Open` and `TotalsQuery` change.
-- Tests in `tests/Informedica.GenPRES.Server.Tests/`: `SetNorms` changes the state of a total and refuses an invalid
-  norm (`OrderPlanSwitchTests.fs`); the totals query with norms (`TotalsTests.fs`); the mappers carry the norm of a
-  total and the norms of a plan both ways (`MappersOrderContextTests.fs`, `MappersOrderPlanTests.fs`); a signed
-  version opens with its norms; the fixtures and the stub adapter; a signed version stores the norms of the plan and
-  opens with them. In `tests/Informedica.GenPRES.Client.Core.Tests/`
-  the fixtures that build an `OrderPlan`, an `IntakeTotal` or an `Open` command.
+- `src/Informedica.GenPRES.Client.Core`, since the build needs it once the contract changes:
+  - the pattern matches on `Open` take the third field; the plan machine opens a signed version without norms, a
+    stop-gap with the issue number until step 3 keeps the norms of a signed version;
+  - the totals query in `Client.fs` sends the norms of the plan;
+  - `PlanWorkPolicy.changedBy` puts `SetNorms` with the commands that do not change the plan, and `Trail.fs` writes
+    the command, since a match without the case warns.
+- Tests in `tests/Informedica.GenPRES.Server.Tests/`: `SetNorms` recalculates the plan with the norms and refuses a
+  minimum above its maximum and a negative bound before the port; `Open` passes the norms; the totals query passes
+  the norms as exact norms of GenORDER (`OrderPlanSwitchTests.fs`); the mappers carry the norm of a total and the
+  norms of a plan and of a signed version both ways (`MappersOrderContextTests.fs`, `MappersOrderPlanTests.fs`);
+  the fixtures and the stub ports. In `tests/Informedica.GenPRES.Client.Core.Tests/`: `SetNorms` leaves the plan
+  work as it was (`PlanWorkPolicyTests.fs`), and the fixtures that build an `OrderPlan`, an `IntakeTotal`, a signed
+  version, a totals query or an `Open` command.
 
-About 110 changed source lines.
+About 100 changed source lines.
 
 ### Step 3: the plan machine sets and resets a norm
 
@@ -156,14 +161,13 @@ A migration of a script for Client.Core, with its tests.
   `ResetNorm of name`; `OrderPlanChange.command` builds `SetNorms`, and gives `None` for a norm that is not valid;
   `meanwhile` shows the new norms while the request runs; a signed version waits with its norms in `NoPatientData`
   and opens with them.
-- `src/Informedica.GenPRES.Client.Core/Policies/PlanWorkPolicy.fs`: `SetNorms` does not change the plan by itself,
-  as a patient data update does not: a norm is a rule applied to the patient and changes no order. It is signed with
-  the next version.
-- `src/Informedica.GenPRES.Client.Core/Trail.fs`: the trail lines of the two changes and the command.
+- `src/Informedica.GenPRES.Client.Core/Models`: the module `TotalNorm` with `isValid`, `set`, `remove` and `isSet`,
+  which only the client uses.
+- `src/Informedica.GenPRES.Client.Core/Trail.fs`: the trail lines of the two changes.
 - Tests in `tests/Informedica.GenPRES.Client.Core.Tests/`: `OrderPlanMachineTests.fs` for a set norm, a reset norm,
   an invalid norm that sends nothing, a signed version that opens with its norms, and a norm set and not signed
-  that is gone after the signed version is opened again; `PlanWorkPolicyTests.fs`:
-  `SetNorms` leaves the work as it was; `SessionMachineTests.fs` and the signing fixtures.
+  that is gone after the signed version is opened again; the tests of the `TotalNorm` module; `SessionMachineTests.fs`
+  and the signing fixtures.
 
 About 30 changed source lines.
 

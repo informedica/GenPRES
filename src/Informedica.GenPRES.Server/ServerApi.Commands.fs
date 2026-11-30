@@ -111,6 +111,20 @@ module OrderPlanCommand =
         )
 
 
+    /// Maps the norms to the norms of GenORDER.
+    let toNorms norms =
+        norms |> Array.map (OrderContextMapper.norm >> Totals.Dto.normFromDto)
+
+
+    /// Returns the norms when no bound is negative and no minimum lies above its maximum; otherwise the message
+    /// that refuses them.
+    let validNorms norms =
+        if norms |> toNorms |> Array.forall Totals.isValidNorm then
+            Ok norms
+        else
+            Error [| "A norm has a negative bound or a minimum above its maximum" |]
+
+
     /// Reads the order contexts. Returns the messages of the first invalid one.
     let parseContexts today (contexts: OrderContext[]) : Result<PlanContext[], string[]> =
         contexts |> Array.traverseResultM (OrderContextService.parse today)
@@ -173,6 +187,10 @@ module OrderPlanCommand =
         | OrderPlanCommand.UpdatePatientData(pat, plan) ->
             { plan with PatientData = pat } |> overPlan env env.orderPlan.followPatientData
         | OrderPlanCommand.FilterRows(ids, plan) -> recalculate env { plan with Filtered = ids }
+        | OrderPlanCommand.SetNorms(norms, plan) ->
+            match norms |> validNorms with
+            | Ok norms -> recalculate env { plan with Norms = norms }
+            | Error errs -> async { return Error errs }
         | OrderPlanCommand.EvaluateContext(plan, contextId, ctxCmd, ctx) ->
             match ctxCmd with
             // the argumentation is written by the server on the plan's context, without the domain
@@ -243,14 +261,14 @@ module OrderPlanCommand =
             Patient.overAll
                 (Patient.ofPlan plan)
                 (fun () -> answer env (parsePlan today plan) (fun p -> env.orderPlan.removeOrderContexts p ids))
-        | OrderPlanCommand.Open(pat, contexts) ->
+        | OrderPlanCommand.Open(pat, contexts, norms) ->
             Patient.overAll
                 (pat :: (contexts |> Array.map _.PatientData |> Array.toList))
                 (fun () ->
                     answer
                         env
                         (both (Patient.parse today pat) (parseContexts today contexts))
-                        (fun (p, pcs) -> env.orderPlan.openWith p pcs)
+                        (fun (p, pcs) -> env.orderPlan.openWith p pcs (norms |> toNorms))
                 )
 
 
@@ -266,7 +284,7 @@ module OrderPlanCommand =
                 answerWith
                     (Totals.Dto.toDto >> OrderContextMapper.totalsBack)
                     (both (Patient.parse today query.PatientData) (parseContexts today query.OrderContexts))
-                    (fun (pat, pcs) -> env.orderPlan.totals pat pcs)
+                    (fun (pat, pcs) -> env.orderPlan.totals pat pcs (query.Norms |> toNorms))
             )
 
 
