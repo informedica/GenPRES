@@ -478,10 +478,25 @@ module Types =
         | OutsideNorm
 
 
+    /// The norm of a total per kg per time, in the unit of the total: the norm of the Totals sheet, or the norm
+    /// the prescriber set for the patient.
+    type TotalNorm =
+        {
+            /// The name of the total in the Totals sheet, such as volume or energie
+            Name: string
+            /// The lowest total within the norm; None without a minimum
+            Min: decimal option
+            /// The highest total within the norm; None without a maximum
+            Max: decimal option
+        }
+
+
     /// A total as a text block with the total and its norm, and the state of the total against the norm. The
     /// kind of the block is the severity of the total: Warning when the state is below, above or outside the norm.
     type IntakeTotal =
         {
+            /// The norm per kg per time the total is checked against
+            Norm: TotalNorm
             Text: TextBlock
             State: TotalState
         }
@@ -650,6 +665,9 @@ module Types =
             /// the contexts narrowed to one order
             OrderContexts: OrderContext[]
             Totals: Totals
+            /// The norms the prescriber set for the patient, each in place of the norm of the Totals sheet for the
+            /// total with its name; empty when every total has the norm of the sheet
+            Norms: TotalNorm[]
         }
 
 
@@ -773,6 +791,8 @@ module Types =
             Base: string option
             /// Every order context of the plan as signed, so a signed plan read back is the plan as it was
             OrderContexts: OrderContext[]
+            /// The norms of the totals the prescriber set for the patient, as signed
+            Norms: TotalNorm[]
             PatientData: PatientData
             /// The name and birth date of the patient at this version; none for a version signed in an
             /// anonymous Session

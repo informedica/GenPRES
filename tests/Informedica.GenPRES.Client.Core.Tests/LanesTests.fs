@@ -385,7 +385,7 @@ let tests =
                             |> Lanes.transition newId (LanesMsg.Patient(PatientMsg.Answered(request effects, Ok aged)))
 
                         match effects |> sent with
-                        | [ OrderPlanCommand.Open(_, contexts), _ ] ->
+                        | [ OrderPlanCommand.Open(_, contexts, _), _ ] ->
                             contexts |> Expect.equal "the version" head.OrderContexts
                         | other -> failtest $"not one open: %A{other}"
                     }
@@ -484,7 +484,8 @@ let tests =
                 effects
                 |> List.tryPick (
                     function
-                    | LanesEffect.Plan(OrderPlanEffect.CallPlan(OrderPlanCommand.Open(_, contexts), _)) -> Some contexts
+                    | LanesEffect.Plan(OrderPlanEffect.CallPlan(OrderPlanCommand.Open(_, contexts, _), _)) ->
+                        Some contexts
                     | _ -> None
                 )
                 |> Expect.equal "the plan opens the signed orders" (Some head.OrderContexts)
@@ -531,7 +532,8 @@ let tests =
                 effects
                 |> List.tryPick (
                     function
-                    | LanesEffect.Plan(OrderPlanEffect.CallPlan(OrderPlanCommand.Open(_, contexts), _)) -> Some contexts
+                    | LanesEffect.Plan(OrderPlanEffect.CallPlan(OrderPlanCommand.Open(_, contexts, _), _)) ->
+                        Some contexts
                     | _ -> None
                 )
                 |> Expect.equal "the plan opens the saved orders" (Some head.OrderContexts)
@@ -648,7 +650,7 @@ let tests =
                          effects
                          |> List.exists (
                              function
-                             | LanesEffect.Plan(OrderPlanEffect.CallPlan(OrderPlanCommand.Open(pat, [||]), _)) ->
+                             | LanesEffect.Plan(OrderPlanEffect.CallPlan(OrderPlanCommand.Open(pat, [||], _), _)) ->
                                  pat = another
                              | _ -> false
                          )

@@ -182,7 +182,8 @@ module OrderPlanMachine =
         let opening pat contexts request =
             { noPatientData with
                 Cart = OrderPlanCart.Opened(pat, OrderPlan.create pat [||])
-                InFlight = Some(OrderPlanCommand.Open(pat, contexts), request)
+                // stop-gap until the plan machine keeps the norms of a signed version (#2142)
+                InFlight = Some(OrderPlanCommand.Open(pat, contexts, [||]), request)
             }
 
 
@@ -226,7 +227,7 @@ module OrderPlanMachine =
         let landedOn sent pat =
             match sent with
             | OrderPlanCommand.UpdatePatientData(updated, _)
-            | OrderPlanCommand.Open(updated, _) -> updated
+            | OrderPlanCommand.Open(updated, _, _) -> updated
             | _ -> pat
 
 
@@ -234,7 +235,7 @@ module OrderPlanMachine =
         /// plan must be updated to it; None otherwise.
         let toFollow sent current =
             match sent with
-            | OrderPlanCommand.Open(signedOn, _) when not (PatientData.sameValues signedOn current) -> Some current
+            | OrderPlanCommand.Open(signedOn, _, _) when not (PatientData.sameValues signedOn current) -> Some current
             | _ -> None
 
 
@@ -369,7 +370,8 @@ module OrderPlanMachine =
             // recalculation list.
             let opening pat signedOn contexts request state =
                 send
-                    (OrderPlanCommand.Open(signedOn, contexts))
+                    // stop-gap until the plan machine keeps the norms of a signed version (#2142)
+                    (OrderPlanCommand.Open(signedOn, contexts, [||]))
                     request
                     { state with
                         Cart = OrderPlanCart.Opened(pat, OrderPlan.create pat [||])

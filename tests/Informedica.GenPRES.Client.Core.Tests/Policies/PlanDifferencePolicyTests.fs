@@ -10,6 +10,7 @@ module PlanDifferencePolicyTests =
     open Expecto
     open Expecto.Flip
     open Informedica.GenPRES.Shared.Types
+    open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
     open PlanDifferencePolicy
     open PlanContextPolicyTests
 
@@ -93,6 +94,7 @@ module PlanDifferencePolicyTests =
                                     Volume =
                                         Some
                                             {
+                                                Norm = noNorm
                                                 Text = Valid [| TextItem.Normal "10 mL" |]
                                                 State = TotalState.WithinNorm
                                             }

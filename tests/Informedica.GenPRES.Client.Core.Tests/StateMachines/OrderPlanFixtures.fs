@@ -46,6 +46,7 @@ let pageMsg (cmd: OrderPlanCommand, request) =
         | OrderPlanCommand.FilterRows(ids, _) -> OrderPlanChange.FilterRows ids
         | OrderPlanCommand.EvaluateContext(_, id, ctxCmd, _) -> OrderPlanChange.OrderDialogCommand(id, ctxCmd)
         | OrderPlanCommand.UpdatePatientData _
+        | OrderPlanCommand.SetNorms _
         | OrderPlanCommand.Open _ -> invalidArg (nameof cmd) "no page sends this command"
 
     OrderPlanMsg.Change(change, request)

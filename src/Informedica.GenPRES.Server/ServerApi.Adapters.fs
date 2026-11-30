@@ -201,16 +201,18 @@ module Adapters =
                     }
             removeOrderContexts =
                 fun plan ids -> async { return plan |> OrderPlan.removeOrderContexts ids |> recalc |> Ok }
-            openWith = fun pat contexts -> async { return OrderPlan.create pat contexts |> recalc |> Ok }
+            openWith =
+                fun pat contexts norms ->
+                    async { return { OrderPlan.create pat contexts with Norms = norms } |> recalc |> Ok }
             totals =
-                fun pat contexts ->
+                fun pat contexts norms ->
                     async {
                         return
                             contexts
                             |> OrderPlan.totalsOver
                                 (provider.GetRouteMappings())
                                 (provider.GetFormRoutes())
-                                (provider.GetTotals())
+                                (provider.GetTotals() |> Totals.adjust norms)
                                 pat
                             |> Ok
                     }

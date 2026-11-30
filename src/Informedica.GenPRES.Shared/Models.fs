@@ -1118,6 +1118,7 @@ module Models =
                 Filtered = [||]
                 OrderContexts = contexts
                 Totals = Totals.empty
+                Norms = [||]
             }
 
 

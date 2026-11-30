@@ -114,8 +114,8 @@ module StubAdapters =
             evaluateContext = fun _ _ _ _ -> async { return Ok answer }
             addOrderContexts = fun _ _ _ -> async { return Ok answer }
             removeOrderContexts = fun _ _ -> async { return Ok answer }
-            openWith = fun _ _ -> async { return Ok answer }
-            totals = fun _ _ -> async { return Ok Informedica.GenOrder.Lib.Totals.empty }
+            openWith = fun _ _ _ -> async { return Ok answer }
+            totals = fun _ _ _ -> async { return Ok Informedica.GenOrder.Lib.Totals.empty }
         }
 
 
@@ -202,8 +202,8 @@ module StubAdapters =
                     evaluateContext = fun _ _ _ _ -> async { return Error [| "not loaded" |] }
                     addOrderContexts = fun _ _ _ -> async { return Error [| "not loaded" |] }
                     removeOrderContexts = fun _ _ -> async { return Error [| "not loaded" |] }
-                    openWith = fun _ _ -> async { return Error [| "not loaded" |] }
-                    totals = fun _ _ -> async { return Error [| "not loaded" |] }
+                    openWith = fun _ _ _ -> async { return Error [| "not loaded" |] }
+                    totals = fun _ _ _ -> async { return Error [| "not loaded" |] }
                 }
             interaction =
                 {
@@ -518,6 +518,7 @@ module SessionStubTests =
             PatientId = patientId
             Base = baseId
             OrderContexts = contexts
+            Norms = [||]
             PatientData = pat
             PatientIdentity = None
             Verified = verified
@@ -5549,8 +5550,8 @@ module PlanTests =
                             addOrderContexts = fun p _ _ -> answering "addOrderContexts" p
                             removeOrderContexts = fun p _ -> answering "removeOrderContexts" p
                             openWith =
-                                fun pat cs -> answering "openWith" (Informedica.GenOrder.Lib.OrderPlan.create pat cs)
-                            totals = fun _ _ -> async { return Ok Informedica.GenOrder.Lib.Totals.empty }
+                                fun pat cs _ -> answering "openWith" (Informedica.GenOrder.Lib.OrderPlan.create pat cs)
+                            totals = fun _ _ _ -> async { return Ok Informedica.GenOrder.Lib.Totals.empty }
                         }
 
                     let env =
@@ -5584,7 +5585,7 @@ module PlanTests =
                         OrderPlanCommand.processCmd env (OrderPlanCommand.AddOrderContexts(p, [| emptyCtx; emptyCtx |]))
 
                     let! _ = OrderPlanCommand.processCmd env (OrderPlanCommand.RemoveOrderContexts(p, [| "c-1" |]))
-                    let! _ = OrderPlanCommand.processCmd env (OrderPlanCommand.Open(patient, [||]))
+                    let! _ = OrderPlanCommand.processCmd env (OrderPlanCommand.Open(patient, [||], [||]))
 
                     answered.Value
                     |> List.rev
@@ -5651,7 +5652,7 @@ module PlanTests =
                     |> Expect.equal "the count" "RemoveOrderContexts 2"
 
                     OrderPlanCommand.toString (
-                        OrderPlanCommand.Open(Models.PatientData.empty, [| OrderContext.empty |])
+                        OrderPlanCommand.Open(Models.PatientData.empty, [| OrderContext.empty |], [||])
                     )
                     |> Expect.equal "the count, never the contexts" "Open 1"
                 }
@@ -5762,7 +5763,7 @@ let ingressTests =
 
                 removed |> refusedAs Patient.noPatient
 
-                let! opened = OrderPlanCommand.processCmd env (Api.OrderPlanCommand.Open(PatientData.empty, [||]))
+                let! opened = OrderPlanCommand.processCmd env (Api.OrderPlanCommand.Open(PatientData.empty, [||], [||]))
                 opened |> refusedAs Patient.noPatient
             }
 
@@ -5772,7 +5773,7 @@ let ingressTests =
                 let draft = Models.OrderContext.empty
                 let carrying = OrderPlan.create patient [| draft |]
 
-                let! opened = OrderPlanCommand.processCmd env (Api.OrderPlanCommand.Open(patient, [| draft |]))
+                let! opened = OrderPlanCommand.processCmd env (Api.OrderPlanCommand.Open(patient, [| draft |], [||]))
                 opened |> refusedAs Patient.noPatient
 
                 let! recalculated =

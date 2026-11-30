@@ -48,7 +48,7 @@ module UnsignedWorkPolicyTests =
         [
             "UpdatePatient", updatePatient, false
             "FilterRows", filterRows, false
-            "Open", OrderPlanCommand.Open(patient, [||]), false
+            "Open", OrderPlanCommand.Open(patient, [||], [||]), false
             "EvaluateContext",
             OrderPlanCommand.EvaluateContext(
                 plan,

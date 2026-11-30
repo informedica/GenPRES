@@ -11,11 +11,13 @@ module TotalsChangePolicyTests =
     open Expecto.Flip
     open Informedica.GenPRES.Shared.Types
     open Informedica.GenPRES.Shared.Models
+    open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 
 
     let value s unit =
         Some
             {
+                Norm = noNorm
                 Text = Valid [| Bold s; Normal unit |]
                 State = TotalState.WithinNorm
             }
@@ -64,6 +66,7 @@ module TotalsChangePolicyTests =
                                 Volume =
                                     Some
                                         {
+                                            Norm = noNorm
                                             Text = Valid [| Normal "ml/kg/dag" |]
                                             State = TotalState.WithinNorm
                                         }
@@ -77,6 +80,7 @@ module TotalsChangePolicyTests =
                                 Sodium =
                                     Some
                                         {
+                                            Norm = noNorm
                                             Text = Warning [| Bold "3"; Normal "mmol/kg/dag" |]
                                             State = TotalState.AboveNorm
                                         }

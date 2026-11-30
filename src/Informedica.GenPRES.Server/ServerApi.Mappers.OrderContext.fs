@@ -63,7 +63,6 @@ module OrderContextMapper =
     module ScenarioDto = Informedica.GenOrder.Lib.OrderScenario.Dto
     module ContextDto = Informedica.GenOrder.Lib.OrderContext.Dto
     module PlanContextDto = Informedica.GenOrder.Lib.PlanContext.Dto
-    module GenOrderTotals = Informedica.GenOrder.Lib.Totals
     module TotalsDto = Informedica.GenOrder.Lib.Totals.Dto
     module GenOrderTypes = Informedica.GenOrder.Lib.Types
 
@@ -270,13 +269,34 @@ module OrderContextMapper =
         | GenOrderTypes.TotalState.OutsideNorm -> TotalState.OutsideNorm
 
 
-    /// Maps a total to its Dto, the text block and the state.
+    /// Maps a norm to the norm Dto of GenORDER. A decimal bound maps to the exact BigRational.
+    let norm (n: TotalNorm) : TotalsDto.NormDto =
+        {
+            Name = n.Name
+            Min = n.Min |> Option.map BigRational.fromDecimal
+            Max = n.Max |> Option.map BigRational.fromDecimal
+        }
+
+
+    /// Maps the norm Dto of GenORDER to the norm. A bound maps to the decimal of its numerator divided by its
+    /// denominator, which is exact for a bound that came from a decimal; a bound such as 1/3 is rounded to 28
+    /// decimal places.
+    let normBack (dto: TotalsDto.NormDto) : TotalNorm =
+        let toDecimal (br: BigRational) = decimal br.Numerator / decimal br.Denominator
+
+        {
+            Name = dto.Name
+            Min = dto.Min |> Option.map toDecimal
+            Max = dto.Max |> Option.map toDecimal
+        }
+
+
+    /// Maps a total to its Dto, the norm, the text block and the state.
     let total (t: IntakeTotal) : TotalsDto.TotalDto =
         {
+            Norm = t.Norm |> norm
             Text = t.Text |> textBlock
             State = t.State |> totalState |> TotalsDto.stateToString
-            // stop-gap until the contract carries the norm of a total (#2142)
-            Norm = GenOrderTotals.noNorm |> TotalsDto.normToDto
         }
 
 
@@ -284,6 +304,7 @@ module OrderContextMapper =
     /// textBlockBack does, and for an unknown state.
     let totalBack (dto: TotalsDto.TotalDto) : IntakeTotal =
         {
+            Norm = dto.Norm |> normBack
             Text = dto.Text |> textBlockBack
             State =
                 match dto.State |> TotalsDto.stateFromString with

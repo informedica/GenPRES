@@ -232,6 +232,7 @@ let tests =
                         PatientId = "p"
                         Base = Some "plan-1"
                         OrderContexts = [||]
+                        Norms = [||]
                         PatientData = patient
                         PatientIdentity = None
                         Verified = true

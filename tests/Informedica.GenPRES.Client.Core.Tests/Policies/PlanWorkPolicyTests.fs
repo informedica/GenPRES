@@ -29,7 +29,8 @@ module PlanWorkPolicyTests =
         [
             "UpdatePatient", updatePatient, false
             "FilterRows", filterRows, false
-            "Open", OrderPlanCommand.Open(patient, [||]), false
+            "SetNorms", OrderPlanCommand.SetNorms([||], plan), false
+            "Open", OrderPlanCommand.Open(patient, [||], [||]), false
             "EvaluateContext",
             OrderPlanCommand.EvaluateContext(
                 plan,

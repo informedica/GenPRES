@@ -110,10 +110,20 @@ type OrderPlanPort =
                 -> Async<Result<GenOrder.OrderPlan, string[]>>
         // Removes the contexts with the given ids, of any category, each with the contexts linked to it.
         removeOrderContexts: GenOrder.OrderPlan -> string[] -> Async<Result<GenOrder.OrderPlan, string[]>>
-        // Creates a plan from the patient data and contexts of a signed version without evaluating them.
-        openWith: CorePatientData -> GenOrder.PlanContext[] -> Async<Result<GenOrder.OrderPlan, string[]>>
-        // Calculates the totals over the orders of the contexts for the patient data, without changing a plan.
-        totals: CorePatientData -> GenOrder.PlanContext[] -> Async<Result<GenOrder.Totals, string[]>>
+        // Creates a plan from the patient data, contexts and norms of a signed version without evaluating the
+        // contexts.
+        openWith:
+            CorePatientData
+                -> GenOrder.PlanContext[]
+                -> GenOrder.TotalNorm[]
+                -> Async<Result<GenOrder.OrderPlan, string[]>>
+        // Calculates the totals over the orders of the contexts for the patient data, without changing a plan. A
+        // norm takes the place of the norm of the Totals row with its name.
+        totals:
+            CorePatientData
+                -> GenOrder.PlanContext[]
+                -> GenOrder.TotalNorm[]
+                -> Async<Result<GenOrder.Totals, string[]>>
     }
 
 

@@ -1,6 +1,7 @@
 module Informedica.GenPRES.Server.Tests.TotalsTests
 
 open System
+open Informedica.Utils.Lib.BCL
 open Informedica.GenPRES.Shared
 open Informedica.GenPRES.Shared.Types
 open Expecto
@@ -8,6 +9,9 @@ open Informedica.GenForm.Lib
 open Swensen.Unquote
 
 open Informedica.GenPRES.Server.Tests.TestDates
+
+
+module GenOrderTypes = Informedica.GenOrder.Lib.Types
 
 
 type TotalsSpy() =
@@ -124,10 +128,24 @@ let tests =
                 let sut = ServerApi.Adapters.makeAppEnv spy
                 let countBefore = spy.CallCount
 
-                let! _ = sut.orderPlan.openWith (patient ()) [||]
+                let! _ = sut.orderPlan.openWith (patient ()) [||] [||]
 
                 let countAfter = spy.CallCount
                 countBefore <! countAfter
+            }
+
+            testAsync "openWith keeps the norms of the version opened" {
+                let norm: GenOrderTypes.TotalNorm =
+                    {
+                        Name = "volume"
+                        Min = Some 60N
+                        Max = Some 80N
+                    }
+
+                let sut = ServerApi.Adapters.makeAppEnv (TotalsSpy())
+                let! opened = sut.orderPlan.openWith (patient ()) [||] [| norm |]
+
+                opened |> Result.map _.Norms =! Ok [| norm |]
             }
 
             testAsync "removeOrderContexts doesn't cache totals" {

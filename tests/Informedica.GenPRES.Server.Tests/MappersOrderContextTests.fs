@@ -11,6 +11,7 @@ open Informedica.GenOrder.Lib
 // after Expecto, whose FocusState has a Normal case too
 open Informedica.GenPRES.Shared.Types
 open ServerApi
+open Informedica.GenPRES.Server.Tests.TestTotals
 open Informedica.GenPRES.Server.Tests.TestDates
 
 
@@ -76,12 +77,14 @@ let context: OrderContext =
                 Volume =
                     Some
                         {
+                            Norm = noNorm
                             Text = Valid [| Normal "100 ml" |]
                             State = TotalState.WithinNorm
                         }
                 Energy =
                     Some
                         {
+                            Norm = noNorm
                             Text = Valid [| Bold "50 kcal"; Normal "/dag" |]
                             State = TotalState.WithinNorm
                         }
@@ -833,6 +836,7 @@ let totalsTests =
                     "a warning"
                     (Some
                         {
+                            Norm = noNorm
                             Text = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
                             State = TotalState.OutsideNorm
                         })
@@ -844,12 +848,14 @@ let totalsTests =
                         Volume =
                             Some
                                 {
+                                    Norm = noNorm
                                     Text = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
                                     State = TotalState.AboveNorm
                                 }
                         Energy =
                             Some
                                 {
+                                    Norm = noNorm
                                     Text = Valid [| Bold "80"; Normal " kCal/kg/dag" |]
                                     State = TotalState.WithinNorm
                                 }
@@ -876,9 +882,66 @@ let totalsTests =
                     |> Expect.equal "the same state" state
                 }
 
-            test "a total reads back from its Dto with its state" {
+            test "a decimal bound of a norm maps to the exact BigRational" {
+                {
+                    Name = "volume"
+                    Min = Some 0.5m
+                    Max = Some 120m
+                }
+                |> OrderContextMapper.norm
+                |> fun dto -> dto.Name, dto.Min, dto.Max
+                |> Expect.equal "1/2 and 120" ("volume", Some(1N / 2N), Some 120N)
+            }
+
+            test "a norm without bounds maps to a Dto without bounds" {
+                noNorm
+                |> OrderContextMapper.norm
+                |> fun dto -> dto.Min, dto.Max
+                |> Expect.equal "no bounds" (None, None)
+            }
+
+            let normDtoWithMin min : Totals.Dto.NormDto =
+                {
+                    Name = "volume"
+                    Min = Some min
+                    Max = None
+                }
+
+            test "a bound of a norm with 16 significant digits maps back to the exact decimal" {
+                1.000000000000001m
+                |> BigRational.fromDecimal
+                |> normDtoWithMin
+                |> OrderContextMapper.normBack
+                |> _.Min
+                |> Expect.equal "the exact decimal" (Some 1.000000000000001m)
+            }
+
+            test "the largest decimal as a bound of a norm maps back to the largest decimal" {
+                79228162514264337593543950335m
+                |> BigRational.fromDecimal
+                |> normDtoWithMin
+                |> OrderContextMapper.normBack
+                |> _.Min
+                |> Expect.equal "the largest decimal" (Some 79228162514264337593543950335m)
+            }
+
+            test "a bound of a norm without an exact decimal maps back rounded to 28 decimal places" {
+                1N / 3N
+                |> normDtoWithMin
+                |> OrderContextMapper.normBack
+                |> _.Min
+                |> Expect.equal "0.3333333333333333333333333333" (Some 0.3333333333333333333333333333m)
+            }
+
+            test "a total reads back from its Dto with its state and its norm" {
                 let t =
                     {
+                        Norm =
+                            {
+                                Name = "volume"
+                                Min = Some 120m
+                                Max = Some 150.5m
+                            }
                         Text = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
                         State = TotalState.BelowNorm
                     }
@@ -891,6 +954,7 @@ let totalsTests =
 
             test "the state of a Warning block is the state of the total, not one from the kind of the block" {
                 {
+                    Norm = noNorm
                     Text = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
                     State = TotalState.AboveNorm
                 }
