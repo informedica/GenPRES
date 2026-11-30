@@ -289,18 +289,25 @@ module GenPres =
 
         let stateLabels = Components.TotalStateIcon.labels getTerm
 
-        // every total is calculated with the norms of the plan, also the totals of an order in the order dialog
+        // the totals of the plan and of the nutrition page are calculated with the norms of the plan; the totals of the
+        // workbench order on the Prescribe page are not, so they show no notice
         let planNorms =
             match orderPlan with
             | OrderPlanView.Settled(tp, _)
             | OrderPlanView.Changing(tp, _) -> tp.Norms
             | OrderPlanView.NoPatientData -> [||]
 
-        // the norms can be set where the totals of the plan show, not in the order dialog
+        // the norms can be set where the totals of the plan show, not for the workbench order on the Prescribe page; a
+        // plan request ignores a change, so the norms cannot be set while one runs
         let normEdit: Views.Totals.NormEdit =
             {|
                 setNorm = planEnv.SetNorm
                 resetNorm = planEnv.ResetNorm
+                isBusy =
+                    match orderPlan with
+                    | OrderPlanView.Changing _ -> true
+                    | OrderPlanView.Settled _
+                    | OrderPlanView.NoPatientData -> false
             |}
 
         let totalsContent =
@@ -315,7 +322,7 @@ module GenPres =
                             source = "context"
                             totals = pr.Totals
                             stateLabels = stateLabels
-                            norms = planNorms
+                            norms = [||]
                             normEdit = None
                             getTerm = getTerm
                         |}

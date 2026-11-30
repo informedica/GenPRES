@@ -21,6 +21,8 @@ module Totals =
             setNorm: TotalNorm -> unit
             // Removes the norm set for the total with this name.
             resetNorm: string -> unit
+            // whether a plan request runs; the plan ignores a change then, so the pencils and Ok are disabled
+            isBusy: bool
         |}
 
 
@@ -67,6 +69,7 @@ module Totals =
                 title: string
                 norm: TotalNorm
                 isSet: bool
+                isBusy: bool
                 getTerm: string -> Terms -> string
                 onSet: TotalNorm -> unit
                 onReset: unit -> unit
@@ -123,12 +126,12 @@ module Totals =
                                 (Terms.``Totals Standard Norm`` |> getTerm "Standard norm")
                                 Components.ActionBar.Kind.Secondary
                                 props.onReset
-                                (not props.isSet)
+                                (not props.isSet || props.isBusy)
                             action
                                 (Terms.``Ok `` |> getTerm "Ok")
                                 Components.ActionBar.Kind.Primary
                                 handleConfirm
-                                (not isValid)
+                                (not isValid || props.isBusy)
                         |]
                 |}
 
@@ -182,6 +185,7 @@ module Totals =
             {|
                 label: string
                 isSet: bool
+                disabled: bool
                 onClick: unit -> unit
             |})
         =
@@ -195,9 +199,11 @@ module Totals =
         import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 
         <Tooltip title={props.label} arrow>
-            <IconButton size="small" color={color} sx={editButtonSx} aria-label={props.label} onClick={handleClick}>
+            <span>
+            <IconButton size="small" color={color} sx={editButtonSx} aria-label={props.label} disabled={props.disabled} onClick={handleClick}>
                 <EditOutlinedIcon fontSize="inherit" />
             </IconButton>
+            </span>
         </Tooltip>
         """
 
@@ -318,7 +324,7 @@ module Totals =
                 stateLabels: Components.TotalStateIcon.Labels
                 // The norms of the plan, which the totals are calculated with.
                 norms: TotalNorm[]
-                // None where the norms cannot be set, such as the totals of an order in the order dialog.
+                // None where the norms cannot be set, such as the totals of the workbench order on the Prescribe page.
                 normEdit: NormEdit option
                 getTerm: string -> Terms -> string
             |})
@@ -409,7 +415,7 @@ module Totals =
                             |> cell iconCellSx
                             [| items |> Array.last |] |> typoGraphy None |> cell noFlashSx
                             match props.normEdit, normOf name with
-                            | Some _, Some norm ->
+                            | Some edit, Some norm ->
                                 EditNormButton
                                     {|
                                         label =
@@ -419,6 +425,7 @@ module Totals =
                                             else
                                                 Terms.``Totals Adjust Norm`` |> props.getTerm "Adjust the norm"
                                         isSet = isSet norm
+                                        disabled = edit.isBusy
                                         onClick = fun () -> setEditing (Some name)
                                     |}
                                 |> cell editCellSx
@@ -498,6 +505,7 @@ module Totals =
                         title = $"%s{normTerm} %s{name} (%s{unit})"
                         norm = norm
                         isSet = isSet norm
+                        isBusy = edit.isBusy
                         getTerm = props.getTerm
                         onSet =
                             fun norm ->
