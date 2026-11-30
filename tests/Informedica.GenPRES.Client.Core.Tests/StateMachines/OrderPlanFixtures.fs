@@ -29,7 +29,8 @@ let recalculatingFor pat (tp: OrderPlan) (selected: string option) request (sent
 
 let recalculating = recalculatingFor patient
 
-let loading = OrderPlanState.opening
+/// The state while a version without norms opens.
+let loading pat contexts request = OrderPlanState.opening pat contexts [||] request
 
 let shown = settled one None
 

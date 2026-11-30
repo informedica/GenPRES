@@ -20,6 +20,7 @@
     <Compile Include="Models/TextBlockParser.fs" />
     <Compile Include="Models/OrderDisplay.fs" />
     <Compile Include="Models/TotalsDisplay.fs" />
+    <Compile Include="Models/TotalNorm.fs" />
     <Compile Include="Models/DoseTypeText.fs" />
     <Compile Include="Models/OrderContextText.fs" />
 

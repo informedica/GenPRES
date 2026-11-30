@@ -166,10 +166,10 @@ A migration of a script for Client.Core, with its tests.
 - `src/Informedica.GenPRES.Client.Core/Trail.fs`: the trail lines of the two changes.
 - Tests in `tests/Informedica.GenPRES.Client.Core.Tests/`: `OrderPlanMachineTests.fs` for a set norm, a reset norm,
   an invalid norm that sends nothing, a signed version that opens with its norms, and a norm set and not signed
-  that is gone after the signed version is opened again; the tests of the `TotalNorm` module; `SessionMachineTests.fs`
-  and the signing fixtures.
+  that is gone after the signed version is opened again; `Models/TotalNormTests.fs` for the `TotalNorm` module;
+  `TrailTests.fs` for the trail lines; the norms the tests share in `OrderFixtures.fs`.
 
-About 30 changed source lines.
+About 45 changed source lines.
 
 ### Step 4: the norm editor in the totals bar
 

@@ -10,6 +10,7 @@ namespace Informedica.GenPRES.Client.Core.StateMachines
 /// - a failed change leaves the plan unchanged, so the user can retry.
 module OrderPlanMachine =
 
+    open Informedica.GenPRES.Client.Core.Models
     open Informedica.GenPRES.Client.Core.Helpers
     open Informedica.GenPRES.Client.Core.Policies
     open Informedica.GenPRES.Shared.Types
@@ -21,9 +22,9 @@ module OrderPlanMachine =
     /// The plan; a request in progress is in the InFlight field of the state.
     [<RequireQualifiedAccess>]
     type OrderPlanCart =
-        /// No patient data. The signed version of the session, with its patient data and contexts, waits here
-        /// and opens with the first patient data, because the version arrives first.
-        | NoPatientData of signedVersion: (PatientData * OrderContext[]) option
+        /// No patient data. The signed version of the session, with its patient data, contexts and norms of the
+        /// totals, waits here and opens with the first patient data, because the version arrives first.
+        | NoPatientData of signedVersion: (PatientData * OrderContext[] * TotalNorm[]) option
         /// The plan from the last response, which a failed change returns to. While a version opens, this is
         /// the empty plan for the current patient, and the version is in the request.
         | Opened of PatientData * OrderPlan
@@ -41,6 +42,11 @@ module OrderPlanMachine =
         | Remove of ids: string[]
         /// Shows only the rows of the contexts with these ids; the totals follow the rows.
         | FilterRows of ids: string[]
+        /// Sets the norm of the total with the name of the norm, replacing a norm set before for that total.
+        | SetNorm of TotalNorm
+        /// Removes the norm set for the total with this name, so the total has the norm of the Totals sheet
+        /// again.
+        | ResetNorm of name: string
         /// Applies an order dialog command to the context with this id.
         | OrderDialogCommand of contextId: string * OrderViewCommand
 
@@ -49,13 +55,17 @@ module OrderPlanMachine =
     module OrderPlanChange =
 
         /// Builds the plan command for the change. An order dialog command gives None when the context is not
-        /// in the plan or is locked.
+        /// in the plan or is locked. A norm that is not valid gives None.
         let command (tp: OrderPlan) (change: OrderPlanChange) =
             match change with
             | OrderPlanChange.Add(ctx, linked) -> Some(OrderPlanCommand.AddOrderContext(tp, ctx, linked))
             | OrderPlanChange.AddMany contexts -> Some(OrderPlanCommand.AddOrderContexts(tp, contexts))
             | OrderPlanChange.Remove ids -> Some(OrderPlanCommand.RemoveOrderContexts(tp, ids))
             | OrderPlanChange.FilterRows ids -> Some(OrderPlanCommand.FilterRows(ids, tp))
+            | OrderPlanChange.SetNorm norm when norm |> TotalNorm.isValid ->
+                Some(OrderPlanCommand.SetNorms(tp.Norms |> TotalNorm.set norm, tp))
+            | OrderPlanChange.SetNorm _ -> None
+            | OrderPlanChange.ResetNorm name -> Some(OrderPlanCommand.SetNorms(tp.Norms |> TotalNorm.remove name, tp))
             | OrderPlanChange.OrderDialogCommand(id, cmd) ->
                 tp.OrderContexts
                 |> Array.tryFind (fun c -> c.Id = id)
@@ -172,18 +182,18 @@ module OrderPlanMachine =
             }
 
 
-        /// The state with no patient data and the signed version of the session, its patient data and
-        /// contexts, waiting for the first patient data.
-        let withSignedVersion signedOn contexts =
-            { noPatientData with Cart = OrderPlanCart.NoPatientData(Some(signedOn, contexts)) }
+        /// The state with no patient data and the signed version of the session, its patient data, contexts
+        /// and norms, waiting for the first patient data.
+        let withSignedVersion signedOn contexts norms =
+            { noPatientData with Cart = OrderPlanCart.NoPatientData(Some(signedOn, contexts, norms)) }
 
 
-        /// The state while a version opens: the empty plan is shown and the contexts are in the request.
-        let opening pat contexts request =
+        /// The state while a version opens: the empty plan is shown and the contexts and norms are in the
+        /// request.
+        let opening pat contexts norms request =
             { noPatientData with
                 Cart = OrderPlanCart.Opened(pat, OrderPlan.create pat [||])
-                // stop-gap until the plan machine keeps the norms of a signed version (#2142)
-                InFlight = Some(OrderPlanCommand.Open(pat, contexts, [||]), request)
+                InFlight = Some(OrderPlanCommand.Open(pat, contexts, norms), request)
             }
 
 
@@ -264,13 +274,14 @@ module OrderPlanMachine =
             |> Option.filter (fun id -> tp.OrderContexts |> Array.exists (fun c -> c.Id = id))
 
 
-        /// Returns the plan to show while a change is in progress. For a patient data update or a row filter,
-        /// this is the sent plan with the change applied, so the selected rows show at once; otherwise the
-        /// current plan.
+        /// Returns the plan to show while a change is in progress. For a patient data update, a row filter or
+        /// new norms, this is the sent plan with the change applied, so the change shows at once; otherwise
+        /// the current plan.
         let meanwhile tp sent =
             match sent with
             | OrderPlanCommand.UpdatePatientData(pat, sent) -> { sent with PatientData = pat }
             | OrderPlanCommand.FilterRows(ids, sent) -> { sent with Filtered = ids }
+            | OrderPlanCommand.SetNorms(norms, sent) -> { sent with Norms = norms }
             | _ -> tp
 
 
@@ -368,10 +379,9 @@ module OrderPlanMachine =
             // Opens the version with its signed patient data, so it stays the base of the differences.
             // Meanwhile the empty plan for the current patient is shown. Closes the dialog and the
             // recalculation list.
-            let opening pat signedOn contexts request state =
+            let opening pat signedOn contexts norms request state =
                 send
-                    // stop-gap until the plan machine keeps the norms of a signed version (#2142)
-                    (OrderPlanCommand.Open(signedOn, contexts, [||]))
+                    (OrderPlanCommand.Open(signedOn, contexts, norms))
                     request
                     { state with
                         Cart = OrderPlanCart.Opened(pat, OrderPlan.create pat [||])
@@ -481,8 +491,8 @@ module OrderPlanMachine =
             | OrderPlanMsg.PatientDataChanged(None, _), _, _ -> noPatientData, []
             // The first patient data opens the stored version, or an empty plan.
             | OrderPlanMsg.PatientDataChanged(Some pat, request), OrderPlanCart.NoPatientData signedVersion, None ->
-                let signedOn, contexts = signedVersion |> Option.defaultValue (pat, [||])
-                opening pat signedOn contexts request state
+                let signedOn, contexts, norms = signedVersion |> Option.defaultValue (pat, [||], [||])
+                opening pat signedOn contexts norms request state
             // The same data again changes nothing.
             | OrderPlanMsg.PatientDataChanged(Some pat, _), OrderPlanCart.Opened(before, _), None when before = pat ->
                 state, []
@@ -501,7 +511,7 @@ module OrderPlanMachine =
             // next patient data, so only one request runs at a time and it opens with the current data.
             | OrderPlanMsg.OpenSignedPlan(head, _), _, None ->
                 { state with
-                    Cart = OrderPlanCart.NoPatientData(Some(head.PatientData, head.OrderContexts))
+                    Cart = OrderPlanCart.NoPatientData(Some(head.PatientData, head.OrderContexts, head.Norms))
                     Work = PlanWork.AsSigned
                     Opened = [||]
                     Selected = None
