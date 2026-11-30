@@ -798,10 +798,25 @@ module Types =
         | OutsideNorm
 
 
-    /// A total as a text block with the total and its norm, and the state of the total against the norm. The
-    /// name Total is taken by the order variable of a dose total.
+    /// The norm of a total per kg per time, in the unit of its Totals row: the norm of the row, or the norm the
+    /// prescriber set for the patient.
+    type TotalNorm =
+        {
+            /// The name of the Totals row, such as volume or energie
+            Name: string
+            /// The lowest total within the norm; None without a minimum
+            Min: BigRational option
+            /// The highest total within the norm; None without a maximum
+            Max: BigRational option
+        }
+
+
+    /// A total as a text block with the total and its norm, the state of the total against the norm, and the
+    /// norm. The name Total is taken by the order variable of a dose total.
     type IntakeTotal =
         {
+            /// The norm per kg per time the total is checked against
+            Norm: TotalNorm
             /// The total and its norm; a Warning when the state is below, above or outside the norm
             Text: TextBlock
             /// The state of the total against the norm
@@ -1151,6 +1166,9 @@ module Types =
             Contexts: PlanContext[]
             /// The totals over the orders of the filtered contexts
             Totals: Totals
+            /// The norms the prescriber set for the patient, each replacing the norm per kg per time of the
+            /// Totals row with its name; empty when every total has the norm of its row
+            Norms: TotalNorm[]
         }
 
 

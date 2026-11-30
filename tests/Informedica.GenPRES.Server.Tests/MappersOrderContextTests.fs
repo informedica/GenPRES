@@ -114,6 +114,7 @@ module LinkFixtures =
             Filtered = [||]
             Contexts = contexts |> Array.map OrderContextMapper.ofModel
             Totals = Totals.empty |> Totals.Dto.toDto
+            Norms = [||]
         }
 
 
@@ -335,6 +336,7 @@ let tests =
                         "the totals"
                         (Some
                             {
+                                Norm = Totals.noNorm
                                 Text = Informedica.GenOrder.Lib.Types.Valid "#50 kcal#/dag"
                                 State = Informedica.GenOrder.Lib.Types.TotalState.WithinNorm
                             })
@@ -819,6 +821,7 @@ let totalsTests =
                     Volume =
                         Some
                             {
+                                Norm = Totals.noNorm
                                 Text = Types.Warning "#142# ml/kg/dag (120 - 150)"
                                 State = Types.TotalState.OutsideNorm
                             }
@@ -899,6 +902,7 @@ let totalsTests =
             test "an unknown state in a Dto throws" {
                 let dto: Totals.Dto.TotalDto =
                     {
+                        Norm = Totals.noNorm |> Totals.Dto.normToDto
                         Text = Valid [| Normal "1" |] |> OrderContextMapper.textBlock
                         State = "loud"
                     }

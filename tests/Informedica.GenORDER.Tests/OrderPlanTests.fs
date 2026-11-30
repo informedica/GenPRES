@@ -16,6 +16,7 @@ module CorePatientData = Informedica.GenCore.Lib.Patients.PatientData
 
 type CoreGender = Informedica.GenCore.Lib.Patients.Gender
 type CoreAdultMark = Informedica.GenCore.Lib.Patients.AdultMark
+type TotalsData = Informedica.GenForm.Lib.Types.Data.TotalsData
 
 
 module Fixtures =
@@ -78,6 +79,44 @@ module Fixtures =
             NotRecalculated = false
             ProductsIds = [||]
             Access = AnyAccess
+        }
+
+
+    /// The morphine continuous infusion solved to its bounds, as the scenario of the order o-inf. For a patient
+    /// of 32 kg its volume is 0.525 to 2.1 mL/kg/day.
+    let infusion =
+        lazy
+            (match
+                Scenarios.morfCont
+                |> Medication.toOrderDto Scenarios.testStart
+                |> Order.Dto.fromDto
+                |> Result.mapError string
+                |> Result.bind (fun o ->
+                    OrderProcessor.processPipeline OrderLogging.noOp (CalcMinMax o)
+                    |> Result.mapError (fun (_, e) -> $"%A{e}")
+                )
+             with
+             | Ok o -> { scenario "o-inf" with Order = { o with Id = Id "o-inf" } }
+             | Error e -> invalidOp $"fixture order could not be solved: %s{e}")
+
+
+    /// A Totals row for the volume in mL per day, with the minimum and the maximum per kg per day.
+    let volumeRow min max : TotalsData =
+        {
+            Name = "volume"
+            MinAge = None
+            MaxAge = None
+            MinWeight = None
+            MaxWeight = None
+            MinGestAge = None
+            MaxGestAge = None
+            Unit = Some Units.Volume.milliLiter
+            Adj = None
+            TimeUnit = Some Units.Time.day
+            MinPerTime = None
+            MaxPerTime = None
+            MinPerTimeAdj = min
+            MaxPerTimeAdj = max
         }
 
 
@@ -177,48 +216,16 @@ let tests =
             }
 
             test "the totals are recomputed over the orders of the contexts the filter keeps, for the patient's weight" {
-                // a continuous infusion solved to its bounds: an order with a volume
-                let infusion =
-                    match
-                        Scenarios.morfCont
-                        |> Medication.toOrderDto Scenarios.testStart
-                        |> Order.Dto.fromDto
-                        |> Result.mapError string
-                        |> Result.bind (fun o ->
-                            OrderProcessor.processPipeline OrderLogging.noOp (CalcMinMax o)
-                            |> Result.mapError (fun (_, e) -> $"%A{e}")
-                        )
-                    with
-                    | Ok o -> { scenario "o-inf" with Order = { o with Id = Id "o-inf" } }
-                    | Error e -> failtest $"fixture order could not be solved: %s{e}"
-
-                let volume: Informedica.GenForm.Lib.Types.Data.TotalsData =
-                    {
-                        Name = "volume"
-                        MinAge = None
-                        MaxAge = None
-                        MinWeight = None
-                        MaxWeight = None
-                        MinGestAge = None
-                        MaxGestAge = None
-                        Unit = Some Units.Volume.milliLiter
-                        Adj = None
-                        TimeUnit = Some Units.Time.day
-                        MinPerTime = None
-                        MaxPerTime = None
-                        MinPerTimeAdj = None
-                        MaxPerTimeAdj = None
-                    }
-
                 let child = PatientData.unknown |> SamplePatients.withWeightInKg 32m
-                let formRoutes = Scenarios.totalsFormRoutes [| infusion.Order |]
+                let formRoutes = Scenarios.totalsFormRoutes [| infusion.Value.Order |]
+                let volume = volumeRow None None
 
                 let p =
                     { OrderPlan.create child [| drug "c-supp" "o-supp" |] with
                         Contexts =
                             [|
                                 drug "c-supp" "o-supp"
-                                PlanContext.create "c-inf" OrderCategory.Medication (context [| infusion |])
+                                PlanContext.create "c-inf" OrderCategory.Medication (context [| infusion.Value |])
                             |]
                     }
 
@@ -244,6 +251,43 @@ let tests =
                 |> OrderPlan.recalculate [||] formRoutes [| volume |]
                 |> _.Totals
                 |> Expect.equal "no weight, no totals" Totals.empty
+            }
+
+            test "the totals of the plan and of its contexts are checked against the norms of the plan" {
+                // the infusion of 0.525 to 2.1 mL/kg/day lies within a volume row of 0.5 to 3 mL/kg/day, and below
+                // a norm of 1 to 3 mL/kg/day set for the patient
+                let p =
+                    OrderPlan.create
+                        (PatientData.unknown |> SamplePatients.withWeightInKg 32m)
+                        [|
+                            PlanContext.create "c-inf" OrderCategory.Medication (context [| infusion.Value |])
+                        |]
+
+                let recalculated norms =
+                    { p with Norms = norms }
+                    |> OrderPlan.recalculate
+                        [||]
+                        (Scenarios.totalsFormRoutes [| infusion.Value.Order |])
+                        [| volumeRow (Some(1N / 2N)) (Some 3N) |]
+
+                let volumeStates (plan: OrderPlan) =
+                    [ plan.Totals.Volume; plan.Contexts[0].Totals.Volume ]
+                    |> List.map (Option.map _.State)
+
+                recalculated [||]
+                |> volumeStates
+                |> Expect.equal "within the row" [ Some TotalState.WithinNorm; Some TotalState.WithinNorm ]
+
+                recalculated
+                    [|
+                        {
+                            Name = "volume"
+                            Min = Some 1N
+                            Max = Some 3N
+                        }
+                    |]
+                |> volumeStates
+                |> Expect.equal "below the patient's norm" [ Some TotalState.BelowNorm; Some TotalState.BelowNorm ]
             }
 
             test "the filter names contexts: empty keeps all, otherwise those named" {
@@ -276,6 +320,7 @@ let tests =
                                 Energy =
                                     Some
                                         {
+                                            Norm = Totals.noNorm
                                             Text = Valid "10 kcal"
                                             State = TotalState.WithinNorm
                                         }
@@ -295,6 +340,7 @@ let tests =
                         "the intake as evaluated"
                         (Some
                             {
+                                Norm = Totals.noNorm
                                 Text = Valid "10 kcal"
                                 State = TotalState.WithinNorm
                             })
@@ -415,6 +461,7 @@ let tests =
                                 Volume =
                                     Some
                                         {
+                                            Norm = Totals.noNorm
                                             Text = Valid "5 ml"
                                             State = TotalState.WithinNorm
                                         }
@@ -438,6 +485,7 @@ let tests =
                     "with its intake"
                     (Some
                         {
+                            Norm = Totals.noNorm
                             Text = Valid "5 ml"
                             State = TotalState.WithinNorm
                         })
@@ -2883,6 +2931,7 @@ let linkTests =
                                         Volume =
                                             Some
                                                 {
+                                                    Norm = Totals.noNorm
                                                     Text = Warning "5 ml"
                                                     State = TotalState.AboveNorm
                                                 }
@@ -2898,10 +2947,35 @@ let linkTests =
                             (Ok(
                                 Some
                                     {
+                                        Norm = Totals.noNorm
                                         Text = Warning "5 ml"
                                         State = TotalState.AboveNorm
                                     }
                             ))
+                    }
+
+                    test "the round trip keeps the norms of the plan" {
+                        let norms: TotalNorm[] =
+                            [|
+                                {
+                                    Name = "volume"
+                                    Min = Some 60N
+                                    Max = Some 80N
+                                }
+                            |]
+
+                        { p with Norms = norms }
+                        |> OrderPlan.Dto.toDto
+                        |> OrderPlan.Dto.fromDto SamplePatients.readAt
+                        |> Result.map _.Norms
+                        |> Expect.equal "the norms" (Ok norms)
+                    }
+
+                    test "null norms in a plan Dto read as none" {
+                        { (p |> OrderPlan.Dto.toDto) with Norms = null }
+                        |> OrderPlan.Dto.fromDto SamplePatients.readAt
+                        |> Result.map _.Norms
+                        |> Expect.equal "no norms" (Ok [||])
                     }
 
                     test "the canonical JSON carries the link, null when there is none, and the totals" {

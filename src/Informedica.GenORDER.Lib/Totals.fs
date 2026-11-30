@@ -45,6 +45,47 @@ module Totals =
         }
 
 
+    /// The norm of a total without a norm: no name and no bounds.
+    let noNorm =
+        {
+            Name = ""
+            Min = None
+            Max = None
+        }
+
+
+    /// Whether a norm is valid: no bound is negative and the minimum does not exceed the maximum. A norm with
+    /// only a minimum, only a maximum or no bound is valid.
+    let isValidNorm norm =
+        let notNegative = Option.forall (fun bound -> bound >= 0N)
+
+        norm.Min |> notNegative
+        && norm.Max |> notNegative
+        && match norm.Min, norm.Max with
+           | Some min, Some max -> min <= max
+           | _ -> true
+
+
+    /// Replaces the bounds per kg per time of each Totals row by the bounds of the valid norm with the name of
+    /// the row, ignoring case. A row without such a norm keeps its bounds.
+    let adjust norms (rows: TotalsData[]) =
+        let norms = norms |> Array.filter isValidNorm
+
+        rows
+        |> Array.map (fun row ->
+            match
+                norms
+                |> Array.tryFind (fun norm -> norm.Name |> String.equalsCapInsens row.Name)
+            with
+            | Some norm ->
+                { row with
+                    MinPerTimeAdj = norm.Min
+                    MaxPerTimeAdj = norm.Max
+                }
+            | None -> row
+        )
+
+
     let isVolume (var: Variable) =
         var
         |> Variable.getUnit
@@ -263,7 +304,8 @@ module Totals =
 
     /// Returns the total with its state against the bounds of its Totals row: the total per kg per time against
     /// MinPerTimeAdj and MaxPerTimeAdj in perKgUnit, and the total per time against MinPerTime and MaxPerTime in
-    /// perTimeUnit. The text is a Warning block when the total is below, above or outside the norm.
+    /// perTimeUnit. The text is a Warning block when the total is below, above or outside the norm. The total
+    /// carries the norm per kg per time of the row.
     let toTotal (row: TotalsData) perTimeUnit perKgUnit perTime perKg text =
         let state =
             combineStates
@@ -271,6 +313,12 @@ module Totals =
                 (perTime |> normState perTimeUnit row.MinPerTime row.MaxPerTime)
 
         {
+            Norm =
+                {
+                    Name = row.Name
+                    Min = row.MinPerTimeAdj
+                    Max = row.MaxPerTimeAdj
+                }
             Text =
                 match state with
                 | TotalState.NoNorm
@@ -290,12 +338,13 @@ module Totals =
 
 
     /// Returns the norm of a total in brackets, "(0,1 - 0,3)" for a minimum and a maximum, "(max 4)" for a
-    /// maximum only, or None without a maximum.
+    /// maximum only, "(min 1)" for a minimum only, or None without a bound.
     let normText minAdj maxAdj =
         match minAdj, maxAdj with
         | Some minAdj, Some maxAdj -> Some $"(%s{boundText minAdj} - %s{boundText maxAdj})"
         | None, Some maxAdj -> Some $"(max %s{boundText maxAdj})"
-        | _ -> None
+        | Some minAdj, None -> Some $"(min %s{boundText minAdj})"
+        | None, None -> None
 
 
     /// Calculates the totals of the orders per kg and per time unit, with the norm of the Totals row that
@@ -374,11 +423,39 @@ module Totals =
         open FsToolkit.ErrorHandling
 
 
-        /// A total as its text block Dto and its state as text.
+        /// A norm with its bounds; a bound is None when absent.
+        type NormDto =
+            {
+                Name: string
+                Min: BigRational option
+                Max: BigRational option
+            }
+
+
+        /// Maps a norm to its Dto.
+        let normToDto (norm: TotalNorm) =
+            {
+                Name = norm.Name
+                Min = norm.Min
+                Max = norm.Max
+            }
+
+
+        /// Reads a norm from its Dto. A name that is null after JSON deserialization reads as the empty name.
+        let normFromDto (dto: NormDto) : TotalNorm =
+            {
+                Name = dto.Name |> DtoResult.orBlank
+                Min = dto.Min
+                Max = dto.Max
+            }
+
+
+        /// A total as its text block Dto, its state as text and its norm.
         type TotalDto =
             {
                 Text: TextBlock.Dto.Dto
                 State: string
+                Norm: NormDto
             }
 
 
@@ -408,6 +485,7 @@ module Totals =
             {
                 Text = t.Text |> TextBlock.Dto.toDto
                 State = t.State |> stateToString
+                Norm = t.Norm |> normToDto
             }
 
 
@@ -420,6 +498,7 @@ module Totals =
 
                 let total: IntakeTotal =
                     {
+                        Norm = dto.Norm |> normFromDto
                         Text = text
                         State = state
                     }
