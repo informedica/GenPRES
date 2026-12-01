@@ -691,9 +691,11 @@ module Totals =
                 |}
 
             // each card grows to share the row, so the bar is as wide as the page content above
-            // it; a long value wraps rather than pushing the row past the container
+            // it; a long value wraps rather than pushing the row past the container. Each card keeps
+            // its own height, so a card with one line does not grow to a card whose text wraps
             let sxStack =
                 {|
+                    alignItems = "flex-start"
                     ``& > *`` =
                         {|
                             flex = 1
