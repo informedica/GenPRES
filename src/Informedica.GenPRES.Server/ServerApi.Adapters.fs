@@ -146,6 +146,18 @@ module Adapters =
                                 evaluate
                             |> Ok
                     }
+            totals =
+                fun pc norms ->
+                    async {
+                        return
+                            pc.Context
+                            |> OrderContext.contextTotals
+                                (provider.GetRouteMappings())
+                                (provider.GetFormRoutes())
+                                (provider.GetTotals())
+                                norms
+                            |> Ok
+                    }
         }
 
 

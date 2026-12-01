@@ -124,7 +124,7 @@ A migration of a script for the contract and the server, with its tests.
   two scenarios count both; a norm gives totals checked against it with a custom norm; the context is not evaluated;
   a norm that is not valid is refused. The fixtures that build a total get the new field.
 
-About 50 changed source lines.
+About 85 added and 6 deleted source lines.
 
 ### Step 3: the client derives the workbench totals query and loads it
 

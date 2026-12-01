@@ -220,6 +220,7 @@ module PlanContextPolicyTests =
                                                 Norm = noNorm
                                                 Text = Valid [| TextItem.Normal "10 mL" |]
                                                 State = TotalState.WithinNorm
+                                                Source = NormSource.Standard
                                             }
                                 }
 

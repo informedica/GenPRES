@@ -162,6 +162,7 @@ let linkedOfferTests =
                         let port: ServerApi.OrderContextPort =
                             { OrderContextSwitchTests.echo with
                                 linkedOrders = fun _ -> async { return Error [| "no rule sets" |] }
+                                totals = fun _ _ -> async { return Error [| "no rule sets" |] }
                             }
 
                         ServerApi.OrderContextCommand.processViewCmd

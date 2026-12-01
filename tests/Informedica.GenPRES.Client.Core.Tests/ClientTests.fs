@@ -1407,6 +1407,7 @@ let slotViewTests =
                                     Norm = noNorm
                                     Text = Valid [| TextItem.Normal "120 kcal" |]
                                     State = TotalState.WithinNorm
+                                    Source = NormSource.Standard
                                 }
                     }
                 let reply: Reply<Totals> =

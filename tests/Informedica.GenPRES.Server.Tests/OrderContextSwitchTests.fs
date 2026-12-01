@@ -4,6 +4,7 @@ module Informedica.GenPRES.Server.Tests.OrderContextSwitchTests
 
 open Expecto
 open Expecto.Flip
+open Informedica.Utils.Lib.BCL
 open Informedica.GenForm.Lib
 open Informedica.GenOrder.Lib
 // after Expecto, whose FocusState has a Normal case too
@@ -11,6 +12,10 @@ open Informedica.GenPRES.Shared.Types
 open ServerApi
 open Informedica.GenPRES.Server.Tests.TestTotals
 open Informedica.GenPRES.Server.Tests.StubAdapterTests.StubAdapters
+
+module GenOrderTypes = Informedica.GenOrder.Lib.Types
+module GenOrderTotals = Informedica.GenOrder.Lib.Totals
+module ContractModels = Informedica.GenPRES.Shared.Models
 
 type CoreError = Informedica.GenCore.Lib.Patients.PatientDataError
 
@@ -32,6 +37,7 @@ let ctx: OrderContext =
                             Norm = noNorm
                             Text = Valid [| Normal "10 ml" |]
                             State = TotalState.WithinNorm
+                            Source = NormSource.Standard
                         }
             }
     }
@@ -40,6 +46,25 @@ let echo: OrderContextPort =
     {
         evaluate = fun _ pc -> async { return Ok(Evaluated pc) }
         linkedOrders = fun _ -> async { return Ok [||] }
+        totals = fun _ _ -> async { return Ok GenOrderTotals.empty }
+    }
+
+/// A port whose totals function notes the norms it is asked with and answers no totals.
+let notingTotals (asked: GenOrderTypes.TotalNorm[] list ref) =
+    { echo with
+        totals =
+            fun _ norms ->
+                asked.Value <- norms :: asked.Value
+                async { return Ok GenOrderTotals.empty }
+    }
+
+
+/// A norm the prescriber set for the volume.
+let volumeNorm min max : TotalNorm =
+    {
+        Name = "volume"
+        Min = min
+        Max = max
     }
 
 let envOver demo (port: OrderContextPort) =
@@ -213,6 +238,64 @@ let tests =
                          ctx)
 
                 answer |> Expect.equal "propagated" (Error [| "ctx error" |])
+            }
+
+            testAsync "the norms of a context totals query reach the port as norms of GenORDER" {
+                let asked = ref []
+
+                let! answer =
+                    OrderContextCommand.processTotals
+                        (envOver true (notingTotals asked))
+                        {
+                            OrderContext = ctx
+                            Norms = [| volumeNorm (Some 60.5m) (Some 80m) |]
+                        }
+
+                answer |> Expect.equal "the totals of the port" (Ok ContractModels.Totals.empty)
+
+                asked.Value
+                |> Expect.equal
+                    "60.5 as 121/2"
+                    [
+                        [|
+                            ({
+                                Name = "volume"
+                                Min = Some(121N / 2N)
+                                Max = Some 80N
+                            }
+                            : GenOrderTypes.TotalNorm)
+                        |]
+                    ]
+            }
+
+            testAsync "a context totals query with a minimum above its maximum is refused before the port" {
+                let asked = ref []
+
+                let! answer =
+                    OrderContextCommand.processTotals
+                        (envOver true (notingTotals asked))
+                        {
+                            OrderContext = ctx
+                            Norms = [| volumeNorm (Some 80m) (Some 60m) |]
+                        }
+
+                answer |> Expect.isError "refused"
+                asked.Value |> Expect.isEmpty "the port never asked"
+            }
+
+            testAsync "a context totals query over a context that is no patient is refused before the port" {
+                let asked = ref []
+
+                let! answer =
+                    OrderContextCommand.processTotals
+                        (envOver true (notingTotals asked))
+                        {
+                            OrderContext = { ctx with PatientData = ContractModels.PatientData.empty }
+                            Norms = [||]
+                        }
+
+                answer |> Expect.equal "no patient" (Error [| Patient.noPatient |])
+                asked.Value |> Expect.isEmpty "the port never asked"
             }
 
             test "the words for a Dto that is no context" {

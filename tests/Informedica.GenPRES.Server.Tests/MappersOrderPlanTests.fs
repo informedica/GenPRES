@@ -17,6 +17,9 @@ open Informedica.GenPRES.Server.Tests.TestTotals
 open Informedica.GenPRES.Server.Tests.TestDates
 
 
+module GenOrderTypes = Informedica.GenOrder.Lib.Types
+
+
 let order: Order =
     Scenarios.pcmSupp
     |> Medication.toOrderDto Scenarios.testStart
@@ -66,6 +69,7 @@ let context id category name : OrderContext =
                             Norm = noNorm
                             Text = Valid [| Normal "10 ml" |]
                             State = TotalState.WithinNorm
+                            Source = NormSource.Standard
                         }
             }
     }
@@ -88,6 +92,7 @@ let plan: OrderPlan =
                             Norm = noNorm
                             Text = Valid [| Bold "50 kcal" |]
                             State = TotalState.WithinNorm
+                            Source = NormSource.Standard
                         }
             }
         Norms =
@@ -163,7 +168,7 @@ let tests =
                                 Norm = Totals.noNorm
                                 Text = Informedica.GenOrder.Lib.Types.Valid "#50 kcal#"
                                 State = Informedica.GenOrder.Lib.Types.TotalState.WithinNorm
-                                Source = NormSource.Standard
+                                Source = GenOrderTypes.NormSource.Standard
                             })
 
                     p.Norms

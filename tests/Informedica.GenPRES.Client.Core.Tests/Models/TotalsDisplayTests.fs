@@ -20,6 +20,7 @@ let private intake =
                     Norm = noNorm
                     Text = warning
                     State = TotalState.AboveNorm
+                    Source = NormSource.Standard
                 }
         Energy =
             Some
@@ -27,6 +28,7 @@ let private intake =
                     Norm = noNorm
                     Text = valid
                     State = TotalState.WithinNorm
+                    Source = NormSource.Standard
                 }
     }
 

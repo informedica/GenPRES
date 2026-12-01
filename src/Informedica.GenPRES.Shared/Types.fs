@@ -491,14 +491,26 @@ module Types =
         }
 
 
-    /// A total as a text block with the total and its norm, and the state of the total against the norm. The
-    /// kind of the block is the severity of the total: Warning when the state is below, above or outside the norm.
+    /// Where the norm of a total comes from.
+    [<RequireQualifiedAccess>]
+    type NormSource =
+        /// The standard norm of the Totals sheet
+        | Standard
+        /// A norm the prescriber set for the patient with another minimum or maximum than the Totals sheet
+        | Custom
+
+
+    /// A total as a text block with the total and its norm, the state of the total against the norm, and where
+    /// the norm comes from. The kind of the block is the severity of the total: Warning when the state is below,
+    /// above or outside the norm.
     type IntakeTotal =
         {
             /// The norm per kg per time the total is checked against
             Norm: TotalNorm
             Text: TextBlock
             State: TotalState
+            /// Whether the norm is the standard norm of the Totals sheet or a custom norm
+            Source: NormSource
         }
 
 

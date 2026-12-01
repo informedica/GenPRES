@@ -9,6 +9,9 @@ open Informedica.GenPRES.Shared.Types
 open Informedica.GenPRES.Shared.Models
 open ServerApi
 
+
+module GenOrderTotals = Informedica.GenOrder.Lib.Totals
+
 /// Stub adapters for isolated application-layer testing.
 /// No IResourceProvider, no network, no data loading.
 /// The machine's members as the tests below read them: the answer without the writes the
@@ -95,6 +98,7 @@ module StubAdapters =
         {
             evaluate = fun _ _ -> async { return Ok(Informedica.GenOrder.Lib.Types.Evaluated(portContext returnCtx)) }
             linkedOrders = fun _ -> async { return Ok [||] }
+            totals = fun _ _ -> async { return Ok GenOrderTotals.empty }
         }
 
 
@@ -102,6 +106,7 @@ module StubAdapters =
         {
             evaluate = fun _ _ -> async { return Error msgs }
             linkedOrders = fun _ -> async { return Error msgs }
+            totals = fun _ _ -> async { return Error msgs }
         }
 
 
