@@ -31,7 +31,6 @@ module DoseRuleLoader =
             let candidates = data |> candidateProducts prods
 
             data
-            |> Array.map DoseRuleData.setDataHashIds
             // Numbers the rules of the group and the rows of each rule in the order of the rows.
             |> DoseRuleData.setNumbers
             // Groups by rule id, which includes the dose type.
@@ -75,6 +74,10 @@ module DoseRuleLoader =
     /// solution rule that applies to it limits every component; when a solution rule applies but does
     /// not, it is left out with a warning.
     let fromData routeMapping formRoutes prods (solutionRules: SolutionRule[]) (data: DoseRuleData[]) =
+        // Sets the ids of the rows first, before a row is changed below, so that the ids are those of the rows of
+        // the data.
+        let data = data |> Array.map DoseRuleData.setDataHashIds
+
         // Keeps the valid rows, with a warning for each error of an invalid row.
         let data, warnings =
             let valid, invalid =
@@ -83,6 +86,11 @@ module DoseRuleLoader =
                 |> Array.partition (snd >> List.isEmpty)
 
             valid |> Array.map fst, invalid |> Array.map (snd >> List.toArray) |> Array.collect id
+
+        // Removes the values that the dose type of a row does not use, with a warning for each row that had them.
+        let data, ignoreWarnings =
+            let rows = data |> Array.map DoseRuleData.ignoreValuesNotForDoseType
+            rows |> Array.map fst, rows |> Array.choose snd
 
         // Leaves out a rule whose rows do not share one adjust unit, or that has a per kg or per m2
         // value without an adjust unit.
@@ -137,7 +145,7 @@ module DoseRuleLoader =
         // Leaves out the dose rules without limits, such as a valid row without dose values, except
         // a dose rule that a solution rule limits.
         |> DoseRule.removeEmptyLimits (SolutionRule.anyLimitsDoseRule routeMapping solutionRules),
-        ([ warnings; unitWarnings; adultWarnings; dedupWarnings ]
+        ([ warnings; ignoreWarnings; unitWarnings; adultWarnings; dedupWarnings ]
          |> Array.concat
          |> Array.map Warning
          |> Array.toList)
