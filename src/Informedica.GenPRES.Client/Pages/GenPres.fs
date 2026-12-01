@@ -346,7 +346,9 @@ module GenPres =
                 nutrition.Totals
                 |> Option.map (fun totals ->
                     // The server calculates the dose from the orders and the norms the command carries. The button
-                    // is disabled while the totals are asked, because the direction comes from the totals shown.
+                    // is disabled while the totals are asked, because the direction comes from the totals shown, and
+                    // while any request a user started runs, such as a slot or a counted field, because the command
+                    // carries the contexts of the last answers.
                     let correctVolume =
                         match
                             IntakePolicy.volumeCorrection totals nutrition.RemainingVolume slotOrders,
@@ -362,7 +364,7 @@ module GenPres =
                             Some
                                 {|
                                     direction = direction
-                                    disabled = nutrition.TotalsPending
+                                    disabled = nutrition.TotalsPending || busy.Any
                                     onClick = fun () -> nutrition.SlotCommand(slotId, command)
                                 |}
                         | _ -> None
