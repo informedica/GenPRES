@@ -8207,6 +8207,115 @@ module Tests =
                 ]
 
 
+    /// The Id of a dose rule: dose rules that differ in a field of their patient category or in the unit group of
+    /// their products have different Ids.
+    module DoseRuleIdTests =
+
+        open Informedica.GenCore.Lib.Ranges
+
+
+        let rule = DoseRulePrintTests.doseRule "" ""
+
+
+        let idOf patientCategory =
+            { rule with PatientCategory = patientCategory }
+            |> DoseRule.setDoseRuleHashId MassGroup
+
+
+        let empty = PatientCategory.empty
+
+
+        let range u min max =
+            {
+                Min = min |> Option.map (ValueUnit.singleWithUnit u >> Inclusive)
+                Max = max |> Option.map (ValueUnit.singleWithUnit u >> Exclusive)
+            }
+
+
+        let tests =
+            testList
+                "DoseRule.Id"
+                [
+                    test "the same patient category gives the same Id" {
+                        empty |> idOf |> Expect.equal "the same Id" (empty |> idOf)
+                    }
+
+                    testList
+                        "another value of a field gives another Id"
+                        [
+                            let m2 = Units.BSA.m2
+                            let kg = Units.Weight.kiloGram
+                            let day = Units.Time.day
+
+                            for field, category in
+                                [
+                                    "location", { empty with Location = Some "UMCU" }
+                                    "department", { empty with Department = Some "ICK" }
+                                    "gender", { empty with Gender = Male }
+                                    "adult", { empty with Age = IsAdult }
+                                    "age", { empty with Age = range day (Some 30N) None |> AbsoluteAge }
+                                    "weight", { empty with Weight = range kg None (Some 10N) }
+                                    "BSA", { empty with BSA = range m2 None (Some(3N / 5N)) }
+                                    "gestational age", { empty with GestAge = range day None (Some 259N) }
+                                    "postmenstrual age", { empty with PMAge = range day (Some 259N) None }
+                                ] do
+                                test $"%s{field}" { category |> idOf |> Expect.notEqual "another Id" (empty |> idOf) }
+                        ]
+
+                    test "another unit group gives another Id" {
+                        rule
+                        |> DoseRule.setDoseRuleHashId MassGroup
+                        |> Expect.notEqual "another Id" (rule |> DoseRule.setDoseRuleHashId VolumeGroup)
+                    }
+
+                    test "general unit groups with different units give two Ids" {
+                        rule
+                        |> DoseRule.setDoseRuleHashId (GeneralGroup "dosis")
+                        |> Expect.notEqual "another Id" (rule |> DoseRule.setDoseRuleHashId (GeneralGroup "stuk"))
+                    }
+
+                    test "the same general unit group gives the same Id" {
+                        rule
+                        |> DoseRule.setDoseRuleHashId (GeneralGroup "dosis")
+                        |> Expect.equal "the same Id" (rule |> DoseRule.setDoseRuleHashId (GeneralGroup "dosis"))
+                    }
+
+                    test "two locations give two Ids" {
+                        { empty with Location = Some "UMCU" }
+                        |> idOf
+                        |> Expect.notEqual "another Id" ({ empty with Location = Some "AMC" } |> idOf)
+                    }
+
+                    test "a minimum and a maximum of the same value give two Ids" {
+                        { empty with BSA = range Units.BSA.m2 (Some(3N / 5N)) None }
+                        |> idOf
+                        |> Expect.notEqual
+                            "another Id"
+                            ({ empty with BSA = range Units.BSA.m2 None (Some(3N / 5N)) } |> idOf)
+                    }
+
+                    test "limits that differ past three decimals give two Ids" {
+                        let upTo max = { empty with BSA = range Units.BSA.m2 None (Some max) } |> idOf
+
+                        upTo (6001N / 10000N) |> Expect.notEqual "another Id" (upTo (6002N / 10000N))
+                    }
+
+                    test "an inclusive and an exclusive limit of the same value give two Ids" {
+                        let upTo limit =
+                            { empty with
+                                Weight =
+                                    {
+                                        Min = None
+                                        Max = 10N |> ValueUnit.singleWithUnit Units.Weight.kiloGram |> limit |> Some
+                                    }
+                            }
+                            |> idOf
+
+                        upTo Inclusive |> Expect.notEqual "another Id" (upTo Exclusive)
+                    }
+                ]
+
+
     /// The boxed resource registry engine (approach a) + GStand as a
     /// function-valued resource. Engine validated in Scripts/ResourcesRegistryImpl.fsx
     /// (incl. live load parity); these are the in-CI unit checks.
@@ -17312,6 +17421,7 @@ module Tests =
                 CheckTests.tests
                 SourceLinkTests.tests
                 DoseRulePrintTests.tests
+                DoseRuleIdTests.tests
                 SolutionRuleFilterTests.tests
                 SolutionRuleLookupTests.tests
                 ResourceRegistryTests.tests
