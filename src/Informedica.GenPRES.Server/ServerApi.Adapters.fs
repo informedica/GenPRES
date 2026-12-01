@@ -224,15 +224,16 @@ module Adapters =
             totals =
                 fun pat contexts norms ->
                     async {
-                        return
+                        let over f =
                             contexts
-                            |> OrderPlan.totalsOver
+                            |> f
                                 (provider.GetRouteMappings())
                                 (provider.GetFormRoutes())
                                 (provider.GetTotals())
                                 norms
                                 pat
-                            |> Ok
+
+                        return Ok(over OrderPlan.totalsOver, over OrderPlan.remainingVolumeOver)
                     }
         }
 

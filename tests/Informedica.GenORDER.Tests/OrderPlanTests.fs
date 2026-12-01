@@ -3735,6 +3735,33 @@ let totalsOverTests =
                 |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
             }
 
+            // the infusion has a highest volume of 2.1 mL/kg/day
+            test "the remaining volume over the contexts is the norm minus the volume of the orders narrowed to one" {
+                [| suppository; infusionContext |]
+                |> OrderPlan.remainingVolumeOver [||] formRoutes [| volumeRow (Some 80N) (Some 100N) |] [||] child
+                |> Expect.equal
+                    "80 to 100 minus 2.1"
+                    (Some
+                        {
+                            Name = "volume"
+                            Min = Some(80N - 21N / 10N)
+                            Max = Some(100N - 21N / 10N)
+                        })
+            }
+
+            test "a context that is not narrowed adds nothing to the remaining volume" {
+                [| suppository; wide |]
+                |> OrderPlan.remainingVolumeOver [||] formRoutes [| volumeRow (Some 80N) (Some 100N) |] [||] child
+                |> Expect.equal
+                    "the norm"
+                    (Some
+                        {
+                            Name = "volume"
+                            Min = Some 80N
+                            Max = Some 100N
+                        })
+            }
+
             test "the totals of the plan are the totals over the contexts its filter keeps" {
                 let p = OrderPlan.create child [| suppository; infusionContext |]
 

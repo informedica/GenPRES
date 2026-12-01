@@ -36,8 +36,9 @@ module LoaderMachine =
             /// The number of the latest interaction check. An answer to an earlier check is ignored, so it cannot
             /// replace the rows or clear the error of a later check.
             InteractionCheck: int
-            /// The combined totals of the nutrition page for the orders last queried.
-            Totals: Deferred<Totals>
+            /// The combined totals of the nutrition page for the orders last queried, with the volume that is left
+            /// within the volume norm.
+            Totals: Deferred<TotalsAnswer>
             /// The number of the latest totals query. An answer to an earlier query is ignored.
             TotalsQueryNumber: int
             /// The totals of the workbench for the context and the norms last queried.
@@ -96,7 +97,7 @@ module LoaderMachine =
         /// The interactions of a numbered check, with the token the request was sent with.
         | Interactions of check: int * from: OpenedToken option * Result<Reply<InteractionResponse>, string[]>
         /// The totals of a numbered query, with the token the request was sent with.
-        | Totals of number: int * from: OpenedToken option * Result<Reply<Totals>, string[]>
+        | Totals of number: int * from: OpenedToken option * Result<Reply<TotalsAnswer>, string[]>
         /// The workbench totals of a numbered query, with the token the request was sent with.
         | WorkbenchTotals of number: int * from: OpenedToken option * Result<Reply<Totals>, string[]>
         /// The rows of the emergency list of a numbered query, with the token the request was sent with.

@@ -303,6 +303,23 @@ module OrderPlan =
         |> OrderContext.totalsFor routeMapping formRoutes totalsData norms patientData
 
 
+    /// Returns the volume that is left within the volume norm of the patient while the orders of the contexts with
+    /// exactly one scenario are below the minimum of the norm, as Totals.remainingVolume calculates it. A context
+    /// without exactly one scenario adds nothing.
+    let remainingVolumeOver routeMapping formRoutes totalsData norms patientData contexts =
+        contexts
+        |> Array.choose PlanContext.contribution
+        |> Array.map _.Order
+        |> Totals.remainingVolume
+            routeMapping
+            formRoutes
+            totalsData
+            norms
+            (patientData |> CorePatientData.ageInDays)
+            (patientData |> CorePatientData.weightInKg)
+            (patientData |> CorePatientData.gestationalAgeInDays)
+
+
     /// Calculates the totals of every context and of the plan again for the patient data of the plan. Each total
     /// is checked against the norm of the plan with the name of its Totals row, or else against the standard norm
     /// of the row. The plan totals cover the filtered contexts. The patient
