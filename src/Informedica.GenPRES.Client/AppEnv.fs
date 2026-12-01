@@ -109,6 +109,13 @@ type INutrition =
     abstract Slots: Informedica.GenPRES.Client.Core.Client.SlotView list
     /// The combined totals of the plan and the slots when loaded, otherwise the plan totals.
     abstract Totals: Totals option
+    /// The volume that is left within the volume norm for the combined totals; None while they are not loaded.
+    abstract RemainingVolume: TotalNorm option
+    /// Whether the combined totals are being asked from the server, so the totals shown can be out of date.
+    abstract TotalsPending: bool
+    /// The query of the combined totals: the orders of the order plan and of the slots, with the norms; None
+    /// without an order plan.
+    abstract TotalsQuery: Api.TotalsQuery option
     /// Starts a nutrition slot of the category.
     abstract StartSlot: NutritionCategory -> unit
     /// Removes the slot with this id.
