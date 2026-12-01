@@ -36,7 +36,9 @@ when the sheet changes.
 - **Only the norm per kg per time** can be set. The norm per time of the row stays as it is.
 - **The plan holds the norms**: `OrderPlan.Norms`, empty when every total has the norm of its row. `Totals.adjust`
   replaces `MinPerTimeAdj` and `MaxPerTimeAdj` of every row whose name matches a norm, ignoring case, and
-  `OrderPlan.recalculate` adjusts the rows before it calculates the totals. The totals query of the nutrition page,
+  `OrderPlan.recalculate` adjusts the rows before it calculates the totals. Step 1 of #2149 replaced
+  `Totals.adjust` with `Totals.withNorm`, called by `Totals.getTotals` itself; see
+  [2149-workbench-totals-norms.md](2149-workbench-totals-norms.md). The totals query of the nutrition page,
   which adds the orders of the nutrition slots to the plan, sends the norms of the plan as well, so the totals there
   match the totals bar.
 - **Each total carries the norm it was checked against**: `IntakeTotal.Norm`. The client starts the editor from this

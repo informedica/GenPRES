@@ -39,7 +39,8 @@ module StandardOrder =
         | _ -> [||]
 
 
-    /// Evaluates the plan context as a medication order: with the dose rules of the context and without a rule set.
+    /// Evaluates the plan context as a medication order: with the dose rules of the context, without a rule set and
+    /// with the standard norms, as a standard order belongs to no order plan.
     /// Returns the messages of a failed evaluation, or the message of an exception, as one text. An exception is
     /// also logged as an error, with its stack trace.
     let evaluate start logger provider (pc: PlanContext) =
@@ -49,6 +50,7 @@ module StandardOrder =
                 start
                 logger
                 (provider |> OrderContext.withDoseRulesOf pc.Context)
+                [||]
                 None
                 OrderContext.UpdateOrderContext
             |> Result.mapError (List.map (fun m -> OrderLogging.formatOrderMessage m) >> String.concat "\n")

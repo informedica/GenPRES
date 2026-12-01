@@ -122,10 +122,14 @@ module Fixtures =
         }
 
 
-    let volumeOf row =
+    /// The volume total of the infusion for a patient of 32 kg, checked against the norm in norms or else the row.
+    let volumeWith norms row =
         [| infusion.Value |]
-        |> Totals.getTotals routeMapping formRoutes [| row |] None weight None
+        |> Totals.getTotals routeMapping formRoutes [| row |] norms None weight None
         |> _.Volume
+
+
+    let volumeOf row = row |> volumeWith [||]
 
 
     let adj min max =
@@ -166,6 +170,7 @@ module Fixtures =
                 match text with
                 | Valid _ -> TotalState.WithinNorm
                 | _ -> TotalState.AboveNorm
+            Source = NormSource.Standard
         }
 
 
@@ -240,8 +245,8 @@ module Fixtures =
 
 
     /// The state of the volume of the infusion, 0.525 to 2.1 mL/kg/day for a patient of 32 kg, against the
-    /// row adjusted by the norms.
-    let stateWith norms row = [| row |] |> Totals.adjust norms |> Array.exactlyOne |> stateOf
+    /// norm in norms or else the row.
+    let stateWith norms row = row |> volumeWith norms |> Option.map _.State
 
 
 open Fixtures
@@ -476,6 +481,7 @@ let getTotalsTests =
                     routeMapping
                     formRoutes
                     [| carbohydrate; adj (Some(1N / 2N)) (Some 3N) |]
+                    [||]
                     None
                     weight
                     None
@@ -486,7 +492,14 @@ let getTotalsTests =
 
             test "a row per minute before the volume row: a total partly below its range per day is a Warning block" {
                 [| infusion.Value |]
-                |> Totals.getTotals routeMapping formRoutes [| carbohydrate; adj (Some 1N) (Some 3N) |] None weight None
+                |> Totals.getTotals
+                    routeMapping
+                    formRoutes
+                    [| carbohydrate; adj (Some 1N) (Some 3N) |]
+                    [||]
+                    None
+                    weight
+                    None
                 |> _.Volume
                 |> isWarning
                 |> Expect.isTrue "warning"
@@ -496,18 +509,18 @@ let getTotalsTests =
                 let first = adj (Some(1N / 2N)) (Some 3N)
 
                 [| infusion.Value |]
-                |> Totals.getTotals routeMapping formRoutes [| carbohydrate; first |] None weight None
+                |> Totals.getTotals routeMapping formRoutes [| carbohydrate; first |] [||] None weight None
                 |> _.Volume
                 |> Expect.equal
                     "the same block"
                     ([| infusion.Value |]
-                     |> Totals.getTotals routeMapping formRoutes [| first; carbohydrate |] None weight None
+                     |> Totals.getTotals routeMapping formRoutes [| first; carbohydrate |] [||] None weight None
                      |> _.Volume)
             }
 
             test "without a volume row, no volume total" {
                 [| infusion.Value |]
-                |> Totals.getTotals routeMapping formRoutes [| carbohydrate |] None weight None
+                |> Totals.getTotals routeMapping formRoutes [| carbohydrate |] [||] None weight None
                 |> _.Volume
                 |> Expect.isNone "no volume row"
             }
@@ -516,7 +529,7 @@ let getTotalsTests =
                 let liter = { (adj None (Some(3N / 1000N))) with Unit = Some Units.Volume.liter }
 
                 [| infusion.Value |]
-                |> Totals.getTotals routeMapping formRoutes [| liter |] None weight None
+                |> Totals.getTotals routeMapping formRoutes [| liter |] [||] None weight None
                 |> _.Volume
                 |> Option.map (_.Text >> Order.Print.unwrap)
                 |> Option.map (String.contains "#0,000525# - #0,0021# l||/kg||/dag||")
@@ -525,7 +538,7 @@ let getTotalsTests =
 
             test "no weight, no totals" {
                 [| infusion.Value |]
-                |> Totals.getTotals routeMapping formRoutes [| volume |] None None None
+                |> Totals.getTotals routeMapping formRoutes [| volume |] [||] None None None
                 |> Expect.equal "empty" Totals.empty
             }
         ]
@@ -574,6 +587,7 @@ let dtoTests =
                                         Text = "1"
                                     }
                                 State = "withinNorm"
+                                Custom = false
                             }
                 }
                 |> Totals.Dto.fromDto
@@ -592,6 +606,7 @@ let dtoTests =
                                         Text = "1"
                                     }
                                 State = "loud"
+                                Custom = false
                             }
                 }
                 |> Totals.Dto.fromDto
@@ -615,6 +630,7 @@ let dtoTests =
                                         Norm = Totals.noNorm
                                         Text = Valid "1"
                                         State = state
+                                        Source = NormSource.Standard
                                     }
                         }
 
@@ -725,7 +741,7 @@ let isTotalsOrderTests =
 
             test "the getTotals of an order that does not count are empty" {
                 [| infusion.Value |]
-                |> Totals.getTotals routeMapping [||] [| volume |] None weight None
+                |> Totals.getTotals routeMapping [||] [| volume |] [||] None weight None
                 |> Expect.equal "empty" Totals.empty
             }
 
@@ -733,11 +749,11 @@ let isTotalsOrderTests =
                 let excluded = { infusion.Value with Route = "rectaal" }
 
                 [| infusion.Value; excluded |]
-                |> Totals.getTotals routeMapping formRoutes [| volume |] None weight None
+                |> Totals.getTotals routeMapping formRoutes [| volume |] [||] None weight None
                 |> Expect.equal
                     "as the infusion alone"
                     ([| infusion.Value |]
-                     |> Totals.getTotals routeMapping formRoutes [| volume |] None weight None)
+                     |> Totals.getTotals routeMapping formRoutes [| volume |] [||] None weight None)
             }
         ]
 
@@ -831,53 +847,53 @@ let isValidNormTests =
         ]
 
 
-let adjustTests =
+let withNormTests =
     testList
-        "adjust"
+        "withNorm"
         [
             test "a norm replaces the bounds per kg per time of the row with its name" {
                 [| adj (Some 100N) (Some 120N) |]
-                |> Totals.adjust [| norm "volume" (Some 60N) (Some 80N) |]
+                |> Array.map (Totals.withNorm [| norm "volume" (Some 60N) (Some 80N) |])
                 |> Array.map (fun row -> row.MinPerTimeAdj, row.MaxPerTimeAdj)
                 |> Expect.equal "the norm" [| Some 60N, Some 80N |]
             }
 
             test "the name of a norm matches the row ignoring case" {
                 [| adj (Some 100N) (Some 120N) |]
-                |> Totals.adjust [| norm "Volume" (Some 60N) (Some 80N) |]
+                |> Array.map (Totals.withNorm [| norm "Volume" (Some 60N) (Some 80N) |])
                 |> Array.map _.MinPerTimeAdj
                 |> Expect.equal "the norm" [| Some 60N |]
             }
 
             test "a norm without a bound removes that bound of the row" {
                 [| adj (Some 100N) (Some 120N) |]
-                |> Totals.adjust [| norm "volume" None (Some 80N) |]
+                |> Array.map (Totals.withNorm [| norm "volume" None (Some 80N) |])
                 |> Array.map (fun row -> row.MinPerTimeAdj, row.MaxPerTimeAdj)
                 |> Expect.equal "only a maximum" [| None, Some 80N |]
             }
 
             test "the norm per time of the row stays" {
                 [| { (adj (Some 100N) (Some 120N)) with MaxPerTime = Some 1000N } |]
-                |> Totals.adjust [| norm "volume" (Some 60N) (Some 80N) |]
+                |> Array.map (Totals.withNorm [| norm "volume" (Some 60N) (Some 80N) |])
                 |> Array.map _.MaxPerTime
                 |> Expect.equal "per time" [| Some 1000N |]
             }
 
             test "a row without a norm with its name keeps its bounds" {
                 [| adj (Some 100N) (Some 120N); carbohydrate |]
-                |> Totals.adjust [| norm "energie" (Some 60N) (Some 80N) |]
+                |> Array.map (Totals.withNorm [| norm "energie" (Some 60N) (Some 80N) |])
                 |> Expect.equal "unchanged" [| adj (Some 100N) (Some 120N); carbohydrate |]
             }
 
             test "an invalid norm leaves its row" {
                 [| adj (Some 100N) (Some 120N) |]
-                |> Totals.adjust [| norm "volume" (Some 80N) (Some 60N) |]
+                |> Array.map (Totals.withNorm [| norm "volume" (Some 80N) (Some 60N) |])
                 |> Expect.equal "unchanged" [| adj (Some 100N) (Some 120N) |]
             }
 
             test "no norms leave every row" {
                 [| adj (Some 100N) (Some 120N); carbohydrate |]
-                |> Totals.adjust [||]
+                |> Array.map (Totals.withNorm [||])
                 |> Expect.equal "unchanged" [| adj (Some 100N) (Some 120N); carbohydrate |]
             }
 
@@ -914,22 +930,82 @@ let totalNormTests =
                 |> Expect.equal "the row's norm" (Some(norm "volume" (Some 1N) (Some 3N)))
             }
 
-            test "a total of an adjusted row carries the norm set for the patient" {
-                [| adj (Some 1N) (Some 3N) |]
-                |> Totals.adjust [| norm "volume" (Some 2N) None |]
-                |> Array.exactlyOne
-                |> volumeOf
+            test "a total with a custom norm carries that norm" {
+                adj (Some 1N) (Some 3N)
+                |> volumeWith [| norm "volume" (Some 2N) None |]
                 |> Option.map _.Norm
                 |> Expect.equal "the patient's norm" (Some(norm "volume" (Some 2N) None))
             }
 
-            test "the text of a total of an adjusted row shows the norm set for the patient" {
-                [| adj (Some 1N) (Some 3N) |]
-                |> Totals.adjust [| norm "volume" (Some 2N) None |]
-                |> Array.exactlyOne
-                |> volumeOf
+            test "the text of a total with a custom norm shows that norm" {
+                adj (Some 1N) (Some 3N)
+                |> volumeWith [| norm "volume" (Some 2N) None |]
                 |> Option.map (_.Text >> Order.Print.unwrap >> String.contains "(min 2)")
                 |> Expect.equal "min 2" (Some true)
+            }
+        ]
+
+
+let normSourceTests =
+    testList
+        "the source of the norm of a total"
+        [
+            test "a norm with other bounds than its row gives a custom norm" {
+                adj (Some(1N / 2N)) (Some 3N)
+                |> volumeWith [| norm "volume" (Some 1N) (Some 3N) |]
+                |> Option.map _.Source
+                |> Expect.equal "custom" (Some NormSource.Custom)
+            }
+
+            test "the name of a norm matches the row ignoring case" {
+                adj (Some 1N) (Some 3N)
+                |> volumeWith [| norm "Volume" (Some 2N) None |]
+                |> Option.map (fun t -> t.Source, t.Norm.Min)
+                |> Expect.equal "custom min 2" (Some(NormSource.Custom, Some 2N))
+            }
+
+            test "a norm that differs from its row in a single bound is custom" {
+                adj (Some 1N) (Some 3N)
+                |> volumeWith [| norm "volume" (Some 1N) None |]
+                |> Option.map _.Source
+                |> Expect.equal "custom" (Some NormSource.Custom)
+            }
+
+            test "a total with a norm equal to the bounds of its row has the standard norm" {
+                adj (Some(1N / 2N)) (Some 3N)
+                |> volumeWith [| norm "volume" (Some(1N / 2N)) (Some 3N) |]
+                |> Option.map (fun t -> t.Source, t.State)
+                |> Expect.equal "standard, the row's state" (Some(NormSource.Standard, TotalState.WithinNorm))
+            }
+
+            test "a total of a row without a norm has the standard norm of its row" {
+                let total = adj (Some 1N) (Some 3N) |> volumeWith [| norm "energie" (Some 2N) None |]
+
+                total
+                |> Option.map _.Source
+                |> Expect.equal "standard" (Some NormSource.Standard)
+
+                total
+                |> Option.map _.Norm
+                |> Expect.equal "the row's norm" (Some(norm "volume" (Some 1N) (Some 3N)))
+            }
+
+            test "a total without norms has the standard norm" {
+                adj (Some 1N) (Some 3N)
+                |> volumeOf
+                |> Option.map _.Source
+                |> Expect.equal "standard" (Some NormSource.Standard)
+            }
+
+            test "an invalid norm leaves the standard norm" {
+                let total = adj None (Some 1N) |> volumeWith [| norm "volume" (Some 80N) (Some 60N) |]
+
+                total
+                |> Option.map _.Source
+                |> Expect.equal "standard" (Some NormSource.Standard)
+                total
+                |> Option.map _.State
+                |> Expect.equal "above the row" (Some TotalState.AboveNorm)
             }
         ]
 
@@ -968,16 +1044,35 @@ let normDtoTests =
                 |> Expect.equal "empty name" Totals.noNorm
             }
 
-            test "a total round trips through its Dto with its norm" {
+            test "a total round trips through its Dto with its norm and the source of its norm" {
+                for source in [ NormSource.Custom; NormSource.Standard ] do
+                    let t: IntakeTotal =
+                        {
+                            Norm = norm "volume" (Some 120N) (Some 150N)
+                            Text = Warning "142 ml/kg/dag (120 - 150)"
+                            State = TotalState.AboveNorm
+                            Source = source
+                        }
+
+                    t
+                    |> Totals.Dto.totalToDto
+                    |> Totals.Dto.totalFromDto
+                    |> Expect.equal "the same" (Ok t)
+            }
+
+            test "a total with a custom norm keeps the source through the canonical JSON" {
                 let t: IntakeTotal =
                     {
-                        Norm = norm "volume" (Some 120N) (Some 150N)
-                        Text = Warning "142 ml/kg/dag (120 - 150)"
-                        State = TotalState.AboveNorm
+                        Norm = norm "volume" (Some 1N) None
+                        Text = Valid "2 ml/kg/dag (min 1)"
+                        State = TotalState.WithinNorm
+                        Source = NormSource.Custom
                     }
 
                 t
                 |> Totals.Dto.totalToDto
+                |> Canonical.serialize
+                |> Canonical.deserialize<Totals.Dto.TotalDto>
                 |> Totals.Dto.totalFromDto
                 |> Expect.equal "the same" (Ok t)
             }
@@ -996,7 +1091,8 @@ let tests =
             isTotalsOrderTests
             normTextTests
             isValidNormTests
-            adjustTests
+            withNormTests
             totalNormTests
+            normSourceTests
             normDtoTests
         ]

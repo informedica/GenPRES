@@ -2066,30 +2066,34 @@ Scenarios: {scenarios}
 
 
     /// The totals over the orders whose route and form are marked Totals, for the age, weight and gestational
-    /// age of the patient.
-    let totalsFor routeMapping formRoutes totalsData patientData orders =
+    /// age of the patient. Each total is checked against the norm in norms with the name of its Totals row, or
+    /// else against the standard norm of the row.
+    let totalsFor routeMapping formRoutes totalsData norms patientData orders =
         orders
         |> Totals.getTotals
             routeMapping
             formRoutes
             totalsData
+            norms
             (patientData |> CorePatientData.ageInDays)
             (patientData |> CorePatientData.weightInKg)
             (patientData |> CorePatientData.gestationalAgeInDays)
 
 
     /// The totals over the orders of the context's scenarios, for the age, weight and gestational age
-    /// of the patient.
-    let contextTotalsFor routeMapping formRoutes totalsData patientData (ctx: OrderContext) =
+    /// of the patient. Each total is checked against the norm in norms with the name of its Totals row, or else
+    /// against the standard norm of the row.
+    let contextTotalsFor routeMapping formRoutes totalsData norms patientData (ctx: OrderContext) =
         ctx.Scenarios
         |> Array.map _.Order
-        |> totalsFor routeMapping formRoutes totalsData patientData
+        |> totalsFor routeMapping formRoutes totalsData norms patientData
 
 
     /// The totals over the orders of the context's scenarios, for its patient's age, weight and
-    /// gestational age.
-    let contextTotals routeMapping formRoutes totalsData (ctx: OrderContext) =
-        ctx |> contextTotalsFor routeMapping formRoutes totalsData ctx.PatientData
+    /// gestational age. Each total is checked against the norm in norms with the name of its Totals row, or else
+    /// against the standard norm of the row.
+    let contextTotals routeMapping formRoutes totalsData norms (ctx: OrderContext) =
+        ctx |> contextTotalsFor routeMapping formRoutes totalsData norms ctx.PatientData
 
 
     let logOrderContext (logger: Logger) msg cmd =

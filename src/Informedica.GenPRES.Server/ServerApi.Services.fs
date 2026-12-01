@@ -296,12 +296,13 @@ module OrderContextService =
 
 
     /// Evaluates the plan context with the command and settles a nutrition context to its rule set, with start
-    /// as the start time of every new order. Returns the error messages, or the exception message when an
-    /// exception is raised.
-    let evaluateSettled start logger provider set cmd pc =
+    /// as the start time of every new order. Each total is checked against the norm in norms with the name of its
+    /// Totals row, or else against the standard norm of the row. Returns the error messages, or the exception
+    /// message when an exception is raised.
+    let evaluateSettled start logger provider norms set cmd pc =
         try
             pc
-            |> PlanContext.evaluateSettled start logger provider set cmd
+            |> PlanContext.evaluateSettled start logger provider norms set cmd
             |> Result.mapError refusal
         with e ->
             Logging.ServerLogging.Error $"errored:\n{e}"

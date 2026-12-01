@@ -163,6 +163,7 @@ let tests =
                                 Norm = Totals.noNorm
                                 Text = Informedica.GenOrder.Lib.Types.Valid "#50 kcal#"
                                 State = Informedica.GenOrder.Lib.Types.TotalState.WithinNorm
+                                Source = NormSource.Standard
                             })
 
                     p.Norms

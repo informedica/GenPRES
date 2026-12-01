@@ -96,6 +96,8 @@ module Adapters =
     /// Makes the order context port. A nutrition context is narrowed to the rule set of its category, and an
     /// evaluated one is also settled to it. The evaluation leaves out orders that need a main order unless the
     /// context as sent selects them, as a linked offer does; linked offers are evaluated over all dose rules.
+    /// The totals of the evaluated context and of the linked offers are checked against the standard norms, as
+    /// neither is part of an order plan yet.
     let private makeOrderContextPort
         logger
         (provider: Resources.IResourceProvider)
@@ -115,6 +117,7 @@ module Adapters =
                                     (now ())
                                     logger
                                     (provider |> OrderContext.withDoseRulesOf pc.Context)
+                                    [||]
                                     set
                                     cmd
                             )
@@ -130,6 +133,7 @@ module Adapters =
                                 start
                                 logger
                                 provider
+                                [||]
                                 set
                                 OrderContext.UpdateOrderContext
 
@@ -177,7 +181,7 @@ module Adapters =
                             |> RuleSets.refused
                             |> Result.bind (fun (sets, set) ->
                                 pc
-                                |> OrderContextService.evaluateSettled (now ()) logger provider set cmd
+                                |> OrderContextService.evaluateSettled (now ()) logger provider plan.Norms set cmd
                                 |> Result.bind (OrderContext.ofOutcome >> Result.mapError OrderContextService.refusal)
                                 |> Result.bind (fun evaluated ->
                                     plan |> OrderPlan.updateContext sets contextId evaluated |> RuleSets.refused
@@ -212,7 +216,8 @@ module Adapters =
                             |> OrderPlan.totalsOver
                                 (provider.GetRouteMappings())
                                 (provider.GetFormRoutes())
-                                (provider.GetTotals() |> Totals.adjust norms)
+                                (provider.GetTotals())
+                                norms
                                 pat
                             |> Ok
                     }

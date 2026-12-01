@@ -65,13 +65,15 @@ module PlanContext =
     /// notice. A refusal of the lookup, except one for a missing diluent, has each pick list narrowed by the
     /// other picks. After a successful lookup, restore sets the component quantities of the sent context
     /// again. Any other command runs on the reconciled context. The totals are calculated after the
-    /// evaluation, except for the refusal of a pick that the rules no longer offer. The id, the category and
-    /// the link do not change. Returns an error when the evaluation fails.
+    /// evaluation, except for the refusal of a pick that the rules no longer offer. Each total is checked against
+    /// the norm in norms with the name of its Totals row, or else against the standard norm of the row. The id,
+    /// the category and the link do not change. Returns an error when the evaluation fails.
     let evaluateSent
         (start: System.DateTime)
         logger
         (provider: Resources.IResourceProvider)
         (totalsData: unit -> Types.Data.TotalsData[])
+        norms
         restore
         (cmd: OrderContext -> OrderContext.Command)
         (pc: PlanContext)
@@ -90,6 +92,7 @@ module PlanContext =
                         (provider.GetRouteMappings())
                         (provider.GetFormRoutes())
                         (totalsData ())
+                        norms
             }
 
         // A refusal for a missing diluent keeps the pick lists of the lookup.
@@ -132,14 +135,15 @@ module PlanContext =
             |> Result.map (Outcome.map recorded)
 
 
-    /// Evaluates the plan context against the rules and returns the outcome. A filter or scenario pick is
-    /// first applied to the context as sent.
-    let evaluateOutcome start logger provider totalsData cmd pc =
+    /// Evaluates the plan context against the rules and returns the outcome. A filter or scenario pick is first
+    /// applied to the context as sent. Each total is checked against the norm in norms with the name of its
+    /// Totals row, or else against the standard norm of the row.
+    let evaluateOutcome start logger provider totalsData norms cmd pc =
         let restore = pc.Context |> cmd |> OrderContext.restoreQuantities logger
 
         pc
         |> resolveChange cmd
-        |> Result.bind (fun (cmd, pc) -> pc |> evaluateSent start logger provider totalsData restore cmd)
+        |> Result.bind (fun (cmd, pc) -> pc |> evaluateSent start logger provider totalsData norms restore cmd)
 
 
     /// Returns the rule set of a nutrition category, or the error NoRuleSet when there is none or when it has no
@@ -164,10 +168,11 @@ module PlanContext =
     /// narrowed to the rule set and evaluated again, with every single-option list taken as its choice, until no
     /// single-option list is left without a choice; a refusal along the way is returned as the refused context.
     /// A refused nutrition context is also narrowed to the rule set, so it offers no medication of another
-    /// category. A medication context, which has no rule set, is evaluated once.
-    let evaluateSettled start logger (provider: Resources.IResourceProvider) set cmd pc =
+    /// category. A medication context, which has no rule set, is evaluated once. Each total is checked against
+    /// the norm in norms with the name of its Totals row, or else against the standard norm of the row.
+    let evaluateSettled start logger (provider: Resources.IResourceProvider) norms set cmd pc =
         let evaluate cmd pc =
-            pc |> evaluateOutcome start logger provider provider.GetTotals cmd
+            pc |> evaluateOutcome start logger provider provider.GetTotals norms cmd
 
         let narrowTo set =
             Outcome.map (fun (pc: PlanContext) -> { pc with Context = pc.Context |> OrderContext.narrowToRuleSet set })
@@ -284,22 +289,23 @@ module OrderPlan =
             plan.Contexts |> Array.filter (fun c -> plan.Filtered |> Array.contains c.Id)
 
 
-    /// Calculates the totals of the orders of the contexts with exactly one scenario, for the patient data.
-    /// A context without exactly one scenario adds nothing.
-    let totalsOver routeMapping formRoutes totalsData patientData contexts =
+    /// Calculates the totals of the orders of the contexts with exactly one scenario, for the patient data. Each
+    /// total is checked against the norm in norms with the name of its Totals row, or else against the standard
+    /// norm of the row. A context without exactly one scenario adds nothing.
+    let totalsOver routeMapping formRoutes totalsData norms patientData contexts =
         contexts
         |> Array.choose PlanContext.contribution
         |> Array.map _.Order
-        |> OrderContext.totalsFor routeMapping formRoutes totalsData patientData
+        |> OrderContext.totalsFor routeMapping formRoutes totalsData norms patientData
 
 
-    /// Calculates the totals of every context and of the plan again for the patient data of the plan, against
-    /// the Totals rows adjusted by the norms of the plan. The plan totals cover the filtered contexts. The patient
+    /// Calculates the totals of every context and of the plan again for the patient data of the plan. Each total
+    /// is checked against the norm of the plan with the name of its Totals row, or else against the standard norm
+    /// of the row. The plan totals cover the filtered contexts. The patient
     /// data of a context can be older than that of the plan, so it is not used.
     let recalculate routeMapping formRoutes totalsData (plan: OrderPlan) =
-        let totalsData = totalsData |> Totals.adjust plan.Norms
-
-        let contextTotals = OrderContext.contextTotalsFor routeMapping formRoutes totalsData plan.PatientData
+        let contextTotals =
+            OrderContext.contextTotalsFor routeMapping formRoutes totalsData plan.Norms plan.PatientData
 
         { plan with
             Contexts =
@@ -308,7 +314,7 @@ module OrderPlan =
             Totals =
                 plan
                 |> filtered
-                |> totalsOver routeMapping formRoutes totalsData plan.PatientData
+                |> totalsOver routeMapping formRoutes totalsData plan.Norms plan.PatientData
         }
 
 

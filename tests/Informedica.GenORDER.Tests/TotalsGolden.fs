@@ -188,7 +188,7 @@ let order (med: Medication) =
 let totalsOf (ords: Order[]) =
     let t =
         ords
-        |> Totals.getTotals [||] (Scenarios.totalsFormRoutes ords) Reference.all None (Some Reference.weight) None
+        |> Totals.getTotals [||] (Scenarios.totalsFormRoutes ords) Reference.all [||] None (Some Reference.weight) None
 
     [
         "Volume", t.Volume
