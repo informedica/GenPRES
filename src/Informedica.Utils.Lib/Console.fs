@@ -6,6 +6,18 @@ module ConsoleWriter =
 
     open System
 
+    /// A piece of text with the colours it is written in.
+    type Segment =
+        {
+            /// The text that is written.
+            Text: string
+            /// The colour of the text.
+            FrontColor: ConsoleColor
+            /// The colour of the background of the text.
+            BackColor: ConsoleColor
+        }
+
+
     type Colors =
         {
             StandardFrontColor: ConsoleColor
@@ -59,6 +71,61 @@ module ConsoleWriter =
         Console.BackgroundColor <- backgroundColor
 
 
+    /// Returns the segment of a text in the given colours.
+    let segment frontColor backColor text =
+        {
+            Text = text
+            FrontColor = frontColor
+            BackColor = backColor
+        }
+
+
+    /// Returns the segment of a text in the standard colours.
+    let standardSegment = segment colors.StandardFrontColor colors.StandardBackColor
+
+
+    /// Returns the segments that start a text: the time, when there is one, then the symbol, when
+    /// there is one. Both are in the standard colours.
+    let startSegments (time: DateTime option) symbol =
+        [
+            match time with
+            | Some time -> standardSegment $"🕰  {time} : "
+            | None -> ()
+
+            match symbol with
+            | Some symbol -> standardSegment $"%s{symbol} "
+            | None -> ()
+        ]
+
+
+    /// Returns the segments of a message: the time, when there is one, the symbol, the label, a space
+    /// and the text.
+    let messageSegments time symbol label text =
+        startSegments time (Some symbol) @ [ label; standardSegment " "; text ]
+
+
+    /// Returns the current time when writeTime is true.
+    let timeToWrite writeTime = if writeTime then Some DateTime.Now else None
+
+
+    /// Writes the segments to the console one after the other, each in its colours, and ends the line
+    /// when writeLine is true. The segments are written under one lock, so text that another thread
+    /// writes with this module never lands between them.
+    let writeSegments writeLine segments =
+        fun () ->
+            for s in segments do
+                Console.ForegroundColor <- s.FrontColor
+                Console.BackgroundColor <- s.BackColor
+                Console.Out.Write s.Text
+
+            if writeLine then
+                Console.Out.WriteLine()
+
+            Console.ResetColor()
+            Console.Out.Flush()
+        |> applyLock
+
+
     let writeColoredText
         symbol
         (text: string)
@@ -67,40 +134,13 @@ module ConsoleWriter =
         (writeLine: bool)
         (writeCurrentTime: bool)
         =
-        fun () ->
-            Console.ResetColor()
+        startSegments (timeToWrite writeCurrentTime) symbol
+        @ [ segment frontColor backgroundColor text ]
+        |> writeSegments writeLine
 
-            if writeCurrentTime then
-                Console.ForegroundColor <- colors.StandardFrontColor
-                Console.BackgroundColor <- colors.StandardBackColor
-                Console.Out.Write($"🕰  {DateTime.Now} : ")
-
-            match symbol with
-            | None -> ()
-            | Some s ->
-                Console.ForegroundColor <- colors.StandardFrontColor
-                Console.BackgroundColor <- colors.StandardBackColor
-                Console.Out.Write($"%s{s} ")
-
-            Console.ForegroundColor <- frontColor
-            Console.BackgroundColor <- backgroundColor
-
-            if writeLine then
-                Console.Out.WriteLine(text)
-            else
-                Console.Out.Write(text)
-
-            Console.ResetColor()
-
-            Console.Out.Flush()
-
-        |> applyLock
 
     let writeText (text: string) (writeLine: bool) (writeTime: bool) =
         writeColoredText None text colors.StandardFrontColor colors.StandardBackColor writeLine writeTime
-
-
-    let writeSpace = fun () -> writeText " " false false
 
 
     let writeQuestionMessage (text: string) (writeLine: bool) (writeTime: bool) =
@@ -109,27 +149,30 @@ module ConsoleWriter =
 
 
     let writeInfoMessage (text: string) (writeLine: bool) (writeTime: bool) =
-        let info = Some "ℹ"
-
-        writeColoredText info "INFO:" colors.InfoFrontColor colors.InfoBackColor false writeTime
-        writeSpace ()
-        writeColoredText None text colors.InfoMessageFrontColor colors.InfoMessageBackColor writeLine false
+        messageSegments
+            (timeToWrite writeTime)
+            "ℹ"
+            (segment colors.InfoFrontColor colors.InfoBackColor "INFO:")
+            (segment colors.InfoMessageFrontColor colors.InfoMessageBackColor text)
+        |> writeSegments writeLine
 
 
     let writeErrorMessage (text: string) (writeLine: bool) (writeTime: bool) =
-        let error = Some "❌"
-
-        writeColoredText error "ERROR:" colors.ErrorFrontColor colors.ErrorBackColor false writeTime
-        writeSpace ()
-        writeColoredText None text colors.ErrorMessageFrontColor colors.ErrorMessageBackColor writeLine false
+        messageSegments
+            (timeToWrite writeTime)
+            "❌"
+            (segment colors.ErrorFrontColor colors.ErrorBackColor "ERROR:")
+            (segment colors.ErrorMessageFrontColor colors.ErrorMessageBackColor text)
+        |> writeSegments writeLine
 
 
     let writeWarningMessage (text: string) (_: bool) (writeTime: bool) =
-        let warning = Some "⚠"
-
-        writeColoredText warning "WARNING:" colors.WarningFrontColor colors.WarningBackColor false writeTime
-        writeSpace ()
-        writeColoredText None text colors.WarningMessageFrontColor colors.WarningMessageBackColor true false
+        messageSegments
+            (timeToWrite writeTime)
+            "⚠"
+            (segment colors.WarningFrontColor colors.WarningBackColor "WARNING:")
+            (segment colors.WarningMessageFrontColor colors.WarningMessageBackColor text)
+        |> writeSegments true
 
 
     let writeDebugMessage (text: string) (_: bool) (writeTime: bool) =
@@ -137,11 +180,8 @@ module ConsoleWriter =
         if Env.getItem "GENPRES_DEBUG" |> Option.defaultValue "" <> "1" then
             ()
         else
-            let debug = Some "🔧"
-
-            writeColoredText debug "DEBUG:" colors.StandardFrontColor colors.StandardBackColor false writeTime
-            writeSpace ()
-            writeColoredText None text colors.StandardFrontColor colors.StandardBackColor true false
+            messageSegments (timeToWrite writeTime) "🔧" (standardSegment "DEBUG:") (standardSegment text)
+            |> writeSegments true
 
 
     let writeColoredTextWithStandardBackColor

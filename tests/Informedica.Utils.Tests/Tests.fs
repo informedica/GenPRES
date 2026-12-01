@@ -2113,6 +2113,187 @@ module Tests =
                 [ basicTests; edgeTests; propertyTests; performanceTests; orderingTests ]
 
 
+    module ConsoleWriterTests =
+
+        open System.IO
+        open System.Threading.Tasks
+        open Expecto.Flip
+
+
+        // Runs write with the console output sent to a string and returns that string.
+        let written (write: unit -> unit) =
+            let out = Console.Out
+            use writer = new StringWriter()
+            Console.SetOut writer
+
+            try
+                write ()
+            finally
+                Console.SetOut out
+
+            writer.ToString()
+
+
+        let threads = 8
+
+        let perThread = 250
+
+        // the texts that the threads write, each text once
+        let texts =
+            [|
+                for t in 1..threads do
+                    for i in 1..perThread do
+                        $"message-%i{t}-%i{i}"
+            |]
+
+
+        // Writes every text with write from several threads at the same time and returns the lines
+        // that were written, sorted.
+        let linesWritten (write: string -> unit) =
+            fun () ->
+                Parallel.ForEach(texts, ParallelOptions(MaxDegreeOfParallelism = threads), write)
+                |> ignore
+            |> written
+            |> fun s -> s.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            |> Array.map _.TrimEnd('\r')
+            |> Array.sort
+
+
+        let expected label =
+            texts |> Array.map (fun text -> $"%s{label} %s{text}") |> Array.sort
+
+
+        let label = ConsoleWriter.segment ConsoleColor.Black ConsoleColor.Green "INFO:"
+
+        let text = ConsoleWriter.segment ConsoleColor.Green ConsoleColor.Black "the text"
+
+        let newLine = Environment.NewLine
+
+
+        let segmentTests =
+            testList
+                "segments"
+                [
+                    test "a text without a time and a symbol has no start segments" {
+                        ConsoleWriter.startSegments None None |> Expect.isEmpty "no segments"
+                    }
+
+                    test "the start segments are the time and then the symbol" {
+                        let time = DateTime(2026, 12, 1, 10, 30, 0)
+
+                        ConsoleWriter.startSegments (Some time) (Some "ℹ")
+                        |> List.map _.Text
+                        |> Expect.equal "the time and the symbol" [ $"🕰  {time} : "; "ℹ " ]
+                    }
+
+                    test "a message is the symbol, the label, a space and the text" {
+                        ConsoleWriter.messageSegments None "ℹ" label text
+                        |> Expect.equal
+                            "the four segments"
+                            [
+                                ConsoleWriter.standardSegment "ℹ "
+                                label
+                                ConsoleWriter.standardSegment " "
+                                text
+                            ]
+                    }
+
+                    test "a message with a time starts with the time" {
+                        let time = DateTime(2026, 12, 1, 10, 30, 0)
+
+                        ConsoleWriter.messageSegments (Some time) "ℹ" label text
+                        |> List.head
+                        |> Expect.equal "the time" (ConsoleWriter.standardSegment $"🕰  {time} : ")
+                    }
+                ]
+
+
+        // the tests replace the output of the console, so they run one after the other
+        let writeTests =
+            testSequenced
+            <| testList
+                "writing"
+                [
+                    test "the segments are written one after the other, with the end of the line" {
+                        fun () -> [ label; text ] |> ConsoleWriter.writeSegments true
+                        |> written
+                        |> Expect.equal "the texts and the end of the line" $"INFO:the text%s{newLine}"
+                    }
+
+                    test "the segments are written without the end of the line when it is not asked for" {
+                        fun () -> [ label; text ] |> ConsoleWriter.writeSegments false
+                        |> written
+                        |> Expect.equal "the texts" "INFO:the text"
+                    }
+
+                    test "a coloured text is written with its symbol" {
+                        fun () ->
+                            ConsoleWriter.writeColoredText
+                                (Some "⁉")
+                                "a question"
+                                ConsoleColor.Black
+                                ConsoleColor.White
+                                true
+                                false
+                        |> written
+                        |> Expect.equal "the symbol and the text" $"⁉ a question%s{newLine}"
+                    }
+
+                    test "a coloured text without a symbol is written as it is" {
+                        fun () ->
+                            ConsoleWriter.writeColoredText
+                                None
+                                "a text"
+                                ConsoleColor.White
+                                ConsoleColor.Black
+                                false
+                                false
+                        |> written
+                        |> Expect.equal "the text" "a text"
+                    }
+
+                    test "an info message is the symbol, the label, a space and the text" {
+                        fun () -> ConsoleWriter.writeInfoMessage "the text" true false
+                        |> written
+                        |> Expect.equal "the message" $"ℹ INFO: the text%s{newLine}"
+                    }
+
+                    test "an error message does not end the line when it is not asked for" {
+                        fun () -> ConsoleWriter.writeErrorMessage "the text" false false
+                        |> written
+                        |> Expect.equal "the message" "❌ ERROR: the text"
+                    }
+
+                    test "a warning message always ends the line" {
+                        fun () -> ConsoleWriter.writeWarningMessage "the text" false false
+                        |> written
+                        |> Expect.equal "the message" $"⚠ WARNING: the text%s{newLine}"
+                    }
+
+                    test "each info message written at the same time is one whole line" {
+                        fun text -> ConsoleWriter.writeInfoMessage text true false
+                        |> linesWritten
+                        |> Expect.equal "the whole messages" (expected "ℹ INFO:")
+                    }
+
+                    test "each error message written at the same time is one whole line" {
+                        fun text -> ConsoleWriter.writeErrorMessage text true false
+                        |> linesWritten
+                        |> Expect.equal "the whole messages" (expected "❌ ERROR:")
+                    }
+
+                    test "each warning message written at the same time is one whole line" {
+                        fun text -> ConsoleWriter.writeWarningMessage text true false
+                        |> linesWritten
+                        |> Expect.equal "the whole messages" (expected "⚠ WARNING:")
+                    }
+                ]
+
+
+        [<Tests>]
+        let tests = testList "ConsoleWriter" [ segmentTests; writeTests ]
+
+
     module JsonSecurity =
 
         // SECURITY regression tests for `Informedica.Utils.Lib.Json`. These
