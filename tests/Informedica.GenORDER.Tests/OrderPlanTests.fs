@@ -1036,7 +1036,9 @@ module RuleFixtures =
     /// The row: the department in its patient category.
     let row (department: string) : DoseRuleData =
         {
+            Id = HashId.empty
             RowId = HashId.empty
+            RowNo = 0
             RuleId = HashId.empty
             GrpId = HashId.empty
             SortNo = 1

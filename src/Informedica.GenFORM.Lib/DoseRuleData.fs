@@ -16,7 +16,9 @@ module DoseRuleData =
     // TODO: parseDoseRuleData reads the Loc column, but Loc is missing here, so dataToCsv drops the location.
     let headers =
         [
+            "Id"
             "RowId"
+            "RowNo"
             "RuleId"
             "GrpId"
             "SortNo"
@@ -160,7 +162,9 @@ module DoseRuleData =
                             v = "true" || v = "x" || v = "1" || v = "yes"
 
                     {
+                        Id = getIfNull "Id" |> HashId.create
                         RowId = getIfNull "RowId" |> HashId.create
+                        RowNo = getInt "RowNo" |> Option.defaultValue 0
                         RuleId = getIfNull "RuleId" |> HashId.create
                         GrpId = getIfNull "GrpId" |> HashId.create
                         SortNo = getInt "SortNo" |> Option.defaultValue 1
@@ -263,7 +267,9 @@ module DoseRuleData =
             let dl = s.DoseLimitData
 
             [
+                d.Id |> HashId.toString
                 d.RowId |> HashId.toString
+                string d.RowNo
                 d.RuleId |> HashId.toString
                 d.GrpId |> HashId.toString
                 string d.SortNo
@@ -332,13 +338,16 @@ module DoseRuleData =
         |> List.append headers
 
 
+    /// Returns the value as text, or an empty text for no value.
+    let optBrToStr = Option.map BigRational.toString >> Option.defaultValue ""
+
+
     /// <summary>
     /// Returns the fields that identify a dose rule group: rows in one group differ only in dose type, dose text,
     /// component and substance. The loader groups rows by these fields and <c>setDataHashIds</c> hashes them into
     /// the GrpId, so both use the same definition.
     /// </summary>
     let groupKeyFields (dd: DoseRuleData) =
-        let optBrToStr = Option.map BigRational.toString >> Option.defaultValue ""
         let pat = dd.Patient
 
         [
@@ -367,6 +376,44 @@ module DoseRuleData =
         ]
 
 
+    /// Returns the schedule and the dose limit fields of a row that are in none of the other ids. The source text,
+    /// the patient text and the schedule text are left out.
+    let doseFields (dd: DoseRuleData) =
+        let sch = dd.ScheduleData
+        let dos = sch.DoseLimitData
+
+        [
+            sch.Freqs |> Array.map BigRational.toString |> String.concat ";"
+            dos.DoseUnit
+            sch.AdjustUnit
+            sch.FreqUnit
+            sch.RateUnit
+            sch.MinTime |> optBrToStr
+            sch.MaxTime |> optBrToStr
+            sch.TimeUnit
+            sch.MinInt |> optBrToStr
+            sch.MaxInt |> optBrToStr
+            sch.IntUnit
+            sch.MinDur |> optBrToStr
+            sch.MaxDur |> optBrToStr
+            sch.DurUnit
+            dos.MinQty |> optBrToStr
+            dos.MaxQty |> optBrToStr
+            dos.MinQtyAdj |> optBrToStr
+            dos.MaxQtyAdj |> optBrToStr
+            dos.MinPerTime |> optBrToStr
+            dos.MaxPerTime |> optBrToStr
+            dos.MinPerTimeAdj |> optBrToStr
+            dos.MaxPerTimeAdj |> optBrToStr
+            dos.MinRate |> optBrToStr
+            dos.MaxRate |> optBrToStr
+            dos.MinRateAdj |> optBrToStr
+            dos.MaxRateAdj |> optBrToStr
+        ]
+
+
+    /// Sets the GrpId, RuleId, RowId and Id of a row from its fields. The Id hashes the RowId with the schedule and
+    /// the dose limit fields, so it changes when one of those fields changes, and the other ids stay as they are.
     let setDataHashIds (dd: DoseRuleData) =
         let sch = dd.ScheduleData
         let dos = dd.ScheduleData.DoseLimitData
@@ -376,12 +423,28 @@ module DoseRuleData =
         let ruleFields = groupFields @ [ sch.DoseType; sch.DoseText ]
         // Within a rule, the component and substance identify a row. A substance occurs once per component.
         let rowFields = ruleFields @ [ dos.Component; dos.Substance ]
+        let rowId = rowFields |> HashId.ofFields
 
         { dd with
             GrpId = groupFields |> HashId.ofFields
             RuleId = ruleFields |> HashId.ofFields
-            RowId = rowFields |> HashId.ofFields
+            RowId = rowId
+            Id = (HashId.toString rowId :: doseFields dd) |> HashId.ofFields
         }
+
+
+    /// Numbers rows that have their ids: RowNo becomes the place of the row in its dose rule, counted from 0 in the
+    /// order of the rows. The rows keep their order.
+    let setRowNumbers (data: DoseRuleData[]) =
+        data
+        |> Array.mapFold
+            (fun rowsOfRule r ->
+                let rowNo = rowsOfRule |> Map.tryFind r.RuleId |> Option.defaultValue 0
+
+                { r with RowNo = rowNo }, rowsOfRule |> Map.add r.RuleId (rowNo + 1)
+            )
+            Map.empty
+        |> fst
 
 
     let dataGroupKey (d: DoseRuleData) =
