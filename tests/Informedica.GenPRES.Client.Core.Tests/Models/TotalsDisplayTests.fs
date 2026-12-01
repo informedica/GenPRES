@@ -20,7 +20,7 @@ let private intake =
                     Norm = noNorm
                     Text = warning
                     State = TotalState.AboveNorm
-                    Source = NormSource.Standard
+                    Source = NormSource.Custom
                 }
         Energy =
             Some
@@ -66,6 +66,32 @@ let tests =
 
             test "a total that is not there has no state" {
                 "eiwit" |> TotalsDisplay.substanceState intake |> Expect.isNone "no state"
+            }
+
+            test "a total checked against a custom norm is custom" {
+                "volume" |> TotalsDisplay.substanceIsCustom intake |> Expect.isTrue "custom"
+            }
+
+            test "a total checked against its standard norm is not custom" {
+                "energie"
+                |> TotalsDisplay.substanceIsCustom intake
+                |> Expect.isFalse "not custom"
+            }
+
+            test "a total that is not there is not custom" {
+                "eiwit" |> TotalsDisplay.substanceIsCustom intake |> Expect.isFalse "not custom"
+            }
+
+            test "the custom substances are the names of the rows with a custom norm" {
+                TotalsDisplay.intakeRows
+                |> TotalsDisplay.customSubstances intake
+                |> Expect.equal "the volume only" [| "volume" |]
+            }
+
+            test "totals without a custom norm have no custom substances" {
+                TotalsDisplay.intakeRows
+                |> TotalsDisplay.customSubstances Totals.empty
+                |> Expect.isEmpty "no names"
             }
 
             test "a Valid block has the severity Normal" {

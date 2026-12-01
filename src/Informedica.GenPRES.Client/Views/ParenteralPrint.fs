@@ -27,10 +27,14 @@ module ParenteralPrint =
     let private boldCellSx = {| fontWeight = "bold" |}
 
 
+    let private customNoticeSx = {| marginBottom = 1 |}
+
+
     /// Shows the parenteral orders of the plan as a print sheet: per order the volume and the dose per kg
     /// of each component, the total volume, the rate and the time, then the intake totals. An order
     /// without a single scenario shows as not configured. The caller gives the title of the dialog, the
-    /// header of the section and the labels of the icons of the totals in the user's language.
+    /// header of the section, the labels of the icons of the totals and the start of the line that names
+    /// the totals with a custom norm in the user's language.
     [<JSX.Component>]
     let View
         (props:
@@ -40,6 +44,7 @@ module ParenteralPrint =
                 title: string
                 header: string
                 stateLabels: Components.TotalStateIcon.Labels
+                normAdjustedFor: string
             |})
         =
         let printLabels = Global.printLabels ()
@@ -236,6 +241,24 @@ module ParenteralPrint =
                     """
                 )
 
+            // the totals shown that were checked against a custom norm, so a custom norm is not overlooked on paper
+            let customNotice =
+                let custom = activeRows |> TotalsDisplay.customSubstances intake
+
+                if custom |> Array.isEmpty then
+                    null
+                else
+                    let names = custom |> String.concat ", "
+
+                    JSX.jsx
+                        $"""
+                    import Typography from '@mui/material/Typography';
+
+                    <Typography variant="body2" sx={customNoticeSx}>
+                        {props.normAdjustedFor}: <strong>{names}</strong>
+                    </Typography>
+                    """
+
             if activeRows.Length = 0 then
                 null
             else
@@ -254,6 +277,7 @@ module ParenteralPrint =
 
                 <Box sx={ {| marginTop = 2 |} }>
                     {header}
+                    {customNotice}
                     <Table size="small" sx={tableSx}>
                         <TableBody>
                             {totalsRows |> unbox<seq<ReactElement>> |> React.Fragment}

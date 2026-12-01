@@ -498,11 +498,7 @@ module Totals =
             |> Option.map _.Norm
             |> Option.filter (fun norm -> norm.Name <> "")
 
-        // whether the total of a row was checked against a custom norm
-        let isCustom name =
-            name
-            |> TotalsDisplay.substanceToTotal props.totals
-            |> Option.exists (fun total -> total.Source = NormSource.Custom)
+        let isCustom = TotalsDisplay.substanceIsCustom props.totals
 
         let seenRef = React.useRef (TotalsChangePolicy.initial props.source props.totals)
         let timerRef = React.useRef (None: int option)
@@ -615,7 +611,7 @@ module Totals =
 
         // the totals shown that were checked against a custom norm, so a custom norm is not overlooked
         let customNotice =
-            let custom = activeRows |> Array.map Array.head |> Array.filter isCustom
+            let custom = activeRows |> TotalsDisplay.customSubstances props.totals
 
             if custom |> Array.isEmpty then
                 Unchecked.defaultof<JSX.Element>
