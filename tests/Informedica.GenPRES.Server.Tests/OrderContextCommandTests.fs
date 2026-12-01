@@ -20,6 +20,11 @@ type SharedTotalNorm = Informedica.GenPRES.Shared.Types.TotalNorm
 
 module Cmd = Informedica.GenPRES.Shared.Api.OrderViewCommand
 
+type PlanApi = Informedica.GenPRES.Shared.Api.OrderPlanCommand
+
+module PlanCmd = Informedica.GenPRES.Shared.Api.OrderPlanCommand
+module SharedOrderPlan = Informedica.GenPRES.Shared.Models.OrderPlan
+
 type Target = Ctx.Target
 
 
@@ -640,6 +645,24 @@ let tests =
                         (Api.SetArgumentationProperty "patient weegt meer", Ctx.empty)
                         |> Cmd.toString
                         |> Expect.equal "the case alone" "SetArgumentationProperty"
+                    }
+
+                    test "the log of a command for a context of the plan shows what the command alone shows" {
+                        let plan = SharedOrderPlan.create Ctx.empty.PatientData [| Ctx.empty |]
+
+                        [
+                            Api.SetArgumentationProperty "patient weegt meer"
+                            Api.SetOrderableDoseQuantityToVolumeNorm([| Ctx.empty |], [||])
+                        ]
+                        |> List.map (fun cmd ->
+                            PlanApi.EvaluateContext(plan, "c-1", cmd, Ctx.empty) |> PlanCmd.toString
+                        )
+                        |> Expect.equal
+                            "the case alone, and the number of other contexts"
+                            [
+                                "EvaluateContext SetArgumentationProperty"
+                                "EvaluateContext SetOrderableDoseQuantityToVolumeNorm others=1"
+                            ]
                     }
                 ]
 

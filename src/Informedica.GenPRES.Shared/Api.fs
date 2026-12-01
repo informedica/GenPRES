@@ -536,7 +536,8 @@ module Api =
             | OrderPlanCommand.UpdatePatientData _ -> "UpdatePatientData"
             | OrderPlanCommand.FilterRows(ids, _) -> $"FilterRows %i{ids.Length}"
             | OrderPlanCommand.SetNorms(norms, _) -> $"SetNorms %i{norms.Length}"
-            | OrderPlanCommand.EvaluateContext(_, _, ctxCmd, _) -> $"EvaluateContext {ctxCmd}"
+            | OrderPlanCommand.EvaluateContext(_, _, ctxCmd, ctx) ->
+                $"EvaluateContext %s{OrderViewCommand.toString (ctxCmd, ctx)}"
             | OrderPlanCommand.AddOrderContext _ -> "AddOrderContext"
             | OrderPlanCommand.AddOrderContexts(_, contexts) -> $"AddOrderContexts %i{contexts.Length}"
             | OrderPlanCommand.RemoveOrderContexts(_, ids) -> $"RemoveOrderContexts %i{ids.Length}"
