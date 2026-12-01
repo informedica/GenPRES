@@ -9,6 +9,11 @@ module DoseRuleData =
 
     open Utils
 
+    module AgeValue = Informedica.GenCore.Lib.Patients.AgeValue
+    module WeightValue = Informedica.GenCore.Lib.Patients.WeightValue
+    module AgeWeeksDays = Informedica.GenCore.Lib.Patients.AgeWeeksDays
+    module Conversions = Informedica.GenCore.Lib.Conversions
+
 
     /// <summary>
     /// The header line of the DoseRules sheet, with the columns in the order that <c>dataToCsv</c> writes them.
@@ -471,7 +476,8 @@ module DoseRuleData =
         }
 
 
-    /// Returns the warnings for a dose rule row with a missing dose type or a missing schedule unit or frequency.
+    /// Returns the warnings for a dose rule row with a missing dose type, a missing schedule unit or frequency, or,
+    /// for a once timed or a timed row, a missing maximum administration time.
     /// Checks only the schedule; the component and substance data are checked once the rows form a dose rule.
     let validateData dd =
         let doseType, _ = DoseType.parse dd.ScheduleData.DoseType dd.ScheduleData.DoseText
@@ -485,6 +491,8 @@ module DoseRuleData =
             [
                 if dd.ScheduleData.TimeUnit |> String.isNullOrWhiteSpace then
                     "TimeUnit is missing"
+                if dd.ScheduleData.MaxTime |> Option.isNone then
+                    "MaxTime is missing"
             ]
         | Discontinuous _ ->
             [
@@ -501,6 +509,8 @@ module DoseRuleData =
                     "FreqUnit is missing"
                 if dd.ScheduleData.TimeUnit |> String.isNullOrWhiteSpace then
                     "TimeUnit is missing"
+                if dd.ScheduleData.MaxTime |> Option.isNone then
+                    "MaxTime is missing"
             ]
         | Continuous _ ->
 
@@ -866,8 +876,62 @@ module DoseRuleData =
         ]
 
 
-    /// Returns the rows of the dose rules without refusals, with a message for each refused rule and each rule with
-    /// an adjust unit but no per kg or per m2 value. The rows have their ids; the rows of a rule share a RuleId.
+    /// Returns the patient ranges of a row that GenCORE has limits for, each as the name of its columns without Min or
+    /// Max, the min, the max, the lower limit and the upper limit: the age in days, the weight in grams and the
+    /// gestational age in days. GenCORE has no limits for the BSA and the postmenstrual age.
+    let limitedPatientRanges (r: DoseRuleData) =
+        let p = r.Patient
+        // Inline, as the limits have different units of measure.
+        let inline toBigRational n = n |> int |> BigRational.fromInt
+
+        let gestAgeDays weeks days =
+            AgeWeeksDays.create (weeks |> Conversions.weekFromInt) (days |> Conversions.dayFromInt)
+            |> AgeWeeksDays.toDays
+            |> toBigRational
+
+        [
+            "Age", p.MinAge, p.MaxAge, 0N, AgeValue.Validation.maxYear |> Conversions.intYearsToDays |> toBigRational
+            "Weight",
+            p.MinWeight,
+            p.MaxWeight,
+            WeightValue.Validation.minWeightGram |> toBigRational,
+            WeightValue.Validation.maxWeightGram |> toBigRational
+            "GestAge",
+            p.MinGestAge,
+            p.MaxGestAge,
+            gestAgeDays AgeWeeksDays.Validation.minWeeks 0,
+            gestAgeDays AgeWeeksDays.Validation.maxWeeks AgeWeeksDays.Validation.maxDays
+        ]
+
+
+    /// Returns a warning for a dose rule, given as its rows, with a patient value outside the limits for a patient,
+    /// and None for a rule within the limits. The warning gives each value with its limits. A min of 0 counts as no
+    /// lower limit.
+    let patientWarning (rows: DoseRuleData[]) =
+        let r = rows |> Array.head
+
+        [
+            for name, min, max, lower, upper in r |> limitedPatientRanges do
+                let min = min |> Option.filter ((<>) 0N)
+                let limits = $"%s{lower |> BigRational.toString} to %s{upper |> BigRational.toString}"
+
+                for column, value in [ ($"Min%s{name}", min); ($"Max%s{name}", max) ] do
+                    match value with
+                    | Some v when v < lower || v > upper -> $"%s{column} %s{v |> BigRational.toString} (%s{limits})"
+                    | _ -> ()
+        ]
+        |> function
+            | [] -> None
+            | outside ->
+                let values = outside |> String.concat ", "
+
+                $"%s{r |> describe} has patient values outside the limits for a patient: %s{values}"
+                |> Some
+
+
+    /// Returns the rows of the dose rules without refusals, with a message for each refused rule, each rule with an
+    /// adjust unit but no per kg or per m2 value, and each rule with a patient value outside the limits for a
+    /// patient. The rows have their ids; the rows of a rule share a RuleId.
     let checkRules (data: DoseRuleData[]) =
         let rules = data |> Array.groupBy _.RuleId
 
@@ -886,10 +950,9 @@ module DoseRuleData =
         data |> Array.filter (_.RuleId >> ids.Contains >> not),
         [|
             yield! refused |> Array.map snd
-            yield!
-                rules
-                |> Array.filter (fst >> ids.Contains >> not)
-                |> Array.choose (snd >> unitWarning)
+            for _, rows in rules |> Array.filter (fst >> ids.Contains >> not) do
+                yield! rows |> unitWarning |> Option.toArray
+                yield! rows |> patientWarning |> Option.toArray
         |]
 
 

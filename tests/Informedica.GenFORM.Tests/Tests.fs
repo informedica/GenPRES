@@ -9953,7 +9953,8 @@ module Tests =
             |> Result.defaultWith (fun msgs -> failtest $"the rows do not parse: %A{msgs}")
 
 
-    /// The checks of checkRules besides the unit checks: the adjust unit, the ranges, the generic and the route.
+    /// The checks of checkRules besides the unit checks: the adjust unit, the ranges, the generic, the route and the
+    /// patient values against the limits for a patient.
     module RuleRefusalTests =
 
         /// A paracetamol row: oral, discontinuous 4 times a day, at most 500 mg per dose.
@@ -10102,6 +10103,55 @@ module Tests =
                         |> Expect.equal "one message with the reason once" [| 2 |]
                     }
 
+                    testList
+                        "a patient value outside the limits for a patient gives a warning, and the dose rule is kept"
+                        [
+                            for name, cells, value in
+                                [
+                                    "for MaxAge 50000 days", [ ("MaxAge", "50000") ], "MaxAge 50000 (0 to 43800)"
+                                    "for MinWeight 100 g", [ ("MinWeight", "100") ], "MinWeight 100 (200 to 250000)"
+                                    "for MaxWeight 300000 g",
+                                    [ ("MaxWeight", "300000") ],
+                                    "MaxWeight 300000 (200 to 250000)"
+                                    "for MinGestAge 100 days", [ ("MinGestAge", "100") ], "MinGestAge 100 (140 to 370)"
+                                    "for MaxGestAge 400 days", [ ("MaxGestAge", "400") ], "MaxGestAge 400 (140 to 370)"
+                                ] do
+                                test name {
+                                    let rows, msgs = cells |> check
+
+                                    rows |> Expect.hasLength "kept" 1
+
+                                    msgs
+                                    |> Array.map (String.contains $"outside the limits for a patient: %s{value}")
+                                    |> Expect.equal "one warning with the value" [| true |]
+                                }
+                        ]
+
+                    testList
+                        "a patient value within the limits for a patient gives no warning"
+                        [
+                            for name, cells in
+                                [
+                                    "for MinWeight 0", [ ("MinWeight", "0") ]
+                                    "for MinGestAge 0", [ ("MinGestAge", "0") ]
+                                    "for MinWeight 200 g", [ ("MinWeight", "200") ]
+                                    "for MaxWeight 250000 g", [ ("MaxWeight", "250000") ]
+                                    "for MaxAge 43800 days", [ ("MaxAge", "43800") ]
+                                    "for MinGestAge 140 days", [ ("MinGestAge", "140") ]
+                                    "for MaxGestAge 370 days", [ ("MaxGestAge", "370") ]
+                                    "for MaxBSA 5, which has no limit", [ ("MaxBSA", "5") ]
+                                    "for MaxPMAge 5000, which has no limit", [ ("MaxPMAge", "5000") ]
+                                ] do
+                                test name { cells |> check |> snd |> Expect.isEmpty "no warning" }
+                        ]
+
+                    test "a patient value outside the limits is reported once for a dose rule with two rows" {
+                        [ [ ("MaxAge", "50000") ]; [ "Substance", "codeine"; "MaxAge", "50000" ] ]
+                        |> checkRows
+                        |> snd
+                        |> Expect.hasLength "one warning" 1
+                    }
+
                     test "a dose rule with a reason is left out through the load, with the message" {
                         let rules, msgs =
                             [ [ ("MaxQty", "0") ] ] |> parse |> DoseRuleLoader.fromData [||] [||] [||] [||]
@@ -10244,6 +10294,85 @@ module Tests =
                         |> DoseRuleData.ignoreValuesNotForDoseType
                         |> snd
                         |> Expect.isNone "no warning"
+                    }
+                ]
+
+
+    /// The maximum administration time that validateData wants for a once timed and a timed row.
+    module MaxTimeTests =
+
+        /// Parses a paracetamol row with the given cells, with the DoseRules parser.
+        let private row cells =
+            [
+                [
+                    "Source", "NKF"
+                    "Generic", "paracetamol"
+                    "Route", "INTRAVENEUS"
+                    "Component", "paracetamol"
+                    "Substance", "paracetamol"
+                    "DoseUnit", "mg"
+                ]
+                @ cells
+            ]
+            |> DoseRuleRows.parse
+            |> Array.exactlyOne
+
+
+        let tests =
+            testList
+                "Maximum administration time"
+                [
+                    testList
+                        "validateData needs a MaxTime for onceTimed and timed"
+                        [
+                            for doseType in [ "onceTimed"; "timed" ] do
+                                let schedule =
+                                    [ "DoseType", doseType; "Freqs", "4"; "FreqUnit", "dag"; "TimeUnit", "min" ]
+
+                                test $"%s{doseType} without a time range is invalid" {
+                                    schedule
+                                    |> row
+                                    |> DoseRuleData.validateData
+                                    |> List.filter (String.contains "MaxTime is missing")
+                                    |> Expect.hasLength "MaxTime is missing" 1
+                                }
+
+                                test $"%s{doseType} with only a MinTime is invalid" {
+                                    ("MinTime", "10") :: schedule
+                                    |> row
+                                    |> DoseRuleData.validateData
+                                    |> List.filter (String.contains "MaxTime is missing")
+                                    |> Expect.hasLength "MaxTime is missing" 1
+                                }
+
+                                test $"%s{doseType} with only a MaxTime is valid" {
+                                    ("MaxTime", "30") :: schedule
+                                    |> row
+                                    |> DoseRuleData.validateData
+                                    |> Expect.isEmpty "valid"
+                                }
+                        ]
+
+                    test "a onceTimed row without a MaxTime is left out through the load, with the message" {
+                        let rules, msgs =
+                            [|
+                                [ "DoseType", "onceTimed"; "TimeUnit", "min"; "MinTime", "10"; "MaxQty", "500" ]
+                                |> row
+                            |]
+                            |> DoseRuleLoader.fromData [||] [||] [||] [||]
+
+                        rules |> Expect.isEmpty "left out"
+
+                        msgs
+                        |> List.filter (fun msg -> $"%A{msg}" |> String.contains "MaxTime is missing")
+                        |> Expect.hasLength "one message" 1
+                    }
+
+                    test "a continuous row without a time range is valid" {
+                        [ "DoseType", "continuous"; "RateUnit", "uur"; "MaxRate", "6" ]
+                        |> row
+                        |> DoseRuleData.validateData
+                        |> Expect.isEmpty "valid"
                     }
                 ]
 
@@ -17882,6 +18011,7 @@ module Tests =
                 RenalUnitTests.tests
                 RuleRefusalTests.tests
                 DoseTypeValueTests.tests
+                MaxTimeTests.tests
                 PrescribableTests.tests
                 RuleSetTests.tests
                 LinkRuleTests.tests
