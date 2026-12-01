@@ -985,7 +985,9 @@ module DoseRule =
             let dld = reverseDoseLimit cmpBased cmpName dl
 
             {
+                Id = HashId.empty
                 RowId = HashId.empty
+                RowNo = 0
                 RuleId = HashId.empty
                 GrpId = HashId.empty
                 SortNo = 0

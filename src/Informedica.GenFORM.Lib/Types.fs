@@ -1039,10 +1039,19 @@ module Types =
         /// </remarks>
         type DoseRuleData =
             {
+                /// A hash of the RowId with the schedule and the dose limit fields of the row. It changes when one
+                /// of those fields changes. The source text, the patient text and the schedule text are left out.
+                /// DoseRuleData.setDataHashIds calculates it, so a value in the sheet column "Id" is not used.
+                Id: HashId
                 /// A hash of the identifying fields of the row, Component and Substance included.
                 /// Of the rows with the same RowId, dedupRowsByRowId keeps the first, and warns when their dose
                 /// limits differ.
                 RowId: HashId
+                /// The place of the row in its dose rule, for a strict order of the rows in the rule, counted from 0.
+                /// DoseRuleData.setRowNumbers calculates it. Defaults to 0 when absent or not a number. A row that
+                /// is left out for an earlier row with the same RowId keeps its number, so the numbers of the
+                /// rows that are used can have a gap.
+                RowNo: int
                 /// A hash of the dose rule, shared by every component and substance row of the rule.
                 /// Becomes the RuleId of DoseRule.DataId.
                 RuleId: HashId

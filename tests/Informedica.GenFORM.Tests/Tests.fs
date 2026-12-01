@@ -505,7 +505,9 @@ module DoseRuleProductTests =
 
     let private baseData: DoseRuleData =
         {
+            Id = HashId.empty
             RowId = HashId.empty
+            RowNo = 0
             RuleId = HashId.empty
             GrpId = HashId.empty
             SortNo = 1
@@ -783,6 +785,119 @@ module DoseRuleProductTests =
                             buildRules [| row |]
                             |> Array.map (_.Id >> HashId.toString >> HashId.isHash)
                             |> Expect.equal "a hash" [| true |]
+                        }
+                    ]
+
+                testList
+                    "Id and RowNo of a row"
+                    [
+                        let row doseType subst maxQty =
+                            { baseData with
+                                Route = "ORAAL"
+                                Generic = { emptyGen with Name = "amoxicilline/clavulaanzuur" }
+                                ScheduleData =
+                                    { emptySched with
+                                        DoseType = doseType
+                                        DoseLimitData =
+                                            { emptyDL with
+                                                Component = "amoxicilline/clavulaanzuur"
+                                                Substance = subst
+                                                DoseUnit = "mg"
+                                                MaxQty = Some maxQty
+                                            }
+                                    }
+                            }
+
+                        let withIds = DoseRuleData.setDataHashIds
+
+                        test "setDataHashIds sets an Id that is a hash" {
+                            (row "discontinuous" "amoxicilline" 250N |> withIds).Id
+                            |> HashId.toString
+                            |> HashId.isHash
+                            |> Expect.isTrue "a hash"
+                        }
+
+                        test "a changed dose limit gives another Id and the same other ids" {
+                            let r1 = row "discontinuous" "amoxicilline" 250N |> withIds
+                            let r2 = row "discontinuous" "amoxicilline" 500N |> withIds
+
+                            r2.Id |> Expect.notEqual "another Id" r1.Id
+
+                            (r2.RowId, r2.RuleId, r2.GrpId)
+                            |> Expect.equal "the same RowId, RuleId and GrpId" (r1.RowId, r1.RuleId, r1.GrpId)
+                        }
+
+                        test "a changed schedule field gives another Id and the same other ids" {
+                            let r1 = row "discontinuous" "amoxicilline" 250N
+                            let r2 =
+                                { r1 with
+                                    ScheduleData =
+                                        { r1.ScheduleData with
+                                            Freqs = [| 3N |]
+                                            FreqUnit = "dag"
+                                        }
+                                }
+
+                            let r1, r2 = r1 |> withIds, r2 |> withIds
+
+                            r2.Id |> Expect.notEqual "another Id" r1.Id
+
+                            (r2.RowId, r2.RuleId, r2.GrpId)
+                            |> Expect.equal "the same RowId, RuleId and GrpId" (r1.RowId, r1.RuleId, r1.GrpId)
+                        }
+
+                        test "the same row gives the same Id" {
+                            (row "discontinuous" "amoxicilline" 250N |> withIds).Id
+                            |> Expect.equal "the same Id" (row "discontinuous" "amoxicilline" 250N |> withIds).Id
+                        }
+
+                        test "setRowNumbers numbers the rows of each rule from 0, in the order of the rows" {
+                            [|
+                                row "discontinuous" "amoxicilline" 250N
+                                row "once" "amoxicilline" 250N
+                                row "discontinuous" "clavulaanzuur" 125N
+                                row "once" "clavulaanzuur" 125N
+                            |]
+                            |> Array.map withIds
+                            |> DoseRuleData.setRowNumbers
+                            |> Array.map (fun r ->
+                                r.ScheduleData.DoseType, r.ScheduleData.DoseLimitData.Substance, r.RowNo
+                            )
+                            |> Expect.equal
+                                "each rule numbered from 0, the rows in their order"
+                                [|
+                                    "discontinuous", "amoxicilline", 0
+                                    "once", "amoxicilline", 0
+                                    "discontinuous", "clavulaanzuur", 1
+                                    "once", "clavulaanzuur", 1
+                                |]
+                        }
+
+                        test "setRowNumbers of no rows gives no rows" {
+                            [||] |> DoseRuleData.setRowNumbers |> Expect.isEmpty "no rows"
+                        }
+
+                        test "a row written as TSV has its Id and its RowNo" {
+                            let rows =
+                                [|
+                                    row "discontinuous" "amoxicilline" 250N
+                                    row "discontinuous" "clavulaanzuur" 125N
+                                |]
+                                |> Array.map withIds
+                                |> DoseRuleData.setRowNumbers
+
+                            match rows |> DoseRuleData.dataToCsv |> List.map (String.splitAt '\t') with
+                            | header :: lines ->
+                                let column name = header |> Array.findIndex ((=) name)
+
+                                lines
+                                |> List.map (fun cells -> cells[column "Id"], cells[column "RowNo"])
+                                |> Expect.equal
+                                    "the Id and the RowNo of each row"
+                                    (rows
+                                     |> Array.toList
+                                     |> List.map (fun r -> r.Id |> HashId.toString, string r.RowNo))
+                            | [] -> failtest "no header line"
                         }
                     ]
 
@@ -1231,7 +1346,9 @@ module DoseRuleToDataTests =
                 doseRuleColumns,
                 // read through getIfNull / getOpt / getInt, so a sheet may omit them
                 [
+                    "Id"
                     "RowId"
+                    "RowNo"
                     "RuleId"
                     "GrpId"
                     "SortNo"
@@ -3092,7 +3209,9 @@ module Tests =
 
         let headerCols =
             [|
+                "Id"
                 "RowId"
+                "RowNo"
                 "RuleId"
                 "GrpId"
                 "SortNo"
@@ -13905,7 +14024,9 @@ module Tests =
         /// timed, once a day, 20 to 24 hours, in mL per kg, without dose values.
         let row cmp (maxQtyAdj: BigRational option) : DoseRuleData =
             {
+                Id = HashId.empty
                 RowId = HashId.empty
+                RowNo = 0
                 RuleId = HashId.empty
                 GrpId = HashId.empty
                 SortNo = 1

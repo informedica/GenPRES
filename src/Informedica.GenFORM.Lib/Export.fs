@@ -188,7 +188,7 @@ module Analyze =
 
 
     /// <summary>
-    /// Returns the identity key of a row. Leaves out the generated ids, the sort number and the quantities.
+    /// Returns the identity key of a row. Leaves out the generated ids, the sort and row numbers and the quantities.
     /// </summary>
     let idKey (d: DoseRuleData) =
         [
@@ -466,7 +466,8 @@ module Export =
 
     /// <summary>
     /// Builds the export rows from generated rows. Builds the dose rules, adds the G-Standaard check, maps them back
-    /// to rows and removes duplicates. Then sets the ids and numbers SortNo within each group, as the loader does.
+    /// to rows and removes duplicates. Then sets the ids and numbers SortNo within each group and
+    /// the rows of each rule, as the loader does.
     /// </summary>
     /// <param name="provider">The resource provider for the forward map and the G-Standaard check.</param>
     /// <param name="generated">The generated rows of the last pass.</param>
@@ -480,6 +481,7 @@ module Export =
         |> Array.map DoseRuleData.setDataHashIds
         |> Array.groupBy _.GrpId
         |> Array.collect (snd >> Array.mapi (fun i dd -> { dd with SortNo = i }))
+        |> DoseRuleData.setRowNumbers
 
 
     /// <summary>Writes the export rows as TSV to a file and returns the path of the file.</summary>
