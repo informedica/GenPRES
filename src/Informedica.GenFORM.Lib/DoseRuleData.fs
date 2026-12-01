@@ -13,7 +13,6 @@ module DoseRuleData =
     /// <summary>
     /// The header line of the DoseRules sheet, with the columns in the order that <c>dataToCsv</c> writes them.
     /// </summary>
-    // TODO: parseDoseRuleData reads the Loc column, but Loc is missing here, so dataToCsv drops the location.
     let headers =
         [
             "Id"
@@ -33,6 +32,7 @@ module DoseRuleData =
             "SourceText"
             "PatientText"
             "ScheduleText"
+            "Loc"
             "Dep"
             "IsAdult"
             "Gender"
@@ -284,6 +284,7 @@ module DoseRuleData =
                 d.SourceText
                 d.PatientText
                 d.ScheduleText
+                p.Location
                 p.Dep
                 (if p.IsAdult then "x" else "")
                 p.Gender |> Gender.toString
