@@ -65,6 +65,9 @@ module Api =
         | ReCalcComponentProperty of cmp: string * property: ComponentProperty
         | SetNthItemProperty of cmp: string * itm: string * property: ItemProperty * nth: int
         | ReCalcItemProperty of cmp: string * itm: string * property: ItemProperty
+        /// Sets the dose quantity so that the volume of the order and of the orders of the other contexts comes
+        /// within the volume norm, checked against the norms; the server calculates the dose quantity.
+        | SetOrderableDoseQuantityToVolumeNorm of others: OrderContext[] * norms: TotalNorm[]
         /// Sets the argumentation the user writes for a deviation from the rules.
         | SetArgumentationProperty of text: string
         /// Sets the filter choices by name from outside the filter, such as from the url or a page. The
@@ -121,6 +124,7 @@ module Api =
             | OrderViewCommand.SetMaxOrderableDoseQuantityProperty
             | OrderViewCommand.SetMedianOrderableDoseQuantityProperty
             | OrderViewCommand.SetOrderableDoseQuantityPercProperty _
+            | OrderViewCommand.SetOrderableDoseQuantityToVolumeNorm _
             | OrderViewCommand.DecreaseOrderableDoseRateProperty _
             | OrderViewCommand.IncreaseOrderableDoseRateProperty _
             | OrderViewCommand.SetMinOrderableDoseRateProperty
@@ -197,6 +201,8 @@ module Api =
             | OrderViewCommand.SetNthItemProperty(cmp, itm, prop, n) ->
                 $"SetNthItemProperty cmp={cmp} itm={itm} %A{prop} nth=%i{n}"
             | OrderViewCommand.ReCalcItemProperty(cmp, itm, prop) -> $"ReCalcItemProperty cmp={cmp} itm={itm} %A{prop}"
+            | OrderViewCommand.SetOrderableDoseQuantityToVolumeNorm(others, _) ->
+                $"SetOrderableDoseQuantityToVolumeNorm others=%i{others.Length}"
             // The argumentation text is clinical content and stays out of the log.
             | OrderViewCommand.SetArgumentationProperty _ -> "SetArgumentationProperty"
             | OrderViewCommand.SeedFilter(source, _, gen, _, _, _) -> $"SeedFilter %A{source} %A{gen}"

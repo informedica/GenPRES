@@ -9,6 +9,10 @@ module GenOrder = Informedica.GenOrder.Lib.Types
 module GenOrderContext = Informedica.GenOrder.Lib.OrderContext
 
 
+/// The GenUNITS value with its unit.
+type GenUnitsValueUnit = Informedica.GenUnits.Lib.ValueUnit
+
+
 /// The GenCORE patient: an optional identity, absent for an anonymous patient, and the patient data.
 type CorePatient = Informedica.GenCore.Lib.Patients.Patient
 
@@ -86,6 +90,14 @@ type OrderContextPort =
         /// Calculates the totals over the orders of every scenario of the context, for the patient of the context,
         /// without evaluating the context. A norm takes the place of the norm of the Totals row with its name.
         totals: GenOrder.PlanContext -> GenOrder.TotalNorm[] -> Async<Result<GenOrder.Totals, string[]>>
+        /// Calculates the dose quantity of the order of the context that brings the volume of that order and of the
+        /// orders of the other contexts within the volume norm, with the side on which the nearest value is taken;
+        /// None when the dose needs no correction or cannot be corrected.
+        volumeCorrection:
+            GenOrder.PlanContext
+                -> GenOrder.PlanContext[]
+                -> GenOrder.TotalNorm[]
+                -> Async<Result<(GenUnitsValueUnit * GenOrder.NearestSide) option, string[]>>
     }
 
 

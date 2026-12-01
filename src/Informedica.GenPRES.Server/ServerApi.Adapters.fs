@@ -159,6 +159,19 @@ module Adapters =
                                 norms
                             |> Ok
                     }
+            volumeCorrection =
+                fun pc others norms ->
+                    async {
+                        return
+                            pc
+                            |> OrderPlan.volumeCorrection
+                                (provider.GetRouteMappings())
+                                (provider.GetFormRoutes())
+                                (provider.GetTotals())
+                                norms
+                                others
+                            |> Ok
+                    }
         }
 
 

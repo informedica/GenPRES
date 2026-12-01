@@ -98,6 +98,8 @@ module OrderPlanCommand =
     open Informedica.GenPRES.Shared.Types
     open Informedica.GenPRES.Shared.Api
 
+    module SharedOrderContext = Informedica.GenPRES.Shared.Models.OrderContext
+
     /// Reads an order plan on the date today. Returns the messages for an argumentation that is
     /// too long or an invalid plan.
     let parsePlan today (plan: OrderPlan) : Result<Informedica.GenOrder.Lib.Types.OrderPlan, string[]> =
@@ -197,7 +199,7 @@ module OrderPlanCommand =
             | OrderViewCommand.SetArgumentationProperty text when
                 plan.OrderContexts |> Array.exists (fun c -> c.Id = contextId)
                 ->
-                let ctx = ctx |> Informedica.GenPRES.Shared.Models.OrderContext.Argumentation.write text
+                let ctx = ctx |> SharedOrderContext.Argumentation.write text
 
                 let written (c: OrderContext) =
                     if c.Id = contextId then
@@ -433,6 +435,9 @@ module OrderContextCommand =
     open Informedica.GenPRES.Shared.Types
     open Informedica.GenPRES.Shared.Api
 
+    module SharedOrderContext = Informedica.GenPRES.Shared.Models.OrderContext
+    module GenOrderContext = Informedica.GenOrder.Lib.OrderContext
+
     /// Checks the patient data, reads the order context and runs the domain command on it.
     /// Without a command, returns the order context as read. Returns the messages for invalid
     /// patient data or an invalid order context.
@@ -462,18 +467,55 @@ module OrderContextCommand =
             )
 
 
-    /// Maps the command to GenORDER and runs it. The server writes the argumentation itself.
-    /// A reset clears the argumentation, because the order is back within the rules.
-    let processViewCmd (env: AppEnv) (cmd: OrderViewCommand, ctx: OrderContext) =
-        let ctx, domainCmd =
-            match cmd with
-            | OrderViewCommand.SetArgumentationProperty text ->
-                ctx |> Informedica.GenPRES.Shared.Models.OrderContext.Argumentation.write text, None
-            | OrderViewCommand.ResetOrderScenario ->
-                { ctx with Argumentation = None }, Some(OrderContextMapper.Command.toDomain ctx.Category cmd)
-            | cmd -> ctx, Some(OrderContextMapper.Command.toDomain ctx.Category cmd)
+    /// Calculates the dose quantity of the order of the context that brings the volume of that order and of the
+    /// orders of the other contexts within the volume norm, with the side on which the nearest value is taken.
+    /// Returns None when the dose needs no correction or cannot be corrected, and the messages for invalid patient
+    /// data in any of the contexts, an invalid context or a norm that is not valid.
+    let volumeCorrection (env: AppEnv) (ctx: OrderContext) (others: OrderContext[]) norms =
+        let today = env.today ()
 
-        evaluated env cmd ctx domainCmd
+        Patient.overAll
+            (ctx.PatientData :: (others |> Array.map _.PatientData |> Array.toList))
+            (fun () ->
+                match
+                    ctx |> OrderContextService.parse today,
+                    others |> OrderPlanCommand.parseContexts today,
+                    norms |> OrderPlanCommand.validNorms
+                with
+                | Ok pc, Ok others, Ok norms ->
+                    env.orderContext.volumeCorrection pc others (norms |> OrderPlanCommand.toNorms)
+                | Error errs, _, _
+                | _, Error errs, _
+                | _, _, Error errs -> async { return Error errs }
+            )
+
+
+    /// Maps the command to GenORDER and runs it. The server writes the argumentation itself.
+    /// A reset clears the argumentation, because the order is back within the rules. For a dose quantity to the
+    /// volume norm the server calculates the dose first and sets the dose quantity to the nearest value; without a
+    /// dose the order context is returned as read.
+    let processViewCmd (env: AppEnv) (cmd: OrderViewCommand, ctx: OrderContext) =
+        let toDomain = OrderContextMapper.Command.toDomain ctx.Category
+
+        match cmd with
+        | OrderViewCommand.SetArgumentationProperty text ->
+            let ctx = ctx |> SharedOrderContext.Argumentation.write text
+            evaluated env cmd ctx None
+        | OrderViewCommand.ResetOrderScenario ->
+            evaluated env cmd { ctx with Argumentation = None } (Some(toDomain cmd))
+        | OrderViewCommand.SetOrderableDoseQuantityToVolumeNorm(others, norms) ->
+            async {
+                match! volumeCorrection env ctx others norms with
+                | Error errs -> return Error errs
+                | Ok dose ->
+                    return!
+                        dose
+                        |> Option.map (fun (target, side) ->
+                            fun pc -> GenOrderContext.SetOrderableDoseQuantityNearestProperty(pc, target, side)
+                        )
+                        |> evaluated env cmd ctx
+            }
+        | cmd -> evaluated env cmd ctx (Some(toDomain cmd))
 
 
     /// Runs a command on an order context.

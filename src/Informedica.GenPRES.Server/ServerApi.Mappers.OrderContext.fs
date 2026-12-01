@@ -471,8 +471,8 @@ module OrderContextMapper =
 
 
         /// Maps an order view command to the GenORDER command for an order context of the
-        /// category. Throws ArgumentException for SetArgumentationProperty, which the server
-        /// handles itself.
+        /// category. Throws ArgumentException for SetArgumentationProperty and
+        /// SetOrderableDoseQuantityToVolumeNorm, which the server handles itself.
         let toDomain
             category
             (cmd: Informedica.GenPRES.Shared.Api.OrderViewCommand)
@@ -573,6 +573,8 @@ module OrderContextMapper =
                     Domain.SeedFilter(ctx, seedSource source, ind, gen, rte, frm, dt)
             | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetArgumentationProperty _ ->
                 invalidArg (nameof cmd) "the argumentation is written by the server, without the domain"
+            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetOrderableDoseQuantityToVolumeNorm _ ->
+                invalidArg (nameof cmd) "the server calculates the dose quantity first and sets the nearest value"
 
 
     /// Returns the message for a link error.
