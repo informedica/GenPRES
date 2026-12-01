@@ -53,12 +53,17 @@ module RuleDataId =
         {
             RuleId = HashId.empty
             GroupId = None
+            RowIds = []
+            FullIds = []
         }
 
 
-    /// Creates the ids of a rule from the RuleId and the optional GrpId of its rows.
-    let create ruleId groupId =
+    /// Creates the ids of a rule from the RuleId and the optional GrpId of its rows, and the RowId and the Id of
+    /// each row, in the order of the rows.
+    let create ruleId groupId rows =
         {
             RuleId = ruleId
             GroupId = groupId
+            RowIds = rows |> List.map fst
+            FullIds = rows |> List.map snd
         }
