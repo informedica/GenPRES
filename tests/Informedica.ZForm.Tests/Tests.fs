@@ -297,14 +297,177 @@ module DosageTests =
                     |> Expect.isTrue "should be true"
                 }
 
-                // Note: a full Dosage.Dto round-trip is not exercised here — the
-                // empty-Dosage Dto path has a pre-existing NoUnit/readable-string
-                // limitation unrelated to HighRisk. The HighRisk Dto field is a
-                // symmetric assignment in toDto/fromDto.
                 test "Dosage Dto carries the HighRisk field" {
                     let dto = Dosage.Dto.dto ()
                     dto.HighRisk <- true
                     dto.HighRisk |> Expect.isTrue "Dto exposes HighRisk"
+                }
+            ]
+
+
+module DoseRuleDtoTests =
+
+    open Informedica.Utils.Lib.Optics
+    open Informedica.GenUnits.Lib
+
+    module DoseRange = DoseRule.DoseRange
+    module Dosage = DoseRule.Dosage
+    module FormDosage = DoseRule.FormDosage
+    module IndicationDosage = DoseRule.IndicationDosage
+
+
+    let mg n = n |> ValueUnit.singleWithUnit Units.Mass.milliGram
+
+
+    // the limits from lo mg up to and including hi mg
+    let limits lo hi =
+        MinMax.empty
+        |> Optic.set MinMax.Optics.inclMinLens (Some(mg lo))
+        |> Optic.set MinMax.Optics.inclMaxLens (Some(mg hi))
+
+
+    // a dose range with every limit set
+    let range: DoseRange =
+        {
+            Norm = limits 1N 10N
+            NormWeight = limits 1N 2N, Units.Weight.kiloGram
+            NormBSA = limits 3N 4N, Units.BSA.m2
+            Abs = limits 5N 50N
+            AbsWeight = limits 6N 7N, Units.Weight.kiloGram
+            AbsBSA = limits 8N 9N, Units.BSA.m2
+        }
+
+
+    // a dosage with every part set
+    let dosage =
+        {
+            Name = "paracetamol"
+            StartDosage = range
+            SingleDosage = range
+            RateDosage = range, Units.Time.hour
+            TotalDosage =
+                range,
+                {
+                    Frequencies = [ 2N; 3N ]
+                    TimeUnit = Units.Time.day
+                    MinimalInterval = Some(4N |> ValueUnit.singleWithUnit Units.Time.hour)
+                }
+            Rules = [ GStandRule "a G-Standaard rule"; PedFormRule "a PedForm rule" ]
+            HighRisk = true
+        }
+
+
+    // a patient dosage with the empty form dosage that PatientDosage.create gives
+    let patientDosage =
+        { DoseRule.PatientDosage.create PatientCategory.empty with SubstanceDosages = [ dosage ] }
+
+
+    let formDosage =
+        {
+            Form = [ "tablet" ]
+            TradeProducts =
+                [
+                    {
+                        HPK = 1
+                        Label = "a trade product"
+                    }
+                ]
+            GenericProducts =
+                [
+                    {
+                        GPK = 2
+                        Label = "a generic product"
+                    }
+                ]
+            PatientDosages = [ patientDosage ]
+        }
+
+
+    let indicationDosage =
+        {
+            Indications = [ "pijn"; "koorts" ]
+            RouteDosages =
+                [
+                    {
+                        Route = "oraal"
+                        FormDosages = [ formDosage ]
+                    }
+                ]
+        }
+
+
+    let doseRule =
+        DoseRule.create
+            "paracetamol"
+            [ "acetaminophen" ]
+            "N02BE01"
+            "a therapy group"
+            "a therapy subgroup"
+            "a generic group"
+            "a generic subgroup"
+            [ indicationDosage ]
+
+
+    let tests =
+        testList
+            "dose rule Dto round trip"
+            [
+                test "a dose range with every limit set comes back the same" {
+                    range
+                    |> DoseRange.Dto.toDto
+                    |> DoseRange.Dto.fromDto
+                    |> Expect.equal "the same dose range" range
+                }
+
+                test "a dosage with every part set comes back the same" {
+                    dosage
+                    |> Dosage.Dto.toDto
+                    |> Dosage.Dto.fromDto
+                    |> Expect.equal "the same dosage" dosage
+                }
+
+                test "the empty dosage comes back the same" {
+                    Dosage.empty
+                    |> Dosage.Dto.toDto
+                    |> Dosage.Dto.fromDto
+                    |> Expect.equal "the empty dosage" Dosage.empty
+                }
+
+                test "a dosage without a rate comes back with its other parts" {
+                    let noRate = { dosage with RateDosage = Dosage.empty.RateDosage }
+
+                    noRate
+                    |> Dosage.Dto.toDto
+                    |> Dosage.Dto.fromDto
+                    |> Expect.equal "the same dosage" noRate
+                }
+
+                test "a dosage without a frequency comes back with its other parts" {
+                    let noTotal = { dosage with TotalDosage = Dosage.empty.TotalDosage }
+
+                    noTotal
+                    |> Dosage.Dto.toDto
+                    |> Dosage.Dto.fromDto
+                    |> Expect.equal "the same dosage" noTotal
+                }
+
+                test "a form dosage comes back with its patient dosages" {
+                    formDosage
+                    |> FormDosage.Dto.toDto
+                    |> FormDosage.Dto.fromDto
+                    |> Expect.equal "the same form dosage" (Some formDosage)
+                }
+
+                test "an indication dosage comes back with its indications" {
+                    (indicationDosage |> IndicationDosage.Dto.toDto |> IndicationDosage.Dto.fromDto).Indications
+                    |> Expect.equal "the indications" [ "pijn"; "koorts" ]
+                }
+
+                test "a dose rule comes back the same" {
+                    doseRule
+                    |> DoseRule.Dto.toDto
+                    |> DoseRule.Dto.fromDto
+                    |> Expect.equal "the same dose rule" doseRule
                 }
             ]
 
@@ -321,4 +484,5 @@ module Tests =
                 DoseRangeTests.tests
                 DoseRuleTests.tests
                 DosageTests.tests
+                DoseRuleDtoTests.tests
             ]
