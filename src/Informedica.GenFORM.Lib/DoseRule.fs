@@ -634,6 +634,15 @@ module DoseRule =
 
         let r = grp.DoseRuleData[0]
 
+        // The ids of the rows as the data has them, in the order of the rows. The rows of a rule have the same
+        // RuleId and GrpId, so the first row gives them.
+        let dataId =
+            grp.DoseRuleData
+            |> Array.sortBy _.RowNo
+            |> Array.toList
+            |> List.map (fun d -> d.RowId, d.Id)
+            |> RuleDataId.create r.RuleId (Some r.GrpId)
+
         if grp.Forms |> Array.isEmpty then
             [| r.Generic.Form |]
         else
@@ -660,7 +669,7 @@ module DoseRule =
                 unitGroup |> Group.toString,
                 {
                     Id = HashId.empty
-                    DataId = RuleDataId.create r.RuleId (Some r.GrpId)
+                    DataId = dataId
                     SortNo = r.SortNo
                     Source = r.Source |> identifySource
                     SourceText = r.SourceText

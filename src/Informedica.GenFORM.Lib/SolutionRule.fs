@@ -509,10 +509,30 @@ module SolutionRule =
         data
         : Result<_, Message list>
         =
-        data
         // One row for each dilution target of a rule, the diluent rows expanded to their diluents.
-        |> dedupedRows parenteral
-        |> fst
+        let rows = data |> dedupedRows parenteral |> fst
+
+        // The Id of each row that is used. A row of an expanded diluent row has the Id of the diluent row.
+        let usedIds = rows |> Array.map _.Id |> Set.ofArray
+
+        // The ids of the rows of each rule as the data has them, for the rows that are used. A diluent row is one
+        // row here, with the RowId of the diluent row.
+        let dataIds =
+            data
+            |> Array.map setDataId
+            |> setDataHashIds
+            |> Array.filter (fun r -> usedIds |> Set.contains r.Id)
+            // two rows with the same content have the same Id and are one row of the rule
+            |> Array.distinctBy _.Id
+            |> Array.groupBy _.RuleId
+            |> Array.map (fun (ruleId, rs) ->
+                let rs = rs |> Array.sortBy _.RowNo |> Array.toList
+
+                ruleId, rs |> List.map (fun r -> r.RowId, r.Id) |> RuleDataId.create ruleId None
+            )
+            |> Map.ofArray
+
+        rows
         |> Array.groupBy (fun r ->
             let du = r.Unit |> UnitsParse.fromString
             let au = r.AdjustUnit |> Units.adjustUnit
@@ -520,7 +540,8 @@ module SolutionRule =
             {
                 // a solution rule is one data rule, so the RuleId is unique for the rule
                 Id = r.RuleId
-                DataId = RuleDataId.create r.RuleId None
+                // set below from the rows of the rule as the data has them
+                DataId = RuleDataId.empty
                 // set below from the first row of the rule: the source text does not identify the rule
                 SourceText = ""
                 GPKs = r.GPKs
@@ -582,6 +603,8 @@ module SolutionRule =
         )
         |> Array.map (fun (solRule, rs) ->
             { solRule with
+                // the Id of a solution rule is its RuleId, and every rule has rows in the data
+                DataId = dataIds |> Map.find solRule.Id
                 SourceText = rs |> Array.head |> _.SourceText
                 DilutionLimits =
                     rs

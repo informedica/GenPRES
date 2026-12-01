@@ -469,6 +469,11 @@ module Types =
             /// The GrpId of the rows: the same for every rule of the rule group. None for a rule of a kind that
             /// has no rule groups.
             GroupId: HashId option
+            /// The RowId of each row that is used, in the order of the rows
+            RowIds: HashId list
+            /// The Id of each row that is used, in the order of the rows. An Id changes when a field of its row
+            /// that goes into the hash changes.
+            FullIds: HashId list
         }
 
 
@@ -1042,6 +1047,7 @@ module Types =
                 /// A hash of the RowId with the schedule and the dose limit fields of the row. It changes when one
                 /// of those fields changes. The source text, the patient text and the schedule text are left out.
                 /// DoseRuleData.setDataHashIds calculates it, so a value in the sheet column "Id" is not used.
+                /// The Ids of the rows of a rule become the FullIds of DoseRule.DataId.
                 Id: HashId
                 /// A hash of the identifying fields of the row, Component and Substance included.
                 /// Of the rows with the same RowId, dedupRowsByRowId keeps the first, and warns when their dose
@@ -1228,7 +1234,8 @@ module Types =
         type SolutionRuleData =
             {
                 /// A hash of every field of the row except RowId, RowNo, RuleId and SourceText, the dilution limits
-                /// included. SolutionRule.setDataId calculates it.
+                /// included. SolutionRule.setDataId calculates it. The Ids of the rows of a rule become the
+                /// FullIds of SolutionRule.DataId.
                 Id: HashId
                 /// A hash of the fields that identify the row: the fields of the rule, with the kind and the name
                 /// of the dilution target. Of the rows with the same RowId, SolutionRule.dedupRowsByRowId keeps

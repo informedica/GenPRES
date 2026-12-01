@@ -741,7 +741,7 @@ module DoseRuleProductTests =
                 testList
                     "Id and DataId"
                     [
-                        let row =
+                        let rowOf subst maxQty =
                             { baseData with
                                 Route = "ORAAL"
                                 Generic = { emptyGen with Name = "amoxicilline/clavulaanzuur" }
@@ -750,22 +750,62 @@ module DoseRuleProductTests =
                                         DoseLimitData =
                                             { emptyDL with
                                                 Component = "amoxicilline/clavulaanzuur"
-                                                Substance = "amoxicilline"
+                                                Substance = subst
                                                 DoseUnit = "mg"
-                                                MaxQty = Some 250N
+                                                MaxQty = Some maxQty
                                             }
                                     }
                             }
 
-                        // the row with the ids of the data
-                        let withIds = row |> DoseRuleData.setDataHashIds
+                        let row = rowOf "amoxicilline" 250N
 
-                        test "a dose rule has the RuleId and the GrpId of its rows" {
+                        // the ids of the rows as the data has them
+                        let dataIdOf (rows: DoseRuleData[]) =
+                            let rows = rows |> Array.map DoseRuleData.setDataHashIds |> Array.toList
+
+                            rows
+                            |> List.map (fun r -> r.RowId, r.Id)
+                            |> RuleDataId.create rows.Head.RuleId (Some rows.Head.GrpId)
+
+                        test "a dose rule of one row has the ids of the row" {
                             buildRules [| row |]
                             |> Array.map _.DataId
-                            |> Expect.equal
-                                "the RuleId and the GrpId"
-                                [| RuleDataId.create withIds.RuleId (Some withIds.GrpId) |]
+                            |> Expect.equal "the ids of the row" [| [| row |] |> dataIdOf |]
+                        }
+
+                        test "a dose rule of two rows has the ids of each row in the order of the rows" {
+                            let rows = [| rowOf "clavulaanzuur" 125N; row |]
+
+                            buildRules rows
+                            |> Array.map _.DataId
+                            |> Expect.equal "the ids in the order of the rows" [| rows |> dataIdOf |]
+                        }
+
+                        test "a row that is left out for a row with the same RowId is not in the DataId" {
+                            buildRules [| row; rowOf "amoxicilline" 500N |]
+                            |> Array.map _.DataId
+                            |> Expect.equal "only the ids of the first row" [| [| row |] |> dataIdOf |]
+                        }
+
+                        test "a change of a dose limit changes the FullIds and keeps the other ids" {
+                            let dataId maxQty =
+                                buildRules [| rowOf "amoxicilline" maxQty |]
+                                |> Array.map _.DataId
+                                |> Array.exactlyOne
+
+                            let id1 = dataId 250N
+                            let id2 = dataId 500N
+
+                            { id2 with FullIds = [] }
+                            |> Expect.equal "the same RuleId, GroupId and RowIds" { id1 with FullIds = [] }
+
+                            id2.FullIds |> Expect.notEqual "other FullIds" id1.FullIds
+                        }
+
+                        test "a dose rule has the GrpId of its rows as its GroupId" {
+                            buildRules [| row |]
+                            |> Array.map _.DataId.GroupId
+                            |> Expect.equal "the GrpId" [| Some (row |> DoseRuleData.setDataHashIds).GrpId |]
                         }
 
                         test "the dose rules of one data rule have the same DataId and each an Id of its own" {
@@ -15088,16 +15128,116 @@ module Tests =
                                     (data |> SolutionRule.setDataHashIds |> Array.map _.RuleId |> Array.distinct)
                             }
 
-                            test "a solution rule has the RuleId of its rows and no rule group" {
-                                [| row |]
-                                |> rules
-                                |> Array.map _.DataId
-                                |> Expect.equal
-                                    "the RuleId and no GroupId"
-                                    ([| row |]
-                                     |> SolutionRule.setDataHashIds
-                                     |> Array.map (fun r -> RuleDataId.create r.RuleId None))
-                            }
+                            testList
+                                "DataId"
+                                [
+                                    let diluents = [ "NaCl 0,9%"; "glucose 5%" ]
+
+                                    let parenteral =
+                                        [|
+                                            RuleCheckTests.parenteral "NaCl 0,9%"
+                                            RuleCheckTests.parenteral "glucose 5%"
+                                        |]
+
+                                    let morfineRow =
+                                        { row with
+                                            Diluents = diluents
+                                            Component = "morfine"
+                                            Substance = "morfine"
+                                            MaxConc = Some 1N
+                                        }
+
+                                    let diluentRow =
+                                        { row with
+                                            Diluents = diluents
+                                            Component = "diluent"
+                                            Substance = ""
+                                            Unit = "mL"
+                                            MinConc = Some(1N / 2N)
+                                        }
+
+                                    // the ids of the rows as the data has them
+                                    let dataIdOf (rows: SolutionRuleData[]) =
+                                        let rows =
+                                            rows
+                                            |> Array.map SolutionRule.setDataId
+                                            |> SolutionRule.setDataHashIds
+                                            |> Array.toList
+
+                                        rows
+                                        |> List.map (fun r -> r.RowId, r.Id)
+                                        |> RuleDataId.create rows.Head.RuleId None
+
+                                    let dataIds parenteral rows =
+                                        match rows |> SolutionRule.map [||] parenteral [||] with
+                                        | Ok rules -> rules |> Array.map _.DataId
+                                        | Error msgs -> failtest $"%A{msgs}"
+
+                                    test "a rule of one row has the ids of the row" {
+                                        [| morfineRow |]
+                                        |> dataIds [||]
+                                        |> Expect.equal "the ids of the row" [| [| morfineRow |] |> dataIdOf |]
+                                    }
+
+                                    test "a rule of two rows has the ids of each row in the order of the rows" {
+                                        let rows = [| diluentRow; morfineRow |]
+
+                                        rows
+                                        |> dataIds [||]
+                                        |> Expect.equal "the ids in the order of the rows" [| rows |> dataIdOf |]
+                                    }
+
+                                    test "a diluent row for two diluents gives the ids of the diluent row, once" {
+                                        let rows = [| morfineRow; diluentRow |]
+
+                                        rows
+                                        |> dataIds parenteral
+                                        |> Expect.equal "the ids of the two rows of the data" [| rows |> dataIdOf |]
+                                    }
+
+                                    test "a row that is left out for a diluent of a diluent row is not in the DataId" {
+                                        // the same dilution target as the diluent row gives for NaCl 0,9%
+                                        let leftOut = { diluentRow with Component = "NaCl 0,9%" }
+
+                                        [| morfineRow; diluentRow; leftOut |]
+                                        |> dataIds parenteral
+                                        |> Expect.equal
+                                            "only the ids of the rows that are used"
+                                            [| [| morfineRow; diluentRow |] |> dataIdOf |]
+                                    }
+
+                                    test "a row that is left out for a row with the same RowId is not in the DataId" {
+                                        let leftOut = { morfineRow with MaxConc = Some 2N }
+
+                                        [| morfineRow; leftOut |]
+                                        |> dataIds [||]
+                                        |> Expect.equal
+                                            "only the ids of the first row"
+                                            [| [| morfineRow |] |> dataIdOf |]
+                                    }
+
+                                    test "a change of a dilution limit changes the FullIds and keeps the other ids" {
+                                        let dataId maxConc =
+                                            [| { morfineRow with MaxConc = Some maxConc } |]
+                                            |> dataIds [||]
+                                            |> Array.exactlyOne
+
+                                        let id1 = dataId 1N
+                                        let id2 = dataId 2N
+
+                                        { id2 with FullIds = [] }
+                                        |> Expect.equal "the same RuleId and RowIds" { id1 with FullIds = [] }
+
+                                        id2.FullIds |> Expect.notEqual "other FullIds" id1.FullIds
+                                    }
+
+                                    test "a solution rule has no rule group" {
+                                        [| morfineRow |]
+                                        |> dataIds [||]
+                                        |> Array.map _.GroupId
+                                        |> Expect.equal "no GroupId" [| None |]
+                                    }
+                                ]
 
                             test "the Id of a solution rule is a hash" {
                                 [| row |]
