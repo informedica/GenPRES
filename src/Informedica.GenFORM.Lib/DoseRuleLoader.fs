@@ -32,10 +32,8 @@ module DoseRuleLoader =
 
             data
             |> Array.map DoseRuleData.setDataHashIds
-            // Keeps the order of the rows.
-            |> Array.mapi (fun i dd -> { dd with SortNo = i })
-            // Numbers the rows of each rule in the order of the rows.
-            |> DoseRuleData.setRowNumbers
+            // Numbers the rules of the group and the rows of each rule in the order of the rows.
+            |> DoseRuleData.setNumbers
             // Groups by rule id, which includes the dose type.
             |> Array.groupBy _.RuleId
             |> Array.map (fun (_, data) ->

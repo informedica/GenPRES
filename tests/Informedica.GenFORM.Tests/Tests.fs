@@ -510,7 +510,7 @@ module DoseRuleProductTests =
             RowNo = 0
             RuleId = HashId.empty
             GrpId = HashId.empty
-            SortNo = 1
+            GrpNo = 0
             Source = "FTK"
             SourceText = ""
             Generic = emptyGen
@@ -698,15 +698,15 @@ module DoseRuleProductTests =
                 // Regression (GenFORM v2): the substance rows of one
                 // component must collapse into a single DoseRule with one
                 // component carrying every substance limit. Rows are grouped by
-                // semantic identity (hashId), never by DataId/GroupId/SortNo,
+                // semantic identity (hashId), never by DataId/GrpNo,
                 // which are source-row bookkeeping that may be unset or differ
                 // between substance rows. Otherwise amoxicilline/clavulaanzuur
                 // splits into separate single-substance rules.
-                test "combination substances collapse into one component (not split by DataId/SortNo)" {
-                    let mk subst sortNo dataId =
+                test "combination substances collapse into one component (not split by DataId/GrpNo)" {
+                    let mk subst grpNo dataId =
                         { baseData with
                             RuleId = HashId.ofFields [ dataId ]
-                            SortNo = sortNo
+                            GrpNo = grpNo
                             Route = "ORAAL"
                             Generic = { emptyGen with Name = "amoxicilline/clavulaanzuur" }
                             ScheduleData =
@@ -721,7 +721,7 @@ module DoseRuleProductTests =
                                 }
                         }
 
-                    // distinct DataId + SortNo per substance row, as the source data may carry
+                    // distinct DataId + GrpNo per substance row, as the source data may carry
                     let rules = buildRules [| mk "amoxicilline" 1 "A"; mk "clavulaanzuur" 2 "B" |]
 
                     rules
@@ -829,7 +829,7 @@ module DoseRuleProductTests =
                     ]
 
                 testList
-                    "Id and RowNo of a row"
+                    "Id, GrpNo and RowNo of a row"
                     [
                         let row doseType subst maxQty =
                             { baseData with
@@ -891,7 +891,7 @@ module DoseRuleProductTests =
                             |> Expect.equal "the same Id" (row "discontinuous" "amoxicilline" 250N |> withIds).Id
                         }
 
-                        test "setRowNumbers numbers the rows of each rule from 0, in the order of the rows" {
+                        test "setNumbers numbers the rules of a group and the rows of each rule from 0" {
                             [|
                                 row "discontinuous" "amoxicilline" 250N
                                 row "once" "amoxicilline" 250N
@@ -899,22 +899,73 @@ module DoseRuleProductTests =
                                 row "once" "clavulaanzuur" 125N
                             |]
                             |> Array.map withIds
-                            |> DoseRuleData.setRowNumbers
+                            |> DoseRuleData.setNumbers
                             |> Array.map (fun r ->
-                                r.ScheduleData.DoseType, r.ScheduleData.DoseLimitData.Substance, r.RowNo
+                                r.ScheduleData.DoseType, r.ScheduleData.DoseLimitData.Substance, r.GrpNo, r.RowNo
                             )
                             |> Expect.equal
-                                "each rule numbered from 0, the rows in their order"
+                                "the rule by its first row, the rows in their order"
                                 [|
-                                    "discontinuous", "amoxicilline", 0
-                                    "once", "amoxicilline", 0
-                                    "discontinuous", "clavulaanzuur", 1
-                                    "once", "clavulaanzuur", 1
+                                    "discontinuous", "amoxicilline", 0, 0
+                                    "once", "amoxicilline", 1, 0
+                                    "discontinuous", "clavulaanzuur", 0, 1
+                                    "once", "clavulaanzuur", 1, 1
                                 |]
                         }
 
-                        test "setRowNumbers of no rows gives no rows" {
-                            [||] |> DoseRuleData.setRowNumbers |> Expect.isEmpty "no rows"
+                        test "setNumbers numbers the rules of each group from 0" {
+                            let other (r: DoseRuleData) = { r with Indication = "another indication" }
+
+                            [|
+                                row "discontinuous" "amoxicilline" 250N
+                                row "discontinuous" "amoxicilline" 250N |> other
+                                row "once" "amoxicilline" 250N |> other
+                                row "once" "amoxicilline" 250N
+                            |]
+                            |> Array.map withIds
+                            |> DoseRuleData.setNumbers
+                            |> Array.map (fun r -> r.Indication, r.ScheduleData.DoseType, r.GrpNo)
+                            |> Expect.equal
+                                "each group numbered on its own, in the order of the rows"
+                                [|
+                                    "test", "discontinuous", 0
+                                    "another indication", "discontinuous", 0
+                                    "another indication", "once", 1
+                                    "test", "once", 1
+                                |]
+                        }
+
+                        test "setNumbers replaces the numbers a row has" {
+                            [|
+                                { row "discontinuous" "amoxicilline" 250N with
+                                    GrpNo = 7
+                                    RowNo = 7
+                                }
+                            |]
+                            |> Array.map withIds
+                            |> DoseRuleData.setNumbers
+                            |> Array.map (fun r -> r.GrpNo, r.RowNo)
+                            |> Expect.equal "numbered from 0" [| 0, 0 |]
+                        }
+
+                        test "setNumbers of no rows gives no rows" {
+                            [||] |> DoseRuleData.setNumbers |> Expect.isEmpty "no rows"
+                        }
+
+                        test "the dose rules of a group have the GrpNo of their rule" {
+                            // two rules of one group: the same dose type with another dose text
+                            let withText text (r: DoseRuleData) =
+                                { r with ScheduleData = { r.ScheduleData with DoseText = text } }
+
+                            buildRules
+                                [|
+                                    row "once" "amoxicilline" 250N |> withText "first"
+                                    row "once" "amoxicilline" 250N |> withText "second"
+                                |]
+                            |> Array.map _.GrpNo
+                            |> Array.distinct
+                            |> Array.sort
+                            |> Expect.equal "the two rules numbered 0 and 1" [| 0; 1 |]
                         }
 
                         test "a row written as TSV has its Id and its RowNo" {
@@ -924,7 +975,7 @@ module DoseRuleProductTests =
                                     row "discontinuous" "clavulaanzuur" 125N
                                 |]
                                 |> Array.map withIds
-                                |> DoseRuleData.setRowNumbers
+                                |> DoseRuleData.setNumbers
 
                             match rows |> DoseRuleData.dataToCsv |> List.map (String.splitAt '\t') with
                             | header :: lines ->
@@ -1391,7 +1442,7 @@ module DoseRuleToDataTests =
                     "RowNo"
                     "RuleId"
                     "GrpId"
-                    "SortNo"
+                    "GrpNo"
                     "SourceText"
                     "PatientText"
                     "ScheduleText"
@@ -3254,7 +3305,7 @@ module Tests =
                 "RowNo"
                 "RuleId"
                 "GrpId"
-                "SortNo"
+                "GrpNo"
                 "Source"
                 "Generic"
                 "Form"
@@ -8090,7 +8141,7 @@ module Tests =
             {
                 Id = HashId.ofFields [ "1" ]
                 DataId = RuleDataId.empty
-                SortNo = 0
+                GrpNo = 0
                 Source = Other ""
                 SourceText = ""
                 Indication = "Milde pijn en koorts"
@@ -10493,7 +10544,7 @@ module Tests =
             {
                 Id = HashId.ofFields [ "1" ]
                 DataId = RuleDataId.empty
-                SortNo = 0
+                GrpNo = 0
                 Source = Other "test"
                 SourceText = ""
                 Indication = "Milde pijn en koorts"
@@ -14178,7 +14229,7 @@ module Tests =
                 RowNo = 0
                 RuleId = HashId.empty
                 GrpId = HashId.empty
-                SortNo = 1
+                GrpNo = 0
                 Source = "test"
                 SourceText = ""
                 Generic =
