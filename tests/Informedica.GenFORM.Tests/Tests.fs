@@ -990,6 +990,37 @@ module DoseRuleProductTests =
                                      |> List.map (fun r -> r.Id |> HashId.toString, string r.RowNo))
                             | [] -> failtest "no header line"
                         }
+
+                        test "the header line has Loc between ScheduleText and Dep" {
+                            let columns = DoseRuleData.headers |> List.head |> String.splitAt '\t'
+                            let loc = columns |> Array.findIndex ((=) "Loc")
+
+                            (columns[loc - 1], columns[loc + 1])
+                            |> Expect.equal "the columns beside Loc" ("ScheduleText", "Dep")
+                        }
+
+                        test "a row with a location written as TSV and parsed again has its location and its ids" {
+                            let atLocation (r: DoseRuleData) = { r with Patient = { r.Patient with Location = "UMCU" } }
+
+                            let ids (r: DoseRuleData) = r.Patient.Location, r.Id, r.RowId, r.RuleId, r.GrpId
+
+                            let rows =
+                                [|
+                                    row "discontinuous" "amoxicilline" 250N
+                                    row "discontinuous" "clavulaanzuur" 125N
+                                |]
+                                |> Array.map (atLocation >> withIds)
+                                |> DoseRuleData.setNumbers
+
+                            rows
+                            |> DoseRuleData.dataToCsv
+                            |> List.map (String.splitAt '\t')
+                            |> List.toArray
+                            |> DoseRuleData.parseDoseRuleData
+                            // The ids are calculated again from the parsed fields, as a load does.
+                            |> Result.map (Array.map (withIds >> ids))
+                            |> Expect.equal "the location and the ids of each row" (rows |> Array.map ids |> Ok)
+                        }
                     ]
 
                 // --- unit tests for the fromData build helpers ---
@@ -1238,12 +1269,7 @@ module DoseRuleToDataTests =
 
         /// The DoseRules columns, taken from the ONE production list so the two
         /// cannot drift. <c>headers</c> is a single tab-joined line.
-        let doseRuleColumns =
-            let fromHeaders = DoseRuleData.headers |> List.head |> String.split "\t" |> List.map String.trim
-
-            // "Loc" is read by the parser but missing from `headers` - see the TODO
-            // there. Declared here because the sheet does carry it.
-            fromHeaders @ [ "Loc" ]
+        let doseRuleColumns = DoseRuleData.headers |> List.head |> String.split "\t" |> List.map String.trim
 
 
         /// The Reconstitution columns, the one list for the contract and for the Reconstitution tests.
