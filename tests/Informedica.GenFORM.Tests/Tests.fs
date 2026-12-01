@@ -802,6 +802,29 @@ module DoseRuleProductTests =
                             id2.FullIds |> Expect.notEqual "other FullIds" id1.FullIds
                         }
 
+                        test "a row with a value its dose type does not use keeps the ids of the row of the data" {
+                            let given =
+                                { row with
+                                    ScheduleData =
+                                        { row.ScheduleData with
+                                            DoseType = "once"
+                                            Freqs = [| 2N |]
+                                            FreqUnit = "dag"
+                                        }
+                                }
+
+                            // The load removes the frequencies, which a once dose does not use.
+                            given
+                            |> DoseRuleData.ignoreValuesNotForDoseType
+                            |> snd
+                            |> Option.isSome
+                            |> Expect.isTrue "the row has a value that is ignored"
+
+                            buildRules [| given |]
+                            |> Array.map _.DataId
+                            |> Expect.equal "the ids of the row as given" [| [| given |] |> dataIdOf |]
+                        }
+
                         test "a dose rule has the GrpId of its rows as its GroupId" {
                             buildRules [| row |]
                             |> Array.map _.DataId.GroupId
@@ -9384,24 +9407,54 @@ module Tests =
                         |> Expect.isTrue "the row named"
                     }
 
-                    test "a rule with a per time value and no frequency unit is left out, with a message naming the row" {
-                        let drs, msgs = [| perTime "" |] |> fromData
+                    test "a discontinuous rule with a per time value and no frequency unit is left out, with a message" {
+                        let drs, msgs =
+                            [|
+                                perTime ""
+                                |> withSchedule (fun s ->
+                                    { s with
+                                        DoseType = "discontinuous"
+                                        Freqs = [| 4N |]
+                                    }
+                                )
+                            |]
+                            |> fromData
 
                         drs |> Expect.isEmpty "left out"
-
-                        msgs
-                        |> hasWarning "the row for amoxicilline has a per time value without a frequency unit"
-                        |> Expect.isTrue "the row named"
+                        msgs |> hasWarning "FreqUnit is missing" |> Expect.isTrue "with a message"
                     }
 
-                    test "a rule with a rate value and no rate unit is left out, with a message naming the row" {
-                        let drs, msgs = [| rate "" |] |> fromData
+                    test
+                        "a onceTimed rule with a rate value and no rate unit is left out, with a message naming the row" {
+                        let drs, msgs =
+                            [|
+                                rate ""
+                                |> withSchedule (fun s ->
+                                    { s with
+                                        DoseType = "onceTimed"
+                                        TimeUnit = "min"
+                                        MaxTime = Some 30N
+                                    }
+                                )
+                            |]
+                            |> fromData
 
                         drs |> Expect.isEmpty "left out"
 
                         msgs
                         |> hasWarning "the row for amoxicilline has a rate value without a rate unit"
                         |> Expect.isTrue "the row named"
+                    }
+
+                    test "the per time and rate values of a once rule are ignored, with a message naming the columns" {
+                        for row, columns in [ perTime "", "MinPerTimeAdj, MaxPerTimeAdj"; rate "", "MaxRate" ] do
+                            let drs, msgs = [| row |] |> fromData
+
+                            drs |> Expect.isNonEmpty "loaded"
+
+                            msgs
+                            |> hasWarning $"has values in %s{columns}, which its dose type does not use"
+                            |> Expect.isTrue "the columns named"
                     }
 
                     test "the same rows with their units are loaded" {
@@ -9872,6 +9925,156 @@ module Tests =
                             (ValueUnit.singleWithUnit (perDay (perM2 mg)) 600N * bsa
                              |> ValueUnit.convertTo (perDay mg)
                              |> Some)
+                    }
+                ]
+
+
+    module DoseTypeValueTests =
+
+        /// The columns of the DoseRules sheet, in the order of dataToCsv.
+        let private columns =
+            DoseRuleData.headers
+            |> List.head
+            |> String.split "\t"
+            |> List.map String.trim
+            |> List.toArray
+
+        /// A paracetamol row with only the generic, the route and the substance.
+        let private baseRow =
+            [
+                "Source", "NKF"
+                "Generic", "paracetamol"
+                "Route", "INTRAVENEUS"
+                "Component", "paracetamol"
+                "Substance", "paracetamol"
+                "DoseUnit", "mg"
+            ]
+
+        /// Parses a row of the base row with the given cells added, with the DoseRules parser.
+        let private parse cells =
+            let m = baseRow @ cells |> Map.ofList
+
+            [|
+                columns
+                columns |> Array.map (fun c -> m |> Map.tryFind c |> Option.defaultValue "")
+            |]
+            |> DoseRuleData.parseDoseRuleData
+            |> Result.defaultWith (fun msgs -> failtest $"the row does not parse: %A{msgs}")
+            |> Array.exactlyOne
+
+        /// Every value of a row: the frequencies, the times and the dose limits.
+        let private allValues =
+            [
+                "Freqs", "4"
+                "FreqUnit", "dag"
+                "MinTime", "10"
+                "MaxTime", "30"
+                "TimeUnit", "min"
+                "RateUnit", "uur"
+                "AdjustUnit", "kg"
+                "MinQty", "1"
+                "MaxQty", "2"
+                "MinQtyAdj", "3"
+                "MaxQtyAdj", "4"
+                "MinPerTime", "5"
+                "MaxPerTime", "6"
+                "MinPerTimeAdj", "7"
+                "MaxPerTimeAdj", "8"
+                "MinRate", "9"
+                "MaxRate", "10"
+                "MinRateAdj", "11"
+                "MaxRateAdj", "12"
+            ]
+
+        let private time = [ "MinTime"; "MaxTime" ]
+
+        let private quantity = [ "MinQty"; "MaxQty"; "MinQtyAdj"; "MaxQtyAdj" ]
+
+        let private perTime = [ "MinPerTime"; "MaxPerTime"; "MinPerTimeAdj"; "MaxPerTimeAdj" ]
+
+        let private rate = [ "MinRate"; "MaxRate"; "MinRateAdj"; "MaxRateAdj" ]
+
+        /// The columns of a row with every value that still have a value after ignoreValuesNotForDoseType, for a dose
+        /// type, with the warning.
+        let private kept doseType =
+            let d, warning =
+                ("DoseType", doseType) :: allValues
+                |> parse
+                |> DoseRuleData.ignoreValuesNotForDoseType
+            let s = d.ScheduleData
+            let l = s.DoseLimitData
+
+            [
+                "Freqs", s.Freqs |> Array.isEmpty |> not
+                "MinTime", s.MinTime.IsSome
+                "MaxTime", s.MaxTime.IsSome
+                "MinQty", l.MinQty.IsSome
+                "MaxQty", l.MaxQty.IsSome
+                "MinQtyAdj", l.MinQtyAdj.IsSome
+                "MaxQtyAdj", l.MaxQtyAdj.IsSome
+                "MinPerTime", l.MinPerTime.IsSome
+                "MaxPerTime", l.MaxPerTime.IsSome
+                "MinPerTimeAdj", l.MinPerTimeAdj.IsSome
+                "MaxPerTimeAdj", l.MaxPerTimeAdj.IsSome
+                "MinRate", l.MinRate.IsSome
+                "MaxRate", l.MaxRate.IsSome
+                "MinRateAdj", l.MinRateAdj.IsSome
+                "MaxRateAdj", l.MaxRateAdj.IsSome
+            ]
+            |> List.filter snd
+            |> List.map fst,
+            warning
+
+
+        let tests =
+            testList
+                "Dose type values"
+                [
+                    testList
+                        "ignoreValuesNotForDoseType keeps the values the dose type uses and names the other columns"
+                        [
+                            for doseType, expected, removed in
+                                [
+                                    "once", quantity, "Freqs" :: time @ perTime @ rate
+                                    "onceTimed", time @ quantity @ rate, "Freqs" :: perTime
+                                    "discontinuous", "Freqs" :: quantity @ perTime, time @ rate
+                                    "continuous", time @ rate, "Freqs" :: quantity @ perTime
+                                ] do
+                                test doseType {
+                                    let columns, warning = doseType |> kept
+                                    let removed = removed |> String.concat ", "
+
+                                    columns |> Expect.equal "the columns with a value" expected
+
+                                    warning
+                                    |> Option.map (String.contains $"has values in %s{removed}, which")
+                                    |> Expect.equal "the warning names the other columns" (Some true)
+                                }
+
+                            test "timed" {
+                                "timed"
+                                |> kept
+                                |> Expect.equal
+                                    "every column, without a warning"
+                                    ("Freqs" :: time @ quantity @ perTime @ rate, None)
+                            }
+                        ]
+
+                    test "a continuous row with a per time value gives a warning that names the columns" {
+                        [ "DoseType", "continuous"; "MinPerTime", "3"; "MaxPerTime", "4" ]
+                        |> parse
+                        |> DoseRuleData.ignoreValuesNotForDoseType
+                        |> snd
+                        |> Option.map (String.contains "has values in MinPerTime, MaxPerTime")
+                        |> Expect.equal "a warning with the columns" (Some true)
+                    }
+
+                    test "a row with only the values its dose type uses gives no warning" {
+                        [ "DoseType", "continuous"; "RateUnit", "uur"; "MaxRate", "6" ]
+                        |> parse
+                        |> DoseRuleData.ignoreValuesNotForDoseType
+                        |> snd
+                        |> Expect.isNone "no warning"
                     }
                 ]
 
@@ -14414,6 +14617,7 @@ module Tests =
 
                     test "a rule without any dose value gets no unit warning" {
                         rowsWithoutLimits
+                        |> Array.map DoseRuleData.setDataHashIds
                         |> DoseRuleData.checkUnits
                         |> snd
                         |> Expect.isEmpty "no warning"
@@ -14431,6 +14635,7 @@ module Tests =
                             }
 
                         [| absolute |]
+                        |> Array.map DoseRuleData.setDataHashIds
                         |> DoseRuleData.checkUnits
                         |> snd
                         |> Expect.hasLength "one warning" 1
@@ -17506,6 +17711,7 @@ module Tests =
                 RuleCheckTests.tests
                 RuleUnitTests.tests
                 RenalUnitTests.tests
+                DoseTypeValueTests.tests
                 PrescribableTests.tests
                 RuleSetTests.tests
                 LinkRuleTests.tests

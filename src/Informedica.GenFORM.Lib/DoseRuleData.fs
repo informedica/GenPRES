@@ -578,10 +578,6 @@ module DoseRuleData =
         ]
 
 
-    /// Returns the per time columns, which use the frequency unit.
-    let freqUnitColumns (l: DoseLimitData) = [ l.MinPerTime; l.MaxPerTime; l.MinPerTimeAdj; l.MaxPerTimeAdj ]
-
-
     /// Returns the rate columns, which use the rate unit.
     let rateUnitColumns (l: DoseLimitData) = [ l.MinRate; l.MaxRate; l.MinRateAdj; l.MaxRateAdj ]
 
@@ -617,6 +613,76 @@ module DoseRuleData =
         )
 
 
+    /// Removes the values of a row that its dose type does not use, and returns the row with a warning that names the
+    /// columns, or None when the row has no such values.
+    let ignoreValuesNotForDoseType (d: DoseRuleData) =
+        let s = d.ScheduleData
+        let l = s.DoseLimitData
+        let doseType, _ = DoseType.parse s.DoseType s.DoseText
+
+        let quantity, perTime, rate, time, freqs =
+            match doseType with
+            | Once _ -> true, false, false, false, false
+            | OnceTimed _ -> true, false, true, true, false
+            | Discontinuous _ -> true, true, false, false, true
+            | Timed _ -> true, true, true, true, true
+            | Continuous _ -> false, false, true, true, false
+            | NoDoseType -> false, false, false, false, false
+
+        let ignored =
+            [
+                "Freqs", freqs, s.Freqs |> Array.isEmpty |> not
+                "MinTime", time, s.MinTime.IsSome
+                "MaxTime", time, s.MaxTime.IsSome
+                "MinQty", quantity, l.MinQty.IsSome
+                "MaxQty", quantity, l.MaxQty.IsSome
+                "MinQtyAdj", quantity, l.MinQtyAdj.IsSome
+                "MaxQtyAdj", quantity, l.MaxQtyAdj.IsSome
+                "MinPerTime", perTime, l.MinPerTime.IsSome
+                "MaxPerTime", perTime, l.MaxPerTime.IsSome
+                "MinPerTimeAdj", perTime, l.MinPerTimeAdj.IsSome
+                "MaxPerTimeAdj", perTime, l.MaxPerTimeAdj.IsSome
+                "MinRate", rate, l.MinRate.IsSome
+                "MaxRate", rate, l.MaxRate.IsSome
+                "MinRateAdj", rate, l.MinRateAdj.IsSome
+                "MaxRateAdj", rate, l.MaxRateAdj.IsSome
+            ]
+            |> List.choose (fun (column, applies, hasValue) -> if hasValue && not applies then Some column else None)
+
+        let keep applies value = if applies then value else None
+
+        { d with
+            ScheduleData =
+                { s with
+                    Freqs = if freqs then s.Freqs else [||]
+                    MinTime = s.MinTime |> keep time
+                    MaxTime = s.MaxTime |> keep time
+                    DoseLimitData =
+                        { l with
+                            MinQty = l.MinQty |> keep quantity
+                            MaxQty = l.MaxQty |> keep quantity
+                            MinQtyAdj = l.MinQtyAdj |> keep quantity
+                            MaxQtyAdj = l.MaxQtyAdj |> keep quantity
+                            MinPerTime = l.MinPerTime |> keep perTime
+                            MaxPerTime = l.MaxPerTime |> keep perTime
+                            MinPerTimeAdj = l.MinPerTimeAdj |> keep perTime
+                            MaxPerTimeAdj = l.MaxPerTimeAdj |> keep perTime
+                            MinRate = l.MinRate |> keep rate
+                            MaxRate = l.MaxRate |> keep rate
+                            MinRateAdj = l.MinRateAdj |> keep rate
+                            MaxRateAdj = l.MaxRateAdj |> keep rate
+                        }
+                }
+        },
+        match ignored with
+        | [] -> None
+        | columns ->
+            let columns = columns |> String.concat ", "
+
+            $"%s{d |> describe} has values in %s{columns}, which its dose type does not use; they are ignored"
+            |> Some
+
+
     /// Returns the substance of a row, or the component when the row has no substance.
     let rowName (l: DoseLimitData) =
         if l.Substance |> String.isNullOrWhiteSpace then
@@ -625,9 +691,9 @@ module DoseRuleData =
             l.Substance
 
 
-    /// Returns a reason for each row with a limit value but no dose unit, a per time value but no frequency unit,
-    /// or a rate value but no rate unit. Such a value would be lost. An unknown unit text still gives a general
-    /// unit, so only an empty unit loses the value.
+    /// Returns a reason for each row with a limit value but no dose unit, or a rate value but no rate unit. Such a
+    /// value would be lost. An unknown unit text still gives a general unit, so only an empty unit loses the value.
+    /// A per time value is not checked: a row that uses it is not valid without a frequency unit.
     let missingUnitRefusals (rows: DoseRuleData[]) =
         [
             for r in rows do
@@ -640,12 +706,6 @@ module DoseRuleData =
                     $"the row for %s{name} has a value without a dose unit"
 
                 if
-                    r |> hasValueIn freqUnitColumns
-                    && r.ScheduleData.FreqUnit |> Units.timeUnit |> Option.isNone
-                then
-                    $"the row for %s{name} has a per time value without a frequency unit"
-
-                if
                     r |> hasValueIn rateUnitColumns
                     && r.ScheduleData.RateUnit |> UnitsParse.fromString |> Option.isNone
                 then
@@ -654,8 +714,8 @@ module DoseRuleData =
 
 
     /// Returns the reasons to refuse a dose rule, given as its rows: rows with different adjust units (an empty
-    /// unit counts as one), a per kg or per m2 value without an adjust unit, or a value without its dose,
-    /// frequency or rate unit. The rule takes its adjust unit from its first row, so mixed adjust units can give
+    /// unit counts as one), a per kg or per m2 value without an adjust unit, or a value without its dose or
+    /// rate unit. The rule takes its adjust unit from its first row, so mixed adjust units can give
     /// a wrong dose. A value without its unit is lost, so the rule could lose a maximum.
     let unitRefusals (rows: DoseRuleData[]) =
         [
@@ -695,9 +755,9 @@ module DoseRuleData =
 
 
     /// Returns the rows of the dose rules that pass the unit checks, with a message for each refused rule and
-    /// each rule with an adjust unit but no per kg or per m2 value. The rows of a rule share a RuleId.
+    /// each rule with an adjust unit but no per kg or per m2 value. The rows have their ids; the rows of a rule
+    /// share a RuleId.
     let checkUnits (data: DoseRuleData[]) =
-        let data = data |> Array.map setDataHashIds
         let rules = data |> Array.groupBy _.RuleId
 
         let refused =
