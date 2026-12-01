@@ -1,5 +1,5 @@
 ---
-last_commit_released: 2ab462c3263309c2e4f42aefe909c0728696cc0d
+last_commit_released: 1c192babb53cff4be8b551ad193ac8676b710294
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,41 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.65 - 2026-12-01
+
+### 🚀 Features
+
+* *(api)* Carry the norms of the totals ([a43b5527](https://github.com/informedica/GenPRES/commit/a43b552770550de54308ad9763b73c0865736be1))
+* *(api)* Answer the totals query of an order context ([5bb064b3](https://github.com/informedica/GenPRES/commit/5bb064b38105de00132f23e92e44c069a79f7641))
+* *(client)* Set and reset the norm of a total ([ebd18797](https://github.com/informedica/GenPRES/commit/ebd1879762513d6cfc6e42aa6874891a44b8c515))
+* *(client)* Load the workbench totals query ([e805498d](https://github.com/informedica/GenPRES/commit/e805498de5cd8f3a64e751171ccea238dcc091ab))
+* *(genform)* Add Id and RowNo to a dose rule row ([c749d100](https://github.com/informedica/GenPRES/commit/c749d1005ea21e76a76c303a58494ff1cae5b0fd))
+* *(genform)* Add row ids to the DataId of a rule ([74a1c2e3](https://github.com/informedica/GenPRES/commit/74a1c2e359c14a0a26f204de221c7070afc351aa))
+* *(genform)* Drop values a dose type does not use ([e79b96f3](https://github.com/informedica/GenPRES/commit/e79b96f337d5f0a4ab94b417b2aea353f0f5b4bf))
+* *(genform)* Leave out a dose rule with a wrong value ([ad837fd9](https://github.com/informedica/GenPRES/commit/ad837fd9df501bba2e2f6a5d5cec9f9081a8d446))
+* *(genform)* Check patient limits and max time ([3e269c19](https://github.com/informedica/GenPRES/commit/3e269c19bb0282bec39a506c54b61faea49d7c6c))
+* *(genorder)* Check totals against plan norms ([3a5888b7](https://github.com/informedica/GenPRES/commit/3a5888b7394982f34c172419b1bfe25631b587ef))
+* *(genorder)* Check totals against norms with source ([092e605c](https://github.com/informedica/GenPRES/commit/092e605cbe9c98623857f9985796e58394e93769))
+* *(ui)* Edit the norm of a total in the totals bar ([dce4a4d8](https://github.com/informedica/GenPRES/commit/dce4a4d83d290703f77234d33a25b1152ce81906))
+* *(ui)* Step buttons and linked bounds in the norm editor ([83271bf0](https://github.com/informedica/GenPRES/commit/83271bf0d7af3f131d7be9461a84d9bd0f1d9140))
+* *(ui)* Show Prescribe totals with plan norms ([01d74717](https://github.com/informedica/GenPRES/commit/01d747177863d7181c6b7f1739f50ac5514bf3a1))
+* *(ui)* Name custom norms in parenteral print ([6c615d4f](https://github.com/informedica/GenPRES/commit/6c615d4fa229536e8ccffaac91008dc21d972d92))
+
+### 🐞 Bug Fixes
+
+* *(genform)* List only used rows in the DataId ([cb0d468d](https://github.com/informedica/GenPRES/commit/cb0d468d5b9af999b66323af0e69b63482f817bd))
+* *(genform)* Make the dose rule Id unique ([a130f525](https://github.com/informedica/GenPRES/commit/a130f5259c6d6fb2c8ccdc21f57f6dfb6badbea6))
+* *(genform)* Write the location in the export ([e9347795](https://github.com/informedica/GenPRES/commit/e934779518a88a7d5d528f42d485cbf63dd03331))
+* *(genunits)* Rename mIU to millionIU ([6c34e08e](https://github.com/informedica/GenPRES/commit/6c34e08e2ee02ac00e309abcef196b06cd0041c1))
+* *(server)* Map the bounds of a norm back exactly ([d07b9da9](https://github.com/informedica/GenPRES/commit/d07b9da9fb7f43e278006b4b58296facdbc442fe))
+* *(ui)* Keep a norm edit and show the notice only for plan totals ([c806283c](https://github.com/informedica/GenPRES/commit/c806283c22b570612f119915abdf23e9aa1daedb))
+* *(ui)* Name the bound fields of the norm editor for a screen reader ([0ba2f8c3](https://github.com/informedica/GenPRES/commit/0ba2f8c3e2340f4b91bb8f0dcec093ed9839ee86))
+* *(ui)* Keep each totals card at its own height ([6eb3a3b8](https://github.com/informedica/GenPRES/commit/6eb3a3b84d11792def80de043fb022f5fea1c4da))
+* *(utils)* Write a console message under one lock ([9b692a73](https://github.com/informedica/GenPRES/commit/9b692a737ebeb97ce4e4a41ea1a4506646ce515d))
+* *(zform)* Keep dose rule data in Dto round trip ([6fb89df8](https://github.com/informedica/GenPRES/commit/6fb89df872c50247f12a12ee65a056530d1e88f4))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/2ab462c3263309c2e4f42aefe909c0728696cc0d..1c192babb53cff4be8b551ad193ac8676b710294)</small></strong>
 
 ## 0.1.2-alpha.64 - 2026-11-29
 
