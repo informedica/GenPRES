@@ -1,5 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
+/// Creates the error that the banner shows for a failed request and decides which successful answer clears the error.
+///
 /// Decides how long a server error stays on the banner. The next successful answer to the same kind of
 /// request clears the error; answers to other kinds leave it. A successful server check clears every
 /// error, and is the only answer that clears an unreachable server error.

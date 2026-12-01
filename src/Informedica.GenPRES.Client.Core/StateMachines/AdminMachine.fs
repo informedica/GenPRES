@@ -1,8 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.StateMachines
 
-/// Handles the admin login on the settings page and the calls that need its token: the log file list,
-/// the analysis of a log file and the resource reload. A login answer to an earlier attempt is ignored,
-/// and an invalid token logs the user out.
+/// Handles the admin login on the settings page and the calls that need the admin token: the log file list, a log file
+/// analysis and the resource reload. A login answer to an earlier attempt is ignored, and an answer that reports an
+/// invalid token logs the user out.
 module AdminMachine =
 
     open Informedica.GenPRES.Client.Core.Helpers
@@ -85,7 +85,7 @@ module AdminMachine =
         | RequestSucceeded of ServerErrorPolicy.ErrorSource
 
 
-    /// Functions on the admin state.
+    /// Holds the initial admin state and lists each admin load with the state of the load.
     module AdminState =
 
         /// The state with no login and no load started.

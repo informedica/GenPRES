@@ -1,6 +1,6 @@
 namespace Informedica.GenPRES.Client.Core.Helpers
 
-/// The pages of the application.
+/// Holds the Page type, with one case for each page of the side menu.
 module Page =
 
 

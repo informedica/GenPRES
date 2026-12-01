@@ -1,11 +1,11 @@
 namespace Informedica.GenPRES.Client.Core.StateMachines
 
-/// Tracks the shell around the pages: the url, the page shown, the language, the hospital, the
-/// disclaimer, the snackbar, the error banner, the filters of the two lists, whether a quantity field
-/// counts and whether the start-up has ended. The settings page needs a login and is left on a logout.
-/// A language or hospital the user chooses shows the disclaimer again. A url with a patient, a medication or a
-/// launch starts the lanes over, after a question when it would leave a launched session or unsigned
-/// work.
+/// Tracks the state around the pages: the url, the page shown, the language, the hospital, the disclaimer, the
+/// snackbar, the error banner, the filters of the emergency and continuous medication lists, whether a quantity field
+/// counts step clicks and whether the start-up has ended. The settings page needs an admin login and is left on a
+/// logout. A language or hospital the user chooses shows the disclaimer again. A url with a patient, a medication or a
+/// launch sets the patient, the orders and the signing back to their state at page load and closes the session, after a
+/// question when it would leave a launched session or unsigned work.
 module ShellMachine =
 
     open Informedica.GenPRES.Client.Core.Helpers
@@ -146,7 +146,7 @@ module ShellMachine =
         | LeaveSession
 
 
-    /// The initial shell state.
+    /// Holds the initial shell state, which the shell has before the page load applies a url.
     module ShellState =
 
         /// The shell before the page load applies its url.

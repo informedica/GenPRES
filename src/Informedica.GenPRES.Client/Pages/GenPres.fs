@@ -1,6 +1,8 @@
 namespace Pages
 
 
+/// Lays out the app: the title bar, the side menu, the patient panel, the current page, the totals bar, the disclaimer
+/// and the session gate.
 module GenPres =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -18,6 +20,8 @@ module GenPres =
     open OrderPlanMachine
 
 
+    /// Holds the state, the messages and the update function of the side menu: the page items, the selected page and
+    /// whether the menu is open.
     module private Elmish =
 
 

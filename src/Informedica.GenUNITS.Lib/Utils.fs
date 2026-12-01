@@ -1,6 +1,7 @@
 namespace Informedica.GenUnits.Lib
 
 
+/// Removes from an array of BigRational values the values not above zero and every multiple of a smaller value.
 module Array =
 
     open Informedica.Utils.Lib.BCL

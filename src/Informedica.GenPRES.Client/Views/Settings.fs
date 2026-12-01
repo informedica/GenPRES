@@ -1,6 +1,8 @@
 namespace Views
 
 
+/// Shows the settings page: a button that reloads the resources, the list of log files and the analysis report of a
+/// chosen log file.
 module Settings =
 
     open Informedica.GenPRES.Client.Core.Models

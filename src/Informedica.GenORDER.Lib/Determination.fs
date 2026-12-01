@@ -1,10 +1,13 @@
 namespace Informedica.GenOrder.Lib
 
 
-/// Finds which variables of an order a set of given variables determines. A product equation
-/// y = x1 * x2 * .. is linear in the logarithms of its variables, so elimination over the exponents
-/// finds every variable the given variables fix, also when only several equations together fix it.
-/// A sum fixes its last unknown term. Only a given variable with a single value fixes others.
+/// Finds the variables of an order that a set of given variables determines, by elimination over the product equations
+/// and the sum equations.
+///
+/// A product equation y = x1 * x2 * .. is linear in the logarithms of its variables, so the elimination finds every
+/// variable the given variables fix, also when only several equations together fix the variable. A sum equation with
+/// one unknown variable, the total or a term, fixes the unknown variable. Only a given variable with a single value
+/// fixes other variables.
 module Determination =
 
     open Informedica.Utils.Lib.BCL

@@ -1,18 +1,23 @@
 ﻿namespace Informedica.GenOrder.Lib
 
 
+/// Holds the name of the spreadsheet environment variable, the reader of a spreadsheet sheet and the text format of a
+/// minimum and maximum.
 module Utils =
 
 
     open Informedica.Utils.Lib.Web
 
 
+    /// Holds the name of the environment variable GENPRES_URL_ID, which selects the Google spreadsheet.
     module Constants =
 
         [<Literal>]
         let GENPRES_URL_ID = "GENPRES_URL_ID"
 
 
+    /// Reads the rows of a sheet of the Google spreadsheet that the environment variable GENPRES_URL_ID names. Returns
+    /// an empty array when the download fails and raises an InvalidOperationException when GENPRES_URL_ID is not set.
     module Web =
 
         open Informedica.Utils.Lib
@@ -30,20 +35,21 @@ module Utils =
             |> Result.defaultValue [||]
 
 
+    /// Formats a minimum and maximum as text, with the given labels for an inclusive or exclusive minimum and maximum.
     module MinMax =
 
         /// Formats a MinMax as text, with the given labels for an inclusive or exclusive minimum and maximum.
         let toString = Informedica.GenForm.Lib.Utils.MinMax.toString
 
 
-/// Functions for the Id and the variable Name.
+/// Holds the functions for an Id and for the Name of a solver variable.
 [<AutoOpen>]
 module WrappedString =
 
     open Informedica.Utils.Lib.BCL
 
 
-    /// Functions for an Id.
+    /// Creates an Id from a string, applies a function to the string of an Id and returns the string of an Id.
     module Id =
 
         /// Creates an Id from a string.
@@ -58,7 +64,8 @@ module WrappedString =
         let toString (Id s) = s
 
 
-    /// Functions for the variable Name of GenSolver.
+    /// Creates the Name of a solver variable from strings joined with dots, adds a string to a Name and splits a Name
+    /// into its parts.
     module Name =
 
         open Informedica.GenSolver.Lib

@@ -1,6 +1,8 @@
 namespace Components
 
 
+/// Shows a select field for one value, with an optional clear button and a recalculation before the list of a single
+/// value opens.
 module SimpleSelect =
 
     open Informedica.GenPRES.Client.Core.Models

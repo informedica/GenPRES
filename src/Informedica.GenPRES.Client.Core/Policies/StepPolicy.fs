@@ -1,8 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides what the step arrows of a field send. Clicks add up to one net count per arrow pair, and the
-/// field sends one command for that count, so no click is lost while the field waits for its own request.
-/// While one pair has clicks, the other pair is inactive, so only one pair has a count.
+/// Decides which arrow pair and net click count a quantity field sends for the step clicks, and which arrow pair is
+/// inactive. The clicks add up to one net count, which the field sends as one command, so no click is lost while the
+/// field waits for its own request.
 module StepPolicy =
 
 

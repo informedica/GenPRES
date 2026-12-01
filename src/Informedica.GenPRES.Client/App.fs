@@ -1,3 +1,5 @@
+/// Builds the Elmish program of the client, carries out the effects of the client state machines and renders the root
+/// view.
 module App
 
 open Informedica.GenPRES.Client.Core.Helpers
@@ -35,6 +37,7 @@ type private State = Client.ClientState
 type private Msg = Client.ClientMsg
 
 
+/// Wraps a message for the state machine of one lane: session, signing, workbench, plan or nutrition slot.
 module private Messages =
 
 
@@ -46,6 +49,8 @@ module private Messages =
     let slot id m = Msg.Lanes(LanesMsg.Slot(id, m))
 
 
+/// Carries out the effects of the client state machines as server calls and browser actions, and returns each answer as
+/// a message.
 module private Effects =
 
 
@@ -452,6 +457,8 @@ module private Effects =
         | _ -> Cmd.none
 
 
+/// Holds the init and update functions of the app: parses the url, passes each message through the client and carries
+/// out the effects.
 module private Elmish =
 
 

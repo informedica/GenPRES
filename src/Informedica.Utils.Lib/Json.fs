@@ -1,6 +1,8 @@
 namespace Informedica.Utils.Lib
 
 
+/// Serializes a value to JSON text and back with Newtonsoft.Json, writing a BigRational as a numerator and a
+/// denominator.
 module Json =
 
     open System

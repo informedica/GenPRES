@@ -1,8 +1,8 @@
 namespace Informedica.GenPRES.Shared
 
 
-/// This module defines shared types between
-/// the client and the server
+/// Holds the types the client and the server exchange: patient data, orders, order contexts, order plans, formulary and
+/// parenteralia pages, sessions and signing.
 module Types =
 
     open System
@@ -33,6 +33,7 @@ module Types =
     type year
 
 
+    /// Holds the types for the age, the adult mark and the gestational age of a patient.
     module PatientData =
 
         type Age =

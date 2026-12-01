@@ -1,6 +1,6 @@
 namespace Informedica.GenPRES.Client.Core.Models
 
-/// Text blocks as the pages show them.
+/// Joins rows of text blocks into one text block with the highest severity of the rows, for a compact display.
 module TextBlockDisplay =
 
     open Informedica.GenPRES.Shared

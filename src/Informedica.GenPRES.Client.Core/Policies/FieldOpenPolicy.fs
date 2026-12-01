@@ -1,8 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides whether an order field is selectable, and which filter fields of a linked offer can change.
-/// An order variable has no clear button, because the solver would fill it again. A field with a single
-/// value is recalculated instead when the intent policy allows it.
+/// Decides whether an order field opens a list, is recalculated or is not selectable, and which filter fields of a
+/// linked offer can change. A field with a single value is recalculated only when a recalculation of the field is
+/// allowed.
 module FieldOpenPolicy =
 
     open Informedica.GenPRES.Shared.Models

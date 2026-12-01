@@ -1,7 +1,7 @@
 namespace Components
 
 
-/// Shows a Markdown text. Every link opens in a new tab, so the user keeps the view in GenPRES.
+/// Shows a Markdown text in which every link opens in a new tab, so the user keeps the view in GenPRES.
 module MarkdownView =
 
     open Feliz

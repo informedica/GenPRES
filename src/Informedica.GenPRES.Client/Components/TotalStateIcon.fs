@@ -1,8 +1,8 @@
 namespace Components
 
 
-/// A small icon for the state of a total against its norm: within, too low, too high, or too low and too high at
-/// once. A total without a norm, or a total that is not there, shows no icon.
+/// Shows a small icon for the state of a total against its norm. A total without a norm, or an absent total, shows no
+/// icon.
 module TotalStateIcon =
 
     open Fable.Core

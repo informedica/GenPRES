@@ -1,6 +1,7 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Creates a generic from a label, a form and product ids, and returns the label or the generic name as text.
 module Generic =
 
 

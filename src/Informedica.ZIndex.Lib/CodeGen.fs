@@ -1,12 +1,8 @@
 namespace Informedica.ZIndex.Lib
 
 
-/// Contains the code that generates the
-/// ZIndex file containing all the base tables
-///
-/// Use the code like:
-/// CodeGen.generateZIndex (CodeGen.tableList)
-///|> printfn "%s"
+/// Generates the F# source text of the Zindex file, with one module per G-Standaard table in the table list.
+/// CodeGen.generateZIndex CodeGen.tableList returns the text for all base tables.
 module CodeGen =
 
     open Informedica.Utils.Lib

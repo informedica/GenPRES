@@ -1,6 +1,7 @@
 namespace Informedica.GenSolver.Lib
 
 
+/// Writes solver errors and solver events as text and creates a logger that passes the text to a function.
 module SolverLogging =
 
     open System

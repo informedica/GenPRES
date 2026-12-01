@@ -1,6 +1,8 @@
 namespace Components
 
 
+/// Shows a list of items, each with an optional icon and a selected state, and passes the text of a clicked item to the
+/// caller.
 module SelectableList =
 
 

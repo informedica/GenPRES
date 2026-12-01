@@ -1,9 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.MachinePolicies
 
-/// <summary>
-/// Decides what the session gate says and offers in every session phase. The texts are
-/// <c>Terms</c>, translated by the caller.
-/// </summary>
+/// Decides what the panel that covers the application while the session cannot be used says and offers in each session
+/// phase. The caller translates the texts.
 module SessionGatePolicy =
 
     open Informedica.GenPRES.Client.Core.Models

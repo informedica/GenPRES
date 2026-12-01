@@ -1,8 +1,9 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
 
-/// Decides what the prescribing page says when the server refuses an order context. The texts
-/// are Terms, translated by the caller.
+/// Decides what the prescribing page says when the server refuses an order context, as a notice of translated terms.
+/// Returns no notice for a refused change, and none for a refusal for lack of dose rules for the patient while the
+/// patient data cannot select rules.
 module OrderContextRefusalPolicy =
 
     open Informedica.GenPRES.Client.Core.Models

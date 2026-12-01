@@ -3,6 +3,8 @@ namespace Views
 
 #nowarn "1104"
 
+/// Shows the nutrition page: the patient notice, the enteral section and the parenteral section. Shows no sections
+/// without patient data.
 module Nutrition =
 
     open Informedica.GenPRES.Client.Core.Policies

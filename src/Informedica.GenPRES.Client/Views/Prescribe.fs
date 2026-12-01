@@ -1,6 +1,8 @@
 namespace Views
 
 
+/// Shows the prescribe page: the medication filters, the matching order scenarios, the orders the link rules offer and
+/// the order dialog.
 module Prescribe =
 
     open Informedica.GenPRES.Client.Core.Models

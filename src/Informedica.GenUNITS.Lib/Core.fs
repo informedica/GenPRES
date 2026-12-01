@@ -3,6 +3,7 @@ namespace Informedica.GenUnits.Lib
 open Informedica.Utils.Lib.BCL
 open Informedica.GenUnits.Lib.Types
 
+/// Converts an Operator to its symbol and a symbol to an Operator, and holds the Count unit with the value 1.
 module Core =
 
     /// Transforms an operator to a string

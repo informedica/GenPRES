@@ -1,8 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides from the patient draft alone what the pages can do, and what each page says when the draft
-/// is not enough. The emergency list and the continuous list, which have no order context, get the same
-/// message as prescribe, nutrition and the plan.
+/// Decides from the patient data on the patient panel alone what data the calculations lack, and which notice each page
+/// shows when that patient data is not enough.
 module PatientReadinessPolicy =
 
     open Informedica.GenPRES.Client.Core.Models

@@ -13,8 +13,8 @@ type RuleSet =
     }
 
 
-/// The rule sets: the check of the rows of the "RuleSets" sheet against the other sheets, their expansion,
-/// and the rows of a rule set that apply to a patient.
+/// Checks the rows of the RuleSets sheet against the dose rules, expands the rows without a generic, builds a rule set
+/// per kind and selects the rows of a rule set for a patient.
 module RuleSet =
 
     open Informedica.Utils.Lib.BCL
@@ -39,6 +39,7 @@ module RuleSet =
         }
 
 
+    /// Reads the names of each dose rule row: indication, generic, label, component, route and dose type.
     module DoseRuleNames =
 
         /// Returns the names of every dose rule row.

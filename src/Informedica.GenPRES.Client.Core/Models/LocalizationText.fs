@@ -1,6 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Models
 
-/// Looks up translated terms and the flag of a language.
+/// Looks up the translation of a term for a language in the rows of the Localization sheet and returns the flag of a
+/// language.
 module LocalizationText =
 
     open Informedica.GenPRES.Shared

@@ -1,6 +1,8 @@
 namespace Components
 
 
+/// Provides the language and hospital context, and the step click counting state of the quantity fields, to a child
+/// element.
 module Context =
 
 

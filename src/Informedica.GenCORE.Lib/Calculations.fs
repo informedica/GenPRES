@@ -1,12 +1,15 @@
 namespace Informedica.GenCore.Lib
 
 
+/// Holds the calculations of age, body surface area, renal function and emergency interventions on numbers with units
+/// of measure.
 module Calculations =
 
 
     open Informedica.Utils.Lib.BCL
 
 
+    /// Converts an age in years, months and weeks to days and back to months, and writes an age as Dutch text.
     module Age =
 
 
@@ -79,6 +82,8 @@ module Calculations =
             |> String.concat ", "
 
 
+    /// Calculates the body surface area from a weight in kg and a height in cm with one of five published formulas,
+    /// such as Du Bois.
     module BSA =
 
 
@@ -119,6 +124,8 @@ module Calculations =
         let calcFujimoto = calcBSA fujimoto
 
 
+    /// Estimates the glomerular filtration rate from creatinine, cystatin C, urea, age, gender, race and height with
+    /// published formulas, and classifies the rate as a renal function.
     module Renal =
 
 
@@ -418,8 +425,8 @@ module Calculations =
             pediatricCystatinCreatinineCKIDFormula cyst sCr bun height k
 
 
-    /// Calculates the interventions of the emergency list that are not medication: the tube, the umbilical
-    /// lines and the energy for defibrillation and cardioversion.
+    /// Calculates the interventions of the emergency list that are not medication: the tube, the umbilical lines and
+    /// the energy for defibrillation and cardioversion.
     module Emergency =
 
 

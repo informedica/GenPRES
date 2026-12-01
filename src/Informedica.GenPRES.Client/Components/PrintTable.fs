@@ -1,9 +1,8 @@
 namespace Components
 
 
-/// A printable list: a patient header at the top, the rows in a table with named columns, and a
-/// signature line at the bottom. It prints the rows the screen shows, with the current filter and
-/// search applied. The emphasis marks of the screen are left out.
+/// Shows a printable list: a patient header, the given rows in a table with named columns, and a signature line. The
+/// asterisks that mark emphasis on the screen are left out of the printed text.
 module PrintTable =
 
 

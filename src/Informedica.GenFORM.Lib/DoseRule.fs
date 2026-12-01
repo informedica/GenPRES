@@ -1,6 +1,7 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Creates product ids from GPK and HPK codes and parses the codes of a sheet cell separated by semicolons.
 module ProductId =
 
     open Informedica.Utils.Lib.BCL
@@ -20,6 +21,9 @@ module ProductId =
         |> Array.distinct
 
 
+/// Builds dose rules from grouped sheet rows, adds form limits and products, reconstitutes and pre-dilutes the products
+/// of a dose rule, removes empty limits and the dose rules left without limits, maps dose rules back to rows, filters
+/// dose rules and reports warnings.
 module DoseRule =
 
     open System
@@ -31,6 +35,7 @@ module DoseRule =
     open Utils
 
 
+    /// Prints the schedule and the doses of a dose rule and writes the dose rules of a generic as Markdown.
     module Print =
 
 

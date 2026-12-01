@@ -1,6 +1,8 @@
 namespace Informedica.GenUnits.Lib
 
 
+/// Combines two units with an operator into one unit, cancelling units of the same group in a division and absorbing
+/// Count units.
 module Combine =
 
     open Core

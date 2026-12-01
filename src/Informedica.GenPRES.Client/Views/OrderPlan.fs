@@ -1,6 +1,8 @@
 namespace Views
 
 
+/// Shows the order plan as a table of orders, with cells that step a quantity, removal of the checked orders, the order
+/// dialog and the signing of the plan.
 module OrderPlan =
 
     open Informedica.GenPRES.Client.Core.Models

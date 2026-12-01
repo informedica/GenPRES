@@ -1,5 +1,4 @@
-/// Renders the app into the page. This is a separate file, so a hot reload of App re-renders the view
-/// and never creates the root a second time.
+/// Renders the app into the page, in a file apart from App so a hot reload never creates the root a second time.
 module Main
 
 open Browser

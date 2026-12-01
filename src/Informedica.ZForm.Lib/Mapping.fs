@@ -1,9 +1,8 @@
 ﻿namespace Informedica.ZForm.Lib
 
 
-/// Provide mappings for using units and
-/// routes for the G-Stand database, the
-/// internal unit structure and an application.
+/// Reads the unit mapping and the frequency mapping from the spreadsheet and maps G-Standaard unit names and
+/// frequencies to units.
 module Mapping =
 
     open Informedica.Utils.Lib

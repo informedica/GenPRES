@@ -1,12 +1,11 @@
 namespace Informedica.GenPRES.Client.Core.StateMachines
 
-/// Tracks the patient data the panel shows and sends each edit or whole patient data to the server, which returns
-/// the completed patient data. The App carries out the effects.
+/// Tracks the patient data that the patient panel shows and sends each edit or whole patient data to the server, one
+/// update at a time. The server returns the completed patient data, and the App carries out the effects.
 ///
-/// Two invariants:
-/// - only one patient data update runs at a time: the panel accepts no edit meanwhile, and an answer is used
-///   only when its request id matches;
-/// - the workbench, the order plan and the pages get the patient data from the server answer, never the draft.
+/// During an update the panel accepts no edit, and an answer is used only when its request id matches. The workbench,
+/// the order plan and the pages get the patient data from a server answer, not from the panel; only to open a signed
+/// version that waits is the order plan given the valid panel data when there is no answer.
 module PatientMachine =
 
     open Informedica.GenPRES.Shared.Types
@@ -70,6 +69,7 @@ module PatientMachine =
             }
 
 
+    /// Holds the constructor, the readers and the transition of the patient machine.
     module PatientState =
 
         /// Creates the state with the starting draft from the url, or None.

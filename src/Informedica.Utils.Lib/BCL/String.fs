@@ -1,7 +1,7 @@
 namespace Informedica.Utils.Lib.BCL
 
-/// Helper functions for System.String
-//open System.Security.Cryptography
+/// Trims, splits, compares, replaces and cleans up text. Most functions return an empty string or a default value for a
+/// null string.
 [<RequireQualifiedAccess>]
 module String =
 

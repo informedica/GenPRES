@@ -1,6 +1,8 @@
 namespace Informedica.Utils.Lib
 
 
+/// Picks, removes, prunes and formats the elements of an array and finds the median and the element nearest to a
+/// target.
 [<RequireQualifiedAccess>]
 module Array =
 
@@ -167,6 +169,7 @@ module Array =
         | None -> ys[ys.Length - 1] // no higher value exists: take highest lower
 
 
+    /// Holds the Unquote tests of the Array functions.
     module Tests =
 
         open Swensen.Unquote

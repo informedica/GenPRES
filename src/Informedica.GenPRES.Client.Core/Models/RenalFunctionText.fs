@@ -1,7 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Models
 
-/// The renal functions the patient panel offers: the value of each option of the select, and the
-/// term that labels it.
+/// Holds the renal function options of the patient panel select. Converts a renal function to the option value and
+/// back, and to the label term. Gives the English text of a label term for when the sheet has no translation, and lists
+/// the select values with their translated labels.
 module RenalFunctionText =
 
     open Informedica.GenPRES.Shared

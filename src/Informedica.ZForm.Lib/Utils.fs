@@ -1,6 +1,7 @@
 namespace Informedica.ZForm.Lib
 
 
+/// Turns an age range in days, weeks, months or years and a gestational age range in weeks into Dutch text.
 module MinMax =
 
     open Informedica.Utils.Lib.BCL
@@ -61,6 +62,8 @@ module MinMax =
         |> toString "van " "van " "tot " "tot "
 
 
+/// Reads the rows of a sheet of the spreadsheet named by the GENPRES_URL_ID setting. Raises an
+/// InvalidOperationException when the setting is absent, and returns an empty array when the sheet cannot be read.
 module Web =
 
 

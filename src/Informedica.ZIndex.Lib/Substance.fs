@@ -1,6 +1,8 @@
 namespace Informedica.ZIndex.Lib
 
 
+/// Creates the substances from the G-Standaard substance names, or reads the substances from the cache file when the
+/// cache file exists.
 module Substance =
 
     open Informedica.Utils.Lib.BCL

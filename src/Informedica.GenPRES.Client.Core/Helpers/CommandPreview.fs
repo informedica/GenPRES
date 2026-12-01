@@ -1,6 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Helpers
 
-/// Shows the order context as a command will change it while the request runs.
+/// Returns the order context as a command will change it, shown while the request runs. Returns the unchanged context
+/// when the preview fails.
 module CommandPreview =
 
     open Informedica.GenPRES.Shared.Api

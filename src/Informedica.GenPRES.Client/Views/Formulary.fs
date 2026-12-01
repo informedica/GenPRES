@@ -1,6 +1,8 @@
 namespace Views
 
 
+/// Shows the formulary page: filters for indication, medication, route, form and dose type, the dose rule text and the
+/// dose check.
 module Formulary =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -17,6 +19,7 @@ module Formulary =
     open OrderContextMachine
 
 
+    /// Applies one filter choice or a clear to the formulary and sends the formulary to the App.
     module private Elmish =
 
 

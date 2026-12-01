@@ -1,6 +1,8 @@
 namespace Components
 
 
+/// Shows rows as a data grid on a wide screen and as cards on a mobile screen, with a filter, a search and row
+/// selection.
 module ResponsiveTable =
 
     open System
@@ -10,6 +12,8 @@ module ResponsiveTable =
     open Fable.Core.JsInterop
 
 
+    /// Shows the rows of a table as cards for a mobile screen, each card with its cells, an optional checkbox and its
+    /// actions.
     module private Cards =
 
 

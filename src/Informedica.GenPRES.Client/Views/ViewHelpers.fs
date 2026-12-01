@@ -3,6 +3,8 @@ namespace Views
 
 #nowarn "1104"
 
+/// Holds the helpers the views share: filter selects, order fields with their severity marks and step handlers, text
+/// block conversion and progress indicators.
 module ViewHelpers =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -730,6 +732,8 @@ module ViewHelpers =
         """
 
 
+    /// Holds the print components: the section header, the patient header, the signature line and the full screen print
+    /// dialog.
     module PrintView =
 
 

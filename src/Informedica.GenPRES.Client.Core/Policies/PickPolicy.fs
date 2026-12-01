@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides whether a pick field is enabled, what it shows as chosen and whether it can be
-/// cleared, from the options it is given, and which command a pick sends.
+/// Decides from the options of a pick field whether the field is enabled, what the field shows as chosen, and which
+/// command a pick sends.
 module PickPolicy =
 
     open Informedica.GenPRES.Shared.Api

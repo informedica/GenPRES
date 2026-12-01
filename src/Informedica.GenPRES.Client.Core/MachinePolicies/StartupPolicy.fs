@@ -1,8 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.MachinePolicies
 
-/// Decides whether the application has started. It waits until every request of the page load has
-/// answered and every required load has loaded. A failed required load stops the start and is named,
-/// so a list is never silently empty.
+/// Decides whether the application has started, is starting or failed on a required load, and builds the panel that
+/// covers the application until it can be used. The start waits until no request is pending and every required load has
+/// loaded. A failed required load stops the start and is named, so a list is never silently empty.
 module StartupPolicy =
 
     open Informedica.GenPRES.Client.Core.Models

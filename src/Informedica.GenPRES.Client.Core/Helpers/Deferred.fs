@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Helpers
 
-/// Models a server response the way the page shows it: not requested yet, loading, loaded, or
-/// reloading while the last response stays on screen.
+/// Models a server response the way the page shows it: not requested yet, loading, loaded, or reloading while the last
+/// response stays on screen.
 [<AutoOpen>]
 module Deferred =
 
@@ -18,7 +18,8 @@ module Deferred =
         | Refreshing of 't
 
 
-    /// Functions over Deferred values.
+    /// Maps a Deferred value, reads the value as an option or with a default, and starts a reload that keeps the last
+    /// value shown.
     module Deferred =
 
         /// Transforms the value, in whichever state holds one.

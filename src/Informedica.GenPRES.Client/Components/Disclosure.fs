@@ -1,8 +1,9 @@
 namespace Components
 
 
-/// A section that folds to a summary and unfolds to its content. It opens and closes only when
-/// the user toggles it, never on a timer, so controls do not disappear while the user works in them.
+/// Shows a section that folds to a summary and unfolds to its content. The caller holds whether the section is open,
+/// and a click on the summary only calls the toggle handler of the caller. A summary either scrolls away with the page
+/// or sticks to the top of the page below the summaries of the sections before it.
 module Disclosure =
 
     open Fable.Core

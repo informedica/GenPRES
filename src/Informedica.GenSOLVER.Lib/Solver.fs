@@ -1,9 +1,8 @@
 namespace Informedica.GenSolver.Lib
 
 
-/// Implementations of solvers for product equations
-/// sum equations and a set of product and/or sum
-/// equations
+/// Solves a list of product and sum equations, solving again every equation that holds a changed variable until no
+/// variable changes. Returns the equations with the errors when solving fails.
 module Solver =
 
     module EQD = Equation.Dto

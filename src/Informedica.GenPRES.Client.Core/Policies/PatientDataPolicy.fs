@@ -1,6 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Turns a patient panel message into the edit that the server applies to the patient data.
+/// Turns a patient panel message into the edit that the server applies to the patient data, and tells whether the draft
+/// is valid patient data.
 module PatientDataPolicy =
 
     open Informedica.GenPRES.Client.Core.Models

@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Helpers
 
-/// Keeps the formulary and parenteralia pages in step with the prescribing filter. A choice on
-/// either page reaches the prescribing filter as a seed of the filter, which the server applies.
+/// Copies the choices of the prescribing filter to the formulary page, and the generic, form and route of the
+/// prescribing filter to the parenteralia page.
 module FilterSync =
 
     open Informedica.GenPRES.Shared.Types

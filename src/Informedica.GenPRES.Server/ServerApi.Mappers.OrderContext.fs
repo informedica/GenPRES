@@ -7,12 +7,13 @@ open Informedica.GenOrder.Lib
 open Informedica.GenPRES.Shared.Types
 
 
-/// Maps an order context of the contract to the plan context Dto of GenORDER and back.
+/// Maps an order context of the contract to the plan context Dto of GenORDER and back, and returns the messages for
+/// link errors and Dto errors.
 module OrderContextMapper =
 
-    /// Writes text items as marked-up text: bold between # and italic between |. The markup has
-    /// no escape, so an item cannot contain # or |. The items come from Mappers.parseTextItem,
-    /// so they never do.
+    /// Writes text items as marked-up text, with bold text between # characters and italic text between | characters.
+    /// The markup has no escape, so an item cannot contain # or |. The items come from Mappers.parseTextItem, which
+    /// splits text on these two characters, so an item never contains them.
     module TextItem =
 
         let render (items: TextItem[]) =
@@ -26,6 +27,8 @@ module OrderContextMapper =
             |> String.concat ""
 
 
+    /// Maps the order category of the contract, medication or a nutrition category, to the order category of GenORDER
+    /// and back.
     module Category =
 
         let toDomain =
@@ -407,7 +410,8 @@ module OrderContextMapper =
         }
 
 
-    /// Maps an order view command of the contract to an order context command of GenORDER.
+    /// Maps an order view command of the contract to an order context command of GenORDER. Throws an ArgumentException
+    /// for the argumentation command, which the server handles itself.
     module Command =
 
         module Domain = Informedica.GenOrder.Lib.OrderContext

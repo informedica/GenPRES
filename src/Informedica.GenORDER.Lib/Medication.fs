@@ -1,6 +1,9 @@
 namespace Informedica.GenOrder.Lib
 
 
+/// Creates the medications of a prescription rule, one for each solution rule or a single medication when the rule
+/// has no solution rules, each with its product components, substance items and limits, and builds an order from a
+/// medication.
 module Medication =
 
     open System
@@ -115,6 +118,8 @@ module Medication =
     let private tryHead m = Array.map m >> Array.tryHead >> Option.defaultValue ""
 
 
+    /// Holds an empty substance item and creates a substance item from its name, quantities, concentrations, dose limit
+    /// and dilution limit.
     module SubstanceItem =
 
 
@@ -139,6 +144,8 @@ module Medication =
             }
 
 
+    /// Holds an empty product component, creates a product component from its parts and tells whether a product can be
+    /// made from given substances.
     module ProductComponent =
 
 
@@ -231,10 +238,12 @@ module Medication =
         }
 
 
-    /// The serializable shape of a medication, used for the medication text and its schema. A missing value is
-    /// null or an empty array, and a number is written as its exact text. A limit has no target field; the
-    /// target follows from where the limit is placed. The Dto classes allow null, so the serializer can leave
-    /// a missing field out of the text.
+    /// Holds the serializable shape of a medication, used for the medication text and its schema, and converts a
+    /// medication to and from the Dto. Reading a Dto returns every error with the path of its field.
+    ///
+    /// A missing value is null or an empty array, and a number is written as its exact text. A limit has no target
+    /// field; the target follows from where the limit is placed. The Dto classes allow null, so the serializer can
+    /// leave a missing field out of the text.
     module Dto =
 
         open FsToolkit.ErrorHandling
@@ -1194,8 +1203,8 @@ module Medication =
         && meds |> Array.forall (undilutedOutsideDilutionLimit >> List.isEmpty >> not)
 
 
-    /// Builds an Order from a Medication: first the shape, then one pure pass for each kind of constraint.
-    /// Each pass changes only its own part of the order.
+    /// Builds an order from a medication: first the structure, then one pass for each kind of constraint, each pass
+    /// changing only its own part.
     module OrderBuilder =
 
 

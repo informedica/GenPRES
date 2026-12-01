@@ -1,6 +1,8 @@
 namespace Informedica.Utils.Lib
 
 
+/// Removes from a set of BigRational values every value which is a multiple of another value in the set, and formats a
+/// set as text.
 [<RequireQualifiedAccess>]
 module Set =
 
@@ -18,6 +20,7 @@ module Set =
     let toString xs = xs |> Set.toList |> List.toString
 
 
+    /// Holds the Unquote test of the removeBigRationalMultiples function.
     module Tests =
 
         open Swensen.Unquote

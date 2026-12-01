@@ -1,6 +1,8 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Parses the SolutionRules sheet into solution rules, filters the solution rules, and reports warnings for the rows
+/// and against the dose rules.
 module SolutionRule =
 
     open Informedica.Utils.Lib.BCL
@@ -13,6 +15,7 @@ module SolutionRule =
     type GenPresProduct = Informedica.ZIndex.Lib.Types.GenPresProduct
 
 
+    /// Returns the name of a dilution target and a key of the kind and the lower case name.
     module DilutionTarget =
 
 
@@ -31,6 +34,7 @@ module SolutionRule =
             | DilutionTarget.Substance s -> "substance", s |> String.toLower
 
 
+    /// Creates a dilution limit for a target without any limit set.
     module DilutionLimit =
 
 
@@ -46,6 +50,7 @@ module SolutionRule =
             }
 
 
+    /// Holds the solution limit without any limit set.
     module SolutionLimit =
 
 
@@ -1459,6 +1464,8 @@ module SolutionRule =
     let routes = getMember _.Route
 
 
+    /// Formats solution rules, reconstitutions and predilutions as a Dutch preparation instruction in Markdown per
+    /// generic.
     module Print =
 
 

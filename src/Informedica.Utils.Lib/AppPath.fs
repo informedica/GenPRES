@@ -1,32 +1,17 @@
 namespace Informedica.Utils.Lib
 
 
-/// <summary>
-/// Unified resolution of the application root directory and the well-known
-/// <c>data/</c> sub-directories (cache, zindex, logs, interactions).
-/// </summary>
-/// <remarks>
-/// A single resolver replaces the several independent path-finding mechanisms
-/// that previously diverged across the dev server, a published binary, the
-/// Docker container, and the test projects. The resolved root is the directory
-/// that contains <c>data/</c>; every other path derives from it, so all runtime
-/// contexts agree on one location.
+/// Resolves the application root directory once and returns the root path and the paths of the data, cache, zindex,
+/// logs and interactions directories.
 ///
-/// Resolution priority:
-/// <list type="number">
-/// <item><description><c>GENPRES_ROOT</c> environment variable, when set and the directory exists.</description></item>
-/// <item><description>The directory of the <c>.env</c> file, searched upward from the current directory, then from the assembly location.</description></item>
-/// <item><description>The parent of a <c>data/zindex/</c> directory, searched upward from the assembly location, then from the current directory.</description></item>
-/// <item><description>The current directory (a warning is emitted).</description></item>
-/// </list>
+/// The root is the directory that holds the data directory, so the development server, a published binary, the Docker
+/// container and the test projects all use the same paths. The root is the first of: the directory named by the
+/// GENPRES_ROOT environment variable, when that directory exists; the directory of a .env file, searched upward from
+/// the current directory and then from the assembly location; the parent of a data/zindex directory, searched upward
+/// from the assembly location and then from the current directory; else the current directory, with a warning.
 ///
-/// Steps 2 and 3 read the filesystem directly and do not depend on
-/// <c>Env.loadDotEnv()</c> having run, so test projects and FSI scripts resolve
-/// the same root with no extra setup. <c>data/zindex/</c> is used as the marker
-/// in step 3 because a bare <c>data/</c> directory is ambiguous (it exists both
-/// at the repository root and under the server project), whereas only the
-/// repository-root <c>data/</c> holds the zindex data.
-/// </remarks>
+/// The searches for the .env file and the data/zindex directory read the file system directly and do not need
+/// Env.loadDotEnv to have run, so test projects and F# scripts find the same root without setup.
 [<RequireQualifiedAccess>]
 module AppPath =
 

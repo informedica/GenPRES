@@ -19,6 +19,7 @@ and Limit =
 and LimitIncr = | LimitIncr of ValueUnit
 
 
+/// Holds the errors of a range and of an increment, and writes an error as text.
 module Errors =
 
 
@@ -37,11 +38,14 @@ module Errors =
             $"different unit groups in {minS}, {maxS}"
 
 
+/// Returns the ValueUnit of the increment of a limit.
 module LimitIncr =
 
     let getIncr (LimitIncr incr) = incr
 
 
+/// Creates, compares and formats an inclusive or exclusive limit of a range, and moves a limit to a multiple of an
+/// increment.
 module Limit =
 
     open Informedica.Utils.Lib.BCL
@@ -365,14 +369,16 @@ module Limit =
         | Exclusive vu -> $"excl|{vu |> ValueUnit.toToken}"
 
 
-/// Functions for a range with an optional minimum and an optional maximum. Each limit is inclusive (>= or <=)
-/// or exclusive (> or <), so two ranges can be complementary.
+/// Creates, validates, combines and formats a range with an optional minimum and an optional maximum, each inclusive or
+/// exclusive.
 module MinMax =
 
     open Informedica.Utils.Lib.BCL
 
     open Informedica.Utils.Lib
 
+    /// Checks with given comparison functions whether a minimum lies above a maximum, and formats a minimum and a
+    /// maximum in symbols or in Dutch.
     module Calculator =
 
 
@@ -720,8 +726,8 @@ module MinMax =
             )
 
 
-    /// Lenses for the minimum and the maximum of a range. A setter returns the range unchanged when the result
-    /// is invalid.
+    /// Holds the getters and setters for the minimum and the maximum of a range. A setter returns the range unchanged
+    /// when the result is invalid.
     module Optics =
 
 
@@ -818,7 +824,8 @@ module MinMax =
         let setExclMax = snd exclMaxLens
 
 
-    /// The dto object to represent a MinMax type
+    /// Holds the Dto of a range and converts a range to and from the Dto. Returns None for a Dto with an invalid
+    /// ValueUnit or an invalid range.
     module Dto =
 
         type Dto() =

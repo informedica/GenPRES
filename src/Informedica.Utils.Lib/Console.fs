@@ -1,6 +1,9 @@
 namespace Informedica.Utils.Lib
 
 
+/// Writes plain, info, warning, error, debug and question messages to the console in colors. Each message is written
+/// under one lock, so messages from concurrent threads do not mix. A debug message is written only when the setting
+/// GENPRES_DEBUG is 1.
 [<RequireQualifiedAccess>]
 module ConsoleWriter =
 
@@ -193,6 +196,7 @@ module ConsoleWriter =
         writeColoredText None text frontColor colors.StandardBackColor writeLine writeCurrentTime
 
 
+    /// Holds the console message functions with the message text as the last argument.
     module Flip =
 
         let writeErrorMessage writeLine writeTime text = writeErrorMessage text writeLine writeTime
@@ -204,6 +208,7 @@ module ConsoleWriter =
         let writeInfoMessage writeLine writeTime text = writeInfoMessage text writeLine writeTime
 
 
+    /// Holds the console message functions writing a message as a line with the current time in front.
     module NewLineTime =
 
         let writeErrorMessage = Flip.writeErrorMessage true true
@@ -215,6 +220,7 @@ module ConsoleWriter =
         let writeInfoMessage = Flip.writeInfoMessage true true
 
 
+    /// Holds the console message functions writing a message as a line without the current time.
     module NewLineNoTime =
 
         let writeErrorMessage = Flip.writeErrorMessage true false

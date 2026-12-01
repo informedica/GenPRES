@@ -1,6 +1,8 @@
 namespace Informedica.Utils.Lib
 
 
+/// Reads the environment variables of the process, loads unset variables from a .env file and returns a text with
+/// system information.
 module Env =
 
     open System

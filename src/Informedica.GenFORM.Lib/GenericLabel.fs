@@ -1,6 +1,7 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Creates the label of a generic from a name, a form and a brand, and returns the label or the generic name as text.
 module GenericLabel =
 
     open Informedica.Utils.Lib.BCL

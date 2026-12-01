@@ -1,8 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides which rows of the order plan table are checked when the user checks or unchecks one. A main
-/// order and its linked orders are checked together, so the checked rows are the rows the totals count
-/// and the rows a removal removes.
+/// Decides which rows of the order plan table are checked after the user checks or unchecks a row, with linked orders
+/// following the main order. The checked rows are the rows the order plan totals count and the rows a removal removes.
 module PlanRowPolicy =
 
     open Informedica.GenPRES.Shared.Types

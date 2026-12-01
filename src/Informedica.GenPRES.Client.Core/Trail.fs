@@ -1,12 +1,12 @@
 namespace Informedica.GenPRES.Client.Core
 
-/// A readable trail of the client state machines: one line per machine step, with the message, the
-/// effects it produced and the state it reached, to check the logic in the order it ran. Every
-/// message, effect and state is described by hand, without reflection, so the browser and .NET
-/// print the same line. The caller passes the time and the step's number; the trail reads no clock.
+/// Describes each step of the client state machines as one line with the message, the effects and the state, without
+/// any identifying or secret data, so the logic can be checked in the order it ran.
 ///
-/// A line never holds a patient's identity, a user's name, a PIN, a code, a token, a url, an error
-/// text or the argumentation: a patient shows as age and weight, a version as its number.
+/// Every message, effect and state, except an edit of the patient data, is described by hand without reflection, so the
+/// browser and .NET print the same line. The caller passes the time and the number of the step; the description reads
+/// no clock. A line never holds a patient's identity, a user's name, a PIN, a code, a token, a url, an error text or
+/// the argumentation: a patient shows as age and weight, a version as its number.
 module Trail =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -62,7 +62,8 @@ module Trail =
         if drop > 0 then lines |> List.skip drop else lines
 
 
-    /// The parts a message, an effect or a state is described with.
+    /// Describes the values that a message, an effect or a state holds, such as a patient, a filter, an order context
+    /// or a refusal.
     [<RequireQualifiedAccess>]
     module Part =
 
@@ -344,7 +345,8 @@ module Trail =
             | OrderPlanCommand.Open(_, contexts, _) -> $"Open %i{contexts.Length} contexts"
 
 
-    /// The session machine.
+    /// Describes the messages, the effects and the state of the session machine, never the launch, the key, the code,
+    /// the PIN or the token.
     [<RequireQualifiedAccess>]
     module Session =
 
@@ -452,7 +454,7 @@ module Trail =
         let state (state: SessionState) = state |> SessionState.view |> view
 
 
-    /// The signing machine.
+    /// Describes the messages, the effects and the state of the signing machine.
     [<RequireQualifiedAccess>]
     module Signing =
 
@@ -513,7 +515,7 @@ module Trail =
         let state (state: SigningState) = state |> SigningState.view |> view
 
 
-    /// The order plan machine.
+    /// Describes the messages, the effects and the state of the order plan machine.
     [<RequireQualifiedAccess>]
     module OrderPlan =
 
@@ -571,7 +573,7 @@ module Trail =
             |> String.concat " "
 
 
-    /// The order context machine.
+    /// Describes the messages, the effects and the state of the order context machine.
     [<RequireQualifiedAccess>]
     module OrderContext =
 
@@ -678,7 +680,7 @@ module Trail =
             |> String.concat " "
 
 
-    /// The patient machine.
+    /// Describes the messages, the effects and the state of the patient machine.
     [<RequireQualifiedAccess>]
     module Patient =
 
@@ -722,7 +724,7 @@ module Trail =
             |> String.concat " "
 
 
-    /// The loader machine.
+    /// Describes the messages, the effects and the state of the loader machine.
     [<RequireQualifiedAccess>]
     module Loader =
 
@@ -920,7 +922,8 @@ module Trail =
                 | parts -> parts |> String.concat "; "
 
 
-    /// Describes the admin machine, never the password, the token or the text of a log file.
+    /// Describes the messages, the effects and the state of the admin machine, never the password, the token or the
+    /// text of a log file.
     [<RequireQualifiedAccess>]
     module Admin =
 
@@ -985,7 +988,8 @@ module Trail =
             |> String.concat "; "
 
 
-    /// Describes the shell machine, never the patient of a url or an error text.
+    /// Describes the messages, the effects and the state of the shell machine. A url shows the patient and the
+    /// medication only by kind, a patient shows no identity, and a server error shows only its source.
     [<RequireQualifiedAccess>]
     module Shell =
 

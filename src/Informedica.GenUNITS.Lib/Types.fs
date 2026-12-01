@@ -13,6 +13,7 @@ open Informedica.Utils.Lib.BCL
 //
 // The `ValueUnit` type lives with its operations and operators in ValueUnit.fs.
 
+/// Holds the Operator type, the unit types of each quantity and the Unit type combining them.
 [<AutoOpen>]
 module Types =
 

@@ -1,8 +1,8 @@
 namespace Components
 
 
-/// Shows how an order is given on one line: the order name, then a chip for each value, coloured by
-/// the severity of the value.
+/// Shows on one line how an order is given: the order name, then a chip for each value, coloured by the severity of the
+/// value.
 module AdministrationSummary =
 
     open Informedica.GenPRES.Client.Core.Models

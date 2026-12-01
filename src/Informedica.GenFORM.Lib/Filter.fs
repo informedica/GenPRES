@@ -1,6 +1,7 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Holds the empty dose filter and the empty solution filter, and sets the patient data of a dose filter.
 module Filter =
 
 

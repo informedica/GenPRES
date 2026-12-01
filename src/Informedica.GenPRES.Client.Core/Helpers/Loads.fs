@@ -1,6 +1,6 @@
 namespace Informedica.GenPRES.Client.Core.Helpers
 
-/// The data loads and the pending requests of the client, and which loads are pending or loaded.
+/// Holds the data loads and the pending requests of the client and returns which loads are pending or loaded.
 module Loads =
 
 

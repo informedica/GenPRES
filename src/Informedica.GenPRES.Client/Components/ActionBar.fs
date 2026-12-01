@@ -1,8 +1,7 @@
 namespace Components
 
 
-/// The row of action buttons at the end of a page or a dialog, placed by kind: primary actions on
-/// the right, destructive and secondary actions on the left. Every button is as wide as its label.
+/// Shows a row of action buttons, with primary actions on the right and destructive and secondary actions on the left.
 module ActionBar =
 
 

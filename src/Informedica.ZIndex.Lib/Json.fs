@@ -1,6 +1,7 @@
 namespace Informedica.ZIndex.Lib
 
 
+/// Serializes a value to JSON text and back, and writes, reads and deletes the JSON cache files.
 module Json =
 
     open System.IO

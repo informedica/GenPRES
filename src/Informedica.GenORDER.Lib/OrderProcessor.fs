@@ -1,6 +1,9 @@
 namespace Informedica.GenOrder.Lib
 
 
+/// Processes an order by a command, as an action of the order program or through a pipeline of solve steps. A failure
+/// returns the order with the solver messages; a refusal by the order program that is not a failed solve returns the
+/// order with no messages.
 module OrderProcessor =
 
     open Informedica.Utils.Lib
@@ -253,6 +256,8 @@ module OrderProcessor =
             |> runPipeline ord
 
 
+    /// Finds the order variable that a reference names, tells whether the variable is basic for a schedule and lists
+    /// the adjusted and the invariant variables.
     module OrderVariableReference =
 
 
@@ -379,9 +384,10 @@ module OrderProcessor =
             ]
 
 
-    /// Searches for complete orders, in which every variable has one value and every equation holds.
-    /// The search fixes the free variables one at a time and solves the order for min and max after
-    /// each value, so a value that no complete order reaches is dropped before the search tries it.
+    /// Searches for complete orders, in which every variable has one value and every equation holds, and drops the
+    /// values that a search proves no complete order reaches. The search fixes the free variables one at a time and
+    /// solves the order for the minimum and the maximum after each value, so values that the equations then rule out
+    /// are removed before the search tries them.
     module CompleteOrder =
 
         open Informedica.GenUnits.Lib
@@ -559,6 +565,8 @@ module OrderProcessor =
             | _ -> Some ovar
 
 
+    /// Returns the value a choice selects from the current range of an order variable. Returns a failure when the
+    /// choice is not allowed or finds no value.
     module Choice =
 
 
@@ -624,6 +632,8 @@ module OrderProcessor =
             | _, Shape.NotSettable -> notSettable "the range offers nothing to choose"
 
 
+    /// Sets an order variable back to a target range, such as its calculated constraints, its defined constraints or
+    /// any positive value.
     module SetBackTo =
 
 
@@ -645,6 +655,7 @@ module OrderProcessor =
             | SetBackTo.AtLeastOne -> ovar |> OrderVariable.setToAtLeastOne
 
 
+    /// Tells whether a condition, such as a dose with a single value for every variable, holds on an order.
     module OrderCondition =
 
 
@@ -662,6 +673,8 @@ module OrderProcessor =
                 |> not
 
 
+    /// Runs the effects of an action on an order, such as setting a variable back, selecting a value or solving the
+    /// order. A failed effect returns the order as it was before the effect.
     module OrderEffect =
 
         open Informedica.GenUnits.Lib
@@ -915,6 +928,8 @@ module OrderProcessor =
             )
 
 
+    /// Decides what a choice on an order variable runs: no command, a command that sets only the value, or a recipe
+    /// before the value.
     module SetCommand =
 
 
@@ -964,8 +979,8 @@ module OrderProcessor =
             | _ -> SetCommand.NoCommand
 
 
-    /// The recipes as effects. A recipe reads the order only for its conditions and for the names of
-    /// its components.
+    /// Returns the effects of each recipe, a step or percentile on a variable or a recalculation, and returns the
+    /// recalculation recipe for a variable on the schedule of an order.
     module Recipe =
 
 
@@ -1257,6 +1272,7 @@ module OrderProcessor =
             | _ -> None
 
 
+    /// Returns the solver messages of a failed solve, and an empty list for any other action failure.
     module ActionFailure =
 
         /// Returns the solver messages of a SolveFailed failure, and an empty list for any other failure.
@@ -1266,6 +1282,8 @@ module OrderProcessor =
             | _ -> []
 
 
+    /// Returns the effects of an action on an order and runs the action, once per combination of concentrations when a
+    /// component has several concentrations.
     module OrderAction =
 
         /// The smallest number of components a timed or once timed order has to get the median preset.
@@ -1559,7 +1577,8 @@ module OrderProcessor =
                         )
 
 
-    /// Maps the property commands that the order context sends to actions of the order program.
+    /// Maps an order command or a property command to the action of the order program. Returns None for a command that
+    /// the pipeline processes.
     module CommandBridge =
 
         /// Returns the order program action for a property command, or None for ComponentInStock,

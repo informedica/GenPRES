@@ -8,21 +8,16 @@ open Informedica.GenUnits.Lib
 open Informedica.GenCore.Lib.Ranges
 
 
-/// <summary>
-/// Checks the reverse map DoseRule.toData with a round trip of dose rule data through the dose rules.
-/// </summary>
-/// <remarks>
-/// <para>
-/// The forward map merges all rows with the same identity (source, generic, route, ..., dose type and dose text)
-/// into one dose rule, so the reverse map cannot give back the separate rows. Instead, runPass checks that every
-/// input row is contained in an output row with the same identity. Quantities are compared in canonical units,
-/// so 1000 mg equals 1 g.
-/// </para>
-/// <para>
-/// Pass 1 runs on the source data; a missing row means that the source has different content under one identity.
-/// Pass 2 runs on the output of pass 1, which has one rule per identity, so every row is contained.
-/// </para>
-/// </remarks>
+/// Checks the mapping of dose rules back to sheet rows by a round trip of the rows through the dose rules.
+///
+/// Loading merges all rows with the same identity, such as the same source, generic, route, patient, dose type and dose
+/// text, into one dose rule, so the mapping back cannot return the separate rows. Instead, runPass checks that every
+/// input row that loading keeps is contained in an output row with the same identity. Quantities are compared in base
+/// units, so 1000 mg equals 1 g.
+///
+/// A first pass on the source data reports a missing row when the source has different content under one identity. A
+/// second pass on the output of the first pass, which has one rule per identity, finds every row, and fixpointDelta
+/// compares the rows of both passes.
 module Analyze =
 
     /// <summary>The result of one round-trip pass: the generated rows and the containment counts.</summary>
@@ -400,10 +395,8 @@ module Analyze =
         }
 
 
-/// <summary>
-/// Builds the dose rule export with the G-Standaard check and writes it to a TSV file.
-/// The round-trip check is in <see cref="T:Informedica.GenForm.Lib.Analyze"/>.
-/// </summary>
+/// Builds the dose rule export rows with the G-Standaard check, writes the rows to a TSV file, and sets the ids of
+/// solution rule rows. The round-trip check of the rows is in the Analyze module.
 module Export =
 
     /// <summary>

@@ -1,6 +1,6 @@
 namespace Informedica.Utils.Lib
 
-/// Helper functions for FSharp.Reflection
+/// Converts a union case without fields to its name and a name back to the union case. An unknown name gives None.
 [<RequireQualifiedAccess>]
 module Reflection =
 
@@ -21,6 +21,7 @@ module Reflection =
         | _ -> None
 
 
+    /// Holds the Unquote tests of the union case conversion to and from a string.
     module Tests =
 
         open Swensen.Unquote

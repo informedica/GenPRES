@@ -1,7 +1,8 @@
 namespace Informedica.GenOrder.Lib
 
 
-/// Helper functions for the ValueUnit type of Informedica.GenUnits.Lib.
+/// Prints a unit as short Dutch text, moves an adjust unit to the middle of a combined unit and collects value units
+/// into one.
 module ValueUnit =
 
     open Informedica.Utils.Lib.BCL
@@ -90,16 +91,18 @@ module ValueUnit =
     let oneCount = Units.Count.times |> one
 
 
+    /// Holds the value NoUnit, for a value without a unit.
     module Units =
 
         let noUnit = NoUnit
 
 
+/// Replaces the values of a solver variable with a set of values and holds the added functions for a value range.
 module Variable =
 
 
-    /// Helper functions to facilitate the use of the
-    /// Informedica.GenSolver.Lib.Variable.ValueRange type
+    /// Sets an optional minimum, maximum, increment or value set on a value range and returns the union of several
+    /// value ranges.
     module ValueRange =
 
         open Informedica.GenUnits.Lib
@@ -198,7 +201,8 @@ module Variable =
     let replaceValuesWithValueUnit vu (var: Variable) = { var with Values = vu |> ValueSet.create |> ValSet }
 
 
-/// Functions that deal with the OrderVariable type
+/// Creates and changes an order variable, a solver variable with defined and calculated constraints: applies the
+/// constraints, selects or steps a value and prints values.
 module OrderVariable =
 
 
@@ -222,6 +226,8 @@ module OrderVariable =
     module DoseLimit = Informedica.GenForm.Lib.DoseLimit
 
 
+    /// Creates, changes, checks and prints the constraints of an order variable and converts the constraints to and
+    /// from a value range.
     module Constraints =
 
 
@@ -1302,6 +1308,8 @@ module OrderVariable =
         | _ -> candidates
 
 
+    /// Holds the serializable shape of an order variable and converts an order variable to and from the Dto. Reading a
+    /// Dto raises an exception when a value is not valid.
     module Dto =
 
         open Newtonsoft.Json
@@ -1541,7 +1549,7 @@ module OrderVariable =
             dto
 
 
-    /// Type and functions that represent a count
+    /// Wraps an order variable as a count, with the name part cnt, and applies the order variable functions to it.
     module Count =
 
 
@@ -1619,7 +1627,7 @@ module OrderVariable =
         let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> count
 
 
-    /// Type and functions that represent a time
+    /// Wraps an order variable as a time, with the name part tme, and applies the order variable functions to it.
     module Time =
 
 
@@ -1719,7 +1727,7 @@ module OrderVariable =
         let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> time
 
 
-    /// Type and functions that represent a frequency
+    /// Wraps an order variable as a frequency, with the name part frq, and applies the order variable functions to it.
     module Frequency =
 
 
@@ -1829,7 +1837,8 @@ module OrderVariable =
         let setToNonZeroPositive = apply setToNonZeroPositive
 
 
-    /// Type and functions that represent a concentration, a quantity per quantity (for example, mg/mL)
+    /// Wraps an order variable as a concentration, a quantity per quantity, with the name part cnc, and applies the
+    /// order variable functions to it.
     module Concentration =
 
 
@@ -1935,7 +1944,7 @@ module OrderVariable =
         let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> Concentration
 
 
-    /// Type and functions that represent a quantity
+    /// Wraps an order variable as a quantity, with the name part qty, and applies the order variable functions to it.
     module Quantity =
 
 
@@ -2077,7 +2086,8 @@ module OrderVariable =
             ovar2 |> pickNearestHigherElseLower ovar1 |> Quantity
 
 
-    /// Type and functions that represent a quantity per time
+    /// Wraps an order variable as a quantity per time, with the name part ptm, and applies the order variable functions
+    /// to it.
     module PerTime =
 
 
@@ -2178,6 +2188,7 @@ module OrderVariable =
         let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> PerTime
 
 
+    /// Wraps an order variable as a rate, with the name part rte, and applies the order variable functions to it.
     module Rate =
 
 
@@ -2296,7 +2307,7 @@ module OrderVariable =
         let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> Rate
 
 
-    /// Type and functions that represent a total
+    /// Wraps an order variable as a total, with the name part tot, and applies the order variable functions to it.
     module Total =
 
 
@@ -2377,8 +2388,8 @@ module OrderVariable =
         /// Set a Total to non-zero positive values
         let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> Total
 
-    /// Type and functions that represent an adjusted quantity,
-    /// i.e., an amount per adjust unit (for example, mg/kg)
+    /// Wraps an order variable as an adjusted quantity such as mg/kg, with the name part qty_adj, and applies the order
+    /// variable functions to it.
     module QuantityAdjust =
 
 
@@ -2473,8 +2484,8 @@ module OrderVariable =
         let hasNormValue = toOrdVar >> getNormValue >> Option.isSome
 
 
-    /// Type and functions that represent an adjusted per-time value,
-    /// i.e., an amount per adjust unit per time (for example, mg/kg/day)
+    /// Wraps an order variable as an adjusted quantity per time, with the name part ptm_adj, and applies the order
+    /// variable functions to it.
     module PerTimeAdjust =
 
 
@@ -2579,8 +2590,8 @@ module OrderVariable =
         let hasNormValue = toOrdVar >> getNormValue >> Option.isSome
 
 
-    /// Type and functions that represent an adjusted rate,
-    /// i.e., an amount per adjust unit per time (for example, mL/kg/h)
+    /// Wraps an order variable as an adjusted rate such as mL/kg/hour, with the name part rte_adj, and applies the
+    /// order variable functions to it.
     module RateAdjust =
 
 
@@ -2687,8 +2698,8 @@ module OrderVariable =
         let hasNormValue = toOrdVar >> getNormValue >> Option.isSome
 
 
-    /// Type and functions that represent an adjusted total,
-    /// i.e., an amount per adjust unit (for example, mL/kg)
+    /// Wraps an order variable as an adjusted total such as mL/kg, with the name part tot_adj, and applies the order
+    /// variable functions to it.
     module TotalAdjust =
 
 

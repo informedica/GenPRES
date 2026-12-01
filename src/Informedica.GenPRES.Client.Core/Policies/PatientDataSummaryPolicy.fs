@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides what the prescriber is told after a patient data update: how many orders were updated, and
-/// how many of them need attention.
+/// Counts the orders in the plan and the orders with a notification after a patient data update, and builds the summary
+/// sentence. Returns no summary for a plan without orders.
 module PatientDataSummaryPolicy =
 
     open Informedica.GenPRES.Shared.Types

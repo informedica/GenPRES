@@ -1,7 +1,6 @@
 namespace Components
 
-/// A slider in steps of ten percent that sets the dose quantity of an order as a share of the full
-/// intake. The handle shows the exact share of the dose, and the caption shows it as a number.
+/// Shows a slider in steps of 10 percent that sets the dose quantity of an order as a share of the full intake.
 module IntakeSlider =
 
 

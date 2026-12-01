@@ -1,3 +1,5 @@
+/// Declares the interfaces through which a view reads the client state and sends its commands, and casts the app
+/// environment to one interface.
 module AppEnv
 
 open Informedica.GenPRES.Client.Core.Helpers

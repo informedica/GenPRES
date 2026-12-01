@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Lists the new, changed and removed order contexts since the version last opened or signed, for the
-/// sign dialog.
+/// Lists the order contexts that are new, changed or removed since the version last opened or signed, for the sign
+/// dialog.
 module PlanDifferencePolicy =
 
     open Informedica.GenPRES.Shared.Types

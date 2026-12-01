@@ -1,13 +1,14 @@
 namespace Views
 
 
-/// <summary>
-/// A modal over the order plan during a signing challenge. It lists the orders that are new, changed
-/// or removed since the version last opened or signed, each with a tag, and asks for the PIN; the user
-/// signs the whole plan as shown, or cancels to edit it. Before a challenge, when the patient data
-/// changed or cannot be read, it shows the EHR data beside the plan data instead, to take, keep or
-/// cancel. SigningPolicy decides what the dialog offers, and the signing machine what happens.
-/// </summary>
+/// Shows the signing dialog over the order plan: the orders that are new, changed or removed since the version last
+/// opened or signed, each with a label that names the change, and a PIN field, or the changed patient data to take or
+/// keep.
+///
+/// The user signs the whole plan as shown, or cancels to edit the plan. Before the PIN is asked, when the patient data
+/// in the EHR differ from the plan, the dialog shows the EHR data beside the plan data, to take, keep or cancel; when
+/// the EHR cannot be read, the dialog offers only to go on or to cancel. SigningPolicy decides what the dialog offers,
+/// and the signing state machine decides what happens.
 module SignDialog =
 
     open Informedica.GenPRES.Client.Core.Models

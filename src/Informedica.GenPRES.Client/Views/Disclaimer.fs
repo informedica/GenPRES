@@ -1,6 +1,7 @@
 namespace Views
 
 
+/// Shows the disclaimer text with a language menu and a button that reports acceptance to the caller.
 module Disclaimer =
 
     open Informedica.GenPRES.Client.Core.Models

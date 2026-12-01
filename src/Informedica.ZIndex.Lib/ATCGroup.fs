@@ -1,6 +1,8 @@
 namespace Informedica.ZIndex.Lib
 
 
+/// Creates the ATC groups of the generic products from the G-Standaard ATC codes, cached in a file, finds the ATC
+/// groups of an ATC level 5 code and creates a tab-separated product table as text.
 module ATCGroup =
 
     open Informedica.Utils.Lib.BCL

@@ -1,6 +1,8 @@
 namespace Informedica.GenSolver.Lib
 
 
+/// Logs a solver event at a level and a solver error message, and builds a lazy event only when the logger takes the
+/// level.
 module Logger =
 
     open Informedica.Logging.Lib

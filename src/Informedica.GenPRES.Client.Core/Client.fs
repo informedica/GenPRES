@@ -1,10 +1,11 @@
 namespace Informedica.GenPRES.Client.Core
 
-/// Combines the lanes, the loader, the admin and the shell into one transition. A message runs the part it is
-/// for, or is translated into messages for the parts using the current state. An effect of one part that
-/// another part acts on is routed to that part in the same transition, in one direction only. Every effect is
-/// also returned, in the order the parts emitted them, and the App carries out the effects that leave the
-/// client.
+/// Combines four parts into one transition: the connected state machines of the patient, the order contexts, the order
+/// plan, the session and the signing; the data loader; the admin login; and the state around the pages. A message runs
+/// the part it is for, or becomes messages for the parts, using the current state. An effect of one part that another
+/// part acts on becomes a message for that part in the same transition, in one direction only, so a transition always
+/// ends. Every effect is also returned, in the order the parts emitted them, and the App carries out the effects that
+/// leave the client.
 module Client =
 
     open Informedica.GenPRES.Client.Core.Helpers

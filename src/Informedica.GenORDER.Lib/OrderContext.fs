@@ -1,5 +1,8 @@
 namespace Informedica.GenOrder.Lib
 
+/// Looks up the prescription rules for a filter, keeps the rules that can be prescribed for the patient and returns the
+/// pick lists. The lookup of all prescription rules and the lookup of the pick lists log a failure and give an empty
+/// result; the lookup of the prescribable rules returns the error to the caller.
 module FilterHelpers =
 
     open Informedica.Logging.Lib
@@ -41,6 +44,8 @@ module FilterHelpers =
         |> orLogErrors logger PrescriptionRule.emptyFilterOptions
 
 
+/// Creates the scenario of an order made from a prescription rule, with its text blocks and the notice on why an order
+/// has no preparation.
 module OrderScenario =
 
     open Informedica.Utils.Lib.BCL
@@ -248,8 +253,8 @@ module OrderScenario =
         |> setOrderTableFormat
 
 
-    /// The serializable shape of an OrderScenario. Text blocks are stored as kind and text, the order
-    /// as an order Dto and the dose type as a string.
+    /// Holds the serializable shape of an order scenario and converts a scenario to and from the Dto. An order that
+    /// cannot be created gives OrderNotCreated.
     module Dto =
 
         type Dto =
@@ -404,7 +409,7 @@ module OrderScenario =
                 )
 
 
-/// Functions on the outcome of an evaluation.
+/// Maps and returns the value of an evaluated or refused outcome of an evaluation.
 module Outcome =
 
     /// Maps the value of an evaluated or a refused outcome; a refused outcome keeps its refusal.
@@ -428,6 +433,8 @@ module Outcome =
         | refused -> refused
 
 
+/// Declares the commands on an order context, creates an order context for patient data and evaluates a command on the
+/// context: looks up rules, makes the scenarios and changes the medication order of a scenario.
 module OrderContext =
 
     open ConsoleTables
@@ -501,6 +508,7 @@ module OrderContext =
             form: string option *
             doseType: DoseType option
 
+    /// Returns the order context that a command carries and the command as text.
     module Command =
 
 
@@ -588,6 +596,8 @@ module OrderContext =
             | SeedFilter(_, source, _, gen, _, _, _) -> $"SeedFilter %A{source} %A{gen}"
 
 
+    /// Splits prescription rules by the Divisible of their products, makes and calculates the orders of the rules and
+    /// turns the calculated orders into scenarios.
     module Helpers =
 
         open Informedica.Logging.Lib
@@ -2285,8 +2295,8 @@ Scenarios: {scenarios}
         }
 
 
-    /// The serializable shape of an OrderContext. The filter, the patient data and the scenarios are
-    /// stored as their own Dtos, the argumentation as text.
+    /// Holds the serializable shape of an order context and converts a context to and from the Dto. Reading returns the
+    /// errors of the filter, the patient data and every scenario.
     module Dto =
 
         type Dto =

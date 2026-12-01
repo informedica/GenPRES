@@ -1,6 +1,8 @@
 namespace Informedica.GenCore.Lib
 
 
+/// Holds the units of measure for length, weight, time, volume, amount of substance, body surface area, acidity, line
+/// diameter and energy.
 [<AutoOpen>]
 module Measures =
 
@@ -73,6 +75,8 @@ module Measures =
     type joule
 
 
+/// Holds the calendar counts for ages, such as 365 days in a year, the metric prefix factors and the premature limit of
+/// 37 weeks.
 module Constants =
 
 
@@ -111,6 +115,8 @@ module Constants =
     let deci = 10
 
 
+/// Adds a unit of measure to a number, converts between units of time, weight, length and volume, and formats a count
+/// with a unit name.
 module Conversions =
 
 
@@ -229,6 +235,7 @@ module Conversions =
         x * (Constants.deci |> decimal) |> decimal |> deciLiterFromDecimal
 
 
+    /// Converts a creatinine concentration between mg/dL and micromol/L with the factor 88.42.
     module Creatinine =
 
         let kMicroMolePerLiter = 88.42<microMol / L>
@@ -241,6 +248,7 @@ module Conversions =
         let toMilliGramPerDeciLiter (cr: float<microMol / L>) : float<mg / dL> = (cr |> float) * kMilliGramPerDeciLiter
 
 
+    /// Converts a urea concentration between mg/dL and mmol/L with the factor 0.3571.
     module Urea =
 
         let kMilliGramPerDeciLiter = 1. / 0.3571 * 1.<mg / dL>

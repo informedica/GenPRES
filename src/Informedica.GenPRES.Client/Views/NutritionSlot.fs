@@ -6,9 +6,9 @@ module Trail = Informedica.GenPRES.Client.Core.Trail
 
 #nowarn "1104"
 
-/// The logic of one nutrition slot, shared by the enteral and the parenteral layout: the slot
-/// messages, their trail entries, and a hook that builds the controls from the order context of
-/// the slot.
+/// Holds the logic of one nutrition slot, a nutrition order that the user composes on the nutrition page, shared by
+/// the enteral and the parenteral layout: the messages of the slot, the lines the slot writes to the debug log of
+/// state machine steps, and a React hook that builds the controls from the order context of the slot.
 module NutritionSlot =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -72,6 +72,8 @@ module NutritionSlot =
         Components.ActionBar.View {| actions = [| resetAction; prescribe |] |}
 
 
+    /// Holds the state, the messages and the update function of a nutrition slot: the selected component and the
+    /// changes of the order.
     module private Elmish =
 
 

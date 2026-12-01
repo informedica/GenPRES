@@ -1,6 +1,8 @@
 namespace Views
 
 
+/// Shows the interactions page: the medications of the order plan and the medications added by hand as chips, and a
+/// table of the interactions found.
 module Interactions =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -18,6 +20,8 @@ module Interactions =
     open OrderPlanMachine
 
 
+    /// Holds the state, the messages and the update function of the interactions page, and requests an interaction
+    /// check for 2 or more medications.
     module private Elmish =
 
 

@@ -3,6 +3,7 @@ namespace Informedica.GenPRES.Shared
 open System
 
 
+/// Converts an integer to a weight in gram, a height in cm or an age part in years, months, weeks or days.
 module Measures =
 
     open Informedica.GenPRES.Shared.Types
@@ -20,6 +21,8 @@ module Measures =
     let toDay (x: int) = x * 1<day>
 
 
+/// Holds string functions for testing for empty text, replacing, splitting, trimming and removing trailing zeros from a
+/// Dutch number.
 module String =
 
 
@@ -79,6 +82,8 @@ module String =
             | _ -> s
 
 
+/// Calculates the number of decimals needed to show a float with a given number of significant digits, and rounds the
+/// float to those decimals.
 module Math =
 
 
@@ -112,6 +117,7 @@ module Math =
             Math.Round(f, f |> getPrecision n |> min 15) + 0.
 
 
+/// Rounds a decimal to a number of significant digits and formats a decimal as a Dutch number with a decimal comma.
 [<RequireQualifiedAccess>]
 module Decimal =
 
@@ -214,6 +220,8 @@ module Decimal =
     let toStringNumberNLWithoutTrailingZeros d = d |> toStringNumberNLWithoutTrailingZerosFixPrecision 3
 
 
+/// Parses comma-separated text in which every field is in double quotes into an array of rows, each row an array of
+/// trimmed field values. Empty lines are skipped.
 module Csv =
 
 

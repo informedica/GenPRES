@@ -1,6 +1,9 @@
 namespace Informedica.ZIndex.Lib
 
 
+/// Groups generic products with the same substances and form into GenPres products, cached in a file, finds GenPres
+/// products by name, form, route, text, brand or generic product code, and lists the routes, forms and units of all
+/// GenPres products.
 module GenPresProduct =
 
     open Informedica.Utils.Lib.BCL

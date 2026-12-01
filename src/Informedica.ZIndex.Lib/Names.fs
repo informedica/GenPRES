@@ -1,6 +1,8 @@
 namespace Informedica.ZIndex.Lib
 
 
+/// Looks up a product name by name number and a thesaurus name by item number, and lists the route, form, unit and
+/// container names. Returns an empty text for an unknown number.
 module Names =
 
     open Informedica.Utils.Lib

@@ -1,8 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides which cells of the order plan table the user can step, and which order variable a cell
-/// steps. A cell opens a quantity field only when the plan context policy lets the variable change,
-/// the context is not locked, and the value can be stepped.
+/// Decides which cells of the order plan table the user can step, and which order variable a cell steps. A cell can be
+/// stepped only when its order context is not locked, the variable may be changed in the plan, and the value has steps.
 module PlanCellPolicy =
 
     open Informedica.GenPRES.Shared.Types

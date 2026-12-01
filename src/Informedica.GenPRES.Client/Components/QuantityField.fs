@@ -1,13 +1,12 @@
 namespace Components
 
 
-/// One quantity of an order as a select with step buttons and a severity mark. While the server
-/// answers, the field shows the value that the step clicks predict. The field does not know the
-/// other fields of its list.
+/// Shows one quantity of an order as a select with step buttons and a severity mark, and shows the value that the step
+/// clicks predict while the server answers. The field does not know the other fields of its list.
 ///
-/// The field is one row with four button slots around the value. A slot without a button in the
-/// current mode is hidden, not removed, so a change of mode keeps the value and the buttons in
-/// place. A stepable value without a large step has no outer slots.
+/// The field is one row with room for four buttons around the value. A button that the current mode does not use is
+/// hidden but keeps its room, so a change of mode keeps the value and the other buttons in place. A single value
+/// whose large step equals its small step has no outer buttons and no room for them.
 module QuantityField =
 
     open Informedica.GenPRES.Client.Core.Models

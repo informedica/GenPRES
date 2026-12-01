@@ -1,5 +1,6 @@
 namespace Informedica.Utils.Lib
 
+/// Holds the data directory of the application domain, or an empty string when the application domain has none.
 module App =
 
     open System

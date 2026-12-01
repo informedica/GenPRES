@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides what the pending requests disable. The menu, the title bar and the patient panel work only
-/// while no request is pending. A page is disabled while a pending request can change it.
+/// Decides whether the pending requests disable a page, and whether the pending requests disable the menu, the title
+/// bar and the patient panel.
 module BusyPolicy =
 
     open Informedica.GenPRES.Client.Core.Helpers

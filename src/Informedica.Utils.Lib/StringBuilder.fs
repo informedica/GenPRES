@@ -1,7 +1,7 @@
 namespace Informedica.Utils.Lib
 
 
-/// Utility functions for working with strings.
+/// Wraps the append, format, replace and toString methods of a StringBuilder as functions to use in a pipeline.
 [<RequireQualifiedAccess>]
 module StringBuilder =
 
@@ -35,6 +35,7 @@ module StringBuilder =
     let toString (sb: StringBuilder) = sb.ToString()
 
 
+    /// Holds the Unquote tests of the StringBuilder functions.
     module Tests =
 
         open Swensen.Unquote

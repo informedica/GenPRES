@@ -1,15 +1,11 @@
 namespace Informedica.GenPRES.Client.Core.StateMachines
 
-/// Tracks the signing of the order plan in an open session, from the challenge to the
-/// submission. The App carries out the effects and adds the session's token to each call.
+/// Tracks the signing of the order plan in an open session, from the challenge to the submission, one request at a
+/// time. The App carries out the effects and adds the session token to each call.
 ///
-/// Four invariants:
-/// - the plan submitted is the plan the challenge was issued over, never the live cart;
-/// - one request is in flight at a time;
-/// - a submission whose answer was lost is sent again under the same key, so the server answers
-///   what it already did;
-/// - an answer lands only on the request it names, so an answer from an earlier session never
-///   touches a later one.
+/// The plan submitted is the plan the challenge was issued over, never the plan as it changed since. A submission whose
+/// answer was lost is sent again under the same key, so the server answers what it already did. An answer lands only on
+/// the request it names, so an answer from an earlier session never touches a later one.
 module SigningMachine =
 
     open Informedica.GenPRES.Client.Core.Policies
@@ -125,7 +121,7 @@ module SigningMachine =
         | ReadEhrAgain
 
 
-    /// The constructors and the transition of the signing machine.
+    /// Holds the constructors, the view and the transition of the signing machine.
     module SigningState =
 
         /// Not signing, nothing under way.

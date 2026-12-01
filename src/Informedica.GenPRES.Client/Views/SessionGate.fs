@@ -1,14 +1,15 @@
 namespace Views
 
 
-/// <summary>
-/// A modal over the app while a launch is presented or resumed, after a refusal, and when the server
-/// cannot be reached. After a refusal no Session opens; the gate says why and what the User can do:
-/// retry (the server cannot be reached, or the browser identity is missing before the identity hop),
-/// continue without a launch (no Role), or relaunch from MainEHR (all other cases). While the launch
-/// waits on a PIN, the gate shows the enrolment form: the confirmation code from the mail and the
-/// chosen PIN twice. The gate cannot be closed, because the Client cannot relaunch by itself.
-/// </summary>
+/// Renders the panel that blocks the application until it can be used; the GenPres page shows the panel in a dialog
+/// that cannot be closed. While the application starts, the panel says that it is loading, or names the loads that
+/// failed. During a launch from the EHR, the panel shows the state of the session: while the launch is presented or
+/// resumed, after the server refused the launch, during PIN enrolment and when the server cannot be reached.
+///
+/// After a refusal no session opens, and the panel says why and what the user can do: try again when the server
+/// cannot be reached or the browser identity is missing, continue without a launch when the user has no role, or open
+/// GenPRES again from the EHR in all other cases. During PIN enrolment the panel shows a form for the confirmation
+/// code from the mail and the chosen PIN twice.
 module SessionGate =
 
     open Informedica.GenPRES.Client.Core.Models

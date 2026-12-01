@@ -9,6 +9,7 @@ module GenOrder = Informedica.GenOrder.Lib.Types
 module GenForm = Informedica.GenForm.Lib.Types
 
 
+/// Computes the RFC 7638 thumbprint of a public key and generates random ids for session cookies.
 module PublicKey =
 
     open System.Text
@@ -81,6 +82,7 @@ module PublicKey =
     let randomId () = RandomNumberGenerator.GetBytes 32 |> base64Url
 
 
+/// Seals the claims of a launch with an HMAC-SHA256 key and verifies the seal and the expiry of a presented launch.
 module LaunchSeal =
 
     /// The key the Launch is sealed under. 32 bytes from a CSPRNG (newKey); shared with the
@@ -196,6 +198,7 @@ type PinHash =
     }
 
 
+/// Derives a salted PBKDF2-SHA256 hash of a PIN and verifies a PIN against a stored hash in constant time.
 module PinHash =
 
     /// Enough rounds to make guessing a four-to-six-digit PIN offline slow, few enough for a
@@ -243,6 +246,7 @@ type Credential =
     }
 
 
+/// Verifies a PIN against the signing credential of a user, counts wrong PINs and locks signing from 3 wrong PINs on.
 module Credential =
 
     let empty =
@@ -333,6 +337,7 @@ module Credential =
     let attemptsLeft (credential: Credential) = max 0 (wrongPinLimit - credential.WrongCount)
 
 
+/// Checks that a PIN consists of four to six digits.
 module Pin =
 
     /// Four to six digits: an assumption; no format has been specified for the PIN.
@@ -343,6 +348,7 @@ module Pin =
         && pin |> Seq.forall Char.IsAsciiDigit
 
 
+/// Masks a mail address so that only the first character of the name and the domain show.
 module MailHint =
 
     /// Masks a mail address as n***@domain, so the user recognises the mailbox without showing the
@@ -353,8 +359,8 @@ module MailHint =
         | _ -> "***"
 
 
-/// The mails the server sends a user: the confirmation code, the notice that a PIN was set and the
-/// notice at the wrong-PIN limit. English only.
+/// Holds the English texts of the mails the server sends a user: the confirmation code, the PIN set notice and the
+/// wrong-PIN limit notice.
 module Mails =
 
     let confirmationCode (displayName: string) (code: string) (minutes: int) : string * string =
@@ -373,8 +379,8 @@ module Mails =
         $"Hello {displayName},\n\nThe PIN was entered wrong three times at a signature just now. Your session was ended and signing is locked for a while. If that was not you, tell your administrator."
 
 
-/// The calendar date a patient's age is taken on: the date in the hospital's time zone, so that a
-/// patient is a day older at local midnight and not an hour or two later, when the UTC date turns.
+/// Returns the calendar date of a UTC moment in the time zone of the hospital, which is the date a patient age is taken
+/// on.
 module LocalDate =
 
     /// The id of the time zone an age is taken in when the site sets none: the Netherlands.
@@ -401,12 +407,13 @@ module LocalDate =
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone).Date
 
 
-/// The session lifecycle, from a presented Launch to a signed order plan version: the launch record
-/// keyed by its nonce, the redirect to the identity provider, the callback with its checks (identity,
-/// role, active patient, PIN), the opening that closes the other sessions of the user, the enrolment of
-/// a PIN, the wrong-PIN lock, the signing challenge, the commit of a version and the notice of a newer
-/// version. The functions are pure over a State record; the clock, the ids, the codes and the ports are
-/// parameters. StubDatabase.makeSessionPort runs them over an in-memory store.
+/// Holds the pure session lifecycle functions over a State record, from a presented launch to a signed order plan
+/// version: the launch record keyed by its nonce, the redirect to the identity provider, the callback with its checks
+/// (identity, role, active patient, PIN), the opening that closes the other sessions of the user, the enrolment of a
+/// PIN, the wrong-PIN lock, the signing challenge, the commit of a version and the notice of a newer version.
+///
+/// The clock, the ids, the codes and the ports are parameters. StubDatabase.makeSessionPort runs the functions over an
+/// in-memory store, and SqlSessions.makeSessionPort over the SQLite store.
 module Session =
 
     module CorePatient = Informedica.GenCore.Lib.Patients.Patient
@@ -502,8 +509,8 @@ module Session =
         }
 
 
-    /// Compares EHR readings for a challenge. The age and the post-menstrual age are left out, so a
-    /// reading on another day than the opening is not a change by that alone.
+    /// Compares two EHR readings of a patient without the calculated age and post-menstrual age, so a reading on
+    /// another day is not a change.
     module Reads =
 
         /// Whether two EHR reads hold the same data, leaving out the age and the post-menstrual age

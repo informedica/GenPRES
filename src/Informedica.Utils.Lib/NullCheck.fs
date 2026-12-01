@@ -1,6 +1,6 @@
 namespace Informedica.Utils.Lib
 
-/// Function to perform a safe null check
+/// Applies a function to one, two or three values and returns a default value when any of the values is null.
 module NullCheck =
 
     /// Check if a value is null
@@ -23,6 +23,7 @@ module NullCheck =
             f v1 v2 v3
 
 
+    /// Holds the Unquote tests of the null check functions.
     module Tests =
 
         open Swensen.Unquote

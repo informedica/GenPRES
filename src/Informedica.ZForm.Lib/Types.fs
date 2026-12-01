@@ -1,6 +1,8 @@
 namespace Informedica.ZForm.Lib
 
 
+/// Holds the types of the G-Standaard dose rules: patient category, dose range, dosage, the dosages per indication,
+/// route and form, and the mappings.
 [<AutoOpen>]
 module Types =
 

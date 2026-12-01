@@ -1,6 +1,7 @@
 namespace Informedica.GenPRES.Shared
 
 
+/// Holds the constructors, the empty values and the logic for the shared types, used by both the client and the server.
 module Models =
 
     open Types
@@ -13,7 +14,8 @@ module Models =
         | NoAgeOrMeasuredWeightAndHeight
 
 
-    /// Reads and changes a gestational age with the need for it that the server set.
+    /// Reads the gestational age of a patient and tells whether the gestational age may be given, or is required and
+    /// missing.
     [<RequireQualifiedAccess>]
     module GestationalAge =
 
@@ -33,11 +35,11 @@ module Models =
         let isMissing ga = ga = GestationalAge.RequiredGestationalAge None
 
 
-    /// The patient data logic shared by the client and the server: the empty value, the constructors, the readers
-    /// and validate. The patient data can be incomplete, so validate checks the minimum. The module
-    /// calculates no age: the server sets the ages, the adult mark, the gestational age and the estimates with
-    /// GenCORE. ServerApi.Patient.toCore maps the patient data to the GenCORE patient. Patient logic that only the
-    /// server needs belongs in GenFORM or GenCORE.
+    /// Holds the empty patient data, the constructors, the readers and the validation of patient data, shared by the
+    /// client and the server. Patient data can be incomplete, so validate checks only the minimum. This module
+    /// calculates no age: the server sets the ages, the adult mark, the gestational age and the estimates with GenCORE,
+    /// and ServerApi.Patient.toCore maps the patient data to GenCORE patient data. Patient logic that only the server
+    /// needs belongs in GenFORM or GenCORE.
     module PatientData =
 
         open System
@@ -74,6 +76,7 @@ module Models =
             }
 
 
+        /// Creates an age from years, months, weeks and days and reads each part of an age.
         module Age =
 
             open PatientData
@@ -270,6 +273,7 @@ module Models =
             }
 
 
+    /// Holds the empty intervention, with every text empty and every number absent.
     module Intervention =
 
 
@@ -303,9 +307,12 @@ module Models =
             }
 
 
+    /// Holds the constructors for the shared order record and for the records an order is built from.
     module Order =
 
 
+        /// Creates the shared value with unit record from values, a unit, a unit group, whether the unit is written in
+        /// short form, as mg, or in long form, as milligram, a language and a JSON text.
         module ValueUnit =
 
             /// Creates a ValueUnit record of the shared types.
@@ -320,6 +327,8 @@ module Models =
                 }
 
 
+        /// Creates the shared variable record from a name, whether the values must be above zero, the minimum, whether
+        /// the minimum is included, the increment, the maximum, whether the maximum is included, and the values.
         module Variable =
 
             let create n nonZ min minIncl incr max maxIncl vals =
@@ -335,6 +344,8 @@ module Models =
                 }
 
 
+        /// Creates an order variable and narrows the values of an order variable to one chosen value, or clears the
+        /// values without a choice.
         module OrderVariable =
 
             let create nme cst cal var largeIncr level =
@@ -372,6 +383,7 @@ module Models =
             let setOvar s (ovar: OrderVariable) = { ovar with Variable = ovar.Variable |> setVar s }
 
 
+        /// Creates the schedule of an order from the schedule kind flags, the frequency and the time.
         module Prescription =
 
             let create isOnce isOnceTimed isCont isDisc isTimed f t =
@@ -386,6 +398,8 @@ module Models =
                 }
 
 
+        /// Creates the dose of an order from the quantity, per time, rate and total variables, plain and per adjust
+        /// unit.
         module Dose =
 
 
@@ -402,6 +416,8 @@ module Models =
                 }
 
 
+        /// Creates an item of a component from a name, the quantity and concentration variables, a dose and the
+        /// additional flag.
         module Item =
 
             let create n cmp_qty orb_qty orb_qty_adj cmp_cnc orb_cnc dos add =
@@ -417,6 +433,8 @@ module Models =
                 }
 
 
+        /// Creates a component of an orderable from an id, a name, a form, the quantity and count variables, a dose,
+        /// the items and the products.
         module Component =
 
             let create id nm sh cmp_qty orb_qty orb_qty_adj orb_cnt ord_qty ord_cnt orb_cnc dos ii pp =
@@ -437,6 +455,7 @@ module Models =
                 }
 
 
+        /// Creates an orderable from a name, the quantity and count variables, a dose and the components.
         module Orderable =
 
             let create n orb_qty orb_qty_adj ord_qty ord_cnt dos_cnt dos cc =
@@ -465,6 +484,7 @@ module Models =
             }
 
 
+    /// Holds the empty intake totals, in which no total is calculated.
     module Totals =
 
         let empty: Totals =
@@ -489,6 +509,8 @@ module Models =
             }
 
 
+    /// Creates an order scenario from the picks, the option lists, the text blocks, the order and the rule flags,
+    /// without reconstitution or predilution text.
     module OrderScenario =
 
 
@@ -546,6 +568,7 @@ module Models =
             }
 
 
+    /// Returns the Dutch display name of a nutrition category.
     module NutritionCategory =
 
         /// Returns the Dutch display name of the category.
@@ -558,6 +581,8 @@ module Models =
             | NutritionCategory.ElectrolyteGlucose -> "Elektrolyten/Glucose"
 
 
+    /// Holds the empty order context and the changes a user makes to an order context: filter choices, diluent,
+    /// components, scenario and order variable values.
     module OrderContext =
 
 
@@ -782,7 +807,7 @@ module Models =
             | Item of cmp: string * itm: string * ItemProperty
 
 
-        /// Reads and changes the order variables a target addresses.
+        /// Reads and changes the order variable in an order that a target addresses.
         module Target =
 
             /// Returns the variable of an item property.
@@ -1083,7 +1108,8 @@ module Models =
             )
 
 
-        /// The argumentation the user writes for a deviation from the rules.
+        /// Trims the argumentation a user writes for a deviation from the rules to at most 1000 characters and writes
+        /// the argumentation to an order context.
         module Argumentation =
 
             /// The maximum length of a text. It equals the server maximum, so the server accepts every text the
@@ -1110,6 +1136,8 @@ module Models =
             let write (text: string) (ctx: OrderContext) = { ctx with Argumentation = normalise text }
 
 
+    /// Creates an order plan and returns the orders of an order plan and the order contexts counted in the totals of an
+    /// order plan.
     module OrderPlan =
 
         let create pat contexts : OrderPlan =
@@ -1140,6 +1168,7 @@ module Models =
                 |> Array.filter (fun c -> plan.Filtered |> Array.contains c.Id)
 
 
+    /// Holds the empty formulary, without options, choices, patient data or text.
     module Formulary =
 
         let empty: Formulary =
@@ -1164,6 +1193,7 @@ module Models =
             }
 
 
+    /// Holds the empty parenteralia, without options, choices, patient data or text.
     module Parenteralia =
 
         let empty: Parenteralia =

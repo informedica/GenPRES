@@ -3,8 +3,8 @@ namespace Views
 
 #nowarn "1104"
 
-/// Shows the enteral part of the nutrition page: one collapsible section with the feeding slots,
-/// each with its fields on one row and its supplements.
+/// Shows the enteral part of the nutrition page: one collapsible section with the feeding slots, each with its fields
+/// on one row and its supplements.
 module EnteralNutrition =
 
     open Informedica.GenPRES.Client.Core.Models

@@ -1,9 +1,8 @@
 ﻿namespace Informedica.ZIndex.Lib
 
 
-/// Functions to use the BST001T file which
-/// contains per file which fields can be parsed
-/// Each field is defined by a fixed length
+/// Reads the G-Standaard file BST001T, which describes the fixed-length fields of every file, and returns the field
+/// lengths and the F# record and create function code per file.
 module BST001T =
 
     open System

@@ -1,5 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.MachinePolicies
 
+/// Decides whether a patient panel edit is taken as another patient, and whether the panel asks before the edit.
+///
 /// Distinguishes another patient from a patient data update. Without an identified patient nothing shows
 /// the identity, so a panel edit is taken as another patient and everything is cleared. With an identified
 /// patient a panel edit is a patient data update, and the orders follow it.

@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.StateMachines
 
-/// Tracks the client's session from the launch url to an open session, one server request at a
-/// time. The App carries out the effects.
+/// Tracks the session of the client from the launch url to an open session, with one session request at a time and,
+/// while the session is open, a patient refresh or the open of a signed plan version beside it.
 module SessionMachine =
 
     open Informedica.GenPRES.Client.Core.Helpers
@@ -239,8 +239,7 @@ module SessionMachine =
         | Alert of Alert.Alert
 
 
-    /// Tracks the newest plan version the server reported, so the user is told once per version and
-    /// the bar can offer it. It is cleared when that version is opened or the session ends.
+    /// Tracks the newest signed plan version that the server reported, so that the user is told once per version.
     module NewerPlan =
 
         /// Returns the newer of the current and the reported version, and true when the reported
@@ -259,7 +258,7 @@ module SessionMachine =
             | _ -> None
 
 
-    /// The constructors and the transition of the session machine.
+    /// Holds the constructors, the readers and the transition of the session machine.
     module SessionState =
 
         /// The number of attempts to present a launch before the gate offers a retry.

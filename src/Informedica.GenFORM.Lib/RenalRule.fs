@@ -1,6 +1,8 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Parses the RenalRules sheet into renal rules, selects the renal rules for a patient and applies a renal rule to a
+/// dose rule.
 module RenalRule =
 
     open Informedica.Utils.Lib.BCL
@@ -15,6 +17,9 @@ module RenalRule =
     module CorePatientData = Informedica.GenCore.Lib.Patients.PatientData
 
 
+    /// Converts a dose reduction to and from its sheet value: repl when the renal values replace the dose limits of the
+    /// dose rule, rel when the renal values are factors that scale those dose limits, and the older value abs read as
+    /// repl. An unknown value logs a warning and gives no reduction, which is written as an empty text.
     module DoseReduction =
 
         [<Literal>]
@@ -49,6 +54,7 @@ module RenalRule =
             | NoReduction -> ""
 
 
+    /// Creates a renal limit from a target, a dose reduction and the dose ranges.
     module Limit =
 
         /// Creates a renal limit.

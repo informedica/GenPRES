@@ -4,6 +4,8 @@ open System
 open Informedica.GenPRES.Shared.Types
 
 
+/// Makes the server environment with the ports for the formulary, the order context, the order plan, the interactions,
+/// the admin functions and the session.
 module Adapters =
 
     open Informedica.GenForm.Lib
@@ -66,8 +68,7 @@ module Adapters =
         }
 
 
-    /// Helpers for the order context and order plan ports: the order plan error as its message, and the warning
-    /// about the categories in the rule set rows.
+    /// Maps an order plan error to its message and logs a warning for each unknown category in the rule set rows.
     module RuleSets =
 
         // the server messages and the logging functions, for the warning about the rule set rows

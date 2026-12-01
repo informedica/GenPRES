@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides whether an order view command is allowed on the shown order. It reads only the wire order:
-/// the values of a variable, its defined constraints, and the dose type from the schedule flags.
+/// Decides whether a recalculation of an order variable is allowed, from the values, the defined constraints and the
+/// schedule of the shown order.
 module IntentPolicy =
 
     open Informedica.GenPRES.Shared.Types

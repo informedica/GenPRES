@@ -1,8 +1,8 @@
 namespace Components
 
 
-/// The mark on an order that carries an argumentation: a comment icon with the text of the argumentation
-/// in a tooltip on hover or focus. Shows nothing for an order without an argumentation.
+/// Shows a comment icon with the argumentation of an order in a tooltip on hover or focus. Shows nothing for an order
+/// without an argumentation.
 module ArgumentationMark =
 
     open Fable.Core

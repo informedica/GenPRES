@@ -1,6 +1,7 @@
 namespace Components
 
 
+/// Shows rows of styled cells in a small table without a header.
 module BasicTable =
 
 

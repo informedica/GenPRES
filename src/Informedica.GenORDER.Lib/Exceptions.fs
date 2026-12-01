@@ -1,6 +1,8 @@
 namespace Informedica.GenOrder.Lib
 
 
+/// Holds the OrderException, raises the OrderException for an order that could not be solved and returns the text of an
+/// exception.
 module Exceptions =
 
 

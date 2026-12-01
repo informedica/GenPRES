@@ -1,9 +1,8 @@
 namespace Components
 
 
-/// The mark on a value outside the bounds of the rules: an icon in the colour of the severity, with
-/// the reason, such as the bound the value crosses, in a tooltip on hover or focus. Shows nothing
-/// for a normal value.
+/// Shows an icon in the colour of the severity of a value outside the bounds of the rules, with the reason, such as the
+/// bound the value crosses, in a tooltip on hover or keyboard focus. Shows nothing for a normal value.
 module SeverityMark =
 
     open Informedica.GenPRES.Client.Core.Models

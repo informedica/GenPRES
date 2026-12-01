@@ -1,6 +1,8 @@
 namespace Informedica.Utils.Lib
 
 
+/// Runs a function, writes the elapsed time in milliseconds with a message to the console and returns the result of the
+/// function.
 module StopWatch =
 
     open System.Globalization

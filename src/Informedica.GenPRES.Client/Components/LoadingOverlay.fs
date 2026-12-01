@@ -1,8 +1,7 @@
 namespace Components
 
 
-/// Lays a spinner over the content while it loads. The spinner takes no room, so the content
-/// keeps its place. Content without height, such as an empty list, gets room for the spinner.
+/// Lays a spinner over the content while the content loads, without moving the content.
 module LoadingOverlay =
 
 

@@ -1,6 +1,8 @@
 namespace Informedica.ZIndex.Lib
 
 
+/// Returns the trade products of a prescription product, each with brand, company, routes, substances and consumer
+/// products.
 module TradeProduct =
 
     open Informedica.Utils.Lib

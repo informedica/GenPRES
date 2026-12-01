@@ -1,6 +1,8 @@
 namespace Informedica.Utils.Lib
 
 
+/// Lists the files of a directory, reads the lines of a file, writes or appends text to a file and tests whether a file
+/// exists.
 [<RequireQualifiedAccess>]
 module File =
 

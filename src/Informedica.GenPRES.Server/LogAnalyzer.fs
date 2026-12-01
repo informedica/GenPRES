@@ -1,3 +1,5 @@
+/// Lists the log files of the server and analyzes one log file into a readable report of the solver constraint
+/// conflicts. Returns an error for an invalid file name, a missing file or a file over 50 MB.
 module LogAnalyzer
 
 open System
@@ -10,6 +12,8 @@ open System.Text.RegularExpressions
 // Readable formatting of BigRational fractions and ValueUnit
 // ═══════════════════════════════════════════════════════════════
 
+/// Rewrites the BigRational fractions and the ValueUnit expressions in a report text as readable decimal values with
+/// units.
 module Format =
 
     /// Minimum significant digits for fixPrecision.
@@ -289,6 +293,9 @@ type PipelineRun =
 // Parsing
 // ═══════════════════════════════════════════════════════════════
 
+/// Parses the text lines of a log file into the order context, the solver errors, the equation blocks, the constraint
+/// tables and the pipeline runs. A pipeline run is a list of pipeline steps; a new run starts when a step name comes
+/// again.
 module Parse =
 
     /// Returns the text lines of a log file. A JSON line becomes a blank line followed by the lines
@@ -701,6 +708,9 @@ module Parse =
 // Analysis
 // ═══════════════════════════════════════════════════════════════
 
+/// Removes duplicate solver errors, shortens variable names and traces a variable through the equations that compute
+/// it, with the domain of each variable. Also finds the equation block that holds the first operand of a failing
+/// equation with the same domain, else the first block, or an empty block when there are no blocks.
 module Analyze =
 
     let private guidPattern = Regex(@"\[?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.")
@@ -836,6 +846,8 @@ module Analyze =
 // Report Generation
 // ═══════════════════════════════════════════════════════════════
 
+/// Generates the constraint conflict analysis text from the parsed order context, solver errors, equation blocks,
+/// constraint tables and pipeline runs.
 module Report =
 
     let generate

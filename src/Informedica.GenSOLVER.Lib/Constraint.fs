@@ -1,6 +1,8 @@
 namespace Informedica.GenSolver.Lib
 
 
+/// Orders constraints by priority, applies a constraint to the matching variable in a list of equations and solves the
+/// equations. Raises a solver exception when no variable matches.
 module Constraint =
 
     open Types

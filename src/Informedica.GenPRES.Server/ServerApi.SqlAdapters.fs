@@ -7,10 +7,8 @@ namespace ServerApi
 module CoreBirthDate = Informedica.GenCore.Lib.Patients.BirthDate
 
 
-/// <summary>
-/// Applies the SQL schema of the session store as numbered migrations, one script <c>Sql/NNN-name.sql</c>
-/// each. Each applied migration is recorded in <c>schema_version</c>.
-/// </summary>
+/// Applies the embedded SQL scripts of the session store as numbered migrations, one script Sql/NNN-name.sql per
+/// migration, and records each applied migration in the schema_version table.
 module SqlSchema =
 
     open System
@@ -188,9 +186,9 @@ module SqlEhrPatient =
     let ehrPatientJson (ehr: CorePatient) = ehr |> CorePatient.Dto.toDto |> Canonical.serialize
 
 
-/// Loads the order plan versions of a patient from the order_plan table and inserts new versions. The order
-/// plan and the EHR data are stored as JSON, each with a structure version. A row that cannot be read loads
-/// as an unreadable version and is not skipped.
+/// Loads the order plan versions of a patient from the order_plan table and inserts new versions. The order plan and
+/// the EHR data of a version are stored as JSON, each with a structure version. A row that cannot be read loads as an
+/// unreadable version and is not skipped.
 module SqlDatabase =
 
     open System
@@ -453,11 +451,10 @@ module SqlDatabase =
         builder.ToString()
 
 
-/// <summary>
-/// Loads the launches, Sessions and endings a request needs into its state, and appends the writes of the
-/// request in one transaction. Rows are only inserted, never updated. A supersession has no row: a newer
-/// Session of the same login shows it.
-/// </summary>
+/// Loads the launch, session, ending, credential and enrolment rows a request needs into the session state, and
+/// appends the writes and the audit entries of the request in one transaction. Rows are only inserted, never
+/// updated. A session that a newer launch of the same login replaced has no ending row: the newer session of that
+/// login shows the ending.
 module SqlSessions =
 
     open System

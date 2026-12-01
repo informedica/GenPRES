@@ -1,7 +1,7 @@
 namespace Informedica.GenSolver.Lib
 
 
-/// Public functions to use the library
+/// Creates equations from strings, applies properties and constraints to the variables and solves the equations.
 module Api =
 
     open System

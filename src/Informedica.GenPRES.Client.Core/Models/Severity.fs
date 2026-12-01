@@ -10,7 +10,8 @@ type Severity =
     | Alert
 
 
-/// Converts a severity to and from the Level and TextBlock types of the wire.
+/// Converts a severity to and from the Level and TextBlock types of the wire and returns the highest severity of
+/// several text blocks.
 [<RequireQualifiedAccess>]
 module Severity =
 

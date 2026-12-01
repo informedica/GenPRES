@@ -1,8 +1,8 @@
 namespace Informedica.GenForm.Lib
 
 
-/// Reads the rows of the LinkRules sheet, checks them against the dose rules and matches them against
-/// an order.
+/// Turns the rows of the LinkRules sheet into link rules, checks the rows against the dose rules, and matches a side
+/// of a link rule against an order.
 module LinkRule =
 
     open Informedica.Utils.Lib.BCL

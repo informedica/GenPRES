@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides what the TPN intake slider shows, and when the nutrition slot sets the dose of a composed TPN
-/// to 100% of the orderable.
+/// Decides what the TPN intake slider shows, and when the nutrition slot sets the dose of a composed TPN to 100% of the
+/// orderable quantity.
 module IntakePolicy =
 
     open Informedica.GenPRES.Shared.Types

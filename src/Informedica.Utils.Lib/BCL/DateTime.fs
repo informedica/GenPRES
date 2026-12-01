@@ -1,6 +1,8 @@
 namespace Informedica.Utils.Lib.BCL
 
 
+/// Creates a DateTime, adds years, months, weeks or days to a DateTime and calculates the difference between two
+/// DateTime values.
 [<RequireQualifiedAccess>]
 module DateTime =
 

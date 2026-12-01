@@ -1,6 +1,8 @@
 namespace ServerApi
 
 
+/// Fills a formulary with the dose rules for the patient, and with the dose check when a generic, indication and route
+/// are selected.
 module FormularyService =
 
     open Informedica.Utils.Lib
@@ -36,8 +38,8 @@ module FormularyService =
         | _ -> sel
 
 
-    /// Pure helpers for classifying and aggregating raw G-Standaard dose-check
-    /// result strings into colored TextBlocks. Exposed for unit testing.
+    /// Builds coloured text blocks from the G-Standaard dose check signals, with the colour taken from the severity of
+    /// each signal. No signals give one green block.
     module DoseCheck =
 
         // String.split here comes from Informedica.GenPRES.Shared and returns a string array.
@@ -223,6 +225,8 @@ DoseTypes: {form.DoseTypes |> Array.length}
         form |> mapFormularyToFilter today |> Result.bind (getFiltered provider form)
 
 
+/// Fills a parenteralia request with the solution rules for the patient and the selected choices. Returns an error when
+/// the patient data cannot be read.
 module ParenteraliaService =
 
     open Informedica.GenForm.Lib
@@ -277,6 +281,8 @@ module ParenteraliaService =
         )
 
 
+/// Evaluates a plan context with a command, maps the outcome to the contract response and reads a contract order
+/// context into a plan context.
 module OrderContextService =
 
     open Informedica.Utils.Lib
@@ -335,8 +341,7 @@ module OrderContextService =
         | Refused(pc, refusal) -> OrderContextResponse.Refused(toModel demo pc, refusalToModel refusal)
 
 
-    /// Checks the argumentation text the server receives. The client normalises the text; the server
-    /// only refuses a text longer than maxLength characters.
+    /// Checks the argumentation text of an order context and returns an error for a text longer than 1000 characters.
     module Argumentation =
 
         let maxLength = 1000

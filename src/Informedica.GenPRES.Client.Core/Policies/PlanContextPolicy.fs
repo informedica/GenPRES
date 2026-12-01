@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides what an order context in the order plan can change: only the frequency, the orderable
-/// dose quantity and the orderable dose rate, with or without a change of the patient data.
+/// Decides what the order dialog can change for an order context in the order plan, whether the context is locked, and
+/// whether the context changed.
 module PlanContextPolicy =
 
     open Informedica.GenPRES.Client.Core.Models

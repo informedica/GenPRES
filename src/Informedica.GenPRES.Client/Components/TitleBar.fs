@@ -1,6 +1,8 @@
 namespace Components
 
 
+/// Shows the top bar with the menu button, the title, the session patient and user, the hospital and language menus and
+/// the admin login.
 module TitleBar =
 
     open Informedica.GenPRES.Client.Core.Models

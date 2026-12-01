@@ -1,10 +1,10 @@
 namespace Components
 
 
-/// A small bin icon that removes the section it sits in, such as from a heading or the summary of
-/// a disclosure. A click, Enter or Space calls onRemove, unless busy, and does not propagate, so a
-/// summary around it does not open or close. The bin is a span with the button role, because the
-/// summary of a disclosure is a button and a button cannot contain another button.
+/// Shows a small bin icon in a heading or in the summary line of an expandable section that removes the section: a
+/// click, Enter or Space calls the remove handler unless a change is under way, and the event does not propagate, so
+/// the summary line does not open or close the section. The icon is a span with the button role, because the
+/// summary line of an expandable section is itself a button and a button cannot contain another button.
 module RemoveIconButton =
 
 

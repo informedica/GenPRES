@@ -1,9 +1,9 @@
 namespace Components
 
 
-/// A select field for several options, each option a row with a checkbox. The list stays open
-/// while the user ticks options and closes on a click outside; the clear button clears every
-/// selected option. A field without options is disabled and empty.
+/// Shows a select field for several options, each with a checkbox, and a clear button that clears every selected
+/// option. The list of options stays open while the user ticks options and closes on a click outside the list. A
+/// field without options is disabled and empty.
 module MultiPickField =
 
 

@@ -1,14 +1,11 @@
-/// <summary>
-/// The browser key pair of a launch, a non-extractable ECDSA P-256 key pair. The private key stays in
-/// IndexedDB under the RFC 7638 thumbprint of the public key; the public key goes to the server with the
-/// launch, and the server stores it in the SessionRecord.
-/// </summary>
-/// <remarks>
-/// WebCrypto and IndexedDB are promise- and event-based browser APIs, so the interop is one JavaScript
-/// literal with thin typed F# wrappers. Keys are stored per thumbprint, so a refused launch in another tab
-/// cannot remove the key of the open Session in the first tab. <c>keep</c> deletes only keys older than the
-/// grace period, so two launches racing in two tabs cannot delete each other's new key.
-/// </remarks>
+/// Creates the non-extractable ECDSA P-256 key pair of a launch and stores the private key in IndexedDB under the
+/// RFC 7638 thumbprint of the public key. Also computes a thumbprint, lists the stored keys and deletes the old ones.
+///
+/// The public key goes to the server with the launch, and the server stores the public key in the SessionRecord.
+/// WebCrypto and IndexedDB are promise- and event-based browser APIs, so the interop is one JavaScript literal with
+/// thin typed F# wrappers. Keys are stored per thumbprint, so a refused launch in another tab cannot remove the key
+/// of the open session in this tab. The keep function deletes only the keys older than the lifetime of a launch
+/// with a margin, so two launches at the same time in two tabs cannot delete each other's new key.
 module Keys
 
 open Fable.Core

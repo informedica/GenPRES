@@ -1,10 +1,12 @@
 namespace Components
 
 
-/// A field to pick one option, drawn as PickPolicy decides. A field without options is disabled
-/// and empty; a field with one option shows it selected and is disabled; a field with more options
-/// is enabled when the caller enables it. Both shapes follow the same rule. The field never picks
-/// an option itself, because the server already picks the option of a field with a single option.
+/// Shows a field to pick one option, as a scrolling list or a typing box as the caller chooses. PickPolicy decides
+/// whether the field is disabled, which option the field shows selected and whether the field can be cleared. A field
+/// without options is disabled and empty; a field with more than one option is enabled when the caller enables it. A
+/// field with a single option shows that option selected and is disabled, unless the caller enables the field and
+/// allows a clear: then the field takes only a clear, which widens the filter, and a pick of the option it shows. The
+/// field never picks an option itself, because the server already picks the option of a field with a single option.
 module PickField =
 
     open Informedica.GenPRES.Client.Core.Models

@@ -1,11 +1,7 @@
 namespace Informedica.GenSolver.Lib
 
 
-/// Functions that handle the Equation type that
-/// either represents a ProductEquation
-/// y = x1 * x2 * ... * xn
-/// or a SumEquation
-/// y = x1 + x2 + ... + xn
+/// Creates, inspects and solves an equation whose first variable is the product or the sum of the other variables.
 module Equation =
 
     open System
@@ -18,6 +14,7 @@ module Equation =
     module Name = Variable.Name
     module ValueRange = Variable.ValueRange
 
+    /// Writes a solve result as text: unchanged, the changed variables with the changed properties, or the errors.
     module SolveResult =
 
 
@@ -548,6 +545,8 @@ module Equation =
             eq, Errored errs
 
 
+    /// Holds the Dto of an equation and converts an equation to and from the Dto. Raises a solver exception for an
+    /// empty variable list or duplicate variables.
     module Dto =
 
         type VariableDto = Variable.Dto.Dto

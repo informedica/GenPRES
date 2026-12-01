@@ -1,6 +1,7 @@
 namespace Informedica.ZForm.Lib
 
 
+/// Finds the G-Standaard product of a request Dto and fills the Dto with the dose rules of the product and a dose text.
 module Dto =
 
     open Informedica.Utils.Lib.Optics

@@ -1,7 +1,7 @@
 namespace ServerApi
 
 
-/// Maps orders and dose types between the contract and GenORDER, and parses marked-up text.
+/// Maps orders and dose types between the contract and GenORDER, and parses marked-up text into text items.
 module Mappers =
 
     open Informedica.Utils.Lib.BCL
@@ -13,6 +13,8 @@ module Mappers =
     open Informedica.GenPRES.Shared.Types
     open Informedica.GenPRES.Shared
 
+    /// Maps an order Dto of GenORDER, with its orderable, components, items, doses, schedule and variables, to the
+    /// contract order and back.
     module Order =
 
 

@@ -1,6 +1,8 @@
 namespace Informedica.ZForm.Lib
 
 
+/// Builds dose rules for a generic, a form and a route from the G-Standaard products and dose rules, for an optional
+/// age, weight, body surface area and generic product code.
 module GStand =
 
     open Informedica.Utils.Lib.BCL

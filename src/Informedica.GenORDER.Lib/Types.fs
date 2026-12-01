@@ -1,6 +1,8 @@
 namespace Informedica.GenOrder.Lib
 
 
+/// Holds the domain types of the order library: order variables, orders, medications, order commands, actions and
+/// effects, scenarios, filters, order contexts, totals, order plans and standard orders.
 [<AutoOpen>]
 module Types =
 
@@ -1253,6 +1255,7 @@ module Types =
         | BrokenLink of contextId: string * LinkError
 
 
+    /// Holds the message type for an order that could not be created or could not be solved.
     module Exceptions =
 
         /// Messages for order-related exceptions
@@ -1261,6 +1264,7 @@ module Types =
             | OrderCouldNotBeSolved of string * Order
 
 
+    /// Holds the event type for what happens while an order is created and solved, used for logging.
     module Events =
 
         /// Events that can occur during order processing
@@ -1278,6 +1282,7 @@ module Types =
             | GenFormErrors of Informedica.GenForm.Lib.Types.Message list
 
 
+    /// Holds the order message type, which wraps an order exception message or an order event as a logging message.
     module Logging =
 
 

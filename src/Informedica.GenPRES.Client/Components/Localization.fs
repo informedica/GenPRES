@@ -1,6 +1,8 @@
 namespace Components
 
 
+/// Shows a language button with a menu of the languages, passes the chosen language to the caller and shows the current
+/// language.
 module Localization =
 
 

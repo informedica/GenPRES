@@ -1,3 +1,5 @@
+/// Holds the logger types of the server, the log file pruning and the Serilog loggers built once per process from the
+/// GENPRES_LOG setting.
 module Logging
 
 open System
@@ -14,7 +16,7 @@ open Serilog.Events
 open Serilog.Formatting
 
 
-/// The log messages of the server and the functions that log and render them.
+/// Holds the log messages of the server and the functions that log and render them.
 module ServerLogging =
 
     module Logging = Informedica.Logging.Lib.Logging
@@ -138,8 +140,8 @@ let loggingLevel =
     )
 
 
-/// Wraps a Serilog logger as a Logger record. Each Event is passed as one scalar property and
-/// rendered later on the thread of the sink; this is safe because an Event and its message are immutable.
+/// Wraps a Serilog logger as a Logger record that passes each Event as one scalar property, and reads the Event back
+/// from a log event.
 module SerilogBridge =
 
     /// The name of the one property a log event from the bridge carries.
@@ -173,7 +175,7 @@ module SerilogBridge =
         | _ -> None
 
 
-/// Formats log events for the sinks. Formatting runs on the thread of the sink.
+/// Renders a log event once for all sinks, as one JSON line for the file and as readable text for the console.
 module EventFormat =
 
     /// Renders an order, solver, GenFORM or server message as text; any other message as "cannot format".
@@ -253,8 +255,8 @@ module EventFormat =
                     output.WriteLine text
 
 
-/// Builds one Serilog logger per LoggerType, lazily, so an unused logger type creates no file.
-/// Each logger writes to a file, the record, and to the console, for the developer.
+/// Builds one Serilog logger per logger type lazily, each writing to a log file and to the console, and disposes the
+/// loggers that were built.
 module SerilogLogging =
 
     /// Builds a logger that writes to the file at path and to the console. Each sink has its own queue

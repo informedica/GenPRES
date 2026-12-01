@@ -1,7 +1,8 @@
 namespace Informedica.GenOrder.Lib
 
 
-/// Functions that read the values of patient data.
+/// Returns the gender, age, weight, height and department of patient data and reads patient data from a Dto. Reading
+/// returns the errors when a value is invalid or the data cannot select rules.
 module Patient =
 
 
@@ -14,7 +15,8 @@ module Patient =
     module CorePatientData = Informedica.GenCore.Lib.Patients.PatientData
 
 
-    /// The parts of an age and their conversion to and from a GenCORE age.
+    /// Holds the age parts years, months, weeks and days and converts a list of age parts to days and an age to age
+    /// parts.
     [<AutoOpen>]
     module AgeParts =
 

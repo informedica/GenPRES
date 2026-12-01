@@ -11,7 +11,8 @@ type Gate =
     | Open
 
 
-/// Wraps the server api functions with logging, the session check and the loaded-resources check.
+/// Wraps a command handler with logging, the session notice, the loaded-resources check and the mapping of an exception
+/// to an error.
 module Compute =
 
     /// Runs a command that computes. Marks the session of the cookie as seen and returns its notice:

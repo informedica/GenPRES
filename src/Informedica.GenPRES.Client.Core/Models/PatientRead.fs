@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Models
 
-/// Reads values from patient data: the gestational age parts, the renal function option, the age in
-/// years and the weight in kg.
+/// Reads values from patient data: the gestational age parts, the renal function option, the age in years and the
+/// weight in kg.
 module PatientRead =
 
     open Informedica.GenPRES.Shared

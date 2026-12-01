@@ -1,6 +1,5 @@
-/// The development trace of the app: the console trace and the Redux DevTools debugger, both silent
-/// until the server confirms the demo data. A debug build only; a release build compiles this file
-/// as an empty module.
+/// Holds the console trace and the Redux DevTools debugger of a debug build, both silent until the server settings
+/// confirm the demo data. A release build compiles this file as an empty module.
 [<RequireQualifiedAccess>]
 module Tracing
 

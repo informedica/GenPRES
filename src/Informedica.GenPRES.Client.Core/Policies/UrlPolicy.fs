@@ -1,5 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
+/// Decides whether a url change is ignored, put back, applied as a page change, asked about, or starts the patient and
+/// the orders over.
+///
 /// Decides what a url change does. A url with a patient, a medication or a launch starts the patient,
 /// workbench, plan and signing over, and ends a launched Session, so the two never mix. A url with only
 /// a page, a language or a disclaimer changes only those.
@@ -19,7 +22,7 @@ module UrlPolicy =
         | Asked of shown: string list * asked: string list * Url.UrlParts
 
 
-    /// Reading and changing the url the app shows.
+    /// Reads the shown url and the url that waits for an answer of the user, and opens or closes the question.
     module UrlState =
 
         /// The url the app shows.

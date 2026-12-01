@@ -6,6 +6,7 @@ open Informedica.GenUnits.Lib.Types
 open Informedica.Utils.Lib.BCL
 
 
+/// Holds the details of every known unit and creates, compares, looks up and formats units in English or Dutch.
 module Units =
 
     type Localization =
@@ -57,6 +58,8 @@ module Units =
         }
 
 
+    /// Creates a General unit with a name and a value, or with a name and the value 1. The function general, which
+    /// sets the value 1, raises an ArgumentException for a blank name.
     module General =
 
         /// create a general unit
@@ -70,8 +73,10 @@ module Units =
             (n, 1N) |> toGeneral
 
 
+    /// Creates a Count unit with a given value or with the value 1.
     module Count =
 
+        /// Holds the abbreviation of the Count unit.
         module Constants =
 
             [<Literal>]
@@ -86,8 +91,10 @@ module Units =
         let times = 1N |> nTimes
 
 
+    /// Creates the Mass units kilogram, gram, milligram, microgram and nanogram with a given value or with the value 1.
     module Mass =
 
+        /// Holds the abbreviations of the Mass units.
         module Constants =
 
             [<Literal>]
@@ -132,8 +139,10 @@ module Units =
         let nanoGram = 1N |> nNanoGram
 
 
+    /// Creates the Distance units meter, centimeter and millimeter with a given value or with the value 1.
     module Distance =
 
+        /// Holds the abbreviations of the Distance units.
         module Constants =
 
             [<Literal>]
@@ -163,8 +172,10 @@ module Units =
         let millimeter = 1N |> nMilliMeter
 
 
+    /// Creates the Weight units kilogram and gram with a given value or with the value 1.
     module Weight =
 
+        /// Holds the abbreviations of the Weight units.
         module Constants =
 
             [<Literal>]
@@ -188,8 +199,11 @@ module Units =
         let gram = 1N |> nGram
 
 
+    /// Creates the Volume units liter, deciliter, milliliter, microliter and droplet with a given value or with the
+    /// value 1. A droplet unit holds the number of droplets per milliliter, 20 unless set otherwise.
     module Volume =
 
+        /// Holds the abbreviations of the Volume units.
         module Constants =
 
             [<Literal>]
@@ -242,9 +256,11 @@ module Units =
             | _ -> dr
 
 
+    /// Creates the Time units year, month, week, day, hour, minute and second with a given value or with the value 1.
     module Time =
 
 
+        /// Holds the abbreviations of the Time units.
         module Constants =
 
             [<Literal>]
@@ -303,8 +319,10 @@ module Units =
         let second = 1N |> nSecond
 
 
+    /// Creates the Molar units mole, millimole and micromole with a given value or with the value 1.
     module Molar =
 
+        /// Holds the abbreviations of the Molar units.
         module Constants =
 
             [<Literal>]
@@ -335,8 +353,11 @@ module Units =
         let microMole = 1N |> nMicroMole
 
 
+    /// Creates the international units million IU, IU and milli IU with a given value or with the value 1.
     module InterNational =
 
+        /// Holds the abbreviations of the IU and milli IU units, and the name MIU of the million IU unit, which the
+        /// unit details abbreviate as miljIU.
         module Constants =
 
             [<Literal>]
@@ -368,8 +389,10 @@ module Units =
         let milliIU = 1N |> nMilliIU
 
 
+    /// Creates the Height units meter and centimeter with a given value or with the value 1.
     module Height =
 
+        /// Holds the abbreviations of the Height units.
         module Constants =
 
             [<Literal>]
@@ -393,8 +416,10 @@ module Units =
         let centiMeter = 1N |> HeightCentiMeter |> toHeight
 
 
+    /// Creates the body surface area unit square meter with a given value or with the value 1.
     module BSA =
 
+        /// Holds the abbreviation of the body surface area unit.
         module Constants =
 
             [<Literal>]
@@ -411,8 +436,10 @@ module Units =
         let m2 = 1N |> nM2
 
 
+    /// Creates the Energy units calorie and kilocalorie with a given value or with the value 1.
     module Energy =
 
+        /// Holds the abbreviations of the Energy units.
         module Constants =
 
             [<Literal>]
@@ -434,16 +461,8 @@ module Units =
         let kiloCalorie = 1N |> nKiloCalorie
 
 
-    /// <summary>
-    /// Map a unit to a unit value and a unit
-    /// </summary>
-    /// <example>
-    /// mapUnit (Mass (KiloGram 1N)) = (1N, Mass.kiloGram)
-    /// </example>
-    /// <remarks>
-    /// fails if the unit is a CombiUnit
-    /// </remarks>
-
+    /// Creates and reads the details of a unit and holds the list with the group, abbreviations, names and synonyms of
+    /// every known unit.
     module UnitDetails =
 
 

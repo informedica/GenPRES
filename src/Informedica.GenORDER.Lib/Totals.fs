@@ -1,6 +1,9 @@
 namespace Informedica.GenOrder.Lib
 
 
+/// Calculates the totals of the orders per time and per kg per time, each with its state against the norm for the
+/// patient. A valid norm that the prescriber sets for a total replaces the norm per kg per time of the Totals sheet.
+/// Every total is None without a weight, or when the gestational age is required and not given.
 module Totals =
 
     open Informedica.Utils.Lib.BCL
@@ -428,7 +431,8 @@ module Totals =
             }
 
 
-    /// The serializable shape of the totals, each total as its text block Dto and its state.
+    /// Holds the serializable shape of the totals, each total as a text block Dto, a state, a norm and whether the
+    /// norm is custom, and converts totals to and from the Dto.
     module Dto =
 
         open FsToolkit.ErrorHandling

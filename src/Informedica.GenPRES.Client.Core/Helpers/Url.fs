@@ -1,8 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Helpers
 
 
-/// Parses a url from its router segments. A "#/patient?..." url gives an anonymous patient, a page, a
-/// language, the disclaimer setting and a medication; a "#/session?..." url gives a launch or its refusal.
+/// Parses the router segments of a url into a patient, a page, a language, the disclaimer setting, a medication and a
+/// launch or refusal. Lists the parts that did not parse.
 module Url =
 
     open Informedica.GenPRES.Client.Core.Models

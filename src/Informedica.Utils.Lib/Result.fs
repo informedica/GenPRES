@@ -1,6 +1,7 @@
 namespace Informedica.Utils.Lib
 
 
+/// Returns the value of an Ok result. Raises an InvalidOperationException for an Error result.
 [<RequireQualifiedAccess>]
 module Result =
 
@@ -9,6 +10,7 @@ module Result =
         | Ok r -> r
         | Error _ -> invalidOp "cannot get result from Error"
 
+    /// Holds the Unquote tests of the Result get function.
     module Tests =
 
         open Swensen.Unquote
