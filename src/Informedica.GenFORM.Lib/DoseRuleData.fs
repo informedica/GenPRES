@@ -21,7 +21,7 @@ module DoseRuleData =
             "RowNo"
             "RuleId"
             "GrpId"
-            "SortNo"
+            "GrpNo"
             "Source"
             "Generic"
             "Form"
@@ -167,7 +167,7 @@ module DoseRuleData =
                         RowNo = getInt "RowNo" |> Option.defaultValue 0
                         RuleId = getIfNull "RuleId" |> HashId.create
                         GrpId = getIfNull "GrpId" |> HashId.create
-                        SortNo = getInt "SortNo" |> Option.defaultValue 1
+                        GrpNo = getInt "GrpNo" |> Option.defaultValue 0
                         Source = get "Source"
                         Generic =
                             {
@@ -272,7 +272,7 @@ module DoseRuleData =
                 string d.RowNo
                 d.RuleId |> HashId.toString
                 d.GrpId |> HashId.toString
-                string d.SortNo
+                string d.GrpNo
                 d.Source
                 g.Name
                 g.Form
@@ -433,17 +433,30 @@ module DoseRuleData =
         }
 
 
-    /// Numbers rows that have their ids: RowNo becomes the place of the row in its dose rule, counted from 0 in the
-    /// order of the rows. The rows keep their order.
-    let setRowNumbers (data: DoseRuleData[]) =
+    /// Numbers rows that have their ids, in the order of the rows. GrpNo becomes the place of the dose rule of the row
+    /// among the dose rules of its group, RowNo the place of the row in its dose rule, both counted from 0. The rows
+    /// keep their order.
+    let setNumbers (data: DoseRuleData[]) =
         data
         |> Array.mapFold
-            (fun rowsOfRule r ->
+            (fun (rulesOfGroup, rowsOfRule) r ->
+                let rules = rulesOfGroup |> Map.tryFind r.GrpId |> Option.defaultValue []
+
+                let rules =
+                    if rules |> List.contains r.RuleId then
+                        rules
+                    else
+                        rules @ [ r.RuleId ]
+
                 let rowNo = rowsOfRule |> Map.tryFind r.RuleId |> Option.defaultValue 0
 
-                { r with RowNo = rowNo }, rowsOfRule |> Map.add r.RuleId (rowNo + 1)
+                { r with
+                    GrpNo = rules |> List.findIndex ((=) r.RuleId)
+                    RowNo = rowNo
+                },
+                (rulesOfGroup |> Map.add r.GrpId rules, rowsOfRule |> Map.add r.RuleId (rowNo + 1))
             )
-            Map.empty
+            (Map.empty, Map.empty)
         |> fst
 
 

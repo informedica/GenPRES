@@ -1041,7 +1041,7 @@ module RuleFixtures =
             RowNo = 0
             RuleId = HashId.empty
             GrpId = HashId.empty
-            SortNo = 1
+            GrpNo = 0
             Source = "FTK"
             SourceText = ""
             Generic = { emptyGeneric with Name = "paracetamol" }

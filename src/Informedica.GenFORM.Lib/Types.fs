@@ -477,7 +477,7 @@ module Types =
         }
 
 
-    type SortNo = int
+    type GrpNo = int
 
 
     /// Generic can be constructed by
@@ -525,8 +525,9 @@ module Types =
             /// The ids of the data rows the DoseRule is built from. The DoseRules that one data rule gives, one for
             /// each product form and unit group, have the same DataId and each an Id of its own.
             DataId: RuleDataId
-            /// Ordinal rank within a rule group, used for stable presentation order.
-            SortNo: SortNo
+            /// The place of the DoseRule in its rule group, for a strict order of the rules in the group, counted
+            /// from 0.
+            GrpNo: GrpNo
             /// The original source of the dose rule
             Source: Source
             /// The original source text of the dose rule, before structured decomposition.
@@ -1054,7 +1055,7 @@ module Types =
                 /// limits differ.
                 RowId: HashId
                 /// The place of the row in its dose rule, for a strict order of the rows in the rule, counted from 0.
-                /// DoseRuleData.setRowNumbers calculates it. Defaults to 0 when absent or not a number. A row that
+                /// DoseRuleData.setNumbers calculates it. Defaults to 0 when absent or not a number. A row that
                 /// is left out for an earlier row with the same RowId keeps its number, so the numbers of the
                 /// rows that are used can have a gap.
                 RowNo: int
@@ -1064,8 +1065,10 @@ module Types =
                 /// sheet column "GrpId": shared by every rule with the same clinical context; such rules
                 /// differ only in dose type and schedule
                 GrpId: HashId
-                /// The rank within a rule group, for a stable order. Defaults to 1 when absent or not a number.
-                SortNo: int
+                /// The place of the dose rule of the row in its rule group, for a strict order of the rules in the
+                /// group, counted from 0. DoseRuleData.setNumbers calculates it. Defaults to 0 when absent or not a
+                /// number.
+                GrpNo: int
                 /// The source, parsed into Identified or Other
                 Source: string
                 /// The original free text this structured row was derived from

@@ -13,7 +13,7 @@ let doseRule id source : DoseRule =
     {
         Id = HashId.ofFields [ id ]
         DataId = RuleDataId.empty
-        SortNo = 0
+        GrpNo = 0
         Source = source
         SourceText = ""
         Indication = "Milde pijn en koorts"

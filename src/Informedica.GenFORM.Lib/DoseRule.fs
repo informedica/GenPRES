@@ -702,7 +702,7 @@ module DoseRule =
                 {
                     Id = HashId.empty
                     DataId = dataId
-                    SortNo = r.SortNo
+                    GrpNo = r.GrpNo
                     Source = r.Source |> identifySource
                     SourceText = r.SourceText
                     Indication = r.Indication
@@ -809,7 +809,7 @@ module DoseRule =
     // The rows leave out the expansion per product form and the form limit, which mapToDoseRule derives again.
     // The form, brand, GPKs and HPKs come from the generic label and products. A sheet row gives a dose rule per
     // product form, so the rows of all rules contain duplicates; Array.distinct removes them. The ids and the
-    // sort number are not restored.
+    // row and group numbers are not restored.
     // -----------------------------------------------------------------------
 
 
@@ -1031,7 +1031,7 @@ module DoseRule =
                 RowNo = 0
                 RuleId = HashId.empty
                 GrpId = HashId.empty
-                SortNo = 0
+                GrpNo = 0
                 Source = dr.Source |> Source.toString
                 SourceText = dr.SourceText
                 Generic = gen
