@@ -92,9 +92,9 @@ module DoseRuleLoader =
             let rows = data |> Array.map DoseRuleData.ignoreValuesNotForDoseType
             rows |> Array.map fst, rows |> Array.choose snd
 
-        // Leaves out a rule whose rows do not share one adjust unit, or that has a per kg or per m2
-        // value without an adjust unit.
-        let data, unitWarnings = data |> DoseRuleData.checkUnits
+        // Leaves out a rule with a unit problem, an adjust unit that is not kg or m2, a range with a negative
+        // value, a max of 0 or a min greater than the max, or a row without a generic or a route.
+        let data, ruleWarnings = data |> DoseRuleData.checkRules
 
         // A row with IsAdult and an age gets the age range.
         let adultWarnings = data |> DoseRuleData.adultRowsWithAge
@@ -145,7 +145,7 @@ module DoseRuleLoader =
         // Leaves out the dose rules without limits, such as a valid row without dose values, except
         // a dose rule that a solution rule limits.
         |> DoseRule.removeEmptyLimits (SolutionRule.anyLimitsDoseRule routeMapping solutionRules),
-        ([ warnings; ignoreWarnings; unitWarnings; adultWarnings; dedupWarnings ]
+        ([ warnings; ignoreWarnings; ruleWarnings; adultWarnings; dedupWarnings ]
          |> Array.concat
          |> Array.map Warning
          |> Array.toList)
