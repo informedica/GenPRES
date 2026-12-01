@@ -1,8 +1,8 @@
 # Implementation plan for issue #2067: the totals view names a volume outside the norm and offers a correction
 
-2026-12-01. Drafted for review. Line numbers are from `master` at `c6f18ab6`. This implementation plan migrates the
-prototype in the worktree `GenPRES-2067-tpn-remaining-volume`, branch `proto/2067-tpn-remaining-volume`, which is
-not committed.
+2026-12-01. Drafted for review. Line numbers are from `master` at `da21e03c`, where step 1 is merged (#2188). This
+implementation plan migrates the prototype in the worktree `GenPRES-2067-tpn-remaining-volume`, branch
+`proto/2067-tpn-remaining-volume`, which is not committed.
 
 ## Problem description
 
@@ -24,6 +24,18 @@ For the place of the remaining volume:
    by the maintainer.
 2. As a notice in the totals view, above the rows. The totals view already shows a notice for the totals with a
    custom norm (`src/Informedica.GenPRES.Client/Views/Totals.fs:617`).
+
+For the way the remaining volume reaches the client:
+
+- i. A field `RemainingVolume` on the totals, in GenORDER and in the contract. Built first in the prototype and
+  dropped by the maintainer on 2026-12-01: the totals are stored with every order plan and with every order context
+  of it (`OrderPlan.fs:220`, `:551`), as a record of what the totals showed, so the field would be stored too and the
+  structure version of the stored order plan would go up. The remaining volume is a live calculation that guides a
+  change of a parenteral nutrition order, nothing more.
+- ii. Beside the totals, in the answer to the totals query of the nutrition page. The totals record and the stored
+  order plan do not change. Chosen by the maintainer on 2026-12-01.
+- The client cannot calculate it: the contract has the volume total as text only, and the state `BelowNorm` also
+  holds for a volume that is only partly below the minimum (`Totals.normState`, `Totals.fs:266`).
 
 For the calculation of the dose that corrects the volume:
 
@@ -51,7 +63,7 @@ only.
 
 ## Chosen approach
 
-Approach 2 with c, as built in the prototype and decided by the maintainer during the prototype.
+Approach 2 with ii and c, as built in the prototype and decided by the maintainer during the prototype.
 
 - **Without an order that counts, every nutrition total with a Totals row for the patient is 0.** The totals view
   then shows the norms of the patient before the first order. A total is a nutrition total when its Totals row is
@@ -59,10 +71,18 @@ Approach 2 with c, as built in the prototype and decided by the maintainer durin
   names for this. A total whose row is not marked, such as the total of an excipient, is not shown at 0. Once an
   order counts in the totals, a total without an amount is not calculated, as now. Decided by the maintainer on
   2026-12-01.
-- **The totals carry the remaining volume while the volume is below the minimum of the volume norm**: each bound of
-  the norm minus the highest volume of the orders, per kg per time. The norm is the norm the prescriber set for the
-  patient (#2142), or else the norm of the Totals row. There is no remaining volume when the volume reaches the
-  minimum, and for a norm without a minimum.
+- **The answer to the totals query carries the remaining volume while the volume is below the minimum of the volume
+  norm**: each bound of the norm minus the highest volume of the orders, per kg per time. The norm is the norm the
+  prescriber set for the patient (#2142), or else the norm of the Totals row. There is no remaining volume when the
+  volume reaches the minimum, and for a norm without a minimum. The remaining volume is not a field of the totals
+  and is not stored: GenORDER calculates it with a function next to the totals, the plan port returns it beside the
+  totals, and the reply of `processTotals` (`src/Informedica.GenPRES.Shared/Api.fs:567`) becomes `TotalsAnswer`,
+  the totals and the remaining volume. `processContextTotals` keeps its reply.
+- **The nutrition page asks the totals whenever there is an order plan.** `Client.totalsQuery`
+  (`src/Informedica.GenPRES.Client.Core/Client.fs:143`) builds the query also when no slot is narrowed to a single
+  order, because only the answer has the remaining volume. The totals shown on the nutrition page then come from the
+  answer instead of from the totals of the order plan, and a change of the totals query sends a query
+  (`Client.fs:629`).
 - **A command sets the dose of an order so that the volume comes within the volume norm.** The order view
   command `SetOrderableDoseQuantityToVolumeNorm` carries the order contexts of the other orders and the norms; the
   order context of the order itself comes with every order view command. The server calculates the target dose
@@ -114,8 +134,8 @@ Approach 2 with c, as built in the prototype and decided by the maintainer durin
 High for the calculation and the command: the prototype builds and its tests pass, among them tests that set the
 calculated dose on a parenteral nutrition order and check the volume against the norm, and tests of the
 command handler. High for the client as well: the maintainer checked the notices and the buttons of the prototype in
-the browser on 2026-12-01, and they work. The nearest value and the disabled button were added to the prototype after
-that check.
+the browser on 2026-12-01, and they work, also after the remaining volume moved from the totals to the answer of the
+totals query.
 
 ## Open points for the maintainer
 
@@ -125,8 +145,8 @@ that check.
   implementation plan builds: a mark when the remaining volume changed, where the notice shows the current
   remaining volume instead, and no proposal when no volume is left, where the button lowers the parenteral nutrition
   instead. Either the body of #2067 is brought in line, or new issues are filed for the steps. The totals of 0
-  without orders (step 1) are not part of #2067 and need their own issue. The action buttons are an instance of
-  #2111.
+  without orders (step 1) are not part of #2067 and have their own issue, #2187. The action buttons are an instance
+  of #2111.
 - **Rounding.** The nearest value at or above the dose that reaches the minimum can bring the volume above the
   maximum when the norm is narrower than one step of the dose. The prototype does not guard against this.
 - **A button that changes nothing.** The client decides on the button from the dose share of the order, without
@@ -136,6 +156,8 @@ that check.
 - **The button during the request of the slot.** While a request of the slot runs, the slot is not settled, so the
   notice shows without the button. #2111 asks that an action is disabled while a request it depends on is out, not
   hidden.
+- **The plan port returns a tuple.** `OrderPlanPort.totals` returns the totals and the remaining volume as a tuple,
+  where the coding guidelines prefer a record; the contract has the record `TotalsAnswer`.
 - **The size of the command.** The command carries every order context of the totals query, as the totals query
   does. The order plan commands carry the whole order plan in the same way.
 
@@ -145,12 +167,14 @@ Each step is one pull request within the limit of 200 changed source lines.
 
 ### Step 1: without an order that counts, every total marked as a nutrition total is 0
 
+Merged in #2188, for #2187.
+
 GenFORM and GenORDER, with their tests, and a new column in the Totals sheet.
 
 - `src/Informedica.GenFORM.Lib/Types.fs`: `TotalsData.IsNutrition: bool`, with the sheet column `IsNutr` on the field.
 - `src/Informedica.GenFORM.Lib/Mapping.fs`: `totalsRow` (`Mapping.fs:97`) reads the column `IsNutr`, true for an
   x in any case and with spaces around it (`String.equalsCapInsens`).
-- `src/Informedica.GenORDER.Lib/Totals.fs`: `zero`, a total of 0 in a unit; `getTotals` (`Totals.fs:357`) adds a
+- `src/Informedica.GenORDER.Lib/Totals.fs`: `zero`, a total of 0 in a unit; `getTotals` (`Totals.fs:365`) adds a
   total of 0 for each row marked `IsNutr` that applies to the patient when no order counts and the patient has a
   weight.
 - Content update: the Totals sheet of the rules workbooks gets the column `IsNutr`. A column that is missing fails
@@ -171,33 +195,40 @@ GenFORM and GenORDER, with their tests, and a new column in the Totals sheet.
 About 35 added source lines. Issue #2184, the vitamin D total that is never calculated, is not solved by the
 column: a row is still found by its name.
 
-### Step 2: the totals carry the remaining volume, in GenORDER, the contract and the stored order plan
+### Step 2: the answer to the totals query carries the remaining volume
 
-GenORDER, the contract and the server, with their tests.
+GenORDER, the contract, the server and the loader of Client.Core, with their tests. The totals record and the stored
+order plan do not change.
 
-- `src/Informedica.GenORDER.Lib/Types.fs`: `Totals.RemainingVolume: TotalNorm option`.
 - `src/Informedica.GenORDER.Lib/Totals.fs`: `highestVolumePerKg`, the highest volume per kg per time of the orders
-  that count; `volumeRow`, the volume row for the patient with the norm of the patient; `remainingVolume`;
-  `getTotals` sets the field; the Dto of the totals stores it as a norm Dto.
-- `src/Informedica.GenPRES.Shared/Types.fs` and `Models.fs`: `Totals.RemainingVolume` as the last field, and None
-  in the empty totals.
-- `src/Informedica.GenPRES.Server/ServerApi.Mappers.OrderContext.fs`: `totals` and `totalsBack`
-  (`ServerApi.Mappers.OrderContext.fs:326`, `:352`) map the field.
-- `src/Informedica.GenPRES.Server/ServerApi.SqlAdapters.fs`: the structure version of the stored order plan goes
-  from 22 to 23 (`ServerApi.SqlAdapters.fs:202`), since the Dto of the totals stores the field; a stored version 22
-  row loads as unreadable. `tests/Informedica.GenPRES.Server.Tests/SqlRecordTests.fs` and its fixture move to
-  version 23.
-- `tests/Informedica.GenORDER.Tests/Tests.fs`: the two places that build the whole Totals record (`Tests.fs:1317`
-  and `:5466`) get the new field, or the test project does not compile.
-- Tests added to `tests/Informedica.GenORDER.Tests/TotalsRemainingVolumeTests.fs`, the file of step 1: no orders,
-  orders below the minimum,
-  at the minimum, within the norm, above the maximum, a norm with only a minimum, a norm with only a maximum, a norm
-  of the patient, an order that does not count, a row without bounds, no weight.
-- A test that the Dto of the totals round-trips a remaining volume, and a test in
-  `tests/Informedica.GenPRES.Server.Tests/MappersOrderContextTests.fs` that the mapper carries a remaining volume
-  both ways. The prototype does not have these two tests; they are written in this step.
+  that count; `volumeRow`, the volume row for the patient with the norm of the patient; `remainingVolume`, the
+  remaining volume of the orders, or None.
+- `src/Informedica.GenORDER.Lib/OrderPlan.fs`: `remainingVolumeOver`, the remaining volume over the orders of the
+  contexts with exactly one scenario, next to `totalsOver` (`OrderPlan.fs:299`).
+- `src/Informedica.GenPRES.Shared/Api.fs`: the record `TotalsAnswer` with `Totals` and `RemainingVolume`, after
+  `TotalsQuery` (`Api.fs:436`); `processTotals` (`Api.fs:567`) replies a `TotalsAnswer`.
+- `src/Informedica.GenPRES.Server/ServerApi.Ports.fs` and `ServerApi.Adapters.fs`: `OrderPlanPort.totals`
+  (`ServerApi.Ports.fs:125`) returns the totals and the remaining volume; the adapter (`ServerApi.Adapters.fs:224`)
+  calls `totalsOver` and `remainingVolumeOver` with the same provider data.
+- `src/Informedica.GenPRES.Server/ServerApi.Commands.fs`: `OrderPlanCommand.processTotals`
+  (`ServerApi.Commands.fs:277`) maps both to the `TotalsAnswer`.
+- `src/Informedica.GenPRES.Client.Core/StateMachines/LoaderMachine.fs`: the combined totals of the nutrition page
+  and the message that brings them hold a `TotalsAnswer` (`LoaderMachine.fs:40`, `:99`).
+- `src/Informedica.GenPRES.Client.Core/Client.fs`: `nutritionTotals` (`Client.fs:251`) takes the totals of the
+  answer.
+- Tests added to `tests/Informedica.GenORDER.Tests/TotalsRemainingVolumeTests.fs`, the file of step 1, in a test list
+  of their own: no orders, orders below the minimum, at the minimum, within the norm, above the maximum, a norm with
+  only a minimum, a norm with only a maximum, a norm of the patient, an order that does not count, a row without
+  bounds, no weight.
+- The stubs of the plan port in the server tests return the tuple (`OrderPlanSwitchTests.fs` twice,
+  `StubAdapterTests.fs` twice); the test of the totals query checks the totals and no remaining volume; the
+  fixtures of `LoaderMachineTests.fs` hold a `TotalsAnswer`, and so does the reply that the test of the combined
+  totals lands (`tests/Informedica.GenPRES.Client.Core.Tests/ClientTests.fs:1427`).
+- Tests that `remainingVolumeOver` gives the remaining volume over the contexts and leaves out a context without
+  exactly one scenario, and that a remaining volume from the plan port reaches the `TotalsAnswer`. The prototype
+  does not have these tests; they are written in this step.
 
-About 75 added source lines, before the lines of `ServerApi.SqlAdapters.fs`.
+About 120 added source lines.
 
 ### Step 3a: GenORDER sets the dose of an order to the volume norm
 
@@ -262,29 +293,32 @@ The contract and the server, with their tests.
   that is not valid is refused. The four stubs of the order context port in the server tests get the new member
   (`OrderContextCommandTests.fs`, `OrderContextSwitchTests.fs`, `StubAdapterTests.fs` twice).
 
-About 105 added source lines. The stored order plan does not change in this step.
+About 105 added source lines.
 
 ### Step 4: the client reads the remaining volume and decides on the correction
 
 Client.Core, with its tests, and four terms.
 
 - `src/Informedica.GenPRES.Client.Core/Models/TotalsDisplay.fs`: `remainingVolumeText`, the remaining volume as
-  text with the unit of the volume row, and `volumeIsAboveNorm`.
+  text with the unit of the volume row, from the remaining volume of the answer, and `volumeIsAboveNorm`.
 - `src/Informedica.GenPRES.Client.Core/Policies/IntakePolicy.fs`: the union `VolumeCorrection` with the cases
-  `Raise` and `Lower`; `lowestDoseShare`; `volumeCorrection` returns the direction, the slot and the order, when
-  the volume total is outside its norm and the dose of a parenteral nutrition order in a slot can go that way;
-  `contextsWithout` returns the order contexts without the contexts that hold an order, the other orders the
-  command carries.
-- `src/Informedica.GenPRES.Client.Core/Client.fs`: `nutritionTotalsPending`, whether the totals of the nutrition
-  page are asked from the server, with `Loads.isOut`.
+  `Raise` and `Lower`; `lowestDoseShare`; `volumeCorrection` takes the totals and the remaining volume and returns
+  the direction, the slot and the order, when the volume total is outside its norm and the dose of a parenteral
+  nutrition order in a slot can go that way; `contextsWithout` returns the order contexts without the contexts
+  that hold an order, the other orders the command carries.
+- `src/Informedica.GenPRES.Client.Core/Client.fs`: `totalsQuery` (`Client.fs:143`) builds the query whenever there
+  is an order plan; `nutritionRemainingVolume`, the remaining volume of the answer, None while the answer is not
+  there; `nutritionTotalsPending`, whether the totals of the nutrition page are asked from the server, with
+  `Loads.isOut`.
 - `src/Informedica.GenPRES.Client.Core/Models/Terms.fs` and `data/localization/localization.tsv`: the terms of the
   two notices and the two buttons, in every language.
 - Tests in `tests/Informedica.GenPRES.Client.Core.Tests/`: the text of a remaining volume with a minimum and a
   maximum and with a minimum only; no text without a remaining volume; a volume total above its norm; a volume
   above its norm lowers the composed order of a slot and a volume below its norm raises it; a dose of the whole
   orderable quantity is not raised; a dose at the lowest share is not lowered; a volume within the norm gives no
-  correction; the order contexts without the contexts that hold the order; the totals are pending while they are
-  asked, the first time and again.
+  correction; the order contexts without the contexts that hold the order; the remaining volume of the answer, and
+  none before the answer; another patient sends the query of the order plan alone; the totals are pending while
+  they are asked, the first time and again.
 
 About 90 added source lines. `scripts/CheckLocalization.fsx` passes.
 
@@ -293,14 +327,17 @@ About 90 added source lines. `scripts/CheckLocalization.fsx` passes.
 Client UI code, without a script.
 
 - `src/Informedica.GenPRES.Client/AppEnv.fs` and `App.fs`: `INutrition.TotalsQuery`, from `Client.totalsQuery`,
-  and `INutrition.TotalsPending`, from `Client.nutritionTotalsPending`.
-- `src/Informedica.GenPRES.Client/Views/Totals.fs`: the prop `correctVolume`, the direction, whether the button is
-  disabled and the handler of the button; the notice of a volume below the norm with the remaining volume and the button
-  that raises the parenteral nutrition; the notice of a volume above the norm with the button that lowers it. Both stand
-  above the notice of the totals with a custom norm.
+  `INutrition.RemainingVolume`, from `Client.nutritionRemainingVolume`, and `INutrition.TotalsPending`, from
+  `Client.nutritionTotalsPending`. The comment of `TotalsQuery` in the prototype still says None when no slot is
+  narrowed; it says None without an order plan.
+- `src/Informedica.GenPRES.Client/Views/Totals.fs`: the prop `remainingVolume`; the prop `correctVolume`, the
+  direction, whether the button is disabled and the handler of the button; the notice of a volume below the norm with
+  the remaining volume and the button that raises the parenteral nutrition; the notice of a volume above the norm
+  with the button that lowers it. Both stand above the notice of the totals with a custom norm.
 - `src/Informedica.GenPRES.Client/Pages/GenPres.fs`: on the nutrition page (`GenPres.fs:325`) the totals view gets
-  `correctVolume` from `IntakePolicy.volumeCorrection`, the slots that are settled on one parenteral nutrition order
-  and are not being prescribed, and the totals query; the handler sends the command to the slot with the order
+  `remainingVolume` from `INutrition.RemainingVolume`, and `correctVolume` from `IntakePolicy.volumeCorrection`
+  with the totals, the remaining volume and the slots that are settled on one parenteral nutrition order and are not
+  being prescribed, and the totals query; the handler sends the command to the slot with the order
   contexts of `IntakePolicy.contextsWithout`, disabled while the totals are pending. The page holds no logic of its
   own for this. The Prescribe page and the order plan page pass None.
 
