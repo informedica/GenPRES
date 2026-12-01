@@ -584,14 +584,25 @@ module OrderProcessor =
             let fromList ovar =
                 let take f = ovar |> f |> OrderVariable.solvedValue |> Ok
 
+                let doseQuantityOnly reason set =
+                    if ovarRef = OrderVariableReference.OrderableDose DoseProperty.Quantity then
+                        take set
+                    else
+                        notSettable reason
+
                 match choice with
                 | Choice.Min -> take OrderVariable.setMinValue
                 | Choice.Max -> take OrderVariable.setMaxValue
                 | Choice.Median -> take median
                 | Choice.Nth n -> take (OrderVariable.setNthValue n)
-                | Choice.Percentile p when ovarRef = OrderVariableReference.OrderableDose DoseProperty.Quantity ->
-                    take (OrderVariable.setPercValue p)
-                | Choice.Percentile _ -> notSettable "a percentile is only for the orderable dose quantity"
+                | Choice.Percentile p ->
+                    doseQuantityOnly
+                        "a percentile is only for the orderable dose quantity"
+                        (OrderVariable.setPercValue p)
+                | Choice.Nearest(target, side) ->
+                    doseQuantityOnly
+                        "a nearest value is only for the orderable dose quantity"
+                        (OrderVariable.setNearestValue target side)
                 | Choice.Step _ -> notSettable "a range is not steppable"
                 |> Result.bind (
                     function
@@ -604,8 +615,8 @@ module OrderProcessor =
             | (Choice.Min | Choice.Max | Choice.Median | Choice.Nth 0), _ when ovar |> OrderVariable.hasOneValue ->
                 ovar |> fromList
             | _, Shape.SelectableList -> ovar |> fromList
-            // a percentile counts the increments from min to max, not the values of a pruned list
-            | Choice.Percentile _, Shape.SelectableRange -> ovar |> fromList
+            // a percentile and a nearest value count the increments from min to max, not the values of a pruned list
+            | (Choice.Percentile _ | Choice.Nearest _), Shape.SelectableRange -> ovar |> fromList
             // A range with a value count is read from its min, increment and max without listing its
             // values, which can be more than a value set holds. As in a list, an nth value outside the
             // count is not in the range.
@@ -961,8 +972,8 @@ module OrderProcessor =
                 SetCommand.WithRecipe Recipe.ScheduleFrequencyStep
             | OrderVariableReference.OrderableDose DoseProperty.Quantity, Choice.Step _ ->
                 SetCommand.WithRecipe Recipe.OrderableDoseQuantityStep
-            // on Continuous the dose quantity is not basic, so it has no percentile
-            | OrderVariableReference.OrderableDose DoseProperty.Quantity, Choice.Percentile _ when
+            // on Continuous the dose quantity is not basic, so it has no percentile and no nearest value
+            | OrderVariableReference.OrderableDose DoseProperty.Quantity, (Choice.Percentile _ | Choice.Nearest _) when
                 ovarRef |> OrderVariableReference.isBasic sch
                 ->
                 SetCommand.WithRecipe Recipe.OrderableDoseQuantityPercentile
@@ -1617,6 +1628,7 @@ module OrderProcessor =
             | IncreaseOrderableDoseQuantity(n, useCalc) -> set qty (step n useCalc)
             | DecreaseOrderableDoseQuantity(n, useCalc) -> set qty (step -n useCalc)
             | SetOrderableDoseQuantityPerc p -> set qty (Choice.Percentile p)
+            | SetOrderableDoseQuantityNearest(target, side) -> set qty (Choice.Nearest(target, side))
             | SetMinOrderableDoseQuantity -> set qty Choice.Min
             | SetMaxOrderableDoseQuantity -> set qty Choice.Max
             | SetMedianOrderableDoseQuantity -> set qty Choice.Median

@@ -2796,6 +2796,38 @@ module ReferenceTests =
                     |> Expect.isTrue "a percentile only on the dose quantity"
                 }
 
+                test "the value nearest to a target, from a list and from a range with a minimum above 0" {
+                    let nearest target side = select (Choice.Nearest(mL [ target ], side)) >> Result.toOption
+
+                    for name, x in
+                        [
+                            "list", valSet mL [ 2; 4; 6; 8 ] |> ovar None
+                            "range", minIncrMax mL 2 2 8 |> ovar None
+                        ] do
+                        [
+                            5, NearestSide.AtMost
+                            5, NearestSide.AtLeast
+                            6, NearestSide.AtMost
+                            6, NearestSide.AtLeast
+                            1, NearestSide.AtMost
+                            1, NearestSide.AtLeast
+                            9, NearestSide.AtMost
+                            9, NearestSide.AtLeast
+                        ]
+                        |> List.map (fun (target, side) -> x |> nearest target side)
+                        |> Expect.equal
+                            $"%s{name}: 4 and 6 around 5, 6 at 6, 2 below the values, 8 above the values"
+                            ([ 4; 6; 6; 6; 2; 2; 8; 8 ] |> List.map (fun v -> Some(mL [ v ])))
+
+                    valSet mL [ 2; 4 ]
+                    |> ovar None
+                    |> OrderProcessor.Choice.select
+                        OrderVariableReference.OrderableQuantity
+                        (Choice.Nearest(mL [ 3 ], NearestSide.AtMost))
+                    |> isNotSettable
+                    |> Expect.isTrue "a nearest value only on the dose quantity"
+                }
+
                 test "a choice from a min, increment and max" {
                     let x = minIncrMax mL 1 1 5 |> ovar None
 
@@ -3256,6 +3288,7 @@ module RecipeTests =
                     let cont = (Scenarios.morfCont |> orderOf).Schedule
                     let cmp = OrderVariableReference.ComponentOrderableQuantity "x"
                     let step = Choice.Step(1, StepIncrement.Defined)
+                    let nearest = Choice.Nearest(mL [ 1 ], NearestSide.AtMost)
 
                     [
                         timed, frq, Shape.Steppable, step
@@ -3263,6 +3296,8 @@ module RecipeTests =
                         timed, dose DoseProperty.Quantity, Shape.Steppable, step
                         timed, dose DoseProperty.Quantity, Shape.SelectableRange, Choice.Percentile 50
                         cont, dose DoseProperty.Quantity, Shape.SelectableRange, Choice.Percentile 50
+                        timed, dose DoseProperty.Quantity, Shape.SelectableRange, nearest
+                        cont, dose DoseProperty.Quantity, Shape.SelectableRange, nearest
                         timed, dose DoseProperty.Rate, Shape.Steppable, step
                         timed, cmp, Shape.Steppable, step
                         timed, dose DoseProperty.PerTime, Shape.SelectableRange, Choice.Min
@@ -3272,11 +3307,13 @@ module RecipeTests =
                     ]
                     |> List.map (fun (sch, ovarRef, shape, choice) -> SetCmd.ofSet ovarRef sch shape choice)
                     |> Expect.equal
-                        "the recipe of each step and of the percentile, a value only from a list or a basic range"
+                        "the recipe of each step, of the percentile and of the nearest value, a value only from a list or a basic range"
                         [
                             SetCommand.WithRecipe Recipe.ScheduleFrequencyStep
                             SetCommand.NoCommand
                             SetCommand.WithRecipe Recipe.OrderableDoseQuantityStep
+                            SetCommand.WithRecipe Recipe.OrderableDoseQuantityPercentile
+                            SetCommand.NoCommand
                             SetCommand.WithRecipe Recipe.OrderableDoseQuantityPercentile
                             SetCommand.NoCommand
                             SetCommand.WithRecipe Recipe.OrderableDoseRateStep

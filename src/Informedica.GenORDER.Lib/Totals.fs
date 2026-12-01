@@ -405,6 +405,74 @@ module Totals =
         )
 
 
+    /// The lowest percentage of the orderable quantity that a dose is lowered to.
+    let minDosePerc = 10
+
+
+    /// Returns the dose quantity of the order ord that brings the volume of the orders ords within the volume norm
+    /// of the patient, with the side on which the nearest value of the dose range is taken. The orders ords include
+    /// the order ord.
+    /// For a volume above the maximum of the norm the dose is the highest value at most the dose that fits the
+    /// maximum. When that dose is below minDosePerc percent of the orderable quantity, the dose is the lowest value
+    /// at least that percentage, also when the volume then stays above the maximum. For a volume below the minimum
+    /// of the norm the dose is the lowest value at least the dose that reaches the minimum, and at most the
+    /// orderable quantity, also when the volume then stays below the minimum.
+    /// Returns None when the volume is within the norm, when the order adds no volume, when the dose quantity or
+    /// the orderable quantity of the order is not a single value, and when the dose does not move in the direction
+    /// of the norm, such as a dose that is already the whole orderable quantity.
+    let correctedDose routeMapping formRoutes totals norms age wght gestAge (ords: Order[]) (ord: Order) =
+        let single ovar =
+            ovar
+            |> OrderVariable.solvedValue
+            |> Option.bind (fun vu ->
+                vu
+                |> ValueUnit.getBaseValue
+                |> Array.tryExactlyOne
+                |> Option.map (fun value -> vu, value)
+            )
+
+        let highest = highestVolumePerKg routeMapping formRoutes wght
+
+        volumeRow totals norms age wght gestAge
+        |> Option.bind (fun (row, fu, tu, perKgUnit) ->
+            match
+                ords |> highest fu tu perKgUnit,
+                [| ord |] |> highest fu tu perKgUnit,
+                ord.Orderable.Dose.Quantity |> OrderVariable.Quantity.toOrdVar |> single,
+                ord.Orderable.OrderableQuantity |> OrderVariable.Quantity.toOrdVar |> single
+            with
+            | Some used, Some own, Some(doseVu, dose), Some(_, total) when own > 0N && dose > 0N && total > 0N ->
+                // the volume of the order follows its dose, so the dose for a volume is in proportion
+                let doseFor volume = dose * (volume - (used - own)) / own
+
+                let target value side =
+                    doseVu |> ValueUnit.applyToValue (Array.map (fun v -> v * value / dose)), side
+
+                match row.MinPerTimeAdj, row.MaxPerTimeAdj with
+                | _, Some highestNorm when used > highestNorm ->
+                    let lowest = total * BigRational.fromInt minDosePerc / 100N
+                    let fits = doseFor highestNorm
+
+                    // the floor is a lowest dose, so a dose clamped to it takes the nearest value above it
+                    let lowered =
+                        if fits < lowest then
+                            target lowest NearestSide.AtLeast
+                        else
+                            target fits NearestSide.AtMost
+
+                    if fits |> max lowest < dose then Some lowered else None
+                | Some lowestNorm, _ when used < lowestNorm ->
+                    let needed = doseFor lowestNorm |> min total
+
+                    if needed > dose then
+                        Some(target needed NearestSide.AtLeast)
+                    else
+                        None
+                | _ -> None
+            | _ -> None
+        )
+
+
     /// Returns a total of 0 in the unit u.
     let zero u =
         Name.create [ "total" ]

@@ -3185,10 +3185,62 @@ module Tests =
                 ]
 
 
+        let nearestTests =
+            let nearest target var =
+                [
+                    var |> Variable.setNearestValueAtMost (times [| target |]) |> values
+                    var |> Variable.setNearestValueAtLeast (times [| target |]) |> values
+                ]
+
+            testList
+                "setNearestValueAtMost and setNearestValueAtLeast"
+                [
+                    test "the nearest value of a value set at most and at least the target" {
+                        [ 5N / 2N; 3N; 0N; 7N ]
+                        |> List.map (fun target -> valueSet |> nearest target)
+                        |> Expect.equal
+                            "2 and 3 around 2.5, 3 on 3, 1 below the values, 5 above the values"
+                            ([ [ 2N; 3N ]; [ 3N; 3N ]; [ 1N; 1N ]; [ 5N; 5N ] ]
+                             |> List.map (List.map (fun v -> Some [| v |])))
+                    }
+
+                    test "the nearest value of a min, increment and max at most and at least the target" {
+                        [ 9N / 2N; 6N; 0N; 12N ]
+                        |> List.map (fun target -> minIncrMax |> nearest target)
+                        |> Expect.equal
+                            "4 and 5 around 4.5, 6 on 6, the min below the min, the max above the max"
+                            ([ [ 4N; 5N ]; [ 6N; 6N ]; [ 1N; 1N ]; [ 10N; 10N ] ]
+                             |> List.map (List.map (fun v -> Some [| v |])))
+                    }
+
+                    test "a target far above the max of a min, increment and max gives the max" {
+                        minIncrMax
+                        |> nearest 10_000_000_000_000N
+                        |> Expect.equal "the max at most and at least" [ Some [| 10N |]; Some [| 10N |] ]
+                    }
+
+                    test "a variable without a number of values is kept as it is" {
+                        let var =
+                            1N
+                            |> ValueUnit.singleWithUnit Units.Count.times
+                            |> ValueRange.Minimum.create true
+                            |> Min
+                            |> variable
+
+                        [
+                            var |> Variable.setNearestValueAtMost (times [| 3N |])
+                            var |> Variable.setNearestValueAtLeast (times [| 3N |])
+                        ]
+                        |> Expect.equal "the same variable" [ var; var ]
+                    }
+                ]
+
+
     [<Tests>]
     let tests =
         [
             NthValueTests.tests
+            NthValueTests.nearestTests
             VariableTests.ValueRangeTests.IncrementTests.tests
             VariableTests.ValueRangeTests.MinimumTests.tests
             VariableTests.ValueRangeTests.MaximumTests.tests

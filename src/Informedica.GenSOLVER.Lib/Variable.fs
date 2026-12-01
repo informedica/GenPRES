@@ -3547,6 +3547,58 @@ module Variable =
         | _ -> var
 
 
+    /// Returns the place, counted from 0, of the value of a variable nearest to the target. In a value set, find
+    /// returns the place from the target and the values. In a min, increment and max with a value count, round
+    /// makes a whole number of the increments from the min to the target; a target below the min gives the first
+    /// place and a target above the max the last place. Returns None when the target is not a single value, and
+    /// for a variable without a value set and without a value count.
+    let nearestNth find round target (var: Variable) =
+        let single vu = vu |> ValueUnit.getBaseValue |> Array.tryExactlyOne
+
+        let lowest, incr, _, vs = var.Values |> ValueRange.getMinIncrMaxOrValueSet
+
+        match target |> single, vs, var |> valueCount with
+        | Some t, Some vs, _ -> vs |> ValueSet.toValueUnit |> ValueUnit.getBaseValue |> find t |> Some
+        | Some t, None, Some count ->
+            match
+                lowest |> Option.bind (Minimum.toValueUnit >> single),
+                incr |> Option.bind (Increment.toValueUnit >> single)
+            with
+            | Some lowest, Some step ->
+                (t - lowest) / step
+                |> round
+                |> max 0N
+                |> min (BigRational.FromInt(count - 1))
+                |> BigRational.ToInt32
+                |> Some
+            | _ -> None
+        | _ -> None
+
+
+    /// The variable set to its highest value at or below the target, or to its first value when the target is
+    /// below every value. The variable is kept as it is when nearestNth finds no place.
+    let setNearestValueAtMost target (var: Variable) =
+        let find t values =
+            values |> Array.tryFindIndexBack (fun v -> v <= t) |> Option.defaultValue 0
+
+        match var |> nearestNth find (BigRational.toMaxMultipleOf 1N) target with
+        | Some n -> var |> setNthValue n
+        | None -> var
+
+
+    /// The variable set to its lowest value at or above the target, or to its last value when the target is
+    /// above every value. The variable is kept as it is when nearestNth finds no place.
+    let setNearestValueAtLeast target (var: Variable) =
+        let find t values =
+            values
+            |> Array.tryFindIndex (fun v -> v >= t)
+            |> Option.defaultValue (Array.length values - 1)
+
+        match var |> nearestNth find (BigRational.toMinMultipleOf 1N) target with
+        | Some n -> var |> setNthValue n
+        | None -> var
+
+
     /// <summary>Set the minimum value of a Variable.</summary>
     /// <param name="var">The Variable to set the minimum value for.</param>
     /// <returns>The Variable with the new minimum value.</returns>
