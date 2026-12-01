@@ -16,7 +16,6 @@ module GenPres =
     open Informedica.GenPRES.Shared
     open Informedica.GenPRES.Shared.Types
     open OrderPlanMachine
-    open OrderContextMachine
 
 
     module private Elmish =
@@ -289,14 +288,6 @@ module GenPres =
 
         let stateLabels = Components.TotalStateIcon.labels getTerm
 
-        // the totals of the plan and of the nutrition page are calculated with the norms of the plan; the totals of the
-        // workbench order on the Prescribe page are not, so they show no notice
-        let planNorms =
-            match orderPlan with
-            | OrderPlanView.Settled(tp, _)
-            | OrderPlanView.Changing(tp, _) -> tp.Norms
-            | OrderPlanView.NoPatientData -> [||]
-
         // the norms can be set where the totals of the plan show, not for the workbench order on the Prescribe page; a
         // plan request ignores a change, so the norms cannot be set while one runs
         let normEdit: Views.Totals.NormEdit =
@@ -312,22 +303,19 @@ module GenPres =
 
         let totalsContent =
             match props.page with
+            // The Prescribe page shows the totals of the workbench order, checked against the norms of the plan.
             | Global.Pages.Prescribe ->
-                match orderContext with
-                | OrderContextView.Settled pr
-                | OrderContextView.Refused(pr, _)
-                | OrderContextView.Changing pr ->
+                (AppEnv.asEnv<AppEnv.IOrderContext> props.appEnv).WorkbenchTotals
+                |> Option.map (fun totals ->
                     Views.Totals.View
                         {|
                             source = "context"
-                            totals = pr.Totals
+                            totals = totals
                             stateLabels = stateLabels
-                            norms = [||]
                             normEdit = None
                             getTerm = getTerm
                         |}
-                    |> Some
-                | OrderContextView.NoPatientData -> None
+                )
             // The nutrition page shows the combined totals of the plan and the slots, so the combined intake
             // is seen before an order is prescribed.
             | Global.Pages.Nutrition ->
@@ -338,7 +326,6 @@ module GenPres =
                             source = "nutrition"
                             totals = totals
                             stateLabels = stateLabels
-                            norms = planNorms
                             normEdit = Some normEdit
                             getTerm = getTerm
                         |}
@@ -352,7 +339,6 @@ module GenPres =
                             source = "plan"
                             totals = tp.Totals
                             stateLabels = stateLabels
-                            norms = planNorms
                             normEdit = Some normEdit
                             getTerm = getTerm
                         |}

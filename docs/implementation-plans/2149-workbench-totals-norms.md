@@ -164,7 +164,7 @@ Client UI code, without a script.
 - `src/Informedica.GenPRES.Client.Core/Models/TotalNorm.fs`: `isSet` loses its only caller and goes, with its tests.
 - `docs/implementation-plans/2142-adjustable-totals.md`: the notes on the Prescribe page point to this plan.
 
-About 40 changed source lines, checked by hand on each of the three pages: set a norm and see the totals, their norm
+About 30 added and 45 deleted source lines, checked by hand on each of the three pages: set a norm and see the totals, their norm
 text and state, the notice and the colour of the pencil change together. On the Prescribe page, with a workbench
 order of a volume below the standard norm, set a volume norm on the order plan that includes the volume, go back to
 the Prescribe page and see the too-low state go and the notice appear without changing the order; reset the norm and
