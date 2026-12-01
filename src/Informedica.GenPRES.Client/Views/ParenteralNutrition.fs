@@ -375,6 +375,9 @@ module ParenteralNutrition =
                             Terms.``Nutrition Parenteral Print Header``
                             |> getTerm "INFUSION ORDERS CENTRAL VENOUS CATHETERS"
                         stateLabels = Components.TotalStateIcon.labels getTerm
+                        normAdjustedFor =
+                            Terms.``Totals Norm Adjusted For``
+                            |> getTerm "The norm is adjusted for this patient for"
                     |}
             else
                 null

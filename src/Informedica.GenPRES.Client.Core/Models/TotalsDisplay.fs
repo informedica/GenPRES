@@ -77,3 +77,17 @@ module TotalsDisplay =
     /// Returns the state of the total for the substance name of a row, or None for an unknown name or a total
     /// that is not calculated.
     let substanceState intake name = name |> substanceToTotal intake |> Option.map _.State
+
+
+    /// Returns whether the total for the substance name of a row was checked against a custom norm. Returns
+    /// false for an unknown name or a total that is not calculated.
+    let substanceIsCustom intake name =
+        name
+        |> substanceToTotal intake
+        |> Option.exists (fun total -> total.Source = NormSource.Custom)
+
+
+    /// Returns the substance names of the rows whose total was checked against a custom norm, in the order
+    /// of the rows.
+    let customSubstances intake rows =
+        rows |> Array.map Array.head |> Array.filter (substanceIsCustom intake)
