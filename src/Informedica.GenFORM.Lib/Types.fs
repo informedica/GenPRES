@@ -1151,11 +1151,12 @@ module Types =
                 DoseText: string
                 /// sheet column "Freqs", ';'-separated
                 Freqs: BigRational array
-                /// the patient adjustment unit (kg, m2)
+                /// the patient adjustment unit: kg, m2 or empty
                 AdjustUnit: string
                 FreqUnit: string
                 RateUnit: string
-                /// infusion time of a single dose, in TimeUnit
+                /// sheet columns "MinTime" and "MaxTime": infusion time of a single dose, in TimeUnit. A onceTimed and
+                /// a timed row need a MaxTime
                 MinTime: BigRational option
                 MaxTime: BigRational option
                 TimeUnit: string
