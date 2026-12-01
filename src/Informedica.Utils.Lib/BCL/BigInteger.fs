@@ -1,6 +1,6 @@
 namespace Informedica.Utils.Lib.BCL
 
-/// Helper functions for BigInteger
+/// Calculates the greatest common divisor and least common multiple of big integers and generates a Farey sequence.
 [<RequireQualifiedAccess>]
 module BigInteger =
 

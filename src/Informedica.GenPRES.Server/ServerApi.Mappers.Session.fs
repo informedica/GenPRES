@@ -6,7 +6,8 @@ open Informedica.GenOrder.Lib
 open Informedica.GenPRES.Shared.Types
 
 
-/// Maps an order plan of the contract to the order plan Dto of GenORDER and back.
+/// Maps an order plan of the contract to the order plan Dto of GenORDER and back, and returns the message for an order
+/// plan error.
 module OrderPlanMapper =
 
     /// Maps an order plan to the Dto.
@@ -43,7 +44,8 @@ module OrderPlanMapper =
         | OrderPlanError.OrderRefused(generic, e) -> $"%s{generic}: %s{words e}"
 
 
-/// Maps signed order plans, data notices and open sessions between the contract and the server.
+/// Maps signers, signed order plans, patient identities, data notices and opened sessions between the contract and the
+/// server.
 module SessionMapper =
 
     module CorePatientData = Informedica.GenCore.Lib.Patients.PatientData

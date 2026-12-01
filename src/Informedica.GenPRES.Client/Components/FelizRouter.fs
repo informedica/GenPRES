@@ -34,8 +34,12 @@ type RouteMode =
     | Hash = 1
     | Path = 2
 
+/// Encodes and parses url segments, changes the browser history, and holds the React component that reports each url
+/// change to the app.
 [<RequireQualifiedAccess; System.ComponentModel.EditorBrowsable(System.ComponentModel.EditorBrowsableState.Never)>]
 module Router =
+    /// Holds active patterns that test a string for a prefix or a suffix, and a function that splits a string on a
+    /// character.
     [<RequireQualifiedAccess>]
     module String =
         let (|Prefix|) (prefix: string) (str: string) = if str.StartsWith prefix then Some str else None
@@ -216,6 +220,7 @@ module Router =
 /// Defines a property for the `router` element
 type IRouterProperty = interface end
 
+/// Extends React with the router element, which starts listening to url changes when the element is rendered.
 [<AutoOpen>]
 module ReactExtension =
     type React with
@@ -4081,6 +4086,8 @@ type Cmd =
         =
         Cmd.ofEffect (fun _ -> Router.navigatePath (segment1, value1, value2, segment2, mode))
 
+/// Holds active patterns that parse a url segment as an integer, a 64-bit integer, a GUID, a number, a decimal, a
+/// boolean or a query string.
 module Route =
     let (|Int|_|) (input: string) =
         match Int32.TryParse input with

@@ -1,6 +1,9 @@
 namespace Informedica.ZIndex.Lib
 
 
+/// Finds the dose rules for a patient and a product and combines dose rules of one GenPres product into dose ranges per
+/// frequency. Only the dose rules for intensive care or for all care groups are found; a dose rule for non-intensive
+/// care never is. Returns None when the dose rules belong to no GenPres product or to more than one GenPres product.
 module RuleFinder =
 
     open Informedica.Utils.Lib.BCL

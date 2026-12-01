@@ -1,6 +1,7 @@
 namespace Informedica.Utils.Lib.BCL
 
 
+/// Returns the first, second or third element of a tuple of three elements.
 module Tuple =
 
 

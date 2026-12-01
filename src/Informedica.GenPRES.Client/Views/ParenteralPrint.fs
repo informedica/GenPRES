@@ -3,7 +3,8 @@ namespace Views
 
 #nowarn "1104"
 
-/// The print sheet of the parenteral nutrition orders.
+/// Shows the parenteral nutrition orders of the plan as a print sheet, with the components, volume, rate and time per
+/// order and the intake totals, with a line that names the totals checked against a custom norm.
 module ParenteralPrint =
 
     open Informedica.GenPRES.Client.Core.Models

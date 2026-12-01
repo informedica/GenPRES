@@ -1,9 +1,10 @@
 namespace Informedica.Utils.Lib.BCL
 
 
-/// Helper functions for BigRational
-/// Note: needs the ModuleSuffix to prevent build error with
-/// BigRational type definition
+/// Parses, converts, formats and calculates with BigRational values, including divisors, multiples of an increment and
+/// ranges from a minimum to a maximum.
+///
+/// The module is compiled with the Module suffix, so that its compiled name does not clash with the BigRational type.
 [<RequireQualifiedAccess; CompilationRepresentation(CompilationRepresentationFlags.ModuleSuffix)>]
 module BigRational =
 
@@ -616,6 +617,7 @@ module BigRational =
         |> Seq.distinct
 
 
+    /// Holds the Unquote tests of the valueToFactorRatio function.
     module Tests =
 
         open Swensen.Unquote

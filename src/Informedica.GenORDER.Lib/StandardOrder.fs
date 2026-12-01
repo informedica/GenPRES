@@ -1,8 +1,8 @@
 namespace Informedica.GenOrder.Lib
 
 
-/// The standard orders of a rule set: each rule evaluated to its scenarios, with the texts and the advice a list
-/// shows for each scenario.
+/// Evaluates each rule of a rule set to its scenarios and returns a standard order for each scenario, with the texts
+/// and the advice.
 module StandardOrder =
 
     open Informedica.Utils.Lib.BCL

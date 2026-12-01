@@ -1,7 +1,6 @@
 namespace Informedica.Utils.Lib.BCL
 
-/// Utility methods to handle a Char in a
-/// functional style
+/// Tests whether a character is a letter, a capital or a lower case letter and converts the case of a character.
 [<RequireQualifiedAccess>]
 module Char =
 
@@ -48,6 +47,7 @@ module Char =
             c |> isCapital |> not
 
 
+    /// Holds the Unquote tests of the Char functions.
     module Tests =
 
         open Swensen.Unquote

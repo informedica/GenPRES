@@ -1,15 +1,11 @@
 namespace Informedica.Utils.Lib
 
 
-/// <summary>
-/// Directory traversal helpers. The one primitive here is
-/// <c>tryFindUpward</c>: walk up the directory tree until a predicate holds.
-/// </summary>
-/// <remarks>
-/// This module shadows <c>System.IO.Directory</c> for a file that opens both, the
-/// situation <c>File</c> is already in. The BCL calls below are spelled in full for
-/// that reason.
-/// </remarks>
+/// Walks up the directory tree from a start directory and returns the first directory that meets a condition or holds a
+/// given file, or None when no directory does.
+///
+/// The module has the same name as the System.IO.Directory class and hides the class in a file that opens both, so the
+/// module calls the class by the full name System.IO.Directory.
 [<RequireQualifiedAccess>]
 module Directory =
 

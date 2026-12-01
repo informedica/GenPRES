@@ -15,6 +15,8 @@ type RingBuffer<'T> =
     member x.IsFull = x.Count = x.Capacity
 
 
+/// Creates a mutable buffer of fixed capacity, adds items by overwriting the oldest item when full, and reads the items
+/// from oldest to newest.
 [<RequireQualifiedAccess>]
 module RingBuffer =
 

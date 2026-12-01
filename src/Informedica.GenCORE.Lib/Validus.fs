@@ -1,6 +1,7 @@
 namespace Informedica.GenCore.Lib
 
 
+/// Maps the valid result of a Validus validator with a function, and holds the date validators.
 module Validus =
 
     open System
@@ -13,6 +14,8 @@ module Validus =
     let mapOpt f validator = fun s x -> validator s x |> Result.map (Option.map f)
 
 
+    /// Holds a validator for a year, month and day forming a real calendar date, and a validator for a date not after
+    /// today.
     module Validators =
 
         open Microsoft.FSharp.Core

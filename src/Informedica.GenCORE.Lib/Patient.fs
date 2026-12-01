@@ -456,6 +456,7 @@ type Patient =
     }
 
 
+/// Holds the normal weight and height of each age type by gender and looks up the weight and height of an age type.
 module AgeType =
 
 
@@ -500,6 +501,8 @@ module AgeType =
         |> Option.map (fun (_, w, h) -> (w, h))
 
 
+/// Creates an age in years, months, weeks and days, converts the age to and from days, compares ages and returns the
+/// age type.
 module AgeValue =
 
 
@@ -543,6 +546,7 @@ module AgeValue =
         Calculations.Age.ageToStringNlShort av.Years av.Months av.Weeks av.Days
 
 
+    /// Holds a getter and setter pair for the years, the months, the weeks and the days of an age.
     module Optics =
 
         let years = (fun (a: AgeValue) -> a.Years), (fun y (a: AgeValue) -> { a with Years = y })
@@ -554,6 +558,8 @@ module AgeValue =
         let days = (fun (a: AgeValue) -> a.Days), (fun d (a: AgeValue) -> { a with Days = d })
 
 
+    /// Gets and sets the years, months, weeks and days of an age, also as plain integers that read 0 for a missing
+    /// part.
     module SetGet =
 
         let getYears (a: AgeValue) = a.Years
@@ -651,6 +657,7 @@ module AgeValue =
         let a2 = a2 |> getAgeInDays
         a1 |> op <| a2
 
+    /// Holds the comparison operators for two ages, which compare the ages in days.
     module Operators =
 
         let (<?) a1 a2 = comp (<) a1 a2
@@ -687,6 +694,7 @@ module AgeValue =
         | _ -> none
 
 
+    /// Holds the validators and the options for the years, months, weeks and days of an age, with at most 120 years.
     module Validation =
 
         open Validus
@@ -737,6 +745,8 @@ module AgeValue =
         let dayOptions = [ 0..maxDay ] |> List.map Conversions.dayFromInt
 
 
+    /// Holds the Dto of an age and converts an age to and from the Dto. Returns a validation error for a part outside
+    /// the allowed bounds.
     module Dto =
 
         open Validus
@@ -771,6 +781,7 @@ module AgeValue =
             dto
 
 
+/// Returns the adult mark from the age and the mark the user set, and tells whether an adult mark means an adult.
 [<RequireQualifiedAccess>]
 module AdultMark =
 
@@ -797,6 +808,8 @@ module AdultMark =
         | AdultMark.MarkableAdult false -> false
 
 
+/// Returns from the age whether the gestational age is required, optional or not used: required under 28 days, optional
+/// under 1 year.
 [<RequireQualifiedAccess>]
 module GestationalAgeNeed =
 
@@ -817,6 +830,7 @@ module GestationalAgeNeed =
         | Some _ -> GestationalAgeNeed.NoGestationalAge
 
 
+/// Creates a birth date from a year, a month and a day, and converts a birth date to and from a date.
 module BirthDate =
 
     let create y m d =
@@ -837,6 +851,7 @@ module BirthDate =
         y, m, d
 
 
+    /// Holds a getter and setter pair for the year, the month and the day of a birth date.
     module Optics =
 
         let year = (fun (ymd: BirthDate) -> ymd.Year), (fun i ymd -> { ymd with Year = i })
@@ -846,6 +861,7 @@ module BirthDate =
         let day = (fun (ymd: BirthDate) -> ymd.Day), (fun i ymd -> { ymd with Day = i })
 
 
+    /// Gets and sets the year, the month and the day of a birth date, with a unit of measure or as plain integers.
     module SetGet =
 
         let getYear (bd: BirthDate) = bd.Year
@@ -888,6 +904,7 @@ module BirthDate =
         create y m d
 
 
+    /// Holds the validators for the year, the month and the day of a birth date and for an age under 120 years.
     module Validation =
 
         open Validus
@@ -917,6 +934,8 @@ module BirthDate =
             Validator.create msg rule
 
 
+    /// Holds the Dto of a birth date and converts a birth date to and from the Dto. Returns the validation errors for
+    /// an invalid or future date.
     module Dto =
 
         open Validus
@@ -961,6 +980,8 @@ module BirthDate =
             dto
 
 
+/// Creates a weight in kg or in gram, converts a weight to kg, formats a weight and returns the normal weight of an age
+/// type.
 module WeightValue =
 
 
@@ -1004,6 +1025,7 @@ module WeightValue =
     let avgAdult = Adult |> fromAgeType UnknownGender |> Option.get
 
 
+    /// Holds the validators of a weight in kg and in gram, which accept a weight from 0.2 kg to 250 kg.
     module Validation =
 
         open Validus
@@ -1038,6 +1060,8 @@ module WeightValue =
         | Gram v -> $"{v} gram"
 
 
+    /// Holds the Dto of a weight value and converts a weight value to and from the Dto. Returns a validation error for
+    /// a weight outside the bounds.
     module Dto =
 
         type Dto() =
@@ -1064,6 +1088,7 @@ module WeightValue =
             dto
 
 
+/// Creates a weight with an optional measurement date and writes the weight with the date.
 module WeightAtDate =
 
     /// Creates a weight at a date; a date of None gives a weight without a date.
@@ -1082,6 +1107,7 @@ module WeightAtDate =
     let fromAgeType gend = (WeightValue.fromAgeType gend) >> (Option.map undated)
 
 
+    /// Holds a getter and setter pair for the date and for the weight of a weight at a date.
     module Optics =
 
 
@@ -1090,6 +1116,7 @@ module WeightAtDate =
         let weight = (fun (w: WeightAtDate) -> w.Weight), (fun wv w -> { w with WeightAtDate.Weight = wv })
 
 
+    /// Gets the date and the weight of a weight at a date.
     module SetGet =
 
         open Informedica.Utils.Lib.Optics
@@ -1110,6 +1137,8 @@ module WeightAtDate =
         | None -> ws
 
 
+    /// Holds the Dto of a weight at a date and converts a weight at a date to and from the Dto. Returns a validation
+    /// error for a weight outside the bounds or a date after today.
     module Dto =
 
         open Validus
@@ -1145,6 +1174,8 @@ module WeightAtDate =
             dto
 
 
+/// Unwraps a measured or estimated value, tells whether the value was measured, and wraps a value as measured or
+/// estimated.
 module Source =
 
     /// The value, measured or estimated.
@@ -1165,6 +1196,8 @@ module Source =
     let fromDto estimated v = if estimated then Estimated v else Measured v
 
 
+/// Creates the actual, birth, admission and calculation weights of a patient, tells whether the calculation weight is
+/// measured and writes each weight as text.
 module Weight =
 
     let create act birth adm calc =
@@ -1189,6 +1222,7 @@ module Weight =
         WeightAtDate.fromAgeType gend >> Option.map Estimated >> create [] None []
 
 
+    /// Holds a getter and setter pair for the actual, calculation, birth and admission weights of a patient.
     module Optics =
 
         let actual = (fun (w: Weight) -> w.Actual), (fun act w -> { w with Weight.Actual = act })
@@ -1201,6 +1235,7 @@ module Weight =
         let admission = (fun (w: Weight) -> w.Admission), (fun a w -> { w with Weight.Admission = a })
 
 
+    /// Gets the actual, birth, admission and calculation weights of a patient.
     module SetGet =
 
         open Informedica.Utils.Lib.Optics
@@ -1246,6 +1281,8 @@ module Weight =
     let calculationToString fixPrec w = toString fixPrec w |> fun (_, _, _, s) -> s
 
 
+    /// Holds the Dto of the weights of a patient and converts the weights to and from the Dto. Returns the error of the
+    /// first invalid weight.
     module Dto =
 
         open Validus
@@ -1289,6 +1326,8 @@ module Weight =
             dto
 
 
+/// Creates a height in meter or in cm, converts a height to cm, formats a height and returns the normal height of an
+/// age type.
 module HeightValue =
 
 
@@ -1333,6 +1372,7 @@ module HeightValue =
     let avgAdult = Adult |> fromAgeType UnknownGender |> Option.get
 
 
+    /// Holds the validators of a height in meter and in cm, which accept a height from 0.2 meter to 3 meter.
     module Validation =
 
         open Validus
@@ -1367,6 +1407,8 @@ module HeightValue =
         | Centimeter v -> $"{v} cm"
 
 
+    /// Holds the Dto of a height value and converts a height value to and from the Dto. Returns a validation error for
+    /// a height outside the bounds.
     module Dto =
 
         type Dto() =
@@ -1393,6 +1435,7 @@ module HeightValue =
             dto
 
 
+/// Creates a height with an optional measurement date and writes the height with the date.
 module HeightAtDate =
 
     /// Creates a height at a date; a date of None gives a height without a date.
@@ -1411,6 +1454,7 @@ module HeightAtDate =
     let fromAgeType gend = (HeightValue.fromAgeType gend) >> (Option.map undated)
 
 
+    /// Holds a getter and setter pair for the date and for the height of a height at a date.
     module Optics =
 
 
@@ -1419,6 +1463,7 @@ module HeightAtDate =
         let height = (fun (h: HeightAtDate) -> h.Height), (fun hv h -> { h with HeightAtDate.Height = hv })
 
 
+    /// Gets the date and the height of a height at a date.
     module SetGet =
 
         open Informedica.Utils.Lib.Optics
@@ -1439,6 +1484,8 @@ module HeightAtDate =
         | None -> hs
 
 
+    /// Holds the Dto of a height at a date and converts a height at a date to and from the Dto. Returns a validation
+    /// error for a height outside the bounds or a date after today.
     module Dto =
 
         open Validus
@@ -1474,6 +1521,8 @@ module HeightAtDate =
             dto
 
 
+/// Creates the actual, birth and calculation heights of a patient, tells whether the calculation height is measured and
+/// writes each height as text.
 module Height =
 
     let create act birth calc =
@@ -1497,6 +1546,7 @@ module Height =
         HeightAtDate.fromAgeType gend >> Option.map Estimated >> create [] None
 
 
+    /// Holds a getter and setter pair for the actual, calculation and birth heights of a patient.
     module Optics =
 
         let actual = (fun (h: Height) -> h.Actual), (fun act h -> { h with Height.Actual = act })
@@ -1507,6 +1557,7 @@ module Height =
         let birth = (fun (h: Height) -> h.Birth), (fun b h -> { h with Height.Birth = b })
 
 
+    /// Gets the actual, birth and calculation heights of a patient.
     module SetGet =
 
         open Informedica.Utils.Lib.Optics
@@ -1542,6 +1593,8 @@ module Height =
     let calculationToString fixPrec w = toString fixPrec w |> fun (_, _, s) -> s
 
 
+    /// Holds the Dto of the heights of a patient and converts the heights to and from the Dto. Returns the error of the
+    /// first invalid height.
     module Dto =
 
         open Validus
@@ -1582,7 +1635,7 @@ module Height =
             dto
 
 
-/// Converts an access to and from its string form in the Dto.
+/// Converts an access to and from the string form of the access in the Dto. Returns None for an unknown string.
 module Access =
 
     /// Returns the string form of an access.
@@ -1602,6 +1655,8 @@ module Access =
         | _ -> None
 
 
+/// Returns the band of a calculated eGFR and the lower and upper limit of a band as text. Returns None for a negative,
+/// infinite or NaN eGFR.
 module EGFRBand =
 
     /// Returns the band of a calculated eGFR; None for a negative, infinite or NaN eGFR.
@@ -1624,8 +1679,8 @@ module EGFRBand =
         | UpTo10 -> "", "10"
 
 
-/// Converts a renal function to and from its string form in the Dto: egfr:min:max, with an empty bound where
-/// the band has none, or the name of the dialysis.
+/// Converts a renal function to and from the string form in the Dto: the limits of an eGFR band or the name of a
+/// dialysis. Returns None for an unknown string.
 module RenalFunction =
 
     /// Returns the string form of a renal function.
@@ -1656,7 +1711,8 @@ module RenalFunction =
         |> List.tryFind (toString >> (=) s)
 
 
-/// Reads the cells of sheet rows by the column names in the header row.
+/// Reads the cells of sheet rows by the column names in the header row, and lists the required columns missing from the
+/// header.
 [<RequireQualifiedAccess>]
 module SheetRows =
 
@@ -1672,6 +1728,8 @@ module SheetRows =
         if i < row.Length then row[i] |> String.trim else ""
 
 
+/// Parses the rows of the eGFR band sheet into the options the user picks from, with a warning for every problem in the
+/// rows.
 [<RequireQualifiedAccess>]
 module EGFRBandOptions =
 
@@ -1742,9 +1800,12 @@ module EGFRBandOptions =
                 found |> List.choose snd, (warnings |> List.rev) @ missing
 
 
+/// Creates a department of a kind with a name, writes a department as text and returns the department name the rules
+/// match.
 module Department =
 
 
+    /// Holds the text for each kind of department, as written in the string form of a department.
     module Constants =
 
         [<Literal>]
@@ -1834,7 +1895,8 @@ module Department =
         map None named named named named named named named
 
 
-    /// The Dto of a department: a name for each kind of department.
+    /// Holds the Dto of a department, with a name field for each kind of department, and converts a department to and
+    /// from the Dto. Returns an error when more than one field is set.
     module Dto =
 
         open Validus
@@ -1899,6 +1961,8 @@ module Department =
             dto
 
 
+/// Holds the male, female and unknown gender and writes a gender as lowercase text, with an empty text for an unknown
+/// gender.
 module Gender =
 
 
@@ -1917,6 +1981,8 @@ module Gender =
         | _ -> $"{gend}" |> String.toLower
 
 
+    /// Holds the validator that reads a gender from the lowercase text of a gender, with a validation error for any
+    /// other text.
     module Validation =
 
         open Validus
@@ -1928,6 +1994,8 @@ module Gender =
             <|> Check.String.equals $"{unknown |> toString}" *| unknown
 
 
+/// Returns the gestation type for a gestational age in weeks and writes the type as text. Returns an unknown gestation
+/// under 20 weeks or above 52 weeks.
 module GestationType =
 
     let min = 20<week>
@@ -1956,6 +2024,8 @@ module GestationType =
         | UnknownGestation -> ""
         | _ -> $"{gt}"
 
+/// Converts an age in weeks and days to and from days, calculates the post-menstrual age and checks whether a
+/// gestational age is below term.
 module AgeWeeksDays =
 
     let create w d =
@@ -1967,6 +2037,7 @@ module AgeWeeksDays =
     let fromWeeks w = create w 0<day>
 
 
+    /// Holds a getter and setter pair for the weeks and for the days of an age in weeks and days.
     module Optics =
 
         let weeks = (fun (awd: AgeWeeksDays) -> awd.Weeks), (fun ws awd -> { awd with AgeWeeksDays.Weeks = ws })
@@ -1974,6 +2045,7 @@ module AgeWeeksDays =
         let days = (fun (awd: AgeWeeksDays) -> awd.Days), (fun ds awd -> { awd with AgeWeeksDays.Days = ds })
 
 
+    /// Gets and sets the weeks and the days of an age in weeks and days.
     module SetGet =
 
         open Informedica.Utils.Lib.Optics
@@ -2016,6 +2088,7 @@ module AgeWeeksDays =
     let comp op awd1 awd2 = awd1 |> op <| awd2
 
 
+    /// Holds the comparison operators for two ages in weeks and days.
     module Operators =
 
         let (>?) awd1 awd2 = comp (>) awd1 awd2
@@ -2038,6 +2111,7 @@ module AgeWeeksDays =
     let isPretermValue vu = vu |> fromValueUnit |> isPreterm
 
 
+    /// Holds the validators and the options for a gestational age: 20 to 52 weeks and 0 to 6 days.
     module Validation =
 
         open Validus
@@ -2079,6 +2153,8 @@ module AgeWeeksDays =
             $"{s} {awd.Weeks} weken{ds}"
 
 
+    /// Holds the Dto of an age in weeks and days and converts the age to and from the Dto. Returns a validation error
+    /// for weeks or days outside the bounds.
     module Dto =
 
         open Validus
@@ -2109,6 +2185,8 @@ module AgeWeeksDays =
             dto
 
 
+/// Estimates the weight and the height of a patient under 18 years from the normal-value tables by gender, age and
+/// post-menstrual age. Returns no estimate without an age.
 [<RequireQualifiedAccess>]
 module Estimates =
 
@@ -2238,6 +2316,8 @@ module Estimates =
             }
 
 
+/// Parses the rows of the four normal-value sheets into the tables of weight and height. Returns every error in the
+/// rows and every missing sheet.
 [<RequireQualifiedAccess>]
 module NormalValueTables =
 
@@ -2352,6 +2432,8 @@ module NormalValueTables =
         }
 
 
+/// Parses the rows of the calculation weight sheet and the calculation height sheet into ascending whole grams and
+/// whole cm. Returns every error in the rows.
 [<RequireQualifiedAccess>]
 module CalculationWeightsAndHeights =
 
@@ -2463,6 +2545,8 @@ module CalculationWeightsAndHeights =
         }
 
 
+/// Builds the options the user picks patient values from. Without the resources, the options for the weights, the
+/// heights and the eGFR bands are empty.
 module PatientDataOptions =
 
     /// The options that need no resources: the age parts, the gestational age parts and the dialyses.
@@ -2490,6 +2574,7 @@ module PatientDataOptions =
         }
 
 
+/// Creates a patient identity from an id, a name and a birth date.
 module PatientIdentity =
 
     /// Creates a patient identity from an id, a name and a birth date.
@@ -2501,6 +2586,8 @@ module PatientIdentity =
         }
 
 
+/// Creates patient data and sets the values derived from the age, the weight and the height: adult mark, post-menstrual
+/// age, estimates and body surface area.
 module PatientData =
 
     module Measures = Informedica.GenCore.Lib.ValueUnits.ValueUnit.Measures
@@ -2749,7 +2836,8 @@ module PatientData =
             }
 
 
-    /// The Dto of the patient data, without the patient identity.
+    /// Holds the Dto of the patient data, without the patient identity, and converts patient data to and from the Dto.
+    /// Returns the validation errors of an invalid Dto.
     module Dto =
 
         open Validus
@@ -2853,7 +2941,7 @@ module PatientData =
             dto
 
 
-/// Applies a change to the patient data Dto.
+/// Applies one change to the patient data Dto and returns the same Dto.
 module PatientDataEdit =
 
     /// Writes one part of the age. Patient data without an age stays without one when the value is None.
@@ -2918,6 +3006,8 @@ module PatientDataEdit =
         dto
 
 
+/// Creates a patient from an identity and patient data, sets the ages at a date and writes the patient data as text
+/// without the identity.
 module Patient =
 
 
@@ -2937,6 +3027,8 @@ module Patient =
     let fromAgeType gend at = PatientData.fromAgeType gend at |> create None
 
 
+    /// Calculates the body surface area of a patient from the calculation weight and height with the Mosteller or the
+    /// Du Bois formula. Returns None when the calculation weight or the calculation height is missing.
     module BSA =
 
         open Calculations
@@ -2950,6 +3042,8 @@ module Patient =
         let calcDuBois = calcBsa BSA.calcDuBois
 
 
+    /// Holds the validator that checks that the id, the name and the birth date of a patient are all given or all
+    /// absent.
     module Validation =
 
         open Validus
@@ -3012,7 +3106,8 @@ module Patient =
         ]
 
 
-    /// The Dto of a patient: the id, the name and the birth date of the identity, and the patient data.
+    /// Holds the Dto of a patient, with the identity fields and the patient data, and converts a patient to and from
+    /// the Dto. Returns the validation errors of an invalid Dto.
     module Dto =
 
         open Validus

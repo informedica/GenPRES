@@ -1,8 +1,8 @@
 namespace Components
 
 
-/// A button that adds something to a list, such as a feeding or a supplement: small, outlined,
-/// with a plus before its name.
+/// Shows a small outlined button with a plus before its label, for adding an item such as a feeding or a supplement to
+/// a list.
 module AddButton =
 
 

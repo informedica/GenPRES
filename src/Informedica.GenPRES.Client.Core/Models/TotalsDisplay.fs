@@ -1,6 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Models
 
-/// The intake totals as the pages show them, one row per substance.
+/// Holds the intake rows of the totals, one per substance, and returns the total, text items, severity and state for a
+/// substance name, whether the total of a substance was checked against a custom norm, and the substances of the rows
+/// whose total was checked against a custom norm.
 module TotalsDisplay =
 
     open Informedica.GenPRES.Shared

@@ -1,8 +1,8 @@
 namespace Informedica.GenForm.Lib
 
 
-/// Fetches the Nederlands Kinder Formularium (NKF) medication index that Source.getLink needs for
-/// an NKF link. The fetch lives here so Source, which DoseRule uses, stays pure.
+/// Fetches the medication index of the Nederlands Kinderformularium and parses the JSON into a list of medications. A
+/// failed fetch returns an error with the reason.
 module SourceLoader =
 
     open System

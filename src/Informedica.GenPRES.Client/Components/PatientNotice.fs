@@ -1,9 +1,8 @@
 namespace Components
 
 
-/// Shows a warning when the patient data is not enough for the page, with the same words and in
-/// the same place on every page. PatientReadinessPolicy decides the notice from the patient draft.
-/// Shows nothing when the page has the patient data it needs.
+/// Shows a warning at the top of a page when the patient data on the patient panel lack the data the page needs, as
+/// PatientReadinessPolicy decides, with the same words on every page. Shows nothing when the patient data is enough.
 module PatientNotice =
 
     open Informedica.GenPRES.Client.Core.Policies

@@ -1,6 +1,8 @@
 ﻿namespace Informedica.ZForm.Lib
 
 
+/// Creates a G-Standaard dose rule for a generic, adds indications, routes, forms and patient dosages, converts units
+/// and turns the dose rule into Markdown text.
 module DoseRule =
 
     open Informedica.Utils.Lib.BCL
@@ -15,10 +17,12 @@ module DoseRule =
 
 
     /// <summary>
-    /// Functions that handles a DoseRange. A DoseRange models
-    /// a medication dose range with lower and upper limits
+    /// Creates a dose range with normal and absolute limits, each also per kg and per m2, and calculates and converts
+    /// dose ranges and turns them into text.
     /// </summary>
     /// <remarks>
+    /// <para>Functions that handles a DoseRange. A DoseRange models
+    /// a medication dose range with lower and upper limits</para>
     /// <list type="bullet">
     ///     <item>
     ///         <term>Norm</term>
@@ -137,6 +141,7 @@ module DoseRule =
             }
 
 
+        /// Holds the lenses on the limits and the adjust units of a dose range.
         module Optics =
 
             module MinMax = MinMax.Optics
@@ -330,6 +335,7 @@ module DoseRule =
             )
 
 
+        /// Holds the Dto of a dose range and the conversions to and from the Dto.
         module Dto =
 
             type Dto() =
@@ -392,12 +398,11 @@ module DoseRule =
 
 
     /// <summary>
-    /// Models a drug dosage. For each combination
-    /// of a drug, indication there is one dosage.
-    /// The indication is identified by the name of
-    /// the dosage.
+    /// Creates a dosage with start, single, rate and total dose ranges and a frequency, converts the units and turns
+    /// the dosage into text.
     /// </summary>
     /// <remarks>
+    /// <para>Models the dosage of a substance. The name of a dosage is the name of the substance.</para>
     /// Per dosage the following <c>DoseRange</c> items can be defined:
     /// <list type="bullet">
     ///     <item>
@@ -505,6 +510,9 @@ module DoseRule =
             }
 
 
+        /// Holds the getter and setter for the name of a dosage, the setters for the rules and for whether the dosage
+        /// is high risk, the lenses, getters and setters for the frequency, and the lenses on the limits and units of
+        /// the start, single, rate and total dose ranges.
         module Optics =
 
 
@@ -977,6 +985,7 @@ module DoseRule =
             )
 
 
+        /// Holds the Dto of a dosage and the conversions to and from the Dto.
         module Dto =
 
 
@@ -1080,8 +1089,7 @@ module DoseRule =
                 }
 
 
-    /// A PatientDosage is a FormDosage or list of SubstanceDosages
-    /// for a specific patient group.
+    /// Creates a patient dosage for a patient category, with an empty form dosage and without substance dosages.
     module PatientDosage =
 
 
@@ -1094,6 +1102,8 @@ module DoseRule =
             }
 
 
+        /// Holds the getters and setters for the patient, the form dosage and the substance dosages of a patient
+        /// dosage.
         module Optics =
 
 
@@ -1110,6 +1120,8 @@ module DoseRule =
             let getSubstanceDosages = Optic.get PatientDosage.SubstanceDosages_
 
 
+        /// Holds the Dto of a patient dosage and the conversions to and from the Dto. A Dto with an invalid patient
+        /// category gives None.
         module Dto =
 
 
@@ -1144,11 +1156,12 @@ module DoseRule =
                 dto
 
 
-    /// A FormDosage is a Dosage for a specific pharamaceutical form,
-    /// and related GenericProducts and TradeProducts.
+    /// Creates the dosage of pharmaceutical forms with generic products and trade products. A form that is empty or
+    /// only white space gives None.
     module FormDosage =
 
 
+        /// Creates a trade product label from an HPK and a label and reads the HPK and the label.
         module TradeProduct =
 
             let create hpk label =
@@ -1166,6 +1179,7 @@ module DoseRule =
             let hpk tp = (tp |> get).HPK
 
 
+            /// Holds the getters and setters for the HPK and the label of a trade product label.
             module Optics =
 
                 let setHPK = Optic.set TradeProductLabel.HPK_
@@ -1177,6 +1191,7 @@ module DoseRule =
                 let getLabel = Optic.get TradeProductLabel.Label_
 
 
+            /// Holds the Dto of a trade product label and the conversions to and from the Dto.
             module Dto =
 
 
@@ -1204,6 +1219,7 @@ module DoseRule =
                     }
 
 
+        /// Creates a generic product label from a GPK and a label and reads the GPK and the label.
         module GenericProduct =
 
             let create gpk label =
@@ -1221,6 +1237,7 @@ module DoseRule =
             let gpk gp = (gp |> get).GPK
 
 
+            /// Holds the getters and setters for the GPK and the label of a generic product label.
             module Optics =
 
                 let setGPK = Optic.set GenericProductLabel.GPK_
@@ -1232,6 +1249,7 @@ module DoseRule =
                 let getLabel = Optic.get GenericProductLabel.Label_
 
 
+            /// Holds the Dto of a generic product label and the conversions to and from the Dto.
             module Dto =
 
 
@@ -1281,6 +1299,7 @@ module DoseRule =
                 |> Some
 
 
+        /// Holds the lenses, getters and setters for the forms, the products and the patient dosages of a form dosage.
         module Optics =
 
             let genericProducts = FormDosage.GenericProducts_
@@ -1307,6 +1326,8 @@ module DoseRule =
             let getPatientDosages = Optic.get FormDosage.PatientDosages_
 
 
+        /// Holds the Dto of a form dosage and the conversions to and from the Dto. The conversion from the Dto leaves
+        /// out a patient dosage with an invalid Dto.
         module Dto =
 
             module GenericProduct = GenericProduct
@@ -1356,7 +1377,7 @@ module DoseRule =
                 )
 
 
-    /// A RouteDosage are a FormDosages for a specific Route.
+    /// Creates the dosage of a route, without form dosages. A route that is empty or only white space gives None.
     module RouteDosage =
 
 
@@ -1378,6 +1399,7 @@ module DoseRule =
                 |> Some
 
 
+        /// Holds the lenses, getters and setters for the route and the form dosages of a route dosage.
         module Optics =
 
             let getFormDosage n = List.pos_ n >?> RouteDosage.FormDosages_
@@ -1393,6 +1415,8 @@ module DoseRule =
             let getFormDosages = Optic.get RouteDosage.FormDosages_
 
 
+        /// Holds the Dto of a route dosage and the conversions to and from the Dto. A Dto with a route that is empty or
+        /// only white space gives None.
         module Dto =
 
             type Dto() =
@@ -1425,7 +1449,7 @@ module DoseRule =
                 )
 
 
-    /// An IndicationDosage is a list of RouteDosages for a specific Indication.
+    /// Creates the dosage of a list of indications, without route dosages.
     module IndicationDosage =
 
 
@@ -1440,6 +1464,9 @@ module DoseRule =
             }
 
 
+        /// Holds the getters and setters for the indications and the route dosages of an indication dosage, and an
+        /// accessor that reads or replaces the route dosages of the indication dosage at a given position in a list of
+        /// indication dosages, and finds nothing when the list has no such position.
         module Optics =
 
             let getRouteDosage n = List.pos_ n >?> IndicationDosage.RouteDosages_
@@ -1453,6 +1480,8 @@ module DoseRule =
             let getRouteDosages = Optic.get IndicationDosage.RouteDosages_
 
 
+        /// Holds the Dto of an indication dosage and the conversions to and from the Dto. The conversion from the Dto
+        /// leaves out a route dosage with an invalid Dto.
         module Dto =
 
             type Dto() =
@@ -1622,6 +1651,9 @@ module DoseRule =
         | None -> { dr with IndicationsDosages = dr.IndicationsDosages |> List.prepend [ indd ] }
 
 
+    /// Gets and adds the route dosages, gets, sets and adds the form and patient dosages, and gets and sets the
+    /// substance dosages of a dose rule, found by indication, route, form and patient. The module also sets the
+    /// generic name and the synonyms of a dose rule, and the generic and trade products of a form dosage.
     module Optics =
 
         module Patient = PatientCategory.Optics
@@ -1824,6 +1856,8 @@ module DoseRule =
     let convertRateUnitTo gen u dr = convertTo Dosage.convertRateUnitTo gen u dr
 
 
+    /// Holds two operators that apply a function to the second and then the first element of a pair. The second
+    /// operator returns the result paired with the second element.
     module Operators =
 
         let (|>>) (x1, x2) f = f x2 x1
@@ -1992,6 +2026,7 @@ Synoniemen: {synonym}
     let toString = toStringWithConfig mdConfig
 
 
+    /// Holds the Dto of a G-Standaard dose rule and the conversions to and from the Dto.
     module Dto =
 
 

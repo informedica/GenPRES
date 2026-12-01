@@ -1,6 +1,7 @@
 namespace ServerApi
 
 
+/// Builds the server api for one request from the settings, the server environment and the cookies of the request.
 module CompositionRoot =
 
     open Informedica.GenPRES.Shared.Api
@@ -130,6 +131,7 @@ module CompositionRoot =
         }
 
 
+/// Creates the server api implementation for one request through the composition root.
 [<AutoOpen>]
 module ApiImpl =
 

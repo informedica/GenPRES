@@ -1,8 +1,8 @@
 namespace Components
 
 
-/// The heading of a form section: a line across with the section name on it in small type, and
-/// an optional action beside the name, such as a remove button. The caller gives the translated name.
+/// Shows the heading of a form section: a line across with the section name in small type and an optional action beside
+/// the name.
 module SectionHeading =
 
 

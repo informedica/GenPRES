@@ -1,6 +1,6 @@
 namespace Informedica.GenPRES.Client.Core.Helpers
 
-/// Builds page text from translated terms.
+/// Fills the numbered placeholders of a translated sentence with values and joins translated sentences with a space.
 module TermText =
 
     open Informedica.GenPRES.Shared

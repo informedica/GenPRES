@@ -1,5 +1,7 @@
 namespace Informedica.GenOrder.Lib
 
+/// Holds the table of order equations and returns the sum and product equations of an order for a dose type, with
+/// variable names filled in.
 module EquationMapping =
 
     open Informedica.Utils.Lib
@@ -8,6 +10,7 @@ module EquationMapping =
 
     module ValueSet = Informedica.GenSolver.Lib.Variable.ValueRange.ValueSet
 
+    /// Holds the name parts of the order variables and the numbers of the five dose types, 3 to 7.
     module Literals =
 
         [<Literal>]

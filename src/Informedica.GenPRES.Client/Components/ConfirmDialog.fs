@@ -1,9 +1,8 @@
 namespace Components
 
 
-/// A dialog that asks to confirm an action that cannot be undone. The confirm button is the
-/// primary action on the right, the cancel button is on the left, and closing the dialog in any
-/// other way cancels.
+/// Shows a dialog that asks to confirm an action that cannot be undone, with the confirm button as the primary action
+/// on the right and the cancel button on the left; closing the dialog in any other way cancels.
 module ConfirmDialog =
 
 

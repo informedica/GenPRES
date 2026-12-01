@@ -1,6 +1,7 @@
 namespace Informedica.ZIndex.Lib
 
 
+/// Returns the consumer products of a trade product, each with name, label, quantity, container and barcodes.
 module ConsumerProduct =
 
     open Informedica.Utils.Lib

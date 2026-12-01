@@ -1,10 +1,8 @@
 namespace Informedica.GenOrder.Lib
 
 
-/// <summary>
-/// Types and functions for an order: an orderable given on a schedule by a route, with a start date and an
+/// Creates, solves, checks and prints an order: an orderable given on a schedule by a route, with a start date and an
 /// optional stop date.
-/// </summary>
 module Order =
 
 
@@ -43,7 +41,8 @@ module Order =
         }
 
 
-    /// Types and functions for an orderable, the thing that is ordered.
+    /// Creates, changes, checks and prints an orderable, which holds the components, the quantities and the dose of
+    /// what is ordered.
     [<RequireQualifiedAccess>]
     module Orderable =
 
@@ -54,6 +53,8 @@ module Order =
         type Name = Types.Name
 
 
+        /// Creates a dose from its quantity, per time, rate and total variables, plain and adjusted, and applies
+        /// constraints to and checks the dose variables.
         module Dose =
 
             module Quantity = OrderVariable.Quantity
@@ -362,7 +363,8 @@ module Order =
             let toString = toOrdVars >> List.map (OrderVariable.toString false)
 
 
-            /// Help functions to print values of a Dose
+            /// Prints the quantity, per time and rate of a dose, plain or adjusted, as plain text or Markdown, and the
+            /// defined constraints of each as plain text.
             module Print =
 
 
@@ -546,7 +548,7 @@ module Order =
                             $"{s}, max. {max}"
 
 
-            /// Functions to create a Dose Dto and vice versa.
+            /// Holds the serializable shape of a dose and converts a dose to and from the Dto.
             module Dto =
                 open Informedica.GenOrder.Lib
 
@@ -635,7 +637,8 @@ module Order =
                     dto.TotalAdjust |> OrderVariable.Dto.cleanVariable
 
 
-        /// Types and functions for an item, a substance in a component.
+        /// Creates, changes and checks an item, a substance in a component, with its quantities, concentrations and
+        /// dose.
         [<RequireQualifiedAccess>]
         module Item =
 
@@ -774,6 +777,7 @@ module Order =
             let toString = toOrdVars >> List.map (OrderVariable.toString false)
 
 
+            /// Prints the concentrations, the quantities and the dose values of an item as plain text or Markdown.
             module Print =
 
 
@@ -886,7 +890,7 @@ module Order =
                 let itemDoseRateAdjustToMd = itemDoseRateAdjustTo true 3
 
 
-            /// Functions to create an Item Dto and vice versa.
+            /// Holds the serializable shape of an item and converts an item to and from the Dto.
             module Dto =
 
                 module Units = ValueUnit.Units
@@ -957,7 +961,8 @@ module Order =
                 let dto id orbN cmpN itmN = createNew id orbN cmpN itmN |> toDto
 
 
-        /// Types and functions for a component of an orderable. A component contains a list of items.
+        /// Creates, changes and checks a component of an orderable, with its items, quantities, counts, concentration,
+        /// dose and products.
         [<RequireQualifiedAccess>]
         module Component =
 
@@ -1348,6 +1353,8 @@ module Order =
             let toString = toOrdVars >> List.map (OrderVariable.toString false)
 
 
+            /// Prints the quantities, the counts, the concentration and the dose values of a component as plain text or
+            /// Markdown.
             module Print =
 
 
@@ -1493,7 +1500,8 @@ module Order =
                 let componentDoseRateAdjustToMd = componentDoseRateAdjustTo true
 
 
-            /// Helper functions for the Component Dto
+            /// Holds the serializable shapes of a component and of its products, and converts a component to and from
+            /// the component Dto.
             module Dto =
 
                 module Units = ValueUnit.Units
@@ -2041,6 +2049,8 @@ module Order =
         let isItemsDoseSolved = getComponents >> List.exists Component.isItemsDoseSolved
 
 
+        /// Prints the orderable quantity, the order quantity, the order count and the dose values of an orderable as
+        /// plain text or Markdown.
         module Print =
 
 
@@ -2144,7 +2154,7 @@ module Order =
             let doseRateAdjustToMd = doseRateAdjustTo true -1
 
 
-        /// Helper functions for the Orderable Dto
+        /// Holds the serializable shape of an orderable and converts an orderable to and from the Dto.
         module Dto =
 
             module Units = ValueUnit.Units
@@ -2214,6 +2224,8 @@ module Order =
             let dto id orbN = createNew id orbN |> toDto
 
 
+    /// Creates a once, once timed, continuous, discontinuous or timed schedule and reads, changes, checks and prints
+    /// its frequency and time.
     [<RequireQualifiedAccess>]
     module Schedule =
 
@@ -2439,6 +2451,7 @@ module Order =
             | _ -> schedule
 
 
+        /// Prints the frequency, the time and the prescription text of a schedule as plain text or Markdown.
         module Print =
 
 
@@ -2496,7 +2509,8 @@ module Order =
             let prescriptionToMd = prescriptionTo true
 
 
-        /// Helper functions for the Schedule Dto
+        /// Holds the serializable shape of a schedule, with one flag per schedule kind, and converts a schedule to and
+        /// from the Dto. Reading a Dto raises an InvalidOperationException unless exactly one flag is true.
         module Dto =
 
 
@@ -2646,9 +2660,7 @@ module Order =
                 dto
 
 
-    /// Types and functions that
-    /// model a start and stop date time
-    /// of an Order
+    /// Formats the start date, or the start and stop dates, of an order as text in the form dd-MM-yy.
     [<RequireQualifiedAccess>]
     module StartStop =
 
@@ -2663,6 +2675,8 @@ module Order =
                 |> sprintf "%s - %s" (start |> DateTime.formattedString "dd-MM-yy")
 
 
+    /// Lists the order types, returns the name of an order type and maps a Dutch dose type text to an order type,
+    /// DiscontinuousOrder when unknown.
     [<RequireQualifiedAccess>]
     module OrderType =
 
@@ -2708,6 +2722,8 @@ module Order =
     let inf = apply id
 
 
+    /// Applies property changes to an order: a function on the frequency, the time, the adjust value, or a variable of
+    /// the orderable, component or item.
     module OrderPropertyChange =
 
 
@@ -3951,6 +3967,8 @@ module Order =
     let pruneSteps = quantitySteps @ rateSteps
 
 
+    /// Holds the default maximum numbers of values a pruned variable keeps and returns the maximum for an order by its
+    /// schedule and number of components.
     module ValueCaps =
 
 
@@ -4135,6 +4153,8 @@ module Order =
             newOrd |> solve "pick nearest cmp quantity" false false logger
 
 
+    /// Prints an order as prescription, preparation and administration, as rows of text blocks or as text, with the
+    /// reconstitution and predilution of its product.
     module Print =
 
         open Informedica.GenOrder.Lib
@@ -4908,6 +4928,8 @@ module Order =
         |> Option.bind (Orderable.Component.productsThatApply >> Print.predilutionText "verdund met")
 
 
+    /// Holds the serializable shape of an order, converts an order to and from the Dto and creates a new order Dto for
+    /// each schedule kind. Reading a Dto returns OrderCouldNotBeCreated when it fails.
     module Dto =
 
 

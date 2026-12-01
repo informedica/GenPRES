@@ -1,8 +1,7 @@
 namespace Hooks
 
 
-/// Lets the browser ask for confirmation before the page is left by back, closing the tab or a reload,
-/// while there is work that would be lost.
+/// Holds the hook that lets the browser ask for confirmation before the page is left while there is unsigned work.
 module LeaveGuard =
 
 

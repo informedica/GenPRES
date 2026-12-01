@@ -1,6 +1,8 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Parses the Formulary sheet and builds, reconstitutes, pre-dilutes and filters the product components from
+/// G-Standaard products and Formulary rows.
 module Product =
 
 
@@ -145,6 +147,7 @@ module Product =
         ]
 
 
+    /// Converts a venous access to and from the sheet codes PVL, CVL and TUBE. Any other code gives AnyAccess.
     module Location =
 
 
@@ -167,6 +170,8 @@ module Product =
             | _ -> AnyAccess
 
 
+    /// Tells whether the FormRoute mapping marks a pharmaceutical form as a solution. A form without a mapping is not a
+    /// solution.
     module FormRoute =
 
 
@@ -232,6 +237,8 @@ module Product =
         |> Array.fold addSubstance (substs |> Array.map (scale liquidVol))
 
 
+    /// Parses the Reconstitution sheet and selects the reconstitution rules for a location, a department, a route and a
+    /// patient.
     module Reconstitution =
 
 
@@ -313,6 +320,7 @@ module Product =
             )
 
 
+    /// Creates the product reconstitution of a reconstitution rule, with the substances of the solvent.
     module ProductReconstitution =
 
 
@@ -324,6 +332,8 @@ module Product =
             }
 
 
+    /// Parses the Predilution sheet and tests whether a predilution rule applies to a setting, an indication and a
+    /// patient.
     module Predilution =
 
 
@@ -392,6 +402,7 @@ module Product =
         let matchesPatient dat r = r |> patientCategory |> PatientData.matchesAgeAndWeight dat
 
 
+    /// Creates the product predilution of a predilution rule, with the substances of the diluent.
     module ProductPredilution =
 
 
@@ -483,6 +494,8 @@ module Product =
         }
 
 
+    /// Creates the virtual products of the enteral rows of the Formulary sheet. A row without a parsable unit is left
+    /// out.
     module Enteral =
 
 
@@ -506,6 +519,7 @@ module Product =
             )
 
 
+    /// Creates the virtual products of the parenteral rows of the Formulary sheet, with millilitre as the form unit.
     module Parenteral =
 
 

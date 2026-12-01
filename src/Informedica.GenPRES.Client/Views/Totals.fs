@@ -1,6 +1,10 @@
 namespace Views
 
 
+/// Shows the intake totals in up to 3 tables, with a state icon per total, and lights up a total whose value changed.
+/// A notice above the tables names the totals checked against a custom norm. Where the norms can be set, a total with
+/// a norm has an edit button that opens a dialog to set the minimum and the maximum of the norm for the patient, or to
+/// go back to the standard norm. Shows nothing on a mobile screen.
 module Totals =
 
     open Informedica.GenPRES.Client.Core.Models

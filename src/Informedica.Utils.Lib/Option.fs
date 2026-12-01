@@ -1,7 +1,7 @@
 namespace Informedica.Utils.Lib
 
-/// Additional functions for the
-/// fsharp option type
+/// Chooses between two option values with a comparison, giving the minimum or the maximum. When only one option holds a
+/// value, the result is this option.
 [<RequireQualifiedAccess>]
 module Option =
 
@@ -28,6 +28,7 @@ module Option =
     let max opt1 opt2 = choose (>=) opt1 opt2
 
 
+    /// Holds the Unquote tests of the Option functions.
     module Tests =
 
         open Swensen.Unquote

@@ -1,6 +1,7 @@
 namespace Informedica.Utils.Lib
 
 
+/// Picks, filters, prunes and formats the elements of a sequence and tests whether all elements are equal or unique.
 [<RequireQualifiedAccess>]
 module Seq =
 
@@ -123,6 +124,7 @@ module Seq =
     let allUnique xs = (xs |> Set.ofSeq |> Set.count) = (xs |> Seq.length)
 
 
+    /// Holds the Unquote tests of the Seq functions.
     module Tests =
 
         open Swensen.Unquote

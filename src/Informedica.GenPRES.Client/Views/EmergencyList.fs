@@ -1,6 +1,8 @@
 namespace Views
 
 
+/// Shows the emergency medication list as a table with a filter, a print dialog and a prescribe button for the checked
+/// rows.
 module EmergencyList =
 
     open Informedica.GenPRES.Client.Core.Helpers

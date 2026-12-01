@@ -1,13 +1,14 @@
 namespace Informedica.GenPRES.Client.Core.StateMachines
 
-/// Loads the data the client needs: the server settings, the localization, the medication lists,
-/// the formulary and parenteralia pages, the interactions and the nutrition totals.
-/// A start while the same load runs does nothing. A failed load returns to not started; a failed required load
-/// is added to the failed loads. The server is checked until it answers. The medication names are requested
-/// again after a failure, up to three failures.
-/// The formulary and parenteralia pages follow the workbench filter and the patient, and a choice on either
-/// page seeds the workbench filter. Interaction checks, totals queries and the queries of both lists are
-/// numbered, so an answer to an earlier request is ignored.
+/// Loads the data the client needs: the server settings, the localization, the medication names, the emergency and
+/// continuous medication lists, the formulary and parenteralia pages, the interactions, the nutrition totals and the
+/// totals of the order in the prescribing workbench. A start of a load that is in progress does nothing. A failed load
+/// returns to not started, and a failed required load is added to the failed loads. The server is checked again until
+/// it answers, and the medication names are requested again after a failure, up to three failures.
+///
+/// The formulary and parenteralia pages follow the filter of the prescribing workbench and the patient, and while there
+/// is a patient, a choice on either page seeds the workbench filter. Interaction checks, totals queries and the queries
+/// of both medication lists are numbered, so an answer to an earlier request is ignored.
 module LoaderMachine =
 
     open Informedica.GenPRES.Client.Core.Helpers
@@ -190,7 +191,7 @@ module LoaderMachine =
         | NoticeReceived of from: OpenedToken option * RecordNotice
 
 
-    /// Functions on the loader state.
+    /// Holds the initial loader state and lists each load with the state of the load.
     module LoaderState =
 
         /// The state with no load started.

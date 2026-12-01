@@ -5,8 +5,8 @@ module Client = Informedica.GenPRES.Client.Core.Client
 
 #nowarn "1104"
 
-/// Shows the parenteral part of the nutrition page: a collapsible slot per TPN, lipid or
-/// electrolyte and glucose order with its components, and a button that prints the orders.
+/// Shows the parenteral part of the nutrition page: a collapsible slot per parenteral order with its components, and a
+/// button that prints the orders.
 module ParenteralNutrition =
 
     open Informedica.GenPRES.Client.Core.Models

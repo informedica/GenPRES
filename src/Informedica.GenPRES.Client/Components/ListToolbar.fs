@@ -1,9 +1,9 @@
 namespace Components
 
 
-/// Places a filter and a search field in one row above a list, with the actions of the list at the
-/// right end of the row. The caller builds the controls and the actions. Shows nothing when none is
-/// given. A list has only this one filter, so the user can always see whether the list is filtered.
+/// Places a filter and a search field in one row above a list, with the actions of the list at the right end. The
+/// caller builds the filter, the search field and the actions, and the row shows nothing when the caller gives none
+/// of them. A list has a single filter, so the user can always see whether the list is filtered.
 module ListToolbar =
 
 

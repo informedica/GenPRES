@@ -1,8 +1,8 @@
 namespace Components
 
 
-/// The modal frame for every dialog: centred, 90 percent of the page wide up to a maximum width,
-/// and scrolling inside when the content is taller than 90 percent of the page height.
+/// Shows content in a centred modal frame, at most 90 percent of the page wide and high, scrolling inside when the
+/// content is higher.
 module DialogShell =
 
 

@@ -1,6 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Models
 
-/// Reads the text of the two medication lists into a text block.
+/// Converts a text of the emergency list or the continuous medication list to a Valid text block with the numbers in
+/// bold.
 module TextBlockParser =
 
     open Informedica.GenPRES.Shared

@@ -35,7 +35,8 @@ type Logger =
     }
 
 
-/// General logging module
+/// Creates loggers, sends a message to a logger at a level, combines loggers and filters a logger by level or message
+/// type.
 [<RequireQualifiedAccess>]
 module Logging =
 
@@ -143,7 +144,8 @@ module Logging =
         }
 
 
-/// Message formatter module
+/// Creates a function formatting a message as text with the formatter registered for the message type, or with a
+/// fallback when none is registered.
 [<RequireQualifiedAccess>]
 module MessageFormatter =
 

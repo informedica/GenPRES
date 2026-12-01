@@ -4,6 +4,8 @@ namespace Views
 module Trail = Informedica.GenPRES.Client.Core.Trail
 
 
+/// Shows the order dialog: the fields of one order scenario for dosing, preparation and administration, and sends each
+/// change as an order command.
 module Order =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -23,6 +25,8 @@ module Order =
     open FSharp.Core
 
 
+    /// Holds the state, the messages and the update function of the order dialog: the selected component and item, and
+    /// the changes of the order.
     module private Elmish =
 
 

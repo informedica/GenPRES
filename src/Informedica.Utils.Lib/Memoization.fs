@@ -1,7 +1,7 @@
 namespace Informedica.Utils.Lib
 
 
-/// Utility functions to apply memoization
+/// Wraps a function in a thread-safe cache, so a repeated call with an equal argument returns the stored result.
 module Memoization =
 
     open System.Collections.Concurrent
@@ -96,6 +96,7 @@ module Memoization =
                 reraise ()
 
 
+    /// Holds the Unquote tests of the memoize function.
     module Tests =
 
         open Swensen.Unquote

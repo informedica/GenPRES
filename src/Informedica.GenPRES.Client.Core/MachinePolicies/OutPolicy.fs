@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.MachinePolicies
 
-/// Detects pending work besides requests: a plan based on older patient data, which blocks like a pending
-/// request.
+/// Tells whether the order plan is based on other patient data than the panel shows while no patient or plan request is
+/// pending.
 module OutPolicy =
 
     open Informedica.GenPRES.Client.Core.StateMachines

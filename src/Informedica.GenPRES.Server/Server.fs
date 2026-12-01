@@ -1,3 +1,5 @@
+/// Holds the entry point of the server, which reads the settings, runs the start-up checks, prepares the session store
+/// and starts the web host.
 module Server
 
 open Giraffe
@@ -21,8 +23,9 @@ open Microsoft.AspNetCore.RateLimiting
 open System.Threading.RateLimiting
 
 
-/// Parses and validates the server settings from the environment. The functions take the environment
-/// getter and return a Result, so this module performs no IO and the entry point decides to stop.
+/// Reads the server settings from an environment getter and checks them at start-up. The check returns a Result, so
+/// the entry point decides whether to stop. The module also builds the text of the start-up banner with the secrets
+/// hidden, gives the default location of a patient, and maps the settings to the settings sent to the client.
 module Config =
 
     /// The GENPRES_* settings (and SERVER_PORT) as the server uses them.
@@ -342,8 +345,8 @@ GENPRES_LOCATION = {settings.Location
 """
 
 
-/// The HTTP handlers, the middleware and the hosted service. The settings they need arrive as
-/// parameters from Host.build.
+/// Holds the HTTP handlers, the cookie readers and writers, the security header and rate limiting middleware and the
+/// logger shutdown service.
 module Http =
 
     /// Returns the IP address of the peer, or "unknown". Behind a trusted proxy, UseForwardedHeaders has
@@ -594,8 +597,7 @@ module Http =
                 Task.CompletedTask
 
 
-/// The composition root: wires settings, the resource provider and the
-/// Http pieces into a Saturn application. Only main calls this.
+/// Wires the settings, the resource provider and the HTTP handlers into a Saturn application.
 module Host =
 
     /// The cached GenFORM resource provider for a Sheet ID, with the

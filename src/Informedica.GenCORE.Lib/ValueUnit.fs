@@ -1,6 +1,8 @@
 namespace Informedica.GenCore.Lib.ValueUnits
 
 
+/// Converts between a ValueUnit and a number with a unit of measure, and calculates the body surface area from a weight
+/// and a height ValueUnit.
 module ValueUnit =
 
     open Informedica.Utils.Lib.BCL
@@ -12,6 +14,9 @@ module ValueUnit =
     open Informedica.GenUnits.Lib.ValueUnit.Operators
 
 
+    /// Converts a height, weight or time ValueUnit to numbers with a unit of measure and back, and converts a body
+    /// surface area in m2 to a ValueUnit. Returns an error for a ValueUnit of another unit group, except the function
+    /// toSingleIntDay, which raises an ArgumentException for a ValueUnit that is not a time.
     module Measures =
 
 
@@ -93,6 +98,8 @@ module ValueUnit =
         let fromIntYear (v: int<year>) = v |> fromMeasure Units.Time.year (int >> decimal)
 
 
+    /// Runs a calculation on two numbers with units of measure for every pair of values from two ValueUnits. Returns an
+    /// error when a ValueUnit cannot be converted.
     module Calculations =
 
 
@@ -107,6 +114,9 @@ module ValueUnit =
             }
 
 
+        /// Calculates the body surface area in m2 from a weight ValueUnit and a height ValueUnit with one of five
+        /// formulas. Returns an array of ValueUnits, one for every pair of a weight value and a height value, or an
+        /// error when the weight ValueUnit is not a weight or the height ValueUnit is not a height.
         module BSA =
 
 

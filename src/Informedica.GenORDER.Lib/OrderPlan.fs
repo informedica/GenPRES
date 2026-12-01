@@ -9,6 +9,8 @@ open Informedica.GenForm.Lib
 open FsToolkit.ErrorHandling
 
 
+/// Creates a plan context, an order context with an id, a category, totals and a link, and evaluates a command on the
+/// plan context.
 module PlanContext =
 
     /// Creates a plan context from an id, a category and an order context, with empty totals and no link.
@@ -196,8 +198,8 @@ module PlanContext =
         | answer, _ -> answer
 
 
-    /// The serializable shape of a PlanContext: the category as a string, the context and
-    /// the totals as their own Dtos, and the link as the id of the main order or null.
+    /// Holds the serializable shape of a plan context, with the category as a string, and converts a plan context to
+    /// and from the Dto.
     module Dto =
 
         type Dto =
@@ -250,7 +252,7 @@ module PlanContext =
                 )
 
 
-/// The order category of an order.
+/// Returns the nutrition category whose rule set names the indication and allows the generic, otherwise Medication.
 module OrderCategory =
 
     /// Returns the nutrition category whose rule set names the indication and allows the generic, otherwise
@@ -261,6 +263,8 @@ module OrderCategory =
         |> Option.defaultValue OrderCategory.Medication
 
 
+/// Creates an order plan for a patient, adds, updates and removes its order contexts, checks the links between orders
+/// and recalculates the totals.
 module OrderPlan =
 
     module CorePatientData = Informedica.GenCore.Lib.Patients.PatientData
@@ -524,8 +528,9 @@ module OrderPlan =
         |> Array.collect offers
 
 
-    /// The serializable shape of an OrderPlan: the patient data, the filtered ids, every context, the totals
-    /// and the norms.
+    /// Holds the serializable shape of an order plan, with the patient data, the filtered ids, every context, the
+    /// totals and the norms, and converts a plan to and from the Dto. Reading returns a BrokenLink error for every
+    /// context with a link error.
     module Dto =
 
         type Dto =

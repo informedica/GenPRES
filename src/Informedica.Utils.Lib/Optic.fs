@@ -13,24 +13,15 @@ type Prism<'a, 'b> = ('a -> 'b option) * ('b -> 'a -> 'a)
 type Isomorphism<'a, 'b> = ('a -> 'b) * ('b -> 'a)
 
 
-/// <summary>
-/// Functions to get and set the value a <c>Lens</c> or <c>Prism</c> focuses on.
-/// </summary>
-/// <remarks>
-/// A non-SRTP, non-inline replacement for the parts of Aether this codebase
-/// actually uses. Aether's cross-assembly inline SRTP dispatch broke under
-/// SDK 10.0.400 (dotnet/fsharp#20253). <c>Lens</c>/<c>Prism</c> here are the
-/// same plain tuple shapes Aether uses, so existing lens/prism *values* defined
-/// elsewhere as <c>('a -> 'b) * ('b -> 'a -> 'a)</c> need no changes; only the
-/// dispatch functions below replace Aether's <c>Optic.get</c>/<c>Optic.set</c> and the
-/// <c>Aether.Operators</c> <c>>-></c>/<c>>?></c> operators.
+/// Gets and sets the value a Lens or a Prism focuses on.
 ///
-/// Naming convention carried over from Aether: a value whose name ends in <c>_</c>
-/// (e.g. <c>min_</c>, <c>DoseRange.Norm_</c>, <c>fst_</c>) is a lens or prism, i.e. a
-/// getter/setter tuple, not a plain accessor. Prefer plain get/set functions for
-/// single-level field access; reach for these optics only where composition over
-/// several levels is doing real work.
-/// </remarks>
+/// The Optic, Lens and Prism modules replace the parts of the Aether library this codebase used, because the inline
+/// dispatch of Aether across assemblies broke under .NET SDK 10.0.400. A Lens and a Prism here have the same tuple
+/// shape of a getter and a setter as in Aether, so the lens and prism values defined elsewhere need no change.
+///
+/// A value whose name ends in an underscore, such as min_ or fst_, is a lens or a prism, a pair of a getter and a
+/// setter, not a plain accessor. Use a plain get or set function to reach a single field, and an optic only where it
+/// composes over several levels.
 [<RequireQualifiedAccess>]
 module Optic =
 
@@ -46,7 +37,7 @@ module Optic =
     let set (optic: 'get * ('b -> 'a -> 'a)) (v: 'b) (a: 'a) : 'a = (snd optic) v a
 
 
-/// Functions to compose a Lens with another optic.
+/// Composes a Lens with a Lens, a Prism or an Isomorphism.
 [<RequireQualifiedAccess>]
 module Lens =
 
@@ -63,7 +54,7 @@ module Lens =
         (fun a -> f (g1 a)), (fun c a -> s1 (t c) a)
 
 
-/// Functions to compose a Prism with another optic.
+/// Composes a Prism with a Lens, a Prism or an Isomorphism.
 [<RequireQualifiedAccess>]
 module Prism =
 
@@ -90,9 +81,10 @@ module Prism =
         (fun a -> Option.map f (g1 a)), (fun c a -> s1 (t c) a)
 
 
-/// Lenses onto the elements of a 2-tuple. Matches Aether's Optics.fst_/Optics.snd_
-/// exactly, since ZForm.Lib/DoseRule.fs composes onto them directly (e.g.
-/// DoseRange.NormWeight_ >-> fst_).
+/// Holds the Lens onto the first element and the Lens onto the second element of a pair.
+///
+/// The two lenses match fst_ and snd_ of the Aether library, because the dose rule optics in ZForm.Lib/DoseRule.fs
+/// compose onto them directly, as in DoseRange.NormWeight_ >-> fst_.
 [<AutoOpen>]
 module TupleOptics =
 
@@ -103,13 +95,12 @@ module TupleOptics =
     let snd_: Lens<'a * 'b, 'b> = snd, (fun b (a, _) -> a, b)
 
 
-/// Infix composition operators for the long optic chains in
-/// ZForm.Lib/DoseRule.fs, where reading left to right beats nested
-/// Lens.composeLens calls. Non-SRTP replacements for Aether.Operators: being
-/// plain (non-inline) functions they cannot overload on the optic kind the way
-/// Aether's >-> did, so lens and prism composition get one operator each and
-/// the compiler rejects a wrong pick. Prism-with-prism composition is rare enough
-/// that those few sites call Prism.composePrism directly.
+/// Holds the infix operators to compose a Lens with a Lens and a Prism with a Lens.
+///
+/// The operators keep the long optic chains in ZForm.Lib/DoseRule.fs readable from left to right. They are plain
+/// functions, not inline, so unlike the Aether operators they cannot choose the composition by the kind of optic: >->
+/// composes two lenses, >?> composes a prism with a lens, and the compiler rejects the wrong operator. The few places
+/// that compose a prism with a prism call Prism.composePrism directly.
 [<AutoOpen>]
 module Operators =
 

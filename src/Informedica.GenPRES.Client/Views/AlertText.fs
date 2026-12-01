@@ -1,7 +1,7 @@
 namespace Views
 
 
-/// The text of the alerts the snackbar shows.
+/// Returns the localized text of an alert and the severity name the snackbar uses for the alert.
 module AlertText =
 
     open Informedica.GenPRES.Client.Core.Models

@@ -1,6 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Models
 
-/// A patient as text: its age, its gestational age and the patient line of the title bar.
+/// Renders patient data as translated text: the age, the gestational age, the weight, the height, the access, the
+/// estimated weight or height and the patient line of the patient view.
 module PatientText =
 
     open Informedica.GenPRES.Shared
@@ -43,6 +44,7 @@ module PatientText =
         LocalizationText.getTerm terms lang term |> Option.defaultValue (english term)
 
 
+    /// Renders an age and a gestational age as translated text in years, months, weeks and days.
     module Age =
 
         let gestAgeToString terms lang (age: AgeWeeksDays) =

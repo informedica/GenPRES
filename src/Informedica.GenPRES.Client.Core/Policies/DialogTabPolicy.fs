@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides which component and item an order dialog shows. The choice changes no order, so the dialog
-/// reuses it for the same order and takes it from the scenario when it opens or shows another order.
+/// Decides which component and item an order dialog shows for a scenario, reusing the previous choice for the same
+/// order.
 module DialogTabPolicy =
 
     open Informedica.GenPRES.Shared.Types

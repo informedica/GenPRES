@@ -1,9 +1,8 @@
 ﻿namespace Informedica.ZIndex.Lib
 
 
-/// The BST00T file contains all the
-/// available files that need to be
-/// parsed to tables
+/// Reads the G-Standaard file BST000T, which lists every file with a description and a record length, and writes the
+/// code comment for a table.
 module BST000T =
 
     open System

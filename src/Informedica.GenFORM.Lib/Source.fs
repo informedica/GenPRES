@@ -1,6 +1,9 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Declares the type of a Kinderformularium entry and the type of a link provider, converts a source to text, finds the
+/// Kinderformularium entry of a generic for a route, and builds the Markdown link to the Kinderformularium or the
+/// Farmacotherapeutisch Kompas for a generic.
 module Source =
 
     open System.Text.RegularExpressions

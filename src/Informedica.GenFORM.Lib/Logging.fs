@@ -1,6 +1,7 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Logs a formulary message through a logger at the informative, warning or error level.
 module Logging =
 
     open Informedica.Logging.Lib

@@ -1,6 +1,7 @@
 ﻿namespace Informedica.GenOrder.Lib
 
 
+/// Logs an order event at the informative, warning or debug level and an order exception message as an error.
 module Logging =
 
     open Informedica.Logging.Lib

@@ -1,6 +1,8 @@
 namespace Informedica.Utils.Lib
 
 
+/// Replaces the slashes and backslashes of a path with the directory separator of the platform, combines two paths, and
+/// returns the full path of a given path.
 [<RequireQualifiedAccess>]
 module Path =
 
@@ -22,6 +24,7 @@ module Path =
     let getFullPath = Path.GetFullPath
 
 
+    /// Holds the Unquote tests of the path normalize and combine functions.
     module Tests =
 
         open Swensen.Unquote

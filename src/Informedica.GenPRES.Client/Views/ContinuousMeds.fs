@@ -1,6 +1,8 @@
 namespace Views
 
 
+/// Shows the continuous medication list as a table with a filter, a print dialog and a prescribe button for the checked
+/// rows.
 module ContinuousMeds =
 
     open Informedica.GenPRES.Client.Core.Helpers

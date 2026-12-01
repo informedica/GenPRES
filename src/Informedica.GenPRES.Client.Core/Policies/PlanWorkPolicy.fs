@@ -1,6 +1,6 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Tracks whether the order plan has changed since the version last opened or signed.
+/// Holds the PlanWork type, which says whether the order plan changed since the version last opened or signed.
 module PlanWorkPolicy =
 
     open Informedica.GenPRES.Shared.Api
@@ -15,7 +15,7 @@ module PlanWorkPolicy =
         | Changed
 
 
-    /// Functions over PlanWork.
+    /// Tells whether an order plan command changes the plan and returns the plan work state after a command.
     module PlanWork =
 
         /// Whether a plan command changes the plan: evaluating an order context, adding orders, opening a

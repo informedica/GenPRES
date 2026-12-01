@@ -1,6 +1,8 @@
 namespace Components
 
 
+/// Shows a button that calls the step handler on each click and every 150 ms while pressed, with a badge for a count
+/// above 1.
 module ClickCountingButton =
 
 

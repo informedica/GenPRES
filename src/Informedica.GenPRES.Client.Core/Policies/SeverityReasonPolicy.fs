@@ -1,6 +1,6 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides why the rules mark a value, from the bounds they define and the values of the order variable.
+/// Decides why the rules mark a value, from the bounds the rules define and the values of the order variable.
 module SeverityReasonPolicy =
 
     open Informedica.GenPRES.Shared.Types

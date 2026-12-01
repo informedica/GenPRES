@@ -1,6 +1,7 @@
 namespace Views
 
 
+/// Shows the parenteralia page: filters for medication, form and route, and the preparation instruction as Markdown.
 module Parenteralia =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -18,6 +19,8 @@ module Parenteralia =
     open OrderContextMachine
 
 
+    /// Applies one filter choice to the parenteralia filter and sends the filter to the App; an emptied select clears
+    /// the whole filter.
     module private Elmish =
 
 

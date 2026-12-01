@@ -1,6 +1,7 @@
 namespace Components
 
 
+/// Shows the page menu in a drawer: a temporary drawer on a mobile screen and a persistent drawer on a wide screen.
 module SideMenu =
 
 

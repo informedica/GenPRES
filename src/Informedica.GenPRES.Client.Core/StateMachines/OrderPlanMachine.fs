@@ -1,13 +1,11 @@
 namespace Informedica.GenPRES.Client.Core.StateMachines
 
-/// Tracks the order plan from no patient data to an open plan, through changes and recalculations. The App
-/// carries out the effects.
+/// Tracks the order plan from no patient data to an open plan, through changes and recalculations, one request at a
+/// time. The App carries out the effects.
 ///
-/// Four invariants:
-/// - only one request runs at a time; the pages are disabled meanwhile;
-/// - a response is used only when its request id matches, so an older response never replaces a newer plan;
-/// - clearing the patient drops the request in progress, and its response is ignored;
-/// - a failed change leaves the plan unchanged, so the user can retry.
+/// The pages are disabled while a request runs. A response is used only when its request id matches, so an older
+/// response never replaces a newer plan. Clearing the patient drops the request in progress, and its response is
+/// ignored. A failed change leaves the plan unchanged, so the user can retry.
 module OrderPlanMachine =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -51,7 +49,8 @@ module OrderPlanMachine =
         | OrderDialogCommand of contextId: string * OrderViewCommand
 
 
-    /// Functions over OrderPlanChange.
+    /// Builds the plan command for a change that a page asks for. Returns None for an order dialog command on a missing
+    /// or locked context.
     module OrderPlanChange =
 
         /// Builds the plan command for the change. An order dialog command gives None when the context is not
@@ -154,7 +153,7 @@ module OrderPlanMachine =
         | Changing of OrderPlan * selected: string option
 
 
-    /// Functions over OrderPlanView.
+    /// Tells whether the plan in an order plan view has an order with a given order id.
     module OrderPlanView =
 
         /// Whether the plan has an order with this order id, so the prescribe button is not offered again.
@@ -166,7 +165,7 @@ module OrderPlanMachine =
             | OrderPlanView.NoPatientData -> false
 
 
-    /// The constructors and the transition of the order plan machine.
+    /// Holds the constructors, the readers and the transition of the order plan machine.
     module OrderPlanState =
 
         /// The state with no patient data and no request.

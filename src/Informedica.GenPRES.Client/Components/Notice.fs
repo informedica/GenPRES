@@ -1,8 +1,8 @@
 namespace Components
 
 
-/// A message box with one style per kind, so every page shows a success, an information, a warning,
-/// an error or an empty result the same way. It has an optional title, action and close button.
+/// Shows a message box styled by kind: success, information, warning, error or empty result, with an optional title,
+/// action and close button.
 module Notice =
 
 

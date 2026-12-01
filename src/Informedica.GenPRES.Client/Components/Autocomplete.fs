@@ -1,6 +1,8 @@
 namespace Components
 
 
+/// Shows a field the user types in to narrow a list of values, and passes the selected value, or None when cleared, to
+/// the caller.
 module Autocomplete =
 
 

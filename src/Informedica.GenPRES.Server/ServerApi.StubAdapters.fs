@@ -9,9 +9,12 @@ open Informedica.GenPRES.Shared.Types
 open Informedica.Utils.Lib.BCL
 
 
-/// A stub identity provider and user registry for the identity choices on the stub launch page. The choice unknown
-/// is a login the registry does not know; the choice none has no identity, so the server issues no code for it.
-/// The active patient of a choice is the patient picked on the launch page, except for prescriber-other-patient.
+/// Provides a stand-in identity provider and user registry for the identity choices of the stub launch page, and
+/// issues a new one-time code each time the server passes a login through the stand-in.
+///
+/// The choice unknown is a login the registry does not know; the choice none has no identity, so the server issues
+/// no code for it. The active patient of a choice is the patient picked on the launch page, except for
+/// prescriber-other-patient.
 module StubDirectory =
 
     let choices =
@@ -143,8 +146,8 @@ module StubDirectory =
         }
 
 
-/// The stub EHR: the test patients by their patient id, and one fixed patient for any other patient id. The
-/// patient id no-data has no record, so the session opens on the last signed data or on no data.
+/// Provides a stub EHR port that returns the test patients by patient id and one fixed patient for any other patient
+/// id. The patient id no-data has no record.
 module StubEhrPatient =
 
     open Informedica.GenCore.Lib
@@ -315,8 +318,8 @@ module StubEhrPatient =
     let port = portAt (fun () -> DateTime.UtcNow |> LocalDate.ofUtc (LocalDate.defaultZone ()))
 
 
-/// The seed credentials for the stub logins: the prescribers have the PIN 1234, no-pin has no PIN and must enrol,
-/// and the reader has no credential because a reader never signs.
+/// Seeds the credentials of the stub logins: the prescribers get the PIN 1234, the login no-pin gets no PIN and the
+/// reader gets no credential.
 module StubCredentials =
 
     /// The PIN every seeded stub Prescriber has. Development and test servers only.
@@ -333,8 +336,8 @@ module StubCredentials =
         |> Map.ofList
 
 
-/// The stub mail service: an outbox behind a lock and a page that lists the mail newest first, so a tester can
-/// read a confirmation code. Server.fs mounts GET /stub/mail in full scope only.
+/// Provides a stub mail port that keeps sent mails in an outbox behind a lock, and renders a page listing the mails
+/// newest first.
 module StubMail =
 
     let path = "/stub/mail"
@@ -390,8 +393,8 @@ newest first. Development and test servers only.</p>
 </html>"""
 
 
-/// The stub EHR launch script: a page that mints a sealed launch for a chosen patient id and opens the client with
-/// it. Server.fs mounts GET /stub/launch for the page and POST /stub/launch to mint and redirect, in full scope only.
+/// Renders the stub launch page, mints a sealed launch for a chosen patient id and reads and writes the stub identity
+/// cookie.
 module StubLaunch =
 
     let path = "/stub/launch"
@@ -682,8 +685,8 @@ a { color: var(--accent); }
         | _ -> None
 
 
-/// The session port: runs the Session functions over a session store behind one lock. The in-memory store loses
-/// the state on restart. The clock, ids, codes and ports are parameters so the tests can fix them.
+/// Makes the session port, which runs the session functions over a session store behind one lock. The in-memory store
+/// loses the state on restart.
 module StubDatabase =
 
     /// Computes the SHA-256 digest of the canonical serialization of an order plan Dto, so two equal plans give

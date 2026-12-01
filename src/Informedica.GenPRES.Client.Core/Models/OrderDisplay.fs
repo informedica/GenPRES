@@ -9,7 +9,7 @@ type OrderLoader =
     }
 
 
-/// Functions over OrderLoader.
+/// Creates an OrderLoader from a component, an item and an order.
 module OrderLoader =
 
     let create cmp itm o =
@@ -27,6 +27,7 @@ module OrderDisplay =
     open Informedica.GenPRES.Shared.Types
 
 
+    /// Renders the values or the range of a variable, or of the variables of one component, as text with the unit.
     module Variable =
 
         /// Renders a variable as its single value, or as its range, with the unit and precision prec.
@@ -80,6 +81,8 @@ module OrderDisplay =
             |> String.concat ", "
 
 
+    /// Tells whether an order variable has a single value or a range or list to navigate, and renders the first value
+    /// with the unit.
     module OrderVariable =
 
         let isSolved (ovar: OrderVariable) =

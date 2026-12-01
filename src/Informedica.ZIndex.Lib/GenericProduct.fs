@@ -1,6 +1,9 @@
 namespace Informedica.ZIndex.Lib
 
 
+/// Returns the generic products for a list of generic product codes, each with ATC code, form, routes, substances and
+/// prescription products. An empty list returns all generic products. Also finds the generic products of a brand and
+/// lists the barcodes of a generic product.
 module GenericProduct =
 
     open Informedica.Utils.Lib

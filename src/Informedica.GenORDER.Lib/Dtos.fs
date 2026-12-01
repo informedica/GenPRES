@@ -13,7 +13,8 @@ open Informedica.GenForm.Lib
 open Informedica.GenOrder.Lib.Types
 
 
-/// Helpers that read values that can be null after JSON deserialization, and collect results.
+/// Replaces a string or array that is null after JSON deserialization by an empty value, and collects results into all
+/// values or all errors.
 module DtoResult =
 
     /// Returns the array, or an empty array when the array is null after JSON deserialization.
@@ -45,7 +46,8 @@ module DtoResult =
             Error errors
 
 
-/// Reads Dtos that can be null after JSON deserialization, without dereferencing a null Dto.
+/// Reads a Dto or an array of Dtos with a given reader. A Dto that is null after JSON deserialization gives a Missing
+/// error with its path.
 module Nested =
 
     /// Reads the Dto with read. A Dto that is null after JSON deserialization gives DtoError.Missing name.
@@ -70,9 +72,11 @@ module Nested =
         |> List.sequenceValidationA
 
 
+/// Holds the serializable shape of a text block and the conversion of a text block to and from the Dto.
 module TextBlock =
 
-    /// The serializable shape of a text block: the kind as a string and the text, without markup.
+    /// Converts a text block to and from its serializable shape: the kind as a string and the text, copied unchanged.
+    /// An unknown or missing kind gives UnknownTextKind.
     module Dto =
 
         type Dto =
@@ -122,7 +126,8 @@ module TextBlock =
             | kind -> Error(DtoError.UnknownTextKind kind)
 
 
-/// Writes a dose type as the string of DoseType.toString for the Dtos, and reads it back.
+/// Writes a dose type as a string for the Dtos and reads the string back. An unknown category or a null string gives
+/// UnknownDoseType.
 module DoseTypeDto =
 
     let toString (dt: DoseType) = dt |> DoseType.toString
@@ -146,6 +151,8 @@ module DoseTypeDto =
             | _, Some _ -> Error(DtoError.UnknownDoseType s)
 
 
+/// Reconciles the selections of a sent filter with the lists of a fresh filter and tells whether the reconciled filter
+/// dropped a selection.
 module Filter =
 
     /// Reconciles the selections of the sent filter with the lists of a fresh filter. A selection that the
@@ -201,7 +208,8 @@ module Filter =
         || gone sent.DoseType reconciled.DoseType
 
 
-    /// The serializable shape of a Filter: the same fields, dose types as strings.
+    /// Holds the serializable shape of a filter, with the dose types as strings, and converts a filter to and from the
+    /// Dto.
     module Dto =
 
         type Dto =
@@ -309,9 +317,9 @@ module Filter =
                 )
 
 
-/// The canonical JSON serialization of a Dto, used for a digest and for the database. It writes no
-/// whitespace, the fields in declared order, arrays in their own order, a BigRational as
-/// "numerator/denominator" in lowest terms, and an option as its value or null.
+/// Serializes a Dto to canonical JSON for a digest and for the database, without whitespace and with fields in declared
+/// order, and reads JSON back. Arrays keep their order, a BigRational is written as numerator/denominator in lowest
+/// terms, and an option is written as its value or null.
 module Canonical =
 
     type BigRationalConverter() =
@@ -404,8 +412,9 @@ module Canonical =
     let deserialize<'a> (s: string) = JsonConvert.DeserializeObject<'a>(s, settings)
 
 
-/// Writes an order category as a string for the Dtos, "medication" or "nutrition:" with the nutrition
-/// category, and reads it back.
+/// Writes an order category as text: medication for a medication order, or for a nutrition order the word nutrition,
+/// a colon and the name of the nutrition category in lower case with hyphens, as nutrition:enteral-feeding. Reads the
+/// text back, ignoring case and the white space around it; an unknown text gives the error UnknownCategory.
 module OrderCategoryDto =
 
     /// Writes the string of an order category. The match has no wildcard, so a new category gives an

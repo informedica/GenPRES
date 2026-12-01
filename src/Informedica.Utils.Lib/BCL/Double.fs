@@ -3,6 +3,8 @@ namespace Informedica.Utils.Lib.BCL
 open System.Globalization
 
 
+/// Parses a float from text, checks whether a float is valid, rounds a float to significant digits, converts a float to
+/// a fraction and formats a float as a Dutch number.
 [<RequireQualifiedAccess>]
 module Double =
 

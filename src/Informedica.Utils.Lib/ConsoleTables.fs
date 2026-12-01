@@ -1,6 +1,7 @@
 namespace Informedica.Utils.Lib
 
 
+/// Creates a console table from a sequence of rows and writes the table to the console or to Markdown text.
 module ConsoleTables =
 
     open ConsoleTables

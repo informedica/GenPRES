@@ -1,6 +1,8 @@
 namespace Informedica.ZIndex.Lib
 
 
+/// Creates the dose rules from the G-Standaard dose files, or reads the dose rules from the cache file when the cache
+/// file exists, formats a dose rule as text and lists the indications, routes and frequencies of all dose rules.
 module DoseRule =
 
     open System
@@ -10,6 +12,7 @@ module DoseRule =
     open ConsoleWriter.NewLineNoTime
 
 
+    /// Holds the Dutch texts for the care group, the usage, the dose type and the gender of a dose rule.
     module Constants =
 
         [<Literal>]
@@ -601,6 +604,7 @@ module DoseRule =
     let frequencies = Memoization.memoize frequencies_
 
 
+    /// Holds a getter and a setter for the weight, the body surface area and each dose range of a dose rule.
     module Optics =
 
 

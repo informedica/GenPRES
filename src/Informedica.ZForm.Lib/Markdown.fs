@@ -1,6 +1,7 @@
 namespace Informedica.ZForm.Lib
 
 
+/// Converts Markdown text to HTML and opens the HTML in the default browser.
 module Markdown =
 
     open System

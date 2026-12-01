@@ -1,6 +1,7 @@
 namespace Informedica.Utils.Lib.BCL
 
 
+/// Parses a decimal from text, rounds a decimal to significant digits and formats a decimal as a Dutch number.
 [<RequireQualifiedAccess>]
 module Decimal =
 

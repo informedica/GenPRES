@@ -3,6 +3,8 @@
 namespace Informedica.GenPRES.Shared
 
 
+/// Holds the languages of the application and converts a language to a two-letter code or a name, and a two-letter code
+/// to a language.
 module Localization =
 
 

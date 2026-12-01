@@ -22,6 +22,8 @@ type BigCell(value: MBR) =
     member _.Value = value
 
 
+/// Holds the 64-bit integer arithmetic of RationalX: reducing a fraction and multiplying, adding and subtracting with
+/// overflow detection.
 [<AutoOpen>]
 module private RationalXHelpers =
 
@@ -389,7 +391,7 @@ type RationalX =
             this.Big.Value.ToString()
 
 
-/// Numeric literal support so 0N, 1N, 1000N, ... produce RationalX.
+/// Creates a RationalX from a numeric literal with the suffix N, such as 0N, 1N and 1000N.
 [<AutoOpen>]
 module NumericLiteralN =
 

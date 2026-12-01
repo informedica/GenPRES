@@ -1,7 +1,7 @@
 namespace ServerApi
 
 
-/// Handles a formulary request.
+/// Handles a formulary request and returns the formulary, or the messages for invalid patient data.
 module FormularyCommand =
 
     open Informedica.GenPRES.Shared.Types
@@ -18,7 +18,7 @@ module FormularyCommand =
         | Error errs -> async { return Error errs }
 
 
-/// Handles a parenteralia request.
+/// Handles a parenteralia request through the formulary port.
 module ParenteraliaCommand =
 
     open Informedica.GenPRES.Shared.Types
@@ -62,7 +62,7 @@ module PatientDataCommand =
         }
 
 
-/// Handles the interaction commands.
+/// Handles the interaction commands: returns the drug names, or the interactions between the given drugs.
 module InteractionCommand =
 
     open Informedica.GenPRES.Shared.Api
@@ -89,7 +89,7 @@ module InteractionCommand =
             }
 
 
-/// Handles a command on an order plan.
+/// Handles a command on an order plan and a totals query, after checking the patient data and parsing the plan.
 module OrderPlanCommand =
 
     open FsToolkit.ErrorHandling
@@ -288,6 +288,8 @@ module OrderPlanCommand =
             )
 
 
+/// Handles the admin commands: validates the admin password, issues a one-hour signed token, and requires the token for
+/// the log and reload commands.
 module AdminCommand =
 
     open System
@@ -416,7 +418,9 @@ module AdminCommand =
                 )
 
 
-/// Handles a command on an order context.
+/// Handles a command on an order context: checks the patient data, reads the order context and runs the mapped GenORDER
+/// command. Also answers a totals query of an order context with the totals over every scenario, checked against the
+/// norms of the query.
 module OrderContextCommand =
 
     open Informedica.GenOrder.Lib
@@ -553,7 +557,7 @@ module StandardOrderCommand =
         orders |> Array.map (toIntervention env.demo)
 
 
-/// Handles a request for the rows of the emergency list.
+/// Handles a request for the rows of the emergency list: the calculated interventions followed by the medication rows.
 module EmergencyListCommand =
 
     open Informedica.Utils.Lib.BCL
@@ -658,6 +662,10 @@ module ContinuousListCommand =
         }
 
 
+/// Handles a launch from another system and the callback from the identity provider. A launch writes the session
+/// cookie, or the launch state cookie when the launch must first go to the identity provider; the callback reads that
+/// cookie back. The callback writes the session cookie, or, when the user must still set a PIN, closes the previous
+/// session of the browser, deletes its session cookie and writes the enrolment cookie.
 module LaunchCommand =
 
     open Informedica.GenPRES.Shared.Types
@@ -714,6 +722,8 @@ module LaunchCommand =
         }
 
 
+/// Handles the session commands for the session and enrolment cookies: get the session, supply a PIN, open a version,
+/// refresh and close the session.
 module SessionCommand =
 
     open Informedica.GenPRES.Shared.Types
@@ -817,7 +827,7 @@ module SessionCommand =
         }
 
 
-/// Handles the signing of an order plan.
+/// Handles the signing of an order plan, the challenge request and the submission, for the session in the cookie.
 module SigningCommand =
 
     open Informedica.GenOrder.Lib

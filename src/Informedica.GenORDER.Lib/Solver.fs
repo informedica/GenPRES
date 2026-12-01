@@ -1,7 +1,8 @@
 namespace Informedica.GenOrder.Lib
 
 
-/// Functions that map order equations to GenSOLVER equations and solve them.
+/// Maps order equations to solver equations and back, and solves the equations on minimum, increment and maximum only
+/// or on the value sets as well.
 module Solver =
 
     open Informedica.GenSolver.Lib.Types

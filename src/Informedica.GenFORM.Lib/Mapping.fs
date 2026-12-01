@@ -1,6 +1,8 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Reads the Units, Routes, FormRoute, ValidForms, Totals, RuleSets and LinkRules sheets into rows and maps unit names
+/// and route names.
 module Mapping =
 
     open System
@@ -12,6 +14,7 @@ module Mapping =
     open Utils
 
 
+    /// Holds the names of the sheets read by the mapping functions.
     module Constants =
 
         [<Literal>]

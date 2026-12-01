@@ -1,6 +1,7 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Checks whether a patient has the access device of a rule and whether two access devices can belong to one patient.
 module VenousAccess =
 
 
@@ -20,6 +21,8 @@ module VenousAccess =
         | a, b -> a = b
 
 
+/// Parses and prints the gender of a rule, maps the gender of a patient to a rule gender, and tests a gender against a
+/// filter.
 module Gender =
 
     open Informedica.Utils.Lib.BCL
@@ -71,6 +74,8 @@ module Gender =
         | _ -> filterGender = gender
 
 
+/// Creates patient categories, tests whether one patient can be in two categories, tests whether a rule applies to the
+/// department and location of a patient, returns a sort value for a category, and returns a category as Dutch text.
 module PatientCategory =
 
 
@@ -335,8 +340,7 @@ module PatientCategory =
         ]
 
 
-/// Maps the access of a patient to an access device, and an access device to and from its string form
-/// for the Dto.
+/// Maps the access of a patient to an access device, and an access device to and from its string form for the Dto.
 module AccessDevice =
 
     open Informedica.Utils.Lib.BCL
@@ -369,8 +373,8 @@ module AccessDevice =
         | _ -> None
 
 
-/// The string form of a renal function, for the Dto: egfr:min:max with an empty
-/// bound for None, or the name of a dialysis.
+/// Maps the renal function of a patient to the renal function of the renal rules and converts a renal function to and
+/// from text.
 module RenalFunction =
 
     open Informedica.Utils.Lib.BCL
@@ -425,8 +429,7 @@ module RenalFunction =
         | _ -> None
 
 
-/// Reads the GenCORE patient data for rule selection: the values of a patient in the terms of the
-/// rules, whether a patient is an adult, and whether a patient matches a patient category.
+/// Reads patient data in the terms of the rules and tests whether a patient is an adult or matches a patient category.
 module PatientData =
 
     open Informedica.Utils.Lib.BCL

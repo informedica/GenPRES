@@ -245,23 +245,13 @@ COMMENT-002	src/Informedica.GenUNITS.Lib/Parser.fs	/// "mg/kg[Weight]" |> run pa
 COMMENT-002	src/Informedica.GenUNITS.Lib/Units.fs	/// <param name="hasGroup">When true, includes the unit group in brackets (e.g., "[Mass]"); when false, omits it</param>
 COMMENT-002	src/Informedica.GenUNITS.Lib/ValueUnit.fs	/// <param name="hasGroup">When true, includes the unit group in brackets (e.g., "[Mass]"); when false, omits it</param>
 COMMENT-002	src/Informedica.GenUNITS.Lib/ValueUnit.fs	/// calc true (+) (ValueUnit ([|1N; 2N; 3N|], Mass (KiloGram 1N))) (ValueUnit ([|1N; 2N; 3N|], Mass (KiloGram 1N))) =
-DOC-001	src/Informedica.GenSOLVER.Lib/Constraint.fs	module Informedica.GenSolver.Lib.Constraint
-DOC-001	src/Informedica.GenSOLVER.Lib/Equation.fs	module Informedica.GenSolver.Lib.Equation.Dto
-DOC-001	src/Informedica.GenSOLVER.Lib/Equation.fs	module Informedica.GenSolver.Lib.Equation.SolveResult
 DOC-001	src/Informedica.GenSOLVER.Lib/Equation.fs	record field Informedica.GenSolver.Lib.Equation.Dto.Dto.IsProdEq
 DOC-001	src/Informedica.GenSOLVER.Lib/Equation.fs	record field Informedica.GenSolver.Lib.Equation.Dto.Dto.Vars
 DOC-001	src/Informedica.GenSOLVER.Lib/Equation.fs	type Informedica.GenSolver.Lib.Equation.Dto.VariableDto
-DOC-001	src/Informedica.GenSOLVER.Lib/Exceptions.fs	module Informedica.GenSolver.Lib.Exceptions
-DOC-001	src/Informedica.GenSOLVER.Lib/Logging.fs	module Informedica.GenSolver.Lib.Logger
-DOC-001	src/Informedica.GenSOLVER.Lib/SolverLogging.fs	module Informedica.GenSolver.Lib.SolverLogging
 DOC-001	src/Informedica.GenSOLVER.Lib/SolverLogging.fs	value or function Informedica.GenSolver.Lib.SolverLogging.logSolverException
 DOC-001	src/Informedica.GenSOLVER.Lib/SolverLogging.fs	value or function Informedica.GenSolver.Lib.SolverLogging.logSolverWarning
 DOC-001	src/Informedica.GenSOLVER.Lib/SolverLogging.fs	value or function Informedica.GenSolver.Lib.SolverLogging.printException
 DOC-001	src/Informedica.GenSOLVER.Lib/SolverLogging.fs	value or function Informedica.GenSolver.Lib.SolverLogging.printSolverEvent
-DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	module Informedica.GenSolver.Lib.Types
-DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	module Informedica.GenSolver.Lib.Types.Events
-DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	module Informedica.GenSolver.Lib.Types.Exceptions
-DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	module Informedica.GenSolver.Lib.Types.Logging
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	record field Informedica.GenSolver.Lib.Types.Constraint.Name
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	record field Informedica.GenSolver.Lib.Types.Constraint.Property
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	record field Informedica.GenSolver.Lib.Types.Variable.Name
@@ -332,22 +322,7 @@ DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.Unrestricted
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.ValSet
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueSet.ValueSet
-DOC-001	src/Informedica.GenSOLVER.Lib/Utils.fs	module Informedica.GenSolver.Lib.Utils
-DOC-001	src/Informedica.GenSOLVER.Lib/Utils.fs	module Informedica.GenSolver.Lib.Utils.Constants
-DOC-001	src/Informedica.GenSOLVER.Lib/Utils.fs	module Informedica.GenSolver.Lib.Utils.Parallel
-DOC-001	src/Informedica.GenSOLVER.Lib/Utils.fs	module Informedica.GenSolver.Lib.Utils.ValueUnit
-DOC-001	src/Informedica.GenSOLVER.Lib/Utils.fs	module Informedica.GenSolver.Lib.Utils.ValueUnit.Operators
 DOC-001	src/Informedica.GenSOLVER.Lib/Utils.fs	value or function Informedica.GenSolver.Lib.Utils.Parallel.maxDepth
-DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	module Informedica.GenSolver.Lib.Variable
-DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	module Informedica.GenSolver.Lib.Variable.Dto.Tests
-DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	module Informedica.GenSolver.Lib.Variable.Name
-DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	module Informedica.GenSolver.Lib.Variable.Operators
-DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	module Informedica.GenSolver.Lib.Variable.ValueRange.Increment
-DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	module Informedica.GenSolver.Lib.Variable.ValueRange.Maximum
-DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	module Informedica.GenSolver.Lib.Variable.ValueRange.Minimum
-DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	module Informedica.GenSolver.Lib.Variable.ValueRange.Operators
-DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	module Informedica.GenSolver.Lib.Variable.ValueRange.Property
-DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	module Informedica.GenSolver.Lib.Variable.ValueRange.ValueSet
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	property Informedica.GenSolver.Lib.Variable.Dto.Dto.IncrOpt
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	property Informedica.GenSolver.Lib.Variable.Dto.Dto.IsNonZeroPositive
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	property Informedica.GenSolver.Lib.Variable.Dto.Dto.MaxIncl
@@ -398,11 +373,6 @@ DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	value or function Informedica.
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	value or function Informedica.GenSolver.Lib.Variable.ValueRange.minIsMultipleOf
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	value or function Informedica.GenSolver.Lib.Variable.eqsUnitGroup
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	value or function Informedica.GenSolver.Lib.Variable.raiseExc
-DOC-001	src/Informedica.GenUNITS.Lib/Api.fs	module Informedica.GenUnits.Lib.Api
-DOC-001	src/Informedica.GenUNITS.Lib/Combine.fs	module Informedica.GenUnits.Lib.Combine
-DOC-001	src/Informedica.GenUNITS.Lib/Core.fs	module Informedica.GenUnits.Lib.Core
-DOC-001	src/Informedica.GenUNITS.Lib/Group.fs	module Informedica.GenUnits.Lib.Group
-DOC-001	src/Informedica.GenUNITS.Lib/Group.fs	module Informedica.GenUnits.Lib.Group.Constants
 DOC-001	src/Informedica.GenUNITS.Lib/Group.fs	union case Informedica.GenUnits.Lib.Group.BSAGroup
 DOC-001	src/Informedica.GenUNITS.Lib/Group.fs	union case Informedica.GenUnits.Lib.Group.CombiGroup
 DOC-001	src/Informedica.GenUNITS.Lib/Group.fs	union case Informedica.GenUnits.Lib.Group.CountGroup
@@ -432,8 +402,6 @@ DOC-001	src/Informedica.GenUNITS.Lib/Group.fs	value or function Informedica.GenU
 DOC-001	src/Informedica.GenUNITS.Lib/Group.fs	value or function Informedica.GenUnits.Lib.Group.Constants.Volume
 DOC-001	src/Informedica.GenUNITS.Lib/Group.fs	value or function Informedica.GenUnits.Lib.Group.Constants.Weight
 DOC-001	src/Informedica.GenUNITS.Lib/Group.fs	value or function Informedica.GenUnits.Lib.Group.toStringDutch
-DOC-001	src/Informedica.GenUNITS.Lib/Parser.fs	module Informedica.GenUnits.Lib.Parser
-DOC-001	src/Informedica.GenUNITS.Lib/Types.fs	module Informedica.GenUnits.Lib.Types
 DOC-001	src/Informedica.GenUNITS.Lib/Types.fs	type Informedica.GenUnits.Lib.Types.BSAUnit
 DOC-001	src/Informedica.GenUNITS.Lib/Types.fs	type Informedica.GenUnits.Lib.Types.CountUnit
 DOC-001	src/Informedica.GenUNITS.Lib/Types.fs	type Informedica.GenUnits.Lib.Types.DistanceUnit
@@ -498,30 +466,6 @@ DOC-001	src/Informedica.GenUNITS.Lib/Types.fs	union case Informedica.GenUnits.Li
 DOC-001	src/Informedica.GenUNITS.Lib/Types.fs	union case Informedica.GenUnits.Lib.Types.VolumeUnit.MilliLiter
 DOC-001	src/Informedica.GenUNITS.Lib/Types.fs	union case Informedica.GenUnits.Lib.Types.WeightUnit.WeightGram
 DOC-001	src/Informedica.GenUNITS.Lib/Types.fs	union case Informedica.GenUnits.Lib.Types.WeightUnit.WeightKiloGram
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.BSA
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.BSA.Constants
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Count
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Count.Constants
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Distance
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Distance.Constants
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Energy
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Energy.Constants
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.General
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Height
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Height.Constants
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.InterNational
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.InterNational.Constants
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Mass
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Mass.Constants
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Molar
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Molar.Constants
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Time
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Time.Constants
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Volume
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Volume.Constants
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Weight
-DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	module Informedica.GenUnits.Lib.Units.Weight.Constants
 DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	record field Informedica.GenUnits.Lib.Units.Language.Dut
 DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	record field Informedica.GenUnits.Lib.Units.Language.DutchPlural
 DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	record field Informedica.GenUnits.Lib.Units.Language.Eng
@@ -580,9 +524,7 @@ DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	value or function Informedica.GenU
 DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	value or function Informedica.GenUnits.Lib.Units.Weight.Constants.KiloGram
 DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	value or function Informedica.GenUnits.Lib.Units.hasGroup
 DOC-001	src/Informedica.GenUNITS.Lib/Units.fs	value or function Informedica.GenUnits.Lib.Units.nUnit
-DOC-001	src/Informedica.GenUNITS.Lib/UnitsParse.fs	module Informedica.GenUnits.Lib.UnitsParse
 DOC-001	src/Informedica.GenUNITS.Lib/UnitsParse.fs	value or function Informedica.GenUnits.Lib.UnitsParse.groupIsGeneralOrNone
-DOC-001	src/Informedica.GenUNITS.Lib/Utils.fs	module Informedica.GenUnits.Lib.Array
 DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	member Informedica.GenUnits.Lib.ValueUnit.op_Addition
 DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	member Informedica.GenUnits.Lib.ValueUnit.op_Division
 DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	member Informedica.GenUnits.Lib.ValueUnit.op_EqualsEqualsGreater
@@ -593,10 +535,6 @@ DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	member Informedica.GenUnits.Li
 DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	member Informedica.GenUnits.Lib.ValueUnit.op_LessQmark
 DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	member Informedica.GenUnits.Lib.ValueUnit.op_Multiply
 DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	member Informedica.GenUnits.Lib.ValueUnit.op_Subtraction
-DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	module Informedica.GenUnits.Lib.ValueUnit
-DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	module Informedica.GenUnits.Lib.ValueUnit.Dto
-DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	module Informedica.GenUnits.Lib.ValueUnit.Multipliers
-DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	module Informedica.GenUnits.Lib.ValueUnit.Operators
 DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	property Informedica.GenUnits.Lib.ValueUnit.Dto.Dto.Group
 DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	property Informedica.GenUnits.Lib.ValueUnit.Dto.Dto.Json
 DOC-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	property Informedica.GenUnits.Lib.ValueUnit.Dto.Dto.Language

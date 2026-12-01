@@ -1,6 +1,8 @@
 namespace Informedica.GenSolver.Lib
 
 
+/// Creates a variable with a name and a value range, restricts and calculates with the value range, and sets the
+/// variable to a single value.
 module Variable =
 
     open System
@@ -11,6 +13,8 @@ module Variable =
     let raiseExc errs m = m |> Exceptions.raiseExc None errs
 
 
+    /// Creates the name of a variable from a string and writes the name as text. Fails for a blank string or a string
+    /// longer than 1000 characters.
     module Name =
 
 
@@ -54,13 +58,16 @@ module Variable =
         let toString = toStringReplace false
 
 
-    /// Functions and types to create and handle ValueRange.
+    /// Creates a value range, restricts the range with a minimum, increment, maximum or value set, and calculates with
+    /// two value ranges.
     module ValueRange =
 
         open Informedica.GenSolver.Lib
         open Informedica.Utils.Lib
 
 
+        /// Creates an increment from the positive values of a ValueUnit, removing multiples of a smaller value, and
+        /// restricts and calculates with increments. Raises a solver exception for an empty increment.
         module Increment =
 
 
@@ -300,6 +307,9 @@ module Variable =
             let toString exact (Increment incr) = $"{incr |> ValueUnit.toStr exact}"
 
 
+        /// Creates an inclusive or exclusive minimum from a single value, compares and restricts minimums, and rounds a
+        /// minimum up to a multiple of an increment. Raises a solver exception when the ValueUnit does not hold a
+        /// single value.
         module Minimum =
 
 
@@ -629,6 +639,9 @@ module Variable =
                 $"""{vu |> ValueUnit.toDelimitedString isWithUnit prec}"""
 
 
+        /// Creates an inclusive or exclusive maximum from a single value, compares and restricts maximums, and rounds a
+        /// maximum down to a multiple of an increment. Raises a solver exception when the ValueUnit does not hold a
+        /// single value.
         module Maximum =
 
 
@@ -932,6 +945,8 @@ module Variable =
                 $"""{vu |> ValueUnit.toDelimitedString true prec}"""
 
 
+        /// Creates a sorted set of values, intersects, prunes and calculates with value sets, and expands a minimum,
+        /// increment and maximum to a value set. Raises a solver exception for an empty set.
         module ValueSet =
 
 
@@ -1244,6 +1259,8 @@ module Variable =
                     $"{first1} - {last1 |> ValueUnit.toDelimitedString true prec}"
 
 
+        /// Creates a minimum, maximum, increment or value set property of a variable, and converts a property to a
+        /// value range or to text.
         module Property =
 
 
@@ -2575,11 +2592,12 @@ module Variable =
             |> apply unr nonZero fMin fMax fMinMax fIncr fMinIncr fIncrMax fMinIncrMax fVs
 
 
-        /// Functions to calculate the Minimum
-        /// and Maximum in a ValueRange.
-        /// I.e. what happens when you mult, div, add or subtr
-        /// a Range, for example:
-        /// <1N..3N] * <4N..5N> = <4N..15N>
+        /// Calculates the minimum and the maximum of the product, quotient, sum or difference of two ranges from the
+        /// limits and signs of both ranges. Raises a DivideByZeroException for a division by a range with zero as an
+        /// inclusive limit.
+        ///
+        /// For example, <1N..3N] * <4N..5N> = <4N..15N>, where an angle bracket marks an exclusive limit and a square
+        /// bracket an inclusive limit.
         module MinMaxCalculator =
 
             open Utils.ValueUnit.Operators
@@ -3192,6 +3210,8 @@ module Variable =
             | _ -> y |> apply getIncr setIncr |> apply getMin setMin |> apply getMax setMax
 
 
+        /// Holds the operators to calculate with two value ranges, on all values or on minimum, increment and maximum
+        /// only, and to restrict a range.
         module Operators =
 
             let inline (^*) vr1 vr2 = calc false (*) (vr1, vr2)
@@ -3562,6 +3582,8 @@ module Variable =
     let clear var = { var with Values = Unrestricted }
 
 
+    /// Holds the operators to calculate with two variables and to restrict a variable, the constants 1, 2 and 3, and
+    /// the text of an operator.
     module Operators =
 
         let inline (^*) vr1 vr2 = calc (^*) (vr1, vr2)
@@ -3626,8 +3648,8 @@ module Variable =
             | _ -> ""
 
 
-    /// Handle the creation of a Variable from a Dto and
-    /// vice versa.
+    /// Holds the Dto of a variable and converts a variable to and from the Dto. Raises a solver exception for an
+    /// invalid name or an invalid value range.
     module Dto =
 
         module ValueSet = ValueRange.ValueSet
@@ -3738,6 +3760,7 @@ module Variable =
                 dto
 
 
+        /// Holds a check that a variable converted to a Dto and back equals the original variable.
         module Tests =
 
             /// there and back again dto test

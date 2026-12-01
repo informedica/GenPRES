@@ -13,12 +13,14 @@ open Informedica.Utils.Lib
 type ValueUnit = | ValueUnit of BigRational[] * Unit
 
 
+/// Creates a ValueUnit, converts it between units, calculates with and compares ValueUnits with unit simplification,
+/// and formats and parses a ValueUnit.
 module ValueUnit =
 
     open Core
 
-    /// Parse a string to a ValueUnit. Moved here from the Parser module so it
-    /// can construct the ValueUnit type, which lives alongside this module.
+    /// Parses text with values separated by semicolons, optionally between square brackets, followed by a unit, and
+    /// returns the FParsec parser result with the ValueUnit on success or the parser failure.
     module private Parsing =
 
         open FParsec
@@ -64,9 +66,9 @@ module ValueUnit =
     let minus u2 u1 = Combine.minus u2 u1
 
 
-    /// Backward-compatible re-export of the Group functions, which now live
-    /// in Informedica.GenUnits.Lib.Group, under the historical ValueUnit.Group path. A real
-    /// (non-abbreviation) module so the members are exported to consumers.
+    /// Exposes the Group type and the functions of the Group module under the older name ValueUnit.Group, so code that
+    /// uses the older name keeps compiling. The module is a full module rather than a module abbreviation, so that its
+    /// members are exported to other assemblies.
     module Group =
 
         /// Re-export the Group type so the historical ValueUnit.Group.Group
@@ -92,6 +94,7 @@ module ValueUnit =
         let getUnitCombinations = Group.getUnitCombinations
 
 
+    /// Holds the multiplier of every unit to its base unit and converts a value between a unit and the base unit.
     module Multipliers =
 
         let zero = 0N
@@ -562,6 +565,7 @@ module ValueUnit =
         |> create (vu |> getUnit)
 
 
+    /// Builds a Unit from a list of units and the operators between them.
     module private UnitItem =
 
         type UnitItem =
@@ -1443,6 +1447,7 @@ module ValueUnit =
             (b |> getUnit |> Group.unitToGroup |> Group.toStringLong)
 
 
+    /// Holds the infix operators to calculate with, compare and convert ValueUnits.
     module Operators =
 
         // Arithmetic operators as inline functions (replacing the former
@@ -1475,6 +1480,9 @@ module ValueUnit =
         let inline (==>) vu u = vu |> convertTo u
 
 
+    /// Maps a ValueUnit to a Dto with the values, the unit and the group as text, and back. The mapping to a Dto gives
+    /// None for a language other than English or Dutch. The mapping back turns an unknown unit into a General unit and
+    /// gives None for a blank unit.
     module Dto =
 
         module Group = Informedica.GenUnits.Lib.Group

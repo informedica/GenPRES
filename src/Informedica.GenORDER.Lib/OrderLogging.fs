@@ -1,6 +1,8 @@
 namespace Informedica.GenOrder.Lib
 
 
+/// Formats order events, order exceptions and the equations of an unsolved order as text, and creates a logger that
+/// passes each formatted message on.
 module OrderLogging =
 
     open System

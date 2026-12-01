@@ -5,8 +5,7 @@ open Informedica.GenPRES.Shared.Types
 open Informedica.GenPRES.Shared.Models
 
 
-/// Maps the ages, the adult mark and the gender of the contract patient to GenCORE and back. The
-/// contract patient has no birthdate, only an age.
+/// Maps the ages, the gestational age, the adult mark and the gender of the contract patient to GenCORE and back.
 module Age =
 
     module Measures = Informedica.GenPRES.Shared.Measures
@@ -102,11 +101,11 @@ module Age =
         | CoreGender.UnknownGender -> UnknownGender
 
 
-/// Maps the patient of the contract to the GenCORE patient data and back. Every request with
-/// patient data is checked here first, so invalid patient data never reaches the rules.
+/// Maps the contract patient to GenCORE patient data and back, and checks the patient data of a request before the
+/// rules are looked up. Returns the messages for invalid patient data.
 ///
-/// The way in: ofModel writes the GenCORE Dto, the Dto is read on today's date, and the
-/// minimum data is checked.
+/// When it maps the contract patient to GenCORE, ofModel writes the GenCORE Dto, the Dto is read on today's date, and
+/// the minimum data is checked.
 module Patient =
 
     open Validus

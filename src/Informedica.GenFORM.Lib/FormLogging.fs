@@ -1,5 +1,6 @@
 namespace Informedica.GenForm.Lib
 
+/// Formats a formulary message as text for the log and holds a logger without any output.
 module FormLogging =
 
     open Informedica.Logging.Lib

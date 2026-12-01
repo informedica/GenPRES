@@ -1,6 +1,9 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Parses the rows of the DoseRules sheet, sets the hash ids and the numbers of the rows, removes the values a dose
+/// type does not use, refuses the dose rules with a wrong unit or range or without a generic or route, and writes the
+/// rows as TSV.
 module DoseRuleData =
 
     open Informedica.Utils.Lib

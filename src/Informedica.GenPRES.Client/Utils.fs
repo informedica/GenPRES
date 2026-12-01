@@ -1,3 +1,5 @@
+/// Holds conversions between JSX and React elements, a function that wraps keyed elements in fragments, console logging
+/// and the loading of Google sheets.
 [<AutoOpen>]
 module Utils
 
@@ -26,6 +28,7 @@ let inline withKey els =
     )
 
 
+/// Writes a message with a value to the browser console as a log, an error or a warning.
 module Logging =
 
     open Browser.Dom
@@ -37,6 +40,8 @@ module Logging =
     let warning (msg: string) a = console.warn (box msg, [| box a |])
 
 
+/// Downloads a sheet of a Google spreadsheet as CSV and returns the parsed rows. A failed download returns an Error
+/// with the status or the exception text.
 module GoogleDocs =
 
     open Fable.SimpleHttp

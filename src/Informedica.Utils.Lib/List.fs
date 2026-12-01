@@ -1,7 +1,6 @@
 namespace Informedica.Utils.Lib
 
-/// Additional utility functions
-/// for lists
+/// Finds, replaces, removes and counts the elements of a list and builds the rotations and combinations of lists.
 [<RequireQualifiedAccess>]
 module List =
 

@@ -1,8 +1,8 @@
 namespace Views
 
 
-/// The snackbar at the bottom of the page shows an alert as text, coloured by its severity. A success
-/// alert hides itself after three seconds; an error or a warning stays until it is closed.
+/// Shows an alert as text coloured by its severity; a success alert hides after 3 seconds, an error or a warning stays
+/// until closed.
 module AlertSnackbar =
 
     open Informedica.GenPRES.Client.Core.Models

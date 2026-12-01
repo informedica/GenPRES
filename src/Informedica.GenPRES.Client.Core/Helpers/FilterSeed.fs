@@ -1,7 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Helpers
 
 
-/// Filter choices set from outside the filter fields, and the command that sends them to the server.
+/// Holds the filter choices set from a url, a page or a reload, and builds the order context command that sends the
+/// choices.
 module FilterSeed =
 
     open Informedica.GenPRES.Shared.Types

@@ -1,6 +1,6 @@
 namespace Informedica.GenPRES.Client.Core.Helpers
 
-/// The alerts the snackbar shows, with their severity and the English text of the alert terms.
+/// Holds the alerts that the snackbar shows and returns the severity of an alert and the English text of an alert term.
 module Alert =
 
     open Informedica.GenPRES.Client.Core.Models

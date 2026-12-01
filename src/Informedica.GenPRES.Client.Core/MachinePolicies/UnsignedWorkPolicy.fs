@@ -1,6 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.MachinePolicies
 
-/// Decides whether leaving the page would lose work.
+/// Decides whether leaving the page would lose work: work on the workbench or a nutrition slot, a signature under way
+/// or a changed plan.
 module UnsignedWorkPolicy =
 
     open Informedica.GenPRES.Client.Core.Policies

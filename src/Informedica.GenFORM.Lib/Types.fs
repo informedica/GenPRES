@@ -1,6 +1,8 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Holds the domain types of the formulary: products, dose rules, solution rules, renal rules, prescription rules,
+/// filters and the row types of the sheets.
 [<AutoOpen>]
 module Types =
 
@@ -365,6 +367,8 @@ module Types =
         | NoProduct
 
 
+    /// Tells whether a product type is virtual, which is true for a parenteral or an enteral product built from a
+    /// Formulary row.
     module ProductType =
 
         /// Returns true for a parenteral or an enteral product, which is built from its Formulary row and not
@@ -904,8 +908,9 @@ module Types =
         | StandardInfusions
 
 
-    /// The rows of the sheets, mapped into the domain types above. Defined last so that the domain types
-    /// cannot refer to these types.
+    /// Holds the record types of the sheet rows other than FormRoute, Reconstitution and Formulary: the unit and route
+    /// mappings, the totals, the rule sets, the link rules and the dose rules. The module is declared after the domain
+    /// types, so the domain types cannot refer to the row types.
     [<AutoOpen>]
     module Data =
 

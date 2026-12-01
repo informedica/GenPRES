@@ -1,8 +1,9 @@
 namespace Informedica.GenPRES.Client.Core
 
-/// Connects the state machines of the client. A message runs the machine it is for, and an effect meant
-/// for another machine becomes a message for that machine in the same transition, not in a later update.
-/// Every effect is also returned, so that the App can do the part that leaves the client.
+/// Connects the state machines of the patient, the order contexts of the prescribing workbench and the nutrition page,
+/// the order plan, the session and the signing. A message runs the state machine it is for, and an effect meant for
+/// another state machine becomes a message for that state machine in the same transition, not in a later update. Every
+/// effect is also returned, so that the App can carry out the part that leaves the client.
 module Lanes =
 
     open Informedica.GenPRES.Client.Core.Helpers

@@ -1,6 +1,8 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Holds helper modules for parallel work, results, messages, sheet downloads, TSV cells, numbers, units, values with a
+/// unit and ranges used across the formulary library.
 module Utils =
 
     open System
@@ -8,6 +10,8 @@ module Utils =
 
     open Informedica.Utils.Lib
 
+    /// Holds a worker count for parallel work, two to the power of the rounded-down natural logarithm of the number of
+    /// processors. The dose rule loader and the product module split their work into chunks of this size.
     module Parallel =
 
 
@@ -18,12 +22,15 @@ module Utils =
         let totalWorkers = int (2.0 ** (float maxDepth))
 
 
+    /// Creates an error message from a source text and an exception.
     module Message =
 
 
         let createExnMsg source exn = (source, Some exn) |> ErrorMsg
 
 
+    /// Creates an error result from an exception, replaces the source of error messages, and folds an array of results
+    /// into one result.
     module Result =
 
 
@@ -56,9 +63,12 @@ module Utils =
                 (Ok [||])
 
 
+    /// Downloads a sheet of a Google spreadsheet as rows of cells and writes the time taken to the console. A failed
+    /// download gives an empty array.
     module Web =
 
-        /// <summary>Downloads a sheet of a Google spreadsheet as rows of cells and logs the time it took.</summary>
+        /// <summary>Downloads a sheet of a Google spreadsheet as rows of cells and writes the time it took to the
+        /// console.</summary>
         /// <param name="urlId">The id of the spreadsheet.</param>
         /// <param name="sheet">The name of the sheet.</param>
         /// <returns>The rows of cells; an empty array when the download fails.</returns>
@@ -67,6 +77,7 @@ module Utils =
             |> StopWatch.clockFunc $"loaded {sheet} from web sheet"
 
 
+    /// Cleans a text for a TSV cell by replacing each tab and line break with a space. A null text gives an empty text.
     module Tsv =
 
         /// Returns the text of a TSV cell on one line: null gives an empty text, and a tab, a carriage return or a
@@ -81,6 +92,8 @@ module Utils =
                 |> String.replace "\n" " "
 
 
+    /// Parses a text of numbers separated by semicolons into BigRationals and pairs the first values of two arrays as
+    /// options.
     module BigRational =
 
 
@@ -118,6 +131,7 @@ module Utils =
         let tupleBrOpt brs1 brs2 = brs1 |> Array.tryHead, brs2 |> Array.tryHead
 
 
+    /// Holds the units of patient values and parses a time unit, a frequency unit and an adjust unit from a text.
     module Units =
 
         open Informedica.GenUnits.Lib
@@ -159,6 +173,8 @@ module Utils =
         let mL = Units.Volume.milliLiter
 
 
+    /// Holds the adult age in days, creates an optional single value with a unit, and formats a ValueUnit as Dutch
+    /// text.
     module ValueUnit =
 
         open Informedica.GenUnits.Lib
@@ -183,6 +199,8 @@ module Utils =
             ValueUnit.toStringDecimalDutchShortWithPrec prec vu |> String.replace ";" ", "
 
 
+    /// Creates a range from a pair of optional values, tests an optional value against a range, formats a range and
+    /// reports inverted ranges.
     module MinMax =
 
         open Informedica.GenUnits.Lib

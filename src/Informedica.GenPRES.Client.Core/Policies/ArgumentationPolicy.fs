@@ -1,6 +1,6 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides when the dose dialog asks for an argumentation of a dose the rules mark.
+/// Decides when the dose dialog asks for an argumentation of a dose that the rules mark.
 module ArgumentationPolicy =
 
     open Informedica.GenPRES.Shared.Types

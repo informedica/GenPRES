@@ -1,6 +1,8 @@
 namespace Views
 
 
+/// Shows the patient panel: a summary of the patient data and the fields for age, weight, height, gestational age,
+/// gender, access, renal function and department.
 module Patient =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -22,6 +24,8 @@ module Patient =
     open PatientDataPolicy
 
 
+    /// Formats the patient data as Markdown and, while the draft is not yet a patient, adds the text of the data that
+    /// is missing.
     module private Elmish =
 
 

@@ -1,6 +1,8 @@
 namespace Informedica.Utils.Lib
 
 
+/// Reads a typed value from a named column of a row of text and splits CSV text into rows. An unknown column raises a
+/// KeyNotFoundException.
 module Csv =
 
     open Informedica.Utils.Lib.BCL
@@ -118,6 +120,7 @@ module Csv =
         |> Array.map (fun s -> s.Split("") |> Array.map _.Trim())
 
 
+    /// Holds the Unquote tests of the Csv cast, parse and column functions.
     module Tests =
 
         open Swensen.Unquote

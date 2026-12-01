@@ -3,6 +3,10 @@ namespace Informedica.GenUnits.Lib
 open Informedica.Utils.Lib.BCL
 
 
+/// Parses text to a Unit and appends the group of a unit to the text of the unit. The parse gives None for blank text,
+/// for a blank part and for more than three parts separated by a slash, and raises a FormatException for a unit with a
+/// factor of 0 or for text that does not parse and names a group other than General. Other text that does not parse
+/// becomes a General unit.
 module UnitsParse =
 
     open Informedica.Utils.Lib

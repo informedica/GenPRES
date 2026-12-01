@@ -1,9 +1,12 @@
+/// Holds the Material UI bindings of the client: icons, theme types, colours, style tokens, themes, text rendering and
+/// media query hooks.
 module Mui
 
 open Informedica.GenPRES.Client.Core.Models
 open Informedica.GenPRES.Client.Core.Helpers
 open Fable.Core
 
+/// Holds the Material UI icons the client uses, each as a JSX element.
 module Icons =
 
     [<JSX.Component>]
@@ -512,6 +515,7 @@ type Theme =
         |}
 
 
+/// Holds the hex values of the Material UI blue, blue grey, grey and indigo shades.
 [<Erase>]
 module Colors =
     type Blue =
@@ -569,9 +573,12 @@ module Colors =
         static member A200 = "#536dfe"
         static member A400 = "#3d5afe"
 
-/// The colour tokens of the shared components. Each token is a palette path that sx resolves, so a
-/// colour is defined once in the theme and a component names what the colour means. Mui.Colors holds
-/// the hex values for the colours the palette does not cover.
+/// Holds the colour tokens and sx helpers of the shared components, and maps a severity to its colour, background tint
+/// and underline mark.
+///
+/// Most colour tokens are palette paths that the sx style property resolves, so a colour is defined once in the theme
+/// and a component names what the colour means. The header background and the tint of a changed value are hex values,
+/// because the palette does not cover them; Mui.Colors holds the hex values of the Material UI shades.
 module Styles =
 
     open Fable.Core.JsInterop
@@ -662,7 +669,7 @@ module Styles =
             sx
 
 
-/// The app's two MUI themes: the same palette and spacing, with a smaller font and smaller
+/// Holds the two Material UI themes of the app: the same palette and spacing, with a smaller font and smaller
 /// components on a narrow screen.
 module Themes =
 
@@ -759,6 +766,8 @@ module Themes =
     let mobile = themeOf 11 "small"
 
 
+/// Renders a text block as inline text of normal, bold and italic items. A bold item takes the colour of the severity
+/// of the block, and every item is underlined for a raised severity.
 module TypoGraphy =
 
     open Informedica.GenPRES.Shared.Types
@@ -840,6 +849,7 @@ open System.ComponentModel
 open Fable.Core.JsInterop
 
 
+/// Imports the Material UI media query hook for a query string and for a query built from the theme.
 [<EditorBrowsable(EditorBrowsableState.Never)>]
 module HookImports =
 

@@ -1,8 +1,7 @@
 namespace Informedica.GenForm.Lib
 
 
-/// Builds the dose rules from the rows of the DoseRules sheet and the products. DoseRule does not
-/// reference DoseRuleData; this module joins the two.
+/// Builds the dose rules, with warnings, from the rows of the DoseRules sheet and the products.
 module DoseRuleLoader =
 
     open Informedica.Utils.Lib.BCL

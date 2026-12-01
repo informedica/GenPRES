@@ -1,19 +1,15 @@
 namespace Informedica.GenPRES.Client.Core.StateMachines
 
-/// Tracks the order context of the prescribing workbench or of a nutrition slot before it goes into the
-/// plan: from no patient data to an evaluated context, through changes and resets. The App carries out
-/// the effects.
+/// Tracks the order context of the prescribing workbench or of one nutrition category on the nutrition page before it
+/// goes into the order plan: from no patient data to a context the server evaluated or refused. The App carries out the
+/// effects.
 ///
-/// Four invariants:
-/// - one request is in flight at a time: the pages are disabled while it is, so only the response, a
-///   selection, a restore, an offer switch and clearing the patient data take effect meanwhile;
-/// - a response lands only on the request it names;
-/// - the workbench is always evaluated for the patient of the state, and again after a patient data update;
-/// - a filter needs patient data; the url seed, which can come before the workbench has the patient
-///   data, is stored and sent with the first patient data.
-///
-/// A response is the context evaluated, the context refused with the reason, or a failure, after
-/// which the workbench stays as it was.
+/// One request is in flight at a time, and the pages are disabled while it is, so meanwhile only the response, a
+/// scenario chosen for the order dialog, a recalculation list closed without a pick, a linked order offer turned on or
+/// off, and clearing the patient data take effect. A response lands only on the request it names, and a failure leaves
+/// the context as it was. The context is always evaluated for the patient of the state, and again after a patient data
+/// update. A filter needs patient data, so a filter seed from the url, which can come before the patient data, is
+/// stored and sent with the first patient data.
 module OrderContextMachine =
 
     open Informedica.GenPRES.Client.Core.Helpers
@@ -38,7 +34,8 @@ module OrderContextMachine =
         | Refused of PatientData * OrderContext * OrderContextRefusal
 
 
-    /// Functions over OrderContextWorkbench.
+    /// Creates an empty context for a patient, narrows a context to a scenario, and reads the patient and the context
+    /// of a workbench.
     module OrderContextWorkbench =
 
         /// An empty context of the category for the patient.
@@ -71,7 +68,7 @@ module OrderContextMachine =
         | Off
 
 
-    /// Functions over OfferSwitch.
+    /// Turns an offer switch from on to off and from off to on.
     module OfferSwitch =
 
         /// The switch turned the other way.
@@ -92,7 +89,8 @@ module OrderContextMachine =
         }
 
 
-    /// Functions over LinkedOffer.
+    /// Creates a linked offer that is turned off, changes one offer in a list, and narrows an offer to a single
+    /// scenario.
     module LinkedOffer =
 
         /// Makes an offer of the context, turned off.
@@ -137,7 +135,7 @@ module OrderContextMachine =
         }
 
 
-    /// Functions over RequestUnderWay.
+    /// Creates a request under way and returns the context that the page shows while the request runs.
     module RequestUnderWay =
 
         /// Creates a request under way from the command, the request id and what it was sent for.
@@ -241,7 +239,8 @@ module OrderContextMachine =
         | Changing of OrderContext
 
 
-    /// Functions over OrderContextView.
+    /// Returns the context that an order context view shows, and the view of the selected plan context for the order
+    /// dialog.
     module OrderContextView =
 
         /// The context the view shows; None without patient data.
@@ -266,7 +265,7 @@ module OrderContextMachine =
             | OrderPlanMachine.OrderPlanView.NoPatientData -> None
 
 
-    /// The constructors and the transition of the order context machine.
+    /// Holds the constructors, the readers and the transition of the order context machine.
     module OrderContextState =
 
         /// No patient data, nothing under way: the medication workbench.

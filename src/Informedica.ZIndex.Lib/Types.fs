@@ -1,10 +1,13 @@
 namespace Informedica.ZIndex.Lib
 
 
+/// Holds the types for the substances, products, dose rules and ATC groups read from the G-Standaard, and the filter
+/// and the result of a dose rule search.
 [<AutoOpen>]
 module Types =
 
 
+    /// Holds the types for the kind of a product name, the length of a thesaurus name and the kind of a thesaurus item.
     module Names =
 
         /// Different types of names

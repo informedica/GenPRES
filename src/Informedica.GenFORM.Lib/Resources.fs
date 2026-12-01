@@ -1,6 +1,8 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Declares the resources of the formulary, loads each resource once in dependency order, and provides the loaded
+/// resources with an optional cache.
 module Resources =
 
     open System
@@ -39,6 +41,7 @@ module Resources =
     /// The name of a resource, typed with the value type 'T of the resource.
     type ResourceKey<'T> = { Name: string }
 
+    /// Creates the typed key of a resource from the name of the resource.
     module ResourceKey =
         let create<'T> name : ResourceKey<'T> = { Name = name }
 
@@ -310,7 +313,8 @@ module Resources =
         |> Seq.toArray
 
 
-    /// The departments the loaded rules name.
+    /// Collects the distinct departments named by the dose rules, the solution rules and the reconstitutions, and tests
+    /// whether a department is known.
     module Departments =
 
         /// Makes the departments from the dose rules, the solution rules and the reconstitutions.
@@ -328,7 +332,7 @@ module Resources =
         let isKnown departments (department: string) = departments |> Array.contains department
 
 
-    /// The locations the loaded rules name.
+    /// Collects the distinct locations named by the dose rules, the solution rules and the reconstitutions.
     module Locations =
 
         /// Makes the locations from the dose rules, the solution rules and the reconstitutions.
@@ -362,7 +366,7 @@ module Resources =
         }
 
 
-    /// The typed key of every resource.
+    /// Holds the typed key of every resource.
     module Keys =
         let unitMappings = ResourceKey.create<UnitMapping[]> "unitMappings"
         let routeMappings = ResourceKey.create<RouteMapping[]> "routeMappings"

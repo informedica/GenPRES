@@ -1,9 +1,9 @@
 namespace Views
 
 
-/// Asks before a url with a patient, a medication or a launch is followed, because that closes the
-/// launched session or loses the orders not signed. The browser asks about unsigned work itself on a
-/// reload or a closed tab, but not when the url changes.
+/// Asks for confirmation before a url with a patient, a medication or a launch is followed, because following the url
+/// loses the orders not signed and, in a launched session, closes the session. The browser asks about unsigned work
+/// itself on a reload or a closed tab, but not when the url changes.
 module LeaveDialog =
 
 

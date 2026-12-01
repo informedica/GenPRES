@@ -1,3 +1,5 @@
+/// Holds the React contexts for language, hospital and step click counting, the lookup of localized terms, the page
+/// names, the birth date text and the print labels.
 module Global
 
 open Informedica.GenPRES.Client.Core.Models

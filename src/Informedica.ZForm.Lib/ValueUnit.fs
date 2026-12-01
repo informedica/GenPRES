@@ -1,8 +1,8 @@
 ﻿namespace Informedica.ZForm.Lib
 
 
-/// Utility methods to extend the
-/// Informedica.GenUnits.Lib.ValueUnit library
+/// Extends the ValueUnit functions with unit parsing from text and with values for time, age, weight, body surface area
+/// and frequency.
 module ValueUnit =
 
     open Informedica.Utils.Lib.BCL
@@ -102,8 +102,7 @@ module ValueUnit =
     let isTimeUnit u = (u |> Group.unitToGroup) = Group.TimeGroup
 
 
-    /// Helper functions to quicly create
-    /// combined units
+    /// Holds short names for units and for combined units such as mg per kg per day.
     module Units =
 
         let (/.) = per

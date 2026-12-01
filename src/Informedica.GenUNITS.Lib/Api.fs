@@ -1,5 +1,6 @@
 namespace Informedica.GenUnits.Lib
 
+/// Evaluates text with ValueUnits and operators to one ValueUnit and converts the text of a ValueUnit to another unit.
 module Api =
 
     open Informedica.Utils.Lib.BCL

@@ -1,8 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
 
-/// Decides which items of the totals changed since they were last shown, so the view can light
-/// them up. Totals from another source, such as another patient, never count as a change.
+/// Decides which items of the totals changed since the totals were last shown. Totals from another source give no
+/// changed items.
 module TotalsChangePolicy =
 
     open Informedica.GenPRES.Client.Core.Models

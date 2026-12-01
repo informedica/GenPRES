@@ -1,8 +1,8 @@
 namespace Informedica.GenOrder.Lib
 
 
-/// Writes a medication as a YAML 1.2 text and reads it back, through the medication Dto and
-/// YamlDotNet.
+/// Writes a medication as YAML text and reads the text back, through the medication Dto. A text that cannot be read
+/// returns one error with its line and column.
 module MedicationText =
 
     open YamlDotNet.Core

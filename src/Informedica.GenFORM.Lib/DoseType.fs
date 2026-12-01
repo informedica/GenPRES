@@ -1,6 +1,8 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Parses a dose type from a name and a dose text, compares dose types, returns the sort order number of a dose type,
+/// returns a dose type as text, and replaces the dose text of a dose type.
 module DoseType =
 
 

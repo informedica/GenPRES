@@ -1,8 +1,8 @@
 namespace Components
 
 
-/// Disables the content as a whole while a request runs: the content takes no click, key or focus,
-/// and a small spinner lies over it. It fills the column it is placed in.
+/// Disables the content as a whole while a request runs: the content takes no click, key or focus, and a spinner lies
+/// over the content.
 module Disabled =
 
 

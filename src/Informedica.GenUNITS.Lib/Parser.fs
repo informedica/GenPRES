@@ -4,6 +4,7 @@ open Informedica.Utils.Lib.BCL
 open Informedica.Utils.Lib.BCL
 
 
+/// Holds the FParsec parsers for a number, a known unit, a General unit and a combination of units.
 module Parser =
 
     open FParsec

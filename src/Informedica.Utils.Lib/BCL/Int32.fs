@@ -1,6 +1,7 @@
 namespace Informedica.Utils.Lib.BCL
 
 
+/// Parses an integer from text and formats an integer with a point as thousands separator.
 [<RequireQualifiedAccess>]
 module Int32 =
 

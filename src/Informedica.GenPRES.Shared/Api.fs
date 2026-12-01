@@ -1,6 +1,8 @@
 namespace Informedica.GenPRES.Shared
 
 
+/// Holds the commands, queries and responses the client and the server exchange, and the record of server functions the
+/// client calls.
 module Api =
 
 
@@ -93,6 +95,8 @@ module Api =
         }
 
 
+    /// Returns an order view command as text for the log, tells whether the answer carries linked orders, and previews
+    /// the order context after the command.
     module OrderViewCommand =
 
         /// True when the command changes the filter choices or the scenario, so the answer carries the
@@ -236,6 +240,7 @@ module Api =
         | Command of OrderViewCommand * OrderContext
 
 
+    /// Returns an order context command as text for the log, without the order context or the patient data.
     module OrderContextCommand =
 
         /// Returns the command as text for the log, without the context or the patient data.
@@ -287,6 +292,7 @@ module Api =
         | EditPatientData of PatientDataEdit * patientData: PatientData
 
 
+    /// Returns the name of a patient data command for the log, without the patient data.
     module PatientDataCommand =
 
         /// Returns the command name for the log, without the patient data.
@@ -348,6 +354,7 @@ module Api =
         | Submit of Submission
 
 
+    /// Returns the name of a launch command for the log, without the launch token or the public key.
     module LaunchCommand =
 
         /// Returns the command name for the log, without the Launch, which is a secret, or the long key.
@@ -356,6 +363,7 @@ module Api =
             | LaunchCommand.PresentLaunch _ -> "PresentLaunch"
 
 
+    /// Returns the name of a session command for the log, without the confirmation code, the PIN or the token.
     module SessionCommand =
 
         let toString cmd =
@@ -368,6 +376,7 @@ module Api =
             | SessionCommand.Refresh _ -> "Refresh"
 
 
+    /// Returns the name of a signing command for the log, without the order plan or the PIN.
     module SigningCommand =
 
         /// Returns the command name for the log, without the plan, which is long, or the PIN.
@@ -400,6 +409,7 @@ module Api =
         | ResourcesReloaded
 
 
+    /// Returns an admin command as text for the log, without the password or the token.
     module AdminCommand =
 
         /// Returns the command for the log, without the password or the token. The file name is logged
@@ -432,6 +442,7 @@ module Api =
         }
 
 
+    /// Returns the number of order contexts of a totals query as text for the log.
     module TotalsQuery =
 
         /// Returns the number of contexts for the log, without the contexts.
@@ -448,6 +459,7 @@ module Api =
         }
 
 
+    /// Returns a short name of a totals query of an order context for the log, instead of the whole query.
     module ContextTotalsQuery =
 
         /// Returns a short name for the log instead of the whole query.
@@ -460,6 +472,7 @@ module Api =
         | DrugNamesLoaded of string[]
 
 
+    /// Returns the name of an interaction command for the log, without the medication names.
     module InteractionCommand =
 
         /// Returns the command name for the log, without the medication names.
@@ -497,6 +510,7 @@ module Api =
         | Open of PatientData * OrderContext[] * TotalNorm[]
 
 
+    /// Returns an order plan command as text for the log, without the order plan.
     module OrderPlanCommand =
 
         /// Returns the command for the log, without the plan.

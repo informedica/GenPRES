@@ -1,9 +1,12 @@
 namespace Informedica.Utils.Lib
 
 
+/// Holds the GoogleSheets module, which downloads a Google spreadsheet and reads its sheets.
 module Web =
 
 
+    /// Downloads a Google spreadsheet as an xlsx workbook, caches the workbook by spreadsheet id and returns the rows
+    /// of a named sheet or an error.
     module GoogleSheets =
 
         open System

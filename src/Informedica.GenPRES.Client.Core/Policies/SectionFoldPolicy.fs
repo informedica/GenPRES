@@ -1,8 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
 
-/// Decides whether a section of order fields is open or folded: open while a value is still to be
-/// chosen, folded once all are, and the user can toggle it in between.
+/// Decides whether a section of order fields is open or folded: open until every value is chosen, unless the user
+/// toggled the section.
 module SectionFoldPolicy =
 
     open Informedica.GenPRES.Client.Core.Models

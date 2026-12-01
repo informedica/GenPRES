@@ -1,6 +1,7 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Creates a dose limit, tests the target and the limits of a dose limit, reads a norm dose and prints dose ranges.
 module DoseLimit =
 
     open Informedica.Utils.Lib.BCL

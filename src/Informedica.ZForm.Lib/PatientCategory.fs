@@ -1,6 +1,8 @@
 ﻿namespace Informedica.ZForm.Lib
 
 
+/// Creates a patient category from ranges of gestational age, age, weight and body surface area and a gender, and
+/// turns the category into text.
 module PatientCategory =
 
     open Informedica.Utils.Lib.BCL
@@ -23,6 +25,7 @@ module PatientCategory =
     let empty = create MinMax.empty MinMax.empty MinMax.empty MinMax.empty Undetermined
 
 
+    /// Holds the setters for the gender and for the limits of the ranges of a patient category.
     module Optics =
 
         module MinMax = MinMax.Optics
@@ -133,6 +136,8 @@ module PatientCategory =
         |> String.removeTrailing [ "\n" ]
 
 
+    /// Holds the Dto of a patient category and the conversions to and from the Dto. A Dto with an invalid range gives
+    /// None.
     module Dto =
 
         type Dto() =

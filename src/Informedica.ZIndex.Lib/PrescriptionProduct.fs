@@ -1,6 +1,7 @@
 ﻿namespace Informedica.ZIndex.Lib
 
 
+/// Returns the prescription products of a generic product, each with quantity, unit, container and trade products.
 module PrescriptionProduct =
 
     open Informedica.Utils.Lib

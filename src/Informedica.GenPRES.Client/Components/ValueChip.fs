@@ -1,8 +1,7 @@
 namespace Components
 
 
-/// Shows a derived or reference value in a chip, such as a dose per day, a rate or the volume left
-/// in a fluid budget. The chip is coloured by its severity, so a value outside the rules stands out.
+/// Shows a derived or reference value, such as a dose per day, in a chip coloured by the severity of the value.
 module ValueChip =
 
     open Informedica.GenPRES.Client.Core.Models

@@ -1,6 +1,7 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Checks the limits and frequencies of a dose rule against the G-Standaard dose rules and grades each difference.
 module Check =
 
     open Informedica.Utils.Lib

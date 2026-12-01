@@ -1,5 +1,7 @@
 namespace Informedica.GenForm.Lib
 
+/// Combines the dose rules for a filter with the matching solution rules and renal rules into prescription rules for a
+/// patient.
 module PrescriptionRule =
 
 

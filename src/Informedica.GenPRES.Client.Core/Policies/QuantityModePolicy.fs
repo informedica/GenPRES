@@ -1,8 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
 
-/// Decides how the user can change the value of a quantity field, with one rule for the order
-/// and the nutrition views.
+/// Decides whether the user changes the value of a quantity field by selecting from a list, narrowing a range,
+/// stepping, or not at all.
 module QuantityModePolicy =
 
     open Informedica.GenPRES.Client.Core.Models

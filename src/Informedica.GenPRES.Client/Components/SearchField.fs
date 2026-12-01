@@ -1,8 +1,8 @@
 namespace Components
 
 
-/// A text field to search a list. It passes every change of the text to the caller, which decides
-/// what matches; the clear button empties the text.
+/// Shows a text field to search a list and passes every change of the text to the caller; the clear button empties the
+/// text.
 module SearchField =
 
 

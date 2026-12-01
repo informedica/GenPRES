@@ -1,6 +1,8 @@
 namespace Informedica.ZIndex.Lib
 
 
+/// Returns the paths of the data directory, the G-Standaard files and the cache files, and tells whether the demo cache
+/// files are used.
 module FilePath =
 
     open System

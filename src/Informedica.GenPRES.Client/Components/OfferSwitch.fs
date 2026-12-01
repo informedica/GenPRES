@@ -1,8 +1,8 @@
 namespace Components
 
 
-/// An order that the link rules offer with a main order: its name with a switch to turn it on, and,
-/// while it is on, the controls the page gives it under the name.
+/// Shows the name of an order offered with a main order, a switch to turn the offered order on, and its controls while
+/// on.
 module OfferSwitch =
 
 

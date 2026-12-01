@@ -1,6 +1,8 @@
 namespace Informedica.GenSolver.Lib
 
 
+/// Holds the types of the solver: the name, the value range and the variable, the equation, the solve result and the
+/// constraint.
 [<AutoOpen>]
 module rec Types =
 
@@ -136,6 +138,8 @@ module rec Types =
         }
 
 
+    /// Holds the messages for the errors the solver can raise, such as a minimum above a maximum or too many solver
+    /// loops.
     module Exceptions =
 
         type Message =
@@ -164,6 +168,7 @@ module rec Types =
             | ValueRangeBoundaryShouldHaveOneValue of ValueUnit
             | ValueRangeBoundaryOverFlow of obj
 
+    /// Holds the events the solver logs while solving equations and applying constraints.
     module Events =
 
         type Event =
@@ -184,6 +189,7 @@ module rec Types =
             | ConstrainedSolved of Constraint
 
 
+    /// Holds the message type that wraps a solver error or a solver event for the logging library.
     module Logging =
 
         open Informedica.Logging.Lib

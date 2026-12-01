@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.MachinePolicies
 
-/// Decides what the signing dialog says and offers, from the session and the signing phase. The
-/// texts are Terms, translated by the caller.
+/// Decides what the signing dialog says and offers, from the session and the signing phase, with texts that the caller
+/// translates.
 module SigningPolicy =
 
     open Informedica.GenPRES.Client.Core.Models

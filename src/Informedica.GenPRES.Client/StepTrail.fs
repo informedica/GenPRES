@@ -1,7 +1,6 @@
-/// The trail of the machine steps: one line per step, logged to the console and kept in memory.
-/// Debug build only, with GENPRES_LOG on, GENPRES_PROD not 1, and only after the server settings
-/// confirm the demo data. A release build compiles every name as a no-op. The lines are described
-/// by the Trail module in Client.Core.
+/// Logs to the console and keeps in memory one line per state machine step, up to 500 lines, in a debug build when
+/// GENPRES_LOG sets a log level, GENPRES_PROD is not 1 and the server settings confirm the demo data. A release
+/// build records nothing. The Trail module in Client.Core formats the lines.
 [<RequireQualifiedAccess>]
 module StepTrail
 

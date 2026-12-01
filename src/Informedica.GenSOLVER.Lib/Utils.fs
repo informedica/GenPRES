@@ -1,6 +1,8 @@
 namespace Informedica.GenSolver.Lib
 
 
+/// Holds the limits of the solver, the maximum depth and the number of workers for parallel work, and the ValueUnit
+/// helpers for printing and for operator matching.
 [<AutoOpen>]
 module Utils =
 
@@ -8,6 +10,7 @@ module Utils =
     open Informedica.Utils.Lib.BCL
 
 
+    /// Holds the maximum depth and the number of workers for parallel work, both calculated from the processor count.
     module Parallel =
 
 
@@ -18,6 +21,8 @@ module Utils =
         let totalWorkers = int (2.0 ** (float maxDepth))
 
 
+    /// Holds the limits of the solver: 20 loops per equation, 500 values per calculation and the largest numerator or
+    /// denominator.
     module Constants =
 
 
@@ -34,6 +39,7 @@ module Utils =
         let MAX_BIGINT = 999999999999999999999999999999999999999999999999I
 
 
+    /// Writes a ValueUnit as exact fractions or as decimals with a precision of 3, and holds the operator helpers.
     module ValueUnit =
 
         open Informedica.GenUnits.Lib
@@ -62,6 +68,8 @@ module Utils =
                 toStringDecimalDutchShortWithPrec 3
 
 
+        /// Holds the ValueUnit constants 0, 1, 2 and 3 and an active pattern that recognises an operator as
+        /// multiplication, division, addition or subtraction.
         module Operators =
 
             /// Constant 0

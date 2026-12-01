@@ -28,9 +28,11 @@ type Group =
     | CombiGroup of (Group * Operator * Group)
 
 
+/// Maps a unit to its group, compares and formats groups and lists the units and unit combinations of a group.
 module Group =
 
 
+    /// Holds the names of the unit groups as text.
     module Constants =
 
 
@@ -335,6 +337,7 @@ module Group =
         get g
 
 
+    /// Flattens a combined group into a list of its groups and the operators between them.
     module internal GroupItem =
 
         type GroupItem =

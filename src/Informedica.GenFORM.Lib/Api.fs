@@ -1,6 +1,8 @@
 namespace Informedica.GenForm.Lib
 
 
+/// Creates the cached resource provider for a spreadsheet and reloads its cache, gives access to the loaded resources
+/// of a provider, and filters dose rules, solution rules and prescription rules for a patient.
 module Api =
 
     open Informedica.Logging.Lib

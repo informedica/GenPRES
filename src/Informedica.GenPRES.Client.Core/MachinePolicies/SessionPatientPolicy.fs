@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.MachinePolicies
 
-/// Reads the patient of the Session: the patient context, the patient identity, the last signed order
-/// plan, and whether the panel can read the patient from the EHR again.
+/// Reads from the session view the patient context, the patient identity, the last signed order plan and whether a
+/// refresh from the EHR is offered.
 module SessionPatientPolicy =
 
     open Informedica.GenPRES.Client.Core.StateMachines

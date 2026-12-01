@@ -1,6 +1,6 @@
 namespace Informedica.GenPRES.Client.Core.Helpers
 
-/// Checks and formats the plain text the user types and reads.
+/// Checks that a text holds only digits within a length range and formats a moment as the local time of day.
 module TextFormat =
 
 

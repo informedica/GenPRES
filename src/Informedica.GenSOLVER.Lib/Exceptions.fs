@@ -1,6 +1,8 @@
 namespace Informedica.GenSolver.Lib
 
 
+/// Holds the solver exception, raises the exception with a new error message added to a list of error messages, and
+/// writes an exception as text. Only the new error message is logged, and only when a logger is given.
 module Exceptions =
 
     /// Solver exception

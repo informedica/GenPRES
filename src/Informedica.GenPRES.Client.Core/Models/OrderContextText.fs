@@ -1,6 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Models
 
-/// The name a page shows for an order context.
+/// Returns the name that a page shows for an order context: the nutrition category, the generic, or the generic with
+/// the dose type text.
 module OrderContextText =
 
     open Informedica.GenPRES.Shared

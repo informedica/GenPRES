@@ -238,6 +238,8 @@ type StoredVersion =
     | Unreadable of UnreadableVersion
 
 
+/// Returns the id, the number, the patient identity and the head of a stored order plan version, whether the version is
+/// readable or unreadable.
 module StoredVersion =
 
     /// Maps a signer to a user with the prescriber role, since only a prescriber signs.
@@ -329,6 +331,8 @@ type OpenedSession =
     }
 
 
+/// Returns the patient identity of an opened session from its EHR data, or from the head version when the session has
+/// no EHR data.
 module OpenedSession =
 
     /// Returns the patient identity of the session: the identity in its EHR data, or the identity of the head when

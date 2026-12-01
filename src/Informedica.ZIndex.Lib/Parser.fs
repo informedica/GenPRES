@@ -1,6 +1,8 @@
 namespace Informedica.ZIndex.Lib
 
 
+/// Splits each line of a G-Standaard file into fields of fixed length and inserts the decimal point in the text of a
+/// numeric field.
 module Parser =
 
     open Informedica.Utils.Lib.BCL
