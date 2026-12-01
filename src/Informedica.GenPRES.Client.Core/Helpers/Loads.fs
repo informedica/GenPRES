@@ -25,6 +25,10 @@ module Loads =
         /// The combined totals of the nutrition page. They also start without a click, when a step changed
         /// the orders they count, so they never make the menu, the title bar or the panel busy.
         | Totals
+        /// The totals of the workbench on the Prescribe page. They also start without a click, when a step changed
+        /// the workbench context or the norms they are checked against, so they never make the menu, the title bar
+        /// or the panel busy.
+        | WorkbenchTotals
         | LogFiles
         | LogAnalysis
         /// The resource reload, until the server has reloaded.

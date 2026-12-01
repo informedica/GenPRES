@@ -165,6 +165,26 @@ module Client =
         | _ -> None
 
 
+    /// Builds the totals query of the workbench: on the Prescribe page, the context in the workbench with the
+    /// norms of the order plan, or without norms when there is no order plan. None on another page and without a
+    /// context in the workbench. The query holds the context the server last answered, which is empty before the
+    /// first answer and after a reset. A change the page shows while a request runs is not in the query until the
+    /// server answers.
+    let workbenchTotalsQuery (state: ClientState) =
+        match state.Shell.Page, state.Lanes.OrderContext |> OrderContextState.workbenchContext with
+        | Page.Prescribe, Some ctx ->
+            Some
+                {
+                    OrderContext = ctx
+                    Norms =
+                        state.Lanes.OrderPlan
+                        |> OrderPlanState.plan
+                        |> Option.map _.Norms
+                        |> Option.defaultValue [||]
+                }
+        | _ -> None
+
+
     /// The patient data the emergency list is queried for: the patient from the last server answer, while the
     /// emergency list page is shown and the patient data are enough for the server to calculate with: an adult
     /// mark, an age, or a measured weight with a measured height. None otherwise, which clears the rows.
@@ -233,6 +253,15 @@ module Client =
         | Refreshing totals -> Some totals
         | HasNotStartedYet
         | InProgress -> state.Lanes.OrderPlan |> OrderPlanState.plan |> Option.map _.Totals
+
+
+    /// Returns the totals of the workbench the server answered; None while they are not loaded.
+    let workbenchTotals (state: ClientState) =
+        match state.Loader.WorkbenchTotals with
+        | Resolved totals
+        | Refreshing totals -> Some totals
+        | HasNotStartedYet
+        | InProgress -> None
 
 
     /// Whether leaving the page would lose work.
@@ -557,6 +586,17 @@ module Client =
         ]
 
 
+    /// Returns the message that queries the workbench totals when the query of the state after a step differs
+    /// from the query of the state before it; otherwise no message.
+    let workbenchTotalsFollow before after =
+        let query = workbenchTotalsQuery after
+
+        [
+            if query <> workbenchTotalsQuery before then
+                ClientMsg.Loader(LoaderMsg.QueryWorkbenchTotals query)
+        ]
+
+
     /// Runs one message: a step of a part, or follow-up messages for the parts. A client message without
     /// follow-up messages is recorded as dropped.
     let step newId msg (state: ClientState) =
@@ -581,7 +621,7 @@ module Client =
             }
 
         match msg with
-        // Queries the totals again when a lanes step changed the totals query.
+        // Queries the totals again when a lanes step changed the totals query or the workbench totals query.
         | ClientMsg.Lanes m ->
             let lanes, effects, taken = Lanes.transition newId m state.Lanes
             let next = { state with Lanes = lanes }
@@ -595,6 +635,8 @@ module Client =
                     [
                         if query <> totalsQuery state then
                             ClientMsg.Loader(LoaderMsg.QueryTotals query)
+
+                        yield! workbenchTotalsFollow state next
                     ]
             }
         // Queries a list again when a loader step changed the patient of its query.
@@ -611,13 +653,16 @@ module Client =
                 { state with Admin = admin }
                 (effects |> List.map ClientEffect.Admin)
                 [ ClientStep.Admin(m, admin, effects) ]
-        // Queries a list again when a shell step changed the page.
+        // Queries a list or the workbench totals again when a shell step changed the page.
         | ClientMsg.Shell m ->
             let shell, effects = ShellMachine.transition m state.Shell
             let next = { state with Shell = shell }
 
             { ran next (effects |> List.map ClientEffect.Shell) [ ClientStep.Shell(m, shell, effects) ] with
-                Follow = emergencyListFollow state next @ continuousListFollow state next
+                Follow =
+                    emergencyListFollow state next
+                    @ continuousListFollow state next
+                    @ workbenchTotalsFollow state next
             }
         | ClientMsg.PageChosen page ->
             becomes [ ClientMsg.Shell(ShellMsg.PageChosen(page, state.Admin.IsAuthenticated)) ]

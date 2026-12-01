@@ -39,6 +39,10 @@ module LoaderMachine =
             Totals: Deferred<Totals>
             /// The number of the latest totals query. An answer to an earlier query is ignored.
             TotalsQueryNumber: int
+            /// The totals of the workbench for the context and the norms last queried.
+            WorkbenchTotals: Deferred<Totals>
+            /// The number of the latest workbench totals query. An answer to an earlier query is ignored.
+            WorkbenchTotalsQueryNumber: int
             /// The rows of the emergency list for the patient data of the latest emergency list query.
             EmergencyList: Deferred<Intervention[]>
             /// The patient data of the latest emergency list query; None when the rows are not asked for.
@@ -92,6 +96,8 @@ module LoaderMachine =
         | Interactions of check: int * from: OpenedToken option * Result<Reply<InteractionResponse>, string[]>
         /// The totals of a numbered query, with the token the request was sent with.
         | Totals of number: int * from: OpenedToken option * Result<Reply<Totals>, string[]>
+        /// The workbench totals of a numbered query, with the token the request was sent with.
+        | WorkbenchTotals of number: int * from: OpenedToken option * Result<Reply<Totals>, string[]>
         /// The rows of the emergency list of a numbered query, with the token the request was sent with.
         | EmergencyList of number: int * from: OpenedToken option * Result<Reply<Intervention[]>, string[]>
         /// The rows of the continuous medication list of a numbered query, with the token the request was sent with.
@@ -131,6 +137,8 @@ module LoaderMachine =
         | CheckInteractions of drugs: string list
         /// Queries the combined totals of the orders in the query; None clears the totals.
         | QueryTotals of TotalsQuery option
+        /// Queries the totals of the workbench context in the query; None clears the totals.
+        | QueryWorkbenchTotals of ContextTotalsQuery option
         /// Queries the rows of the emergency list for the patient data; None clears the rows.
         | QueryEmergencyList of PatientData option
         /// The rows of the emergency list with these numbers, from 1, are checked.
@@ -154,6 +162,8 @@ module LoaderMachine =
         | FetchInteractions of check: int * drugs: string list
         /// Requests the totals of the orders in the query, with the query number.
         | FetchTotals of number: int * TotalsQuery
+        /// Requests the totals of the workbench context in the query, with the query number.
+        | FetchWorkbenchTotals of number: int * ContextTotalsQuery
         /// Requests the rows of the emergency list for the patient data, with the query number.
         | FetchEmergencyList of number: int * PatientData
         /// Requests the rows of the continuous medication list for the patient data, with the query number.
@@ -193,6 +203,8 @@ module LoaderMachine =
                 InteractionCheck = 0
                 Totals = HasNotStartedYet
                 TotalsQueryNumber = 0
+                WorkbenchTotals = HasNotStartedYet
+                WorkbenchTotalsQueryNumber = 0
                 EmergencyList = HasNotStartedYet
                 EmergencyListQuery = None
                 EmergencyListQueryNumber = 0
@@ -225,6 +237,7 @@ module LoaderMachine =
                 Load.DrugNames, reading state.DrugNames
                 Load.Interactions, reading state.Interactions
                 Load.Totals, reading state.Totals
+                Load.WorkbenchTotals, reading state.WorkbenchTotals
                 Load.EmergencyList, reading state.EmergencyList
                 Load.ContinuousList, reading state.ContinuousList
             ]
@@ -523,6 +536,19 @@ module LoaderMachine =
             [ LoaderEffect.RequestFailed(ServerErrorPolicy.ErrorSource.Totals, errs) ]
 
         // An answer to an earlier query is ignored.
+        | LoaderMsg.Landed(Landing.WorkbenchTotals(number, _, _)) when number <> state.WorkbenchTotalsQueryNumber ->
+            state, []
+        | LoaderMsg.Landed(Landing.WorkbenchTotals(_, from, Ok reply)) ->
+            { state with WorkbenchTotals = Resolved reply.Response },
+            LoaderEffect.RequestSucceeded ServerErrorPolicy.ErrorSource.WorkbenchTotals
+            :: told from reply
+        | LoaderMsg.Landed(Landing.WorkbenchTotals(_, _, Error errs)) ->
+            { state with WorkbenchTotals = HasNotStartedYet },
+            [
+                LoaderEffect.RequestFailed(ServerErrorPolicy.ErrorSource.WorkbenchTotals, errs)
+            ]
+
+        // An answer to an earlier query is ignored.
         | LoaderMsg.Landed(Landing.EmergencyList(number, _, _)) when number <> state.EmergencyListQueryNumber ->
             state, []
         | LoaderMsg.Landed(Landing.EmergencyList(_, from, Ok reply)) ->
@@ -735,6 +761,24 @@ module LoaderMachine =
                     TotalsQueryNumber = number
                 },
                 [ LoaderEffect.FetchTotals(number, query) ]
+        // Every query gets a new number, so earlier answers are ignored. No query clears the totals;
+        // otherwise the totals shown stay until the answer.
+        | LoaderMsg.QueryWorkbenchTotals query ->
+            let number = state.WorkbenchTotalsQueryNumber + 1
+
+            match query with
+            | None ->
+                { state with
+                    WorkbenchTotals = HasNotStartedYet
+                    WorkbenchTotalsQueryNumber = number
+                },
+                []
+            | Some query ->
+                { state with
+                    WorkbenchTotals = state.WorkbenchTotals |> Deferred.refresh
+                    WorkbenchTotalsQueryNumber = number
+                },
+                [ LoaderEffect.FetchWorkbenchTotals(number, query) ]
         | LoaderMsg.QueryEmergencyList query -> state |> queryEmergencyList query
         | LoaderMsg.CheckEmergencyListRows numbers -> { state with EmergencyListChecked = numbers }, []
         | LoaderMsg.QueryContinuousList query -> state |> queryContinuousList query

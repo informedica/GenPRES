@@ -12,6 +12,9 @@ open Loads
 open LoaderMachine
 
 
+module OrderFixtures = Informedica.GenPRES.Client.Core.Tests.OrderFixtures
+
+
 let drugNames names notice =
     Landing.DrugNames(
         Some(OpenedToken "t"),
@@ -864,6 +867,110 @@ let totalsTests =
                 fst cleared
                 |> LoaderMachine.transition (landedTotals 1 (Ok someTotals))
                 |> Expect.equal "the answer still out dropped" (fst cleared, [])
+            }
+        ]
+
+
+/// A workbench totals query of a paracetamol context with a volume norm, and its answers.
+module WorkbenchTotalsFixtures =
+
+    let workbenchQuery: ContextTotalsQuery =
+        {
+            OrderContext = { OrderContext.empty with OrderContext.Filter.Generic = Some "paracetamol" }
+            Norms = [| OrderFixtures.volume |]
+        }
+
+    let landedWorkbenchTotals n result =
+        LoaderMsg.Landed(
+            Landing.WorkbenchTotals(
+                n,
+                None,
+                result
+                |> Result.map (fun t ->
+                    {
+                        Response = t
+                        Notice = None
+                    }
+                )
+            )
+        )
+
+    /// The loader after the query was asked this many times.
+    let asked times =
+        List.replicate times (LoaderMsg.QueryWorkbenchTotals(Some workbenchQuery))
+        |> List.fold (fun state msg -> state |> LoaderMachine.transition msg |> fst) LoaderState.initial
+
+
+open WorkbenchTotalsFixtures
+
+
+[<Tests>]
+let workbenchTotalsTests =
+    testList
+        "the workbench totals query"
+        [
+            test "a query asks for the totals under its number" {
+                LoaderState.initial
+                |> LoaderMachine.transition (LoaderMsg.QueryWorkbenchTotals(Some workbenchQuery))
+                |> fun (state, effects) ->
+                    effects
+                    |> Expect.equal "fetched as query 1" [ LoaderEffect.FetchWorkbenchTotals(1, workbenchQuery) ]
+
+                    state.WorkbenchTotals |> Expect.equal "in progress" InProgress
+                    state.Totals |> Expect.equal "the nutrition totals untouched" HasNotStartedYet
+            }
+
+            test "the answer to the last query lands, and an answer to an earlier one is dropped" {
+                let twice = asked 2
+
+                twice
+                |> LoaderMachine.transition (landedWorkbenchTotals 1 (Ok someTotals))
+                |> Expect.equal "query 1 dropped" (twice, [])
+
+                twice
+                |> LoaderMachine.transition (landedWorkbenchTotals 2 (Ok someTotals))
+                |> fun (state, effects) ->
+                    state.WorkbenchTotals |> Expect.equal "query 2 landed" (Resolved someTotals)
+
+                    effects
+                    |> Expect.equal
+                        "the banner cleared"
+                        [ LoaderEffect.RequestSucceeded ServerErrorPolicy.ErrorSource.WorkbenchTotals ]
+            }
+
+            test "the totals shown stay while they are asked again" {
+                asked 1
+                |> LoaderMachine.transition (landedWorkbenchTotals 1 (Ok someTotals))
+                |> fst
+                |> LoaderMachine.transition (LoaderMsg.QueryWorkbenchTotals(Some workbenchQuery))
+                |> fst
+                |> _.WorkbenchTotals
+                |> Expect.equal "refreshing" (Refreshing someTotals)
+            }
+
+            test "a failed query clears the totals and names them on the banner" {
+                asked 1
+                |> LoaderMachine.transition (landedWorkbenchTotals 1 (Error [| "down" |]))
+                |> fun (state, effects) ->
+                    state.WorkbenchTotals |> Expect.equal "cleared" HasNotStartedYet
+
+                    effects
+                    |> Expect.equal
+                        "the banner"
+                        [
+                            LoaderEffect.RequestFailed(ServerErrorPolicy.ErrorSource.WorkbenchTotals, [| "down" |])
+                        ]
+            }
+
+            test "the empty query clears the totals, asks nothing and drops an answer still out" {
+                let cleared, effects = asked 1 |> LoaderMachine.transition (LoaderMsg.QueryWorkbenchTotals None)
+
+                effects |> Expect.isEmpty "nothing asked"
+                cleared.WorkbenchTotals |> Expect.equal "cleared" HasNotStartedYet
+
+                cleared
+                |> LoaderMachine.transition (landedWorkbenchTotals 1 (Ok someTotals))
+                |> Expect.equal "the answer still out dropped" (cleared, [])
             }
         ]
 

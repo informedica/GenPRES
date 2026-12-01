@@ -20,6 +20,7 @@ module ServerErrorPolicyTests =
             ErrorSource.Parenteralia
             ErrorSource.Interactions
             ErrorSource.Totals
+            ErrorSource.WorkbenchTotals
             ErrorSource.Login
             ErrorSource.LogFiles
             ErrorSource.LogAnalysis
