@@ -267,14 +267,14 @@ module Analyze =
     /// <summary>
     /// Returns the rows that loading keeps: the valid rows, without the rows that have no substance and no dose
     /// limits. A row without limits stays when its dose rule is kept without limits, because a solution rule
-    /// limits it. A row belongs to the dose rule whose DataId is the RuleId of the row; a sheet row has no RuleId,
+    /// limits it. A row belongs to the dose rule whose DataId has the RuleId of the row; a sheet row has no RuleId,
     /// so the RuleId is computed.
     /// </summary>
     let surviving (doseRules: DoseRule[]) (data: DoseRuleData[]) =
         let ruleIdsWithoutLimits =
             doseRules
             |> Array.filter DoseRule.hasNoLimits
-            |> Array.map _.DataId
+            |> Array.map _.DataId.RuleId
             |> Set.ofArray
 
         data
@@ -284,7 +284,7 @@ module Analyze =
                 d.ScheduleData.DoseLimitData.Substance |> String.isNullOrWhiteSpace
                 && allLimitsEmpty d
             )
-            || ruleIdsWithoutLimits.Contains((d |> DoseRuleData.setDataHashIds).RuleId |> HashId.toString)
+            || ruleIdsWithoutLimits.Contains (d |> DoseRuleData.setDataHashIds).RuleId
         )
 
     let trunc n (s: string) = if s.Length > n then s[.. n - 1] + "…" else s

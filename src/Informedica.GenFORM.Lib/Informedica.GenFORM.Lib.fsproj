@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Types.fs" />
+    <Compile Include="HashId.fs" />
     <Compile Include="Utils.fs" />
     <Compile Include="Logging.fs" />
     <Compile Include="Mapping.fs" />

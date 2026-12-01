@@ -535,7 +535,7 @@ module DoseRule =
                 dr.PatientCategory |> PatientCategory.toString
                 dr.DoseType |> DoseType.toString
             ]
-        |> String.sha1Short
+        |> HashId.ofFields
 
 
     let mapToComponentLimits (prods: ProductComponent[]) dd =
@@ -659,9 +659,8 @@ module DoseRule =
             |> Array.map (fun (unitGroup, prods) ->
                 unitGroup |> Group.toString,
                 {
-                    Id = ""
-                    DataId = r.RuleId |> HashId.toString
-                    GroupId = r.GrpId |> HashId.toString
+                    Id = HashId.empty
+                    DataId = RuleDataId.create r.RuleId (Some r.GrpId)
                     SortNo = r.SortNo
                     Source = r.Source |> identifySource
                     SourceText = r.SourceText

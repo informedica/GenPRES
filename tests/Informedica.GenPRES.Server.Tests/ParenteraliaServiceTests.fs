@@ -20,7 +20,8 @@ module SharedModels = Informedica.GenPRES.Shared.Models
 /// A morfine rule for the department dep, or for every department when dep is None.
 let morfine dep : SolutionRule =
     {
-        Id = ""
+        Id = HashId.empty
+        DataId = RuleDataId.empty
         SourceText = ""
         GPKs = [||]
         HPKs = [||]

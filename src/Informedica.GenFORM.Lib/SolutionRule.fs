@@ -518,7 +518,9 @@ module SolutionRule =
             let au = r.AdjustUnit |> Units.adjustUnit
 
             {
-                Id = r.RuleId |> HashId.toString
+                // a solution rule is one data rule, so the RuleId is unique for the rule
+                Id = r.RuleId
+                DataId = RuleDataId.create r.RuleId None
                 // set below from the first row of the rule: the source text does not identify the rule
                 SourceText = ""
                 GPKs = r.GPKs

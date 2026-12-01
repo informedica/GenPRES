@@ -125,7 +125,8 @@ module TestOrder =
     /// A solution rule for the amphotericin B scenario with the solution limit sl.
     let solutionRule sl : SolutionRule =
         {
-            Id = ""
+            Id = HashId.empty
+            DataId = RuleDataId.empty
             SourceText = ""
             GPKs = [||]
             HPKs = [||]
