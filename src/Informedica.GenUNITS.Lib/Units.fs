@@ -359,8 +359,9 @@ module Units =
         /// Create a InterNational unit milliIU with unit value = n
         let nMilliIU n = n |> MilliIU |> toInterNationalUnit
 
+
         /// Create a InterNational unit MIU with unit value = 1
-        let mIU = 1N |> nMIU
+        let millionIU = 1N |> nMIU
         /// Create a InterNational unit IU with unit value = 1
         let iu = 1N |> nIU
         /// Create a InterNational unit milliIU with unit value = 1
@@ -1063,21 +1064,21 @@ module Units =
                     Synonyms = [ "E"; "U"; "IU" ]
                 }
                 {
-                    Unit = InterNational.mIU
+                    Unit = InterNational.millionIU
                     Group = Group.NoGroup
                     Abbreviation =
                         {
                             Eng = "miljIU"
                             Dut = "miljIE"
-                            EngPlural = "miljIE"
+                            EngPlural = "miljIU"
                             DutchPlural = "miljIE"
                         }
                     Name =
                         {
                             Eng = "millionIU"
                             Dut = "miljoenIE"
-                            EngPlural = "miljIE"
-                            DutchPlural = "miljIE"
+                            EngPlural = "millionIU"
+                            DutchPlural = "miljoenIE"
                         }
                     Synonyms = [ "miljoenIE"; "milj.IE"; "milj.E"; "miljIE"; "miljonIU"; "milj.IU"; "milj.U" ]
                 }
@@ -1249,7 +1250,7 @@ module Units =
             | MicroMole n -> (n, Molar.microMole)
         | International g ->
             match g with
-            | MIU n -> (n, InterNational.mIU)
+            | MIU n -> (n, InterNational.millionIU)
             | IU n -> (n, InterNational.iu)
             | MilliIU n -> (n, InterNational.milliIU)
         | Weight g ->

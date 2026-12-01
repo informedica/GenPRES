@@ -501,6 +501,71 @@ module Tests =
             ]
 
 
+    let millionIUTests =
+        let twoMillionIU = 2N |> Units.InterNational.nMIU
+
+        let details () =
+            match Units.InterNational.millionIU |> Units.tryFind with
+            | Some details -> details
+            | None -> failtest "the million IU unit has no unit details"
+
+        testList
+            "million IU"
+            [
+                test "the base value of 1 millionIU is 1000000" {
+                    1N
+                    |> singleWithUnit Units.InterNational.millionIU
+                    |> toBaseValue
+                    |> Expect.equal "one million IU" [| 1000000N |]
+                }
+
+                test "every plural of the million IU unit equals its singular" {
+                    let ud = details ()
+
+                    [
+                        ud.Abbreviation.EngPlural
+                        ud.Abbreviation.DutchPlural
+                        ud.Name.EngPlural
+                        ud.Name.DutchPlural
+                    ]
+                    |> Expect.equal
+                        "the singulars"
+                        [ ud.Abbreviation.Eng; ud.Abbreviation.Dut; ud.Name.Eng; ud.Name.Dut ]
+                }
+
+                test "the abbreviations and names of the million IU unit are the known four strings" {
+                    let ud = details ()
+
+                    [ ud.Abbreviation.Eng; ud.Abbreviation.Dut; ud.Name.Eng; ud.Name.Dut ]
+                    |> Expect.equal "the four strings" [ "miljIU"; "miljIE"; "millionIU"; "miljoenIE" ]
+                }
+
+                test "2 million IU prints in short English as 2 miljIU" {
+                    twoMillionIU
+                    |> Units.toStringEngShortWithoutGroup
+                    |> Expect.equal "the English abbreviation" "2 miljIU"
+                }
+
+                test "2 million IU prints in long English as 2 millionIU" {
+                    twoMillionIU
+                    |> Units.toString None None false Units.English Units.Long
+                    |> Expect.equal "the English name" "2 millionIU"
+                }
+
+                test "2 million IU prints in long Dutch as 2 miljoenIE" {
+                    twoMillionIU
+                    |> Units.toString None None false Units.Dutch Units.Long
+                    |> Expect.equal "the Dutch name" "2 miljoenIE"
+                }
+
+                test "2 million IU prints in short Dutch as 2 miljIE" {
+                    twoMillionIU
+                    |> Units.toString None None false Units.Dutch Units.Short
+                    |> Expect.equal "the Dutch abbreviation" "2 miljIE"
+                }
+            ]
+
+
     let comparisonTests =
 
         testList
@@ -1063,6 +1128,7 @@ module Tests =
             "ValueUnit Tests"
             [
                 stringTests
+                millionIUTests
                 calculationTests
                 conversionTests
                 comparisonTests
