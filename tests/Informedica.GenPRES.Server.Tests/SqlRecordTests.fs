@@ -16,6 +16,9 @@ open Informedica.GenPRES.Server.Tests.SessionStoreTests
 open Informedica.GenPRES.Server.Tests.SqlSchemaTests
 
 
+module GenOrderTypes = Informedica.GenOrder.Lib.Types
+
+
 /// A fresh database file with the schema applied.
 let withRecord (f: string -> 'a) =
     withDb (fun cs ->
@@ -575,7 +578,7 @@ let tests =
                 | Ok plan ->
                     plan.Totals.Volume
                     |> Option.map _.Source
-                    |> Expect.equal "the custom norm" (Some NormSource.Custom)
+                    |> Expect.equal "the custom norm" (Some GenOrderTypes.NormSource.Custom)
                 | Error e -> failtest $"%A{e}"
             }
 

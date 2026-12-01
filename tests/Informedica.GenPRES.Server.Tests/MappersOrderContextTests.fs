@@ -16,6 +16,7 @@ open Informedica.GenPRES.Server.Tests.TestDates
 
 
 module Domain = Informedica.GenOrder.Lib.OrderContext
+module GenOrderTypes = Informedica.GenOrder.Lib.Types
 
 
 /// A paracetamol suppository order from the test scenarios, as the contract model carries
@@ -80,6 +81,7 @@ let context: OrderContext =
                             Norm = noNorm
                             Text = Valid [| Normal "100 ml" |]
                             State = TotalState.WithinNorm
+                            Source = NormSource.Standard
                         }
                 Energy =
                     Some
@@ -87,6 +89,7 @@ let context: OrderContext =
                             Norm = noNorm
                             Text = Valid [| Bold "50 kcal"; Normal "/dag" |]
                             State = TotalState.WithinNorm
+                            Source = NormSource.Standard
                         }
             }
     }
@@ -342,7 +345,7 @@ let tests =
                                 Norm = Totals.noNorm
                                 Text = Informedica.GenOrder.Lib.Types.Valid "#50 kcal#/dag"
                                 State = Informedica.GenOrder.Lib.Types.TotalState.WithinNorm
-                                Source = NormSource.Standard
+                                Source = GenOrderTypes.NormSource.Standard
                             })
                 | Error e -> failtest $"no plan context: %A{e}"
             }
@@ -841,6 +844,7 @@ let totalsTests =
                             Norm = noNorm
                             Text = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
                             State = TotalState.OutsideNorm
+                            Source = NormSource.Standard
                         })
             }
 
@@ -853,6 +857,7 @@ let totalsTests =
                                     Norm = noNorm
                                     Text = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
                                     State = TotalState.AboveNorm
+                                    Source = NormSource.Standard
                                 }
                         Energy =
                             Some
@@ -860,6 +865,7 @@ let totalsTests =
                                     Norm = noNorm
                                     Text = Valid [| Bold "80"; Normal " kCal/kg/dag" |]
                                     State = TotalState.WithinNorm
+                                    Source = NormSource.Standard
                                 }
                     }
 
@@ -946,6 +952,7 @@ let totalsTests =
                             }
                         Text = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
                         State = TotalState.BelowNorm
+                        Source = NormSource.Standard
                     }
 
                 t
@@ -959,6 +966,7 @@ let totalsTests =
                     Norm = noNorm
                     Text = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
                     State = TotalState.AboveNorm
+                    Source = NormSource.Standard
                 }
                 |> OrderContextMapper.total
                 |> _.State
@@ -983,5 +991,40 @@ let totalsTests =
                 |> OrderContextMapper.totals
                 |> OrderContextMapper.totalsBack
                 |> Expect.equal "empty" empty
+            }
+
+            test "a total with a custom norm reads back from its Dto with a custom norm" {
+                let t =
+                    {
+                        Norm =
+                            {
+                                Name = "volume"
+                                Min = Some 60.5m
+                                Max = Some 80m
+                            }
+                        Text = Valid [| Normal "70 ml/kg/dag" |]
+                        State = TotalState.WithinNorm
+                        Source = NormSource.Custom
+                    }
+
+                t
+                |> OrderContextMapper.total
+                |> OrderContextMapper.totalBack
+                |> Expect.equal "the same" t
+            }
+
+            test "a custom total of GenORDER maps to a custom total of the contract" {
+                let dto: Totals.Dto.TotalDto =
+                    {
+                        Norm = Totals.noNorm |> Totals.Dto.normToDto
+                        Text = Valid [| Normal "2 ml/kg/dag" |] |> OrderContextMapper.textBlock
+                        State = GenOrderTypes.TotalState.WithinNorm |> Totals.Dto.stateToString
+                        Custom = true
+                    }
+
+                dto
+                |> OrderContextMapper.totalBack
+                |> _.Source
+                |> Expect.equal "custom" NormSource.Custom
             }
         ]

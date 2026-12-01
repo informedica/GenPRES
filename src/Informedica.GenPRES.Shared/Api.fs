@@ -438,6 +438,22 @@ module Api =
         let toString (query: TotalsQuery) = $"TotalsQuery %i{query.OrderContexts.Length}"
 
 
+    /// The order context whose orders are counted in the totals, over every scenario, and the norms the totals are
+    /// checked against. The context is not evaluated.
+    type ContextTotalsQuery =
+        {
+            OrderContext: OrderContext
+            /// The norms the prescriber set for the patient, each in place of the norm of the Totals sheet
+            Norms: TotalNorm[]
+        }
+
+
+    module ContextTotalsQuery =
+
+        /// Returns a short name for the log instead of the whole query.
+        let toString (_: ContextTotalsQuery) = "ContextTotalsQuery"
+
+
     [<RequireQualifiedAccess>]
     type InteractionResponse =
         | InteractionsChecked of DrugInteraction[]
@@ -535,6 +551,8 @@ module Api =
             processOrderPlan: Request<OrderPlanCommand> -> Async<Result<Reply<OrderPlan>, string[]>>
             // Returns the totals over the orders of the query, without changing the plan.
             processTotals: Request<TotalsQuery> -> Async<Result<Reply<Totals>, string[]>>
+            // Returns the totals over every scenario of the order context of the query, without evaluating it.
+            processContextTotals: Request<ContextTotalsQuery> -> Async<Result<Reply<Totals>, string[]>>
             processLaunch: LaunchCommand -> Async<LaunchOutcome>
             processSession: SessionCommand -> Async<SessionResponse>
             processSigning: SigningCommand -> Async<SigningResponse>

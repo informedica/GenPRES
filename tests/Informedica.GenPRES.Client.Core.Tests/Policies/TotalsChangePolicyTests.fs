@@ -20,6 +20,7 @@ module TotalsChangePolicyTests =
                 Norm = noNorm
                 Text = Valid [| Bold s; Normal unit |]
                 State = TotalState.WithinNorm
+                Source = NormSource.Standard
             }
 
 
@@ -69,6 +70,7 @@ module TotalsChangePolicyTests =
                                             Norm = noNorm
                                             Text = Valid [| Normal "ml/kg/dag" |]
                                             State = TotalState.WithinNorm
+                                            Source = NormSource.Standard
                                         }
                             }
                             |> TotalsChangePolicy.changedItems totals
@@ -83,6 +85,7 @@ module TotalsChangePolicyTests =
                                             Norm = noNorm
                                             Text = Warning [| Bold "3"; Normal "mmol/kg/dag" |]
                                             State = TotalState.AboveNorm
+                                            Source = NormSource.Standard
                                         }
                             }
                             |> TotalsChangePolicy.changedItems totals

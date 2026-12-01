@@ -70,6 +70,15 @@ module CompositionRoot =
                     (fun _ -> Gate.RequiresLoaded)
                     (OrderPlanCommand.processTotals env)
 
+            // Calculates the totals of an order context over every scenario without evaluating it.
+            processContextTotals =
+                Compute.bound
+                    env
+                    cookie
+                    ContextTotalsQuery.toString
+                    (fun _ -> Gate.RequiresLoaded)
+                    (OrderContextCommand.processTotals env)
+
             // The check depends on the command: the medication names do not need the loaded resources.
             processInteraction =
                 Compute.bound

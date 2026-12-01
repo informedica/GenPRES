@@ -83,6 +83,9 @@ type OrderContextPort =
         /// Returns the order contexts the link rules offer to link to the context when it is narrowed to one order;
         /// an empty array otherwise.
         linkedOrders: GenOrder.PlanContext -> Async<Result<GenOrder.PlanContext[], string[]>>
+        /// Calculates the totals over the orders of every scenario of the context, for the patient of the context,
+        /// without evaluating the context. A norm takes the place of the norm of the Totals row with its name.
+        totals: GenOrder.PlanContext -> GenOrder.TotalNorm[] -> Async<Result<GenOrder.Totals, string[]>>
     }
 
 

@@ -291,15 +291,13 @@ module OrderContextMapper =
         }
 
 
-    /// Maps a total to its Dto, the norm, the text block and the state.
+    /// Maps a total to its Dto: the norm, the text block, the state and the source of the norm.
     let total (t: IntakeTotal) : TotalsDto.TotalDto =
         {
             Norm = t.Norm |> norm
             Text = t.Text |> textBlock
             State = t.State |> totalState |> TotalsDto.stateToString
-            // Stop-gap until the contract carries the source of the norm (#2149, step 2): every total maps to
-            // the standard norm.
-            Custom = false
+            Custom = t.Source = NormSource.Custom
         }
 
 
@@ -313,6 +311,11 @@ module OrderContextMapper =
                 match dto.State |> TotalsDto.stateFromString with
                 | Ok state -> state |> totalStateBack
                 | Error _ -> invalidOp $"The total state '%s{dto.State}' is unknown"
+            Source =
+                if dto.Custom then
+                    NormSource.Custom
+                else
+                    NormSource.Standard
         }
 
 

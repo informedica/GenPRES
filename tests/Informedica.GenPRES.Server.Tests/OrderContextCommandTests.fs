@@ -9,6 +9,7 @@ open Informedica.GenOrder.Lib
 
 
 module Ctx = Informedica.GenPRES.Shared.Models.OrderContext
+module GenOrderTotals = Informedica.GenOrder.Lib.Totals
 
 type Api = Informedica.GenPRES.Shared.Api.OrderViewCommand
 
@@ -654,6 +655,7 @@ let tests =
                                         Some(cmd pc.Context |> Informedica.GenOrder.Lib.OrderContext.Command.toString)
                                     async { return Ok(Informedica.GenOrder.Lib.Types.Evaluated pc) }
                             linkedOrders = fun _ -> async { return Ok [||] }
+                            totals = fun _ _ -> async { return Ok GenOrderTotals.empty }
                         }
 
                     let env port =

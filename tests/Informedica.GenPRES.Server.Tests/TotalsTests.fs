@@ -12,6 +12,8 @@ open Informedica.GenPRES.Server.Tests.TestDates
 
 
 module GenOrderTypes = Informedica.GenOrder.Lib.Types
+module GenOrderTotals = Informedica.GenOrder.Lib.Totals
+module PlanContext = Informedica.GenOrder.Lib.PlanContext
 
 
 type TotalsSpy() =
@@ -157,5 +159,88 @@ let tests =
 
                 let countAfter = spy.CallCount
                 countBefore <! countAfter
+            }
+        ]
+
+
+/// The totals of an order context from the order context port, for the totals query of a context.
+module ContextTotalsFixtures =
+
+    open OrderPlanTests.Fixtures
+    open OrderPlanTests.TotalsOverFixtures
+
+
+    /// The port over a volume row of 0.5 to 3 mL/kg/day; the infusion of 0.525 to 2.1 mL/kg/day lies within it.
+    /// The provider raises on every rule read, so a total that is answered was calculated without an evaluation.
+    let port () =
+        TestProviders.TotalsOnly(formRoutes, [| volumeRow (Some(1N / 2N)) (Some 3N) |])
+        |> ServerApi.Adapters.makeAppEnv
+        |> _.orderContext
+
+
+    /// A plan context for the child of 32 kg with a scenario of the infusion for every id.
+    let planContext (ids: string[]) =
+        ids
+        |> Array.map (fun id -> { infusion with Name = id })
+        |> context
+        |> fun ctx -> { ctx with PatientData = child }
+        |> PlanContext.create "c-1" GenOrderTypes.OrderCategory.Medication
+
+
+    /// The state and the source of the volume total of the plan context with the norms.
+    let volumeOf norms pc =
+        async {
+            let! totals = port().totals pc norms
+
+            return
+                totals
+                |> Result.map (fun t -> t.Volume |> Option.map (fun v -> v.State, v.Source))
+        }
+
+
+[<Tests>]
+let contextTotalsTests =
+    testList
+        "the totals of a context from the port"
+        [
+            testAsync "a context with one scenario is checked against the standard norm, without an evaluation" {
+                let! volume =
+                    ContextTotalsFixtures.planContext [| "o-1" |]
+                    |> ContextTotalsFixtures.volumeOf [||]
+
+                volume
+                =! Ok(Some(GenOrderTypes.TotalState.WithinNorm, GenOrderTypes.NormSource.Standard))
+            }
+
+            // two infusions are 1.05 to 4.2 mL/kg/day, partly above the maximum of 3
+            testAsync "a context with two scenarios counts both" {
+                let! volume =
+                    ContextTotalsFixtures.planContext [| "o-1"; "o-2" |]
+                    |> ContextTotalsFixtures.volumeOf [||]
+
+                volume
+                =! Ok(Some(GenOrderTypes.TotalState.AboveNorm, GenOrderTypes.NormSource.Standard))
+            }
+
+            testAsync "a norm gives a total checked against it, with a custom norm" {
+                let norm: GenOrderTypes.TotalNorm =
+                    {
+                        Name = "volume"
+                        Min = Some 1N
+                        Max = Some 3N
+                    }
+
+                let! volume =
+                    ContextTotalsFixtures.planContext [| "o-1" |]
+                    |> ContextTotalsFixtures.volumeOf [| norm |]
+
+                volume
+                =! Ok(Some(GenOrderTypes.TotalState.BelowNorm, GenOrderTypes.NormSource.Custom))
+            }
+
+            testAsync "a context without scenarios has no totals" {
+                let! totals = ContextTotalsFixtures.port().totals (ContextTotalsFixtures.planContext [||]) [||]
+
+                totals =! Ok GenOrderTotals.empty
             }
         ]

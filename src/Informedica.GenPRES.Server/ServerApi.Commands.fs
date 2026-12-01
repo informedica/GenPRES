@@ -470,6 +470,28 @@ module OrderContextCommand =
     let processCmd (env: AppEnv) (OrderContextCommand.Command(cmd, ctx)) = processViewCmd env (cmd, ctx)
 
 
+    /// The totals of the order context of the query, from the order context port. The patient of the context and
+    /// the norms are checked first. Returns the messages for an invalid patient, an invalid context or a norm
+    /// that is not valid.
+    let processTotals (env: AppEnv) (query: ContextTotalsQuery) =
+        Patient.over
+            query.OrderContext.PatientData
+            (fun () ->
+                match
+                    query.OrderContext |> OrderContextService.parse (env.today ()),
+                    query.Norms |> OrderPlanCommand.validNorms
+                with
+                | Error errs, _
+                | _, Error errs -> async { return Error errs }
+                | Ok pc, Ok norms ->
+                    async {
+                        let! answer = env.orderContext.totals pc (norms |> OrderPlanCommand.toNorms)
+
+                        return answer |> Result.map (Totals.Dto.toDto >> OrderContextMapper.totalsBack)
+                    }
+            )
+
+
 /// Maps the standard orders of a list to the rows of the list, and a rule that gives no rows to a warning.
 module StandardOrderCommand =
 
