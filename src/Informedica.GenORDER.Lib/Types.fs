@@ -358,8 +358,8 @@ module Types =
     /// The side of a target value on which the nearest value of a range is taken.
     [<RequireQualifiedAccess>]
     type NearestSide =
-        /// The highest value at or below the target.
-        | AtMost
+        /// The highest value at or below the target, but not below the lowest value at or above the floor.
+        | AtMost of floor: ValueUnit
         /// The lowest value at or above the target.
         | AtLeast
 

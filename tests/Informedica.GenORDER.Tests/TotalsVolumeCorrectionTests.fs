@@ -61,10 +61,23 @@ let doseOf (ord: Order) = ord |> DoseQuantityPercTests.doseQty |> single
 let orderableOf (ord: Order) =
     ord.Orderable.OrderableQuantity |> OrderVariable.Quantity.toOrdVar |> single
 
-// the target dose in its base unit, with its side
+// the floor of a lowered dose in its base unit
+let floorOf ord =
+    (ord |> orderableOf) * BigRational.fromInt Totals.minDosePerc / 100N
+
+// the target dose in its base unit, with the floor in its base unit when the dose is lowered
 let inBase correction =
+    let toBase vu = vu |> ValueUnit.getBaseValue |> Array.exactlyOne
+
     correction
-    |> Option.map (fun (target, side) -> target |> ValueUnit.getBaseValue |> Array.exactlyOne, side)
+    |> Option.map (fun (target, side) ->
+        let floor =
+            match side with
+            | NearestSide.AtMost floor -> Some(floor |> toBase)
+            | NearestSide.AtLeast -> None
+
+        target |> toBase, floor
+    )
 
 // the order with its dose quantity set to the nearest value of the correction
 let corrected (target, side) ord =
@@ -84,7 +97,7 @@ let tests =
                 ord
                 |> reduced (full / 2N) [| ord |]
                 |> inBase
-                |> Expect.equal "half the dose" (Some((ord |> doseOf) / 2N, NearestSide.AtMost))
+                |> Expect.equal "half the dose" (Some((ord |> doseOf) / 2N, Some(ord |> floorOf)))
             }
 
             test "the lowered dose has a volume of at most the maximum" {
@@ -115,13 +128,15 @@ let tests =
             test "a dose that cannot fit is lowered to the lowest value at least the lowest percentage, and no further" {
                 let ord = once.Value
                 let max = ([| ord |] |> volumeOf (formRoutesOf ord)) / 100N
-                let lowest = (ord |> orderableOf) * BigRational.fromInt Totals.minDosePerc / 100N
+                let lowest = ord |> floorOf
 
                 let correction = ord |> reduced max [| ord |]
 
                 correction
                 |> inBase
-                |> Expect.equal "the lowest percentage" (Some(lowest, NearestSide.AtLeast))
+                |> Expect.equal
+                    "the dose that fits, with the lowest percentage as floor"
+                    (Some((ord |> doseOf) / 100N, Some lowest))
 
                 match correction with
                 | Some correction ->
@@ -169,7 +184,7 @@ let tests =
                 ord
                 |> raised (half * 10N) [| ord |]
                 |> inBase
-                |> Expect.equal "the whole" (Some(ord |> orderableOf, NearestSide.AtLeast))
+                |> Expect.equal "the whole" (Some(ord |> orderableOf, None))
             }
 
             test "a dose of the whole orderable quantity is not raised" {
@@ -190,7 +205,7 @@ let tests =
                 let ord = once.Value
                 let formRoutes = formRoutesOf ord
                 let full = [| ord |] |> volumeOf formRoutes
-                let half = Some((ord |> doseOf) / 2N, NearestSide.AtMost)
+                let half = Some((ord |> doseOf) / 2N, Some(ord |> floorOf))
 
                 let contextOf id (ord: Order) =
                     { OrderPlanTests.Fixtures.scenario id with Order = { ord with Id = Id id } }

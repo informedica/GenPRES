@@ -578,7 +578,15 @@ module OrderContext =
             | SetOrderableDoseQuantityPercProperty(_, perc) -> $"SetOrderableDoseQuantityPercProperty perc=%i{perc}"
             | SetOrderableDoseQuantityNearestProperty(_, target, side) ->
                 let target = target |> ValueUnit.toStringDecimalDutchShort
-                $"SetOrderableDoseQuantityNearestProperty target=%s{target} side=%A{side}"
+
+                let side =
+                    match side with
+                    | NearestSide.AtMost floor ->
+                        let floor = floor |> ValueUnit.toStringDecimalDutchShort
+                        $"AtMost floor=%s{floor}"
+                    | NearestSide.AtLeast -> "AtLeast"
+
+                $"SetOrderableDoseQuantityNearestProperty target=%s{target} side=%s{side}"
             | DecreaseOrderableDoseRateProperty(_, ntimes, useCalc) ->
                 $"DecreaseOrderableDoseRateProperty ntimes={ntimes} useCalc={useCalc}"
             | IncreaseOrderableDoseRateProperty(_, ntimes, useCalc) ->

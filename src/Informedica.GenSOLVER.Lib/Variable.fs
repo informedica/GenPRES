@@ -3575,26 +3575,38 @@ module Variable =
         | _ -> None
 
 
-    /// The variable set to its highest value at or below the target, or to its first value when the target is
-    /// below every value. The variable is kept as it is when nearestNth finds no place.
-    let setNearestValueAtMost target (var: Variable) =
+    /// Returns the place of the highest value of a variable at or below the target, or the first place when the
+    /// target is below every value. Returns None when nearestNth finds no place.
+    let nearestNthAtMost target var =
         let find t values =
             values |> Array.tryFindIndexBack (fun v -> v <= t) |> Option.defaultValue 0
 
-        match var |> nearestNth find (BigRational.toMaxMultipleOf 1N) target with
-        | Some n -> var |> setNthValue n
-        | None -> var
+        var |> nearestNth find (BigRational.toMaxMultipleOf 1N) target
 
 
-    /// The variable set to its lowest value at or above the target, or to its last value when the target is
-    /// above every value. The variable is kept as it is when nearestNth finds no place.
-    let setNearestValueAtLeast target (var: Variable) =
+    /// Returns the place of the lowest value of a variable at or above the target, or the last place when the
+    /// target is above every value. Returns None when nearestNth finds no place.
+    let nearestNthAtLeast target var =
         let find t values =
             values
             |> Array.tryFindIndex (fun v -> v >= t)
             |> Option.defaultValue (Array.length values - 1)
 
-        match var |> nearestNth find (BigRational.toMinMultipleOf 1N) target with
+        var |> nearestNth find (BigRational.toMinMultipleOf 1N) target
+
+
+    /// The variable set to its highest value at or below the target, but not below its lowest value at or above
+    /// the floor. The variable is kept as it is when nearestNth finds no place for the target or for the floor.
+    let setNearestValueAtMost floor target var =
+        match var |> nearestNthAtMost target, var |> nearestNthAtLeast floor with
+        | Some n, Some lowest -> var |> setNthValue (max n lowest)
+        | _ -> var
+
+
+    /// The variable set to its lowest value at or above the target, or to its last value when the target is
+    /// above every value. The variable is kept as it is when nearestNth finds no place.
+    let setNearestValueAtLeast target var =
+        match var |> nearestNthAtLeast target with
         | Some n -> var |> setNthValue n
         | None -> var
 

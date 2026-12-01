@@ -939,11 +939,11 @@ module OrderVariable =
 
 
     /// Sets the variable to the value nearest to the target on the given side: the highest value at or below the
-    /// target for AtMost, the lowest value at or above the target for AtLeast.
+    /// target, but not below the floor, for AtMost; the lowest value at or above the target for AtLeast.
     let setNearestValue target side (ovar: OrderVariable) =
         let set =
             match side with
-            | NearestSide.AtMost -> Variable.setNearestValueAtMost
+            | NearestSide.AtMost floor -> Variable.setNearestValueAtMost floor
             | NearestSide.AtLeast -> Variable.setNearestValueAtLeast
 
         { ovar with OrderVariable.Variable = ovar.Variable |> set target }

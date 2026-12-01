@@ -3188,7 +3188,9 @@ module Tests =
         let nearestTests =
             let nearest target var =
                 [
-                    var |> Variable.setNearestValueAtMost (times [| target |]) |> values
+                    var
+                    |> Variable.setNearestValueAtMost (times [| 0N |]) (times [| target |])
+                    |> values
                     var |> Variable.setNearestValueAtLeast (times [| target |]) |> values
                 ]
 
@@ -3219,6 +3221,24 @@ module Tests =
                         |> Expect.equal "the max at most and at least" [ Some [| 10N |]; Some [| 10N |] ]
                     }
 
+                    test "the value at most the target is not below the lowest value at least the floor" {
+                        let coarse = [| 10N; 20N; 30N |] |> times |> ValueRange.createValSet |> variable
+
+                        let atMost floor target var =
+                            var
+                            |> Variable.setNearestValueAtMost (times [| floor |]) (times [| target |])
+                            |> values
+
+                        [ coarse |> atMost 15N 19N; coarse |> atMost 15N 5N; coarse |> atMost 15N 25N ]
+                        |> Expect.equal
+                            "a value set: 20 for 19 and for 5, because 10 is below the floor; 20 for 25"
+                            [ Some [| 20N |]; Some [| 20N |]; Some [| 20N |] ]
+
+                        minIncrMax
+                        |> atMost (21N / 5N) (9N / 2N)
+                        |> Expect.equal "a range: 5 for 4.5, because 4 is below the floor 4.2" (Some [| 5N |])
+                    }
+
                     test "a variable without a number of values is kept as it is" {
                         let var =
                             1N
@@ -3228,7 +3248,7 @@ module Tests =
                             |> variable
 
                         [
-                            var |> Variable.setNearestValueAtMost (times [| 3N |])
+                            var |> Variable.setNearestValueAtMost (times [| 0N |]) (times [| 3N |])
                             var |> Variable.setNearestValueAtLeast (times [| 3N |])
                         ]
                         |> Expect.equal "the same variable" [ var; var ]

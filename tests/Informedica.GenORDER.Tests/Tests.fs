@@ -2805,13 +2805,13 @@ module ReferenceTests =
                             "range", minIncrMax mL 2 2 8 |> ovar None
                         ] do
                         [
-                            5, NearestSide.AtMost
+                            5, NearestSide.AtMost(mL [ 0 ])
                             5, NearestSide.AtLeast
-                            6, NearestSide.AtMost
+                            6, NearestSide.AtMost(mL [ 0 ])
                             6, NearestSide.AtLeast
-                            1, NearestSide.AtMost
+                            1, NearestSide.AtMost(mL [ 0 ])
                             1, NearestSide.AtLeast
-                            9, NearestSide.AtMost
+                            9, NearestSide.AtMost(mL [ 0 ])
                             9, NearestSide.AtLeast
                         ]
                         |> List.map (fun (target, side) -> x |> nearest target side)
@@ -2823,7 +2823,7 @@ module ReferenceTests =
                     |> ovar None
                     |> OrderProcessor.Choice.select
                         OrderVariableReference.OrderableQuantity
-                        (Choice.Nearest(mL [ 3 ], NearestSide.AtMost))
+                        (Choice.Nearest(mL [ 3 ], NearestSide.AtMost(mL [ 0 ])))
                     |> isNotSettable
                     |> Expect.isTrue "a nearest value only on the dose quantity"
                 }
@@ -3288,7 +3288,7 @@ module RecipeTests =
                     let cont = (Scenarios.morfCont |> orderOf).Schedule
                     let cmp = OrderVariableReference.ComponentOrderableQuantity "x"
                     let step = Choice.Step(1, StepIncrement.Defined)
-                    let nearest = Choice.Nearest(mL [ 1 ], NearestSide.AtMost)
+                    let nearest = Choice.Nearest(mL [ 1 ], NearestSide.AtMost(mL [ 0 ]))
 
                     [
                         timed, frq, Shape.Steppable, step

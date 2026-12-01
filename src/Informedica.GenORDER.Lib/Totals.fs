@@ -413,7 +413,7 @@ module Totals =
     /// of the patient, with the side on which the nearest value of the dose range is taken. The orders ords include
     /// the order ord.
     /// For a volume above the maximum of the norm the dose is the highest value at most the dose that fits the
-    /// maximum. When that dose is below minDosePerc percent of the orderable quantity, the dose is the lowest value
+    /// maximum. When that value is below minDosePerc percent of the orderable quantity, the dose is the lowest value
     /// at least that percentage, also when the volume then stays above the maximum. For a volume below the minimum
     /// of the norm the dose is the lowest value at least the dose that reaches the minimum, and at most the
     /// orderable quantity, also when the volume then stays below the minimum.
@@ -445,27 +445,24 @@ module Totals =
                 // the volume of the order follows its dose, so the dose for a volume is in proportion
                 let doseFor volume = dose * (volume - (used - own)) / own
 
-                let target value side =
-                    doseVu |> ValueUnit.applyToValue (Array.map (fun v -> v * value / dose)), side
+                let toDose value =
+                    doseVu |> ValueUnit.applyToValue (Array.map (fun v -> v * value / dose))
 
                 match row.MinPerTimeAdj, row.MaxPerTimeAdj with
                 | _, Some highestNorm when used > highestNorm ->
                     let lowest = total * BigRational.fromInt minDosePerc / 100N
                     let fits = doseFor highestNorm
 
-                    // the floor is a lowest dose, so a dose clamped to it takes the nearest value above it
-                    let lowered =
-                        if fits < lowest then
-                            target lowest NearestSide.AtLeast
-                        else
-                            target fits NearestSide.AtMost
-
-                    if fits |> max lowest < dose then Some lowered else None
+                    // the floor is checked after the dose is rounded to a value of its range
+                    if fits |> max lowest < dose then
+                        Some(toDose fits, NearestSide.AtMost(toDose lowest))
+                    else
+                        None
                 | Some lowestNorm, _ when used < lowestNorm ->
                     let needed = doseFor lowestNorm |> min total
 
                     if needed > dose then
-                        Some(target needed NearestSide.AtLeast)
+                        Some(toDose needed, NearestSide.AtLeast)
                     else
                         None
                 | _ -> None
