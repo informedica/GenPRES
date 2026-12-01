@@ -14,7 +14,8 @@ module Utils =
         let maxDepth = int (Math.Log(float Environment.ProcessorCount))
 
 
-        let totalWorders = int (2.0 ** (float maxDepth))
+        /// The number of workers for parallel work: 2 to the power maxDepth.
+        let totalWorkers = int (2.0 ** (float maxDepth))
 
 
     module Constants =
@@ -27,9 +28,6 @@ module Utils =
         /// Maximum set of values that can be used to perform
         /// a Variable calculation.
         let MAX_CALC_COUNT = 500
-
-        /// Reduce a set of values to a maximum of 100 for a Variable
-        let PRUNE = 4
 
         /// Maximum quantity of a numerator or denominator to prevent
         /// infinite loops calculating a minimum or maximum.

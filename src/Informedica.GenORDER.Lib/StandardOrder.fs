@@ -280,13 +280,13 @@ module StandardOrder =
 
     /// Returns the standard orders of the rule sets of the kind for the patient, a standard order for each scenario,
     /// with a warning for each evaluation that gives no scenarios. The rules are evaluated in chunks of
-    /// Parallel.totalWorders: the chunks run in parallel, the rules in a chunk one after the other.
+    /// Parallel.totalWorkers: the chunks run in parallel, the rules in a chunk one after the other.
     let standardOrders kind prefix toTexts start logger provider patientData (sets: RuleSet[]) =
         let found =
             sets
             |> Array.filter (fun s -> s.Kind = kind)
             |> Array.collect _.Rows
-            |> Array.chunkBySize Parallel.totalWorders
+            |> Array.chunkBySize Parallel.totalWorkers
             |> Array.Parallel.map (Array.map (contextOf patientData >> scenarios (evaluate start logger provider) 0))
             |> Array.concat
 
