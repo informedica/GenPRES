@@ -99,6 +99,7 @@ module StubAdapters =
             evaluate = fun _ _ -> async { return Ok(Informedica.GenOrder.Lib.Types.Evaluated(portContext returnCtx)) }
             linkedOrders = fun _ -> async { return Ok [||] }
             totals = fun _ _ -> async { return Ok GenOrderTotals.empty }
+            volumeCorrection = fun _ _ _ -> async { return Ok None }
         }
 
 
@@ -107,6 +108,7 @@ module StubAdapters =
             evaluate = fun _ _ -> async { return Error msgs }
             linkedOrders = fun _ -> async { return Error msgs }
             totals = fun _ _ -> async { return Error msgs }
+            volumeCorrection = fun _ _ _ -> async { return Error msgs }
         }
 
 

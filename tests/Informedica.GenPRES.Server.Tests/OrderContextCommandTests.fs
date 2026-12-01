@@ -10,10 +10,20 @@ open Informedica.GenOrder.Lib
 
 module Ctx = Informedica.GenPRES.Shared.Models.OrderContext
 module GenOrderTotals = Informedica.GenOrder.Lib.Totals
+module GenValueUnit = Informedica.GenUnits.Lib.ValueUnit
+module Units = Informedica.GenUnits.Lib.Units
+module BigRational = Informedica.Utils.Lib.BCL.BigRational
 
 type Api = Informedica.GenPRES.Shared.Api.OrderViewCommand
 
+type SharedTotalNorm = Informedica.GenPRES.Shared.Types.TotalNorm
+
 module Cmd = Informedica.GenPRES.Shared.Api.OrderViewCommand
+
+type PlanApi = Informedica.GenPRES.Shared.Api.OrderPlanCommand
+
+module PlanCmd = Informedica.GenPRES.Shared.Api.OrderPlanCommand
+module SharedOrderPlan = Informedica.GenPRES.Shared.Models.OrderPlan
 
 type Target = Ctx.Target
 
@@ -636,6 +646,24 @@ let tests =
                         |> Cmd.toString
                         |> Expect.equal "the case alone" "SetArgumentationProperty"
                     }
+
+                    test "the log of a command for a context of the plan shows what the command alone shows" {
+                        let plan = SharedOrderPlan.create Ctx.empty.PatientData [| Ctx.empty |]
+
+                        [
+                            Api.SetArgumentationProperty "patient weegt meer"
+                            Api.SetOrderableDoseQuantityToVolumeNorm([| Ctx.empty |], [||])
+                        ]
+                        |> List.map (fun cmd ->
+                            PlanApi.EvaluateContext(plan, "c-1", cmd, Ctx.empty) |> PlanCmd.toString
+                        )
+                        |> Expect.equal
+                            "the case alone, and the number of other contexts"
+                            [
+                                "EvaluateContext SetArgumentationProperty"
+                                "EvaluateContext SetOrderableDoseQuantityToVolumeNorm others=1"
+                            ]
+                    }
                 ]
 
             testList
@@ -656,6 +684,7 @@ let tests =
                                     async { return Ok(Informedica.GenOrder.Lib.Types.Evaluated pc) }
                             linkedOrders = fun _ -> async { return Ok [||] }
                             totals = fun _ _ -> async { return Ok GenOrderTotals.empty }
+                            volumeCorrection = fun _ _ _ -> async { return Ok None }
                         }
 
                     let env port =
@@ -693,6 +722,90 @@ let tests =
                         | Ok(Informedica.GenPRES.Shared.Types.OrderContextResponse.Evaluated(c, _)) ->
                             c.Argumentation |> Expect.equal "the text written" (Some "bewust")
                         | other -> failtest $"expected the context, got %A{other}"
+                    }
+
+                    testAsync
+                        "a dose quantity to the volume norm is set to the nearest value of the dose the port calculates" {
+                        let seen = ref None
+
+                        let dose =
+                            BigRational.fromInt 40 |> GenValueUnit.singleWithUnit Units.Volume.milliLiter,
+                            NearestSide.AtLeast
+
+                        let port = { seenBy seen with volumeCorrection = fun _ _ _ -> async { return Ok(Some dose) } }
+
+                        let! answer =
+                            ServerApi.OrderContextCommand.processViewCmd
+                                (env port)
+                                (Api.SetOrderableDoseQuantityToVolumeNorm([||], [||]), ctx)
+
+                        answer |> Result.isOk |> Expect.isTrue "evaluated"
+
+                        seen.Value
+                        |> Expect.equal
+                            "the dose and its side"
+                            (Some "SetOrderableDoseQuantityNearestProperty target=40 mL[Volume] side=AtLeast")
+                    }
+
+                    testAsync "a dose quantity to the volume norm without a dose returns the context as read" {
+                        let seen = ref None
+
+                        let! answer =
+                            ServerApi.OrderContextCommand.processViewCmd
+                                (env (seenBy seen))
+                                (Api.SetOrderableDoseQuantityToVolumeNorm([||], [||]), ctx)
+
+                        seen.Value |> Expect.isNone "the port not asked to evaluate"
+                        answer |> Result.isOk |> Expect.isTrue "the context"
+                    }
+
+                    testAsync "a dose quantity to the volume norm with a norm that is not valid is refused" {
+                        let seen = ref None
+
+                        let norm: SharedTotalNorm =
+                            {
+                                Name = "volume"
+                                Min = Some 2m
+                                Max = Some 1m
+                            }
+
+                        let! answer =
+                            ServerApi.OrderContextCommand.processViewCmd
+                                (env (seenBy seen))
+                                (Api.SetOrderableDoseQuantityToVolumeNorm([||], [| norm |]), ctx)
+
+                        answer |> Result.isError |> Expect.isTrue "refused"
+                        seen.Value |> Expect.isNone "the port not asked to evaluate"
+                    }
+
+                    testAsync
+                        "a dose quantity to the volume norm with a child without a weight in another context is refused" {
+                        let asked = ref false
+
+                        let port =
+                            { seenBy (ref None) with
+                                volumeCorrection =
+                                    fun _ _ _ ->
+                                        asked.Value <- true
+                                        async { return Ok None }
+                            }
+
+                        let! answer =
+                            ServerApi.OrderContextCommand.processViewCmd
+                                (env port)
+                                (Api.SetOrderableDoseQuantityToVolumeNorm(
+                                    [|
+                                        { ctx with
+                                            PatientData =
+                                                MappersPatientTests.draft (Some(10 * 365)) false None (Some 140)
+                                        }
+                                    |],
+                                    [||]
+                                 ),
+                                 ctx)
+
+                        answer |> Expect.equal "no weight" (Error [| ServerApi.Patient.noWeight |])
+                        asked.Value |> Expect.isFalse "the port not asked for the dose"
                     }
 
                     testAsync "a reset clears the argumentation, since it puts the order back within the rules" {

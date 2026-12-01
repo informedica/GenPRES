@@ -47,6 +47,7 @@ let echo: OrderContextPort =
         evaluate = fun _ pc -> async { return Ok(Evaluated pc) }
         linkedOrders = fun _ -> async { return Ok [||] }
         totals = fun _ _ -> async { return Ok GenOrderTotals.empty }
+        volumeCorrection = fun _ _ _ -> async { return Ok None }
     }
 
 /// A port whose totals function notes the norms it is asked with and answers no totals.
