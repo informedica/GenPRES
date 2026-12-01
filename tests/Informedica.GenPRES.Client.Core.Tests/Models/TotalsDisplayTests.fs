@@ -105,4 +105,32 @@ let tests =
                 |> TotalsDisplay.substanceSeverity intake
                 |> Expect.equal "normal" Severity.Normal
             }
+
+            test "a remaining volume with a minimum and a maximum shows both with the unit" {
+                Some
+                    { noNorm with
+                        Min = Some 22.7m
+                        Max = Some 42.7m
+                    }
+                |> TotalsDisplay.remainingVolumeText
+                |> Expect.equal "the range" (Some "22,7 - 42,7 ml/kg/dag")
+            }
+
+            test "a remaining volume with only a minimum shows the minimum" {
+                Some { noNorm with Min = Some 22.7m }
+                |> TotalsDisplay.remainingVolumeText
+                |> Expect.equal "the minimum" (Some "min 22,7 ml/kg/dag")
+            }
+
+            test "no remaining volume has no text" {
+                None |> TotalsDisplay.remainingVolumeText |> Expect.equal "no text" None
+            }
+
+            test "a volume total above its norm is above the norm" {
+                intake |> TotalsDisplay.volumeIsAboveNorm |> Expect.isTrue "above"
+            }
+
+            test "totals without a volume total are not above the norm" {
+                Totals.empty |> TotalsDisplay.volumeIsAboveNorm |> Expect.isFalse "not above"
+            }
         ]

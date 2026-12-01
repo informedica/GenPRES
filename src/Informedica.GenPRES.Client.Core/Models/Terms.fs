@@ -371,6 +371,10 @@ type Terms =
     | ``Totals Maximum``
     | ``Totals Standard Norm``
     | ``Totals Norm Adjusted For``
+    | ``Totals Remaining Volume``
+    | ``Totals Volume Above Norm``
+    | ``Totals Lower Parenteral Nutrition``
+    | ``Totals Raise Parenteral Nutrition``
     // the section header of the parenteral nutrition print
     | ``Nutrition Parenteral Print Header``
     // the shell: the demo mark of the window title, the login and logout buttons, and the close

@@ -137,9 +137,10 @@ module Client =
 
 
     /// Builds the combined totals query of the nutrition page: the patient data, the filtered orders of the
-    /// plan, and each nutrition slot narrowed to a single order with its linked orders turned on. None when no
-    /// slot is narrowed to a single order, because the plan totals then apply. A slot uses the context of its
-    /// last response, not the context shown during a request.
+    /// plan, and each nutrition slot narrowed to a single order with its linked orders turned on. The query is
+    /// also built without such a slot, because its answer has the volume that is left within the volume norm.
+    /// None without an order plan. A slot uses the context of its last response, not the context shown during a
+    /// request.
     let totalsQuery (state: ClientState) =
         let slotOrders =
             state.Lanes.Slots
@@ -152,8 +153,9 @@ module Client =
             )
             |> Seq.toArray
 
-        match state.Lanes.OrderPlan |> OrderPlanState.plan with
-        | Some plan when slotOrders |> Array.isEmpty |> not ->
+        state.Lanes.OrderPlan
+        |> OrderPlanState.plan
+        |> Option.map (fun plan ->
             // The annotation selects the TotalsQuery record, which has the same field names as the plan.
             let query: Informedica.GenPRES.Shared.Api.TotalsQuery =
                 {
@@ -162,8 +164,8 @@ module Client =
                     Norms = plan.Norms
                 }
 
-            Some query
-        | _ -> None
+            query
+        )
 
 
     /// Builds the totals query of the workbench: on the Prescribe page, the context in the workbench with the
@@ -254,6 +256,21 @@ module Client =
         | Refreshing answer -> Some answer.Totals
         | HasNotStartedYet
         | InProgress -> state.Lanes.OrderPlan |> OrderPlanState.plan |> Option.map _.Totals
+
+
+    /// Returns the volume that is left within the volume norm for the totals of the nutrition page; None while the
+    /// combined totals are not loaded and when the orders reach the minimum of the norm.
+    let nutritionRemainingVolume (state: ClientState) =
+        match state.Loader.Totals with
+        | Resolved answer
+        | Refreshing answer -> answer.RemainingVolume
+        | HasNotStartedYet
+        | InProgress -> None
+
+
+    /// Whether the totals of the nutrition page are being asked from the server, so the totals shown can be out of
+    /// date.
+    let nutritionTotalsPending (state: ClientState) = state.Loader.Totals |> isOut
 
 
     /// Returns the totals of the workbench the server answered; None while they are not loaded.

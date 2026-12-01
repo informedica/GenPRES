@@ -93,3 +93,33 @@ module TotalsDisplay =
     /// of the rows.
     let customSubstances intake rows =
         rows |> Array.map Array.head |> Array.filter (substanceIsCustom intake)
+
+
+    /// Returns the text of the volume that is left within the volume norm, with the unit of the volume row:
+    /// "22,7 - 42,7 ml/kg/dag" for a minimum and a maximum and "min 22,7 ml/kg/dag" for a minimum only. Returns
+    /// None without a remaining volume or without a minimum.
+    let remainingVolumeText (remaining: TotalNorm option) =
+        let number = Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 3
+
+        let unit =
+            intakeRows
+            |> Array.tryFind (fun cells -> cells[0] = "volume")
+            |> Option.map Array.last
+            |> Option.defaultValue ""
+
+        remaining
+        |> Option.bind (fun norm ->
+            match norm.Min, norm.Max with
+            | Some min, Some max -> Some $"%s{number min} - %s{number max} %s{unit}"
+            | Some min, None -> Some $"min %s{number min} %s{unit}"
+            | None, _ -> None
+        )
+
+
+    /// Returns whether a part of the volume total lies above a maximum of its norm. Returns false when the volume
+    /// total is not calculated.
+    let volumeIsAboveNorm intake =
+        match "volume" |> substanceState intake with
+        | Some TotalState.AboveNorm
+        | Some TotalState.OutsideNorm -> true
+        | _ -> false

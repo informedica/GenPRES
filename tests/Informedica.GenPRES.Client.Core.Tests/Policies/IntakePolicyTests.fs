@@ -10,6 +10,9 @@ module IntakePolicyTests =
     open Expecto.Flip
     open Informedica.GenPRES.Shared.Types
 
+    module OrderFixtures = Informedica.GenPRES.Client.Core.Tests.OrderFixtures
+    module SharedTotals = Informedica.GenPRES.Shared.Models.Totals
+
 
     let one v =
         QuantityModePolicyTests.variable None None None (Some [| v |])
@@ -70,10 +73,7 @@ module IntakePolicyTests =
                         }
 
                         test "the slider of a locked order cannot set the dose, by itself or by its group" {
-                            let scenario =
-                                { Informedica.GenPRES.Client.Core.Tests.OrderFixtures.scenario "o-1" "tpn" with
-                                    Order = started
-                                }
+                            let scenario = { OrderFixtures.scenario "o-1" "tpn" with Order = started }
 
                             // a TPN with an electrolyte line linked to it, each calculated or not
                             let ctx id linkedTo marked =
@@ -173,7 +173,7 @@ module IntakePolicyTests =
     /// An order of the category given in a plan of one, calculated or not.
     let planOf category order marked =
         let scenario =
-            { Informedica.GenPRES.Client.Core.Tests.OrderFixtures.scenario "o-1" "tpn" with
+            { OrderFixtures.scenario "o-1" "tpn" with
                 Order = order
                 NotRecalculated = marked
             }
@@ -226,5 +226,81 @@ module IntakePolicyTests =
                     ]
                     |> List.map PlanContextPolicy.setsDoseShare
                     |> Expect.equal "the settable share only" [ false; true; false; false ]
+                }
+
+                testList
+                    "volume correction"
+                    [
+                        let empty = SharedTotals.empty
+
+                        let total state : IntakeTotal =
+                            {
+                                Norm =
+                                    {
+                                        Name = "volume"
+                                        Min = None
+                                        Max = None
+                                    }
+                                Text = Valid [||]
+                                State = state
+                                Source = NormSource.Standard
+                            }
+
+                        let above = { empty with Volume = Some(total TotalState.AboveNorm) }
+
+                        let below = { empty with Volume = Some(total TotalState.BelowNorm) }
+
+                        let remaining: TotalNorm option =
+                            Some
+                                {
+                                    Name = "volume"
+                                    Min = Some 10m
+                                    Max = None
+                                }
+
+                        // a dose of half the orderable quantity, and one of a tenth
+                        let half = tpn [ one 100m; one 900m ] (one 1000m) (one 2m) (one 500m)
+                        let tenth = tpn [ one 100m; one 900m ] (one 1000m) (one 10m) (one 100m)
+
+                        test "a volume above its norm lowers the composed order of a slot" {
+                            [ "slot-1", notComposed; "slot-2", half ]
+                            |> IntakePolicy.volumeCorrection above None
+                            |> Expect.equal
+                                "lower the composed order"
+                                (Some(IntakePolicy.VolumeCorrection.Lower, "slot-2", half))
+                        }
+
+                        test "a volume below its norm raises the order of a slot" {
+                            [ "slot-2", half ]
+                            |> IntakePolicy.volumeCorrection below remaining
+                            |> Expect.equal "raise" (Some(IntakePolicy.VolumeCorrection.Raise, "slot-2", half))
+                        }
+
+                        test "a dose of the whole orderable quantity is not raised" {
+                            [ "slot-2", started ]
+                            |> IntakePolicy.volumeCorrection below remaining
+                            |> Expect.isNone "no room to raise"
+                        }
+
+                        test "a dose at the lowest share is not lowered" {
+                            [ "slot-2", tenth ]
+                            |> IntakePolicy.volumeCorrection above None
+                            |> Expect.isNone "no room to lower"
+                        }
+
+                        test "a volume within its norm needs no correction" {
+                            [ "slot-2", half ]
+                            |> IntakePolicy.volumeCorrection empty None
+                            |> Expect.isNone "no correction"
+                        }
+                    ]
+
+                test "the order contexts without the contexts that hold the order" {
+                    let context = OrderFixtures.context
+
+                    [| context "c-1" "paracetamol"; context "c-2" "tpn"; context "c-3" "lipid" |]
+                    |> IntakePolicy.contextsWithout { started with Id = "o-c-2" }
+                    |> Array.map _.Id
+                    |> Expect.equal "the two other contexts" [| "c-1"; "c-3" |]
                 }
             ]
