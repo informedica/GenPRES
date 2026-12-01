@@ -802,15 +802,15 @@ module Product =
         // chunk on one thread, so the static initialization of the unit modules runs once: a first use
         // of those modules from several threads at once can deadlock.
         let warm, tail =
-            if pairs |> Array.length <= Parallel.totalWorders then
+            if pairs |> Array.length <= Parallel.totalWorkers then
                 pairs, [||]
             else
-                pairs[.. Parallel.totalWorders - 1], pairs[Parallel.totalWorders ..]
+                pairs[.. Parallel.totalWorkers - 1], pairs[Parallel.totalWorkers ..]
 
         let head = warm |> Array.map buildProduct
 
         tail
-        |> Array.chunkBySize Parallel.totalWorders
+        |> Array.chunkBySize Parallel.totalWorkers
         |> Array.map (fun chunk -> async { return chunk |> Array.map buildProduct })
         |> Async.Parallel
         |> Async.RunSynchronously

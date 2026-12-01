@@ -467,7 +467,7 @@ Part 5, the server calculates the medication rows (merged, #1992):
   evaluated as the prescribe page evaluates it. A context without scenarios is evaluated again for each
   option of the first open choice, in the order generic, route, dose type, form, at most four choices deep,
   so a row with more routes, dose types or forms gives the scenarios of each.
-- The rows are evaluated in chunks of `Parallel.totalWorders`: the chunks run in parallel, the rows in a
+- The rows are evaluated in chunks of `Parallel.totalWorkers`: the chunks run in parallel, the rows in a
   chunk one after the other, as GenFORM loads its rules.
 - Each scenario gives one row of the list:
   - Categorie: the indication without the word "Noodlijst".

@@ -12,7 +12,6 @@ BLANK-001	src/Informedica.GenSOLVER.Lib/SolverLogging.fs	Informedica.GenSolver.L
 BLANK-001	src/Informedica.GenSOLVER.Lib/Types.fs	Informedica.GenSolver.Lib.Types.Events
 BLANK-001	src/Informedica.GenSOLVER.Lib/Utils.fs	Informedica.GenSolver.Lib.Utils.Constants.MAX_BIGINT
 BLANK-001	src/Informedica.GenSOLVER.Lib/Utils.fs	Informedica.GenSolver.Lib.Utils.Constants.MAX_CALC_COUNT
-BLANK-001	src/Informedica.GenSOLVER.Lib/Utils.fs	Informedica.GenSolver.Lib.Utils.Constants.PRUNE
 BLANK-001	src/Informedica.GenSOLVER.Lib/Utils.fs	Informedica.GenSolver.Lib.Utils.ValueUnit.Operators.one
 BLANK-001	src/Informedica.GenSOLVER.Lib/Utils.fs	Informedica.GenSolver.Lib.Utils.ValueUnit.Operators.three
 BLANK-001	src/Informedica.GenSOLVER.Lib/Utils.fs	Informedica.GenSolver.Lib.Utils.ValueUnit.Operators.two
@@ -339,7 +338,6 @@ DOC-001	src/Informedica.GenSOLVER.Lib/Utils.fs	module Informedica.GenSolver.Lib.
 DOC-001	src/Informedica.GenSOLVER.Lib/Utils.fs	module Informedica.GenSolver.Lib.Utils.ValueUnit
 DOC-001	src/Informedica.GenSOLVER.Lib/Utils.fs	module Informedica.GenSolver.Lib.Utils.ValueUnit.Operators
 DOC-001	src/Informedica.GenSOLVER.Lib/Utils.fs	value or function Informedica.GenSolver.Lib.Utils.Parallel.maxDepth
-DOC-001	src/Informedica.GenSOLVER.Lib/Utils.fs	value or function Informedica.GenSolver.Lib.Utils.Parallel.totalWorders
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	module Informedica.GenSolver.Lib.Variable
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	module Informedica.GenSolver.Lib.Variable.Dto.Tests
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	module Informedica.GenSolver.Lib.Variable.Name

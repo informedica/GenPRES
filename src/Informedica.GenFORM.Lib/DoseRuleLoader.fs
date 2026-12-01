@@ -97,7 +97,7 @@ module DoseRuleLoader =
             data
             // Groups by the same fields that DoseRuleData.setDataHashIds hashes into the GrpId.
             |> Array.groupBy DoseRuleData.groupKeyFields
-            |> Array.chunkBySize Parallel.totalWorders
+            |> Array.chunkBySize Parallel.totalWorkers
             |> Array.map (fun chunk -> async { return chunk |> group routeMapping prods })
             |> Async.Parallel
             |> Async.RunSynchronously
@@ -111,16 +111,16 @@ module DoseRuleLoader =
         // initialization can deadlock. A whole chunk is used so that the initialization does not
         // depend on which group comes first.
         let warm, tail =
-            if grouped |> Array.length <= Parallel.totalWorders then
+            if grouped |> Array.length <= Parallel.totalWorkers then
                 grouped, [||]
             else
-                grouped[.. Parallel.totalWorders - 1], grouped[Parallel.totalWorders ..]
+                grouped[.. Parallel.totalWorkers - 1], grouped[Parallel.totalWorkers ..]
 
         let head = warm |> Array.collect (DoseRule.mapToDoseRule >> Array.map addFormLimits)
 
         let rules =
             tail
-            |> Array.chunkBySize Parallel.totalWorders
+            |> Array.chunkBySize Parallel.totalWorkers
             // Maps each group to a dose rule per product form and form unit group.
             |> Array.map (fun grps ->
                 async {

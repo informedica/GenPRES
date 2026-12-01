@@ -14,7 +14,8 @@ module Utils =
         let maxDepth = int (Math.Log(float Environment.ProcessorCount))
 
 
-        let totalWorders = int (2.0 ** (float maxDepth))
+        /// The number of workers for parallel work: 2 to the power maxDepth.
+        let totalWorkers = int (2.0 ** (float maxDepth))
 
 
     module Message =
