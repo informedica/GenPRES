@@ -337,7 +337,7 @@ module DoseRule =
                 member val NormWeight = MinMax.Dto.dto () with get, set
                 member val NormWeightUnit = "" with get, set
                 member val NormBSA = MinMax.Dto.dto () with get, set
-                member val NormBSAUnit = ""
+                member val NormBSAUnit = "" with get, set
                 member val Abs = MinMax.Dto.dto () with get, set
                 member val AbsWeight = MinMax.Dto.dto () with get, set
                 member val AbsWeightUnit = "" with get, set
@@ -355,6 +355,7 @@ module DoseRule =
                 dto.NormWeight <- dr.NormWeight |> fst |> MinMax.Dto.toDto
                 dto.NormWeightUnit <- dr.NormWeight |> unstr
                 dto.NormBSA <- dr.NormBSA |> fst |> MinMax.Dto.toDto
+                dto.NormBSAUnit <- dr.NormBSA |> unstr
                 dto.Abs <- dr.Abs |> MinMax.Dto.toDto
                 dto.AbsWeight <- dr.AbsWeight |> fst |> MinMax.Dto.toDto
                 dto.AbsWeightUnit <- dr.AbsWeight |> unstr
@@ -1037,16 +1038,23 @@ module DoseRule =
 
 
             let fromDto (dto: Dto) =
+                // a dosage without a rate or without a frequency has no time unit, written as an empty text
+                let timeUnit s =
+                    if s |> String.isNullOrWhiteSpace then
+                        None
+                    else
+                        s |> ValueUnit.readableStringToTimeUnit
+
                 {
                     Name = dto.Name
                     StartDosage = dto.StartDosage |> DoseRange.Dto.fromDto
                     SingleDosage = dto.SingleDosage |> DoseRange.Dto.fromDto
                     RateDosage =
-                        match dto.DoseRateUnit |> ValueUnit.readableStringToTimeUnit with
+                        match dto.DoseRateUnit |> timeUnit with
                         | None -> empty.RateDosage
                         | Some u -> dto.DoseRate |> DoseRange.Dto.fromDto, u
                     TotalDosage =
-                        match dto.TotalDosageFrequencyUnit |> ValueUnit.readableStringToTimeUnit with
+                        match dto.TotalDosageFrequencyUnit |> timeUnit with
                         | None -> empty.TotalDosage
                         | Some u ->
                             dto.TotalDosage |> DoseRange.Dto.fromDto,
@@ -1063,10 +1071,11 @@ module DoseRule =
                                     else
                                         dto.TotalDosageMinimalPeriod |> ValueUnit.Dto.fromDto
                             }
+                    // the Dto has a list for each kind of rule, so the G-Standaard rules come back first
                     Rules =
-                        dto.GStandRules
-                        |> List.map GStandRule
-                        |> List.append (dto.PedFormRules |> List.map PedFormRule)
+                        dto.PedFormRules
+                        |> List.map PedFormRule
+                        |> List.append (dto.GStandRules |> List.map GStandRule)
                     HighRisk = dto.HighRisk
                 }
 
@@ -1320,6 +1329,8 @@ module DoseRule =
 
                 dto.TradeProducts <- sd.TradeProducts |> List.map TradeProduct.Dto.toDto
 
+                dto.PatientDosages <- sd.PatientDosages |> List.map PatientDosage.Dto.toDto
+
                 dto
 
 
@@ -1462,7 +1473,7 @@ module DoseRule =
 
 
             let fromDto (dto: Dto) =
-                create []
+                create dto.Indications
                 |> Optics.setRouteDosages (
                     dto.RouteDosages
                     |> List.map RouteDosage.Dto.fromDto
