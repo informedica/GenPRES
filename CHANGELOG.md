@@ -1,5 +1,5 @@
 ---
-last_commit_released: 1c192babb53cff4be8b551ad193ac8676b710294
+last_commit_released: da8db652101beeecaefde6acf0175662d6d2604b
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,25 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.66 - 2026-12-01
+
+### 🚀 Features
+
+* *(client)* Decide on the volume correction ([6b7fcf2d](https://github.com/informedica/GenPRES/commit/6b7fcf2db7bd88ab1fac041c360d6d42afd1ddec))
+* *(genorder)* Show nutrition totals before orders ([efe93645](https://github.com/informedica/GenPRES/commit/efe936451341879ff1d79523bc5bf2e10b65f8b0))
+* *(genorder)* Return the remaining volume with the totals ([07966061](https://github.com/informedica/GenPRES/commit/0796606138ae3eb481ca12507f183579a054ece5))
+* *(genorder)* Set the dose to the volume norm ([45bdacf2](https://github.com/informedica/GenPRES/commit/45bdacf267139f4f31685bda6b3272b5e08d5206))
+* *(server)* Set the dose of an order to the volume norm ([4f124871](https://github.com/informedica/GenPRES/commit/4f1248710596d5b68792415efb5c1689ec06c780))
+* *(ui)* Show the volume norm notices with a button ([2403ee5c](https://github.com/informedica/GenPRES/commit/2403ee5cad4233d7b4d63186b891fffa9881c04c))
+
+### 🐞 Bug Fixes
+
+* *(api)* Keep clinical data out of the plan command log ([fcf15dc8](https://github.com/informedica/GenPRES/commit/fcf15dc8cbc01799cb7cb2448190d4dd9e479315))
+* *(genorder)* Keep the dose floor after rounding ([4899ad87](https://github.com/informedica/GenPRES/commit/4899ad87834fb8255faba25ef079dde09c2e3b59))
+* *(ui)* Disable the volume button while a request runs ([75c2d093](https://github.com/informedica/GenPRES/commit/75c2d093020685e223eadab2682f11a57de5ca18))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/1c192babb53cff4be8b551ad193ac8676b710294..da8db652101beeecaefde6acf0175662d6d2604b)</small></strong>
 
 ## 0.1.2-alpha.65 - 2026-12-01
 
