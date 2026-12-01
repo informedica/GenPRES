@@ -517,6 +517,36 @@ module DoseRule =
         )
 
 
+    /// Returns the fields of a patient category that go into the Id of a dose rule: every field except the access,
+    /// each as its exact value, with an empty text for a field without a value.
+    let patientHashFields (pat: PatientCategory) =
+        // the exact value with its unit, and whether the limit is inclusive
+        let limit =
+            Option.map (fun lim ->
+                match lim with
+                | Inclusive vu -> $"incl %s{vu |> ValueUnit.toStringDutchShort}"
+                | Exclusive vu -> $"excl %s{vu |> ValueUnit.toStringDutchShort}"
+            )
+            >> Option.defaultValue ""
+
+        let range (mm: MinMax) = [ mm.Min |> limit; mm.Max |> limit ]
+
+        [
+            pat.Location |> Option.defaultValue ""
+            pat.Department |> Option.defaultValue ""
+            pat.Gender |> Gender.toString
+            match pat.Age with
+            | IsAdult -> yield! [ "adult"; ""; "" ]
+            | AbsoluteAge mm -> yield! "" :: range mm
+            yield! range pat.Weight
+            yield! range pat.BSA
+            yield! range pat.GestAge
+            yield! range pat.PMAge
+        ]
+
+
+    /// Returns the Id of a dose rule: a hash of the unit group of its products and the fields that select the dose
+    /// rule.
     let setDoseRuleHashId unitGroup (dr: DoseRule) =
         dr.Generic.Products
         |> List.map (fun id ->
@@ -526,13 +556,15 @@ module DoseRule =
         )
         |> List.append
             [
-                unitGroup
+                // The text of a general unit group has the name of its unit, such as General(dosis): two general
+                // units are not equivalent, so each is a unit group of its own.
+                unitGroup |> Group.toStringLong
                 dr.Source |> Source.toString
                 dr.Generic.Label |> GenericLabel.toString
                 dr.Generic.Form |> PharmaceuticalForm.toString
                 dr.Route
                 dr.Indication
-                dr.PatientCategory |> PatientCategory.toString
+                yield! dr.PatientCategory |> patientHashFields
                 dr.DoseType |> DoseType.toString
             ]
         |> HashId.ofFields
@@ -666,7 +698,7 @@ module DoseRule =
             |> Array.filter (_.Form >> String.equalsCapInsens frm)
             |> Array.groupBy (_.FormUnit >> ValueUnit.Group.unitToGroup)
             |> Array.map (fun (unitGroup, prods) ->
-                unitGroup |> Group.toString,
+                unitGroup,
                 {
                     Id = HashId.empty
                     DataId = dataId
