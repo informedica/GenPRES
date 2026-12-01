@@ -442,6 +442,17 @@ module Api =
         }
 
 
+    /// The answer to a totals query: the totals, and the volume that is left within the volume norm while the
+    /// orders are below the minimum of the norm.
+    type TotalsAnswer =
+        {
+            Totals: Totals
+            /// Each bound of the volume norm minus the volume of the orders; None when the orders reach the
+            /// minimum of the norm and when the norm has no minimum
+            RemainingVolume: TotalNorm option
+        }
+
+
     /// Returns the number of order contexts of a totals query as text for the log.
     module TotalsQuery =
 
@@ -563,8 +574,9 @@ module Api =
             processInteraction: Request<InteractionCommand> -> Async<Result<Reply<InteractionResponse>, string[]>>
             // Runs a command on the order plan, nutrition included.
             processOrderPlan: Request<OrderPlanCommand> -> Async<Result<Reply<OrderPlan>, string[]>>
-            // Returns the totals over the orders of the query, without changing the plan.
-            processTotals: Request<TotalsQuery> -> Async<Result<Reply<Totals>, string[]>>
+            // Returns the totals over the orders of the query and the volume that is left within the volume norm,
+            // without changing the plan.
+            processTotals: Request<TotalsQuery> -> Async<Result<Reply<TotalsAnswer>, string[]>>
             // Returns the totals over every scenario of the order context of the query, without evaluating it.
             processContextTotals: Request<ContextTotalsQuery> -> Async<Result<Reply<Totals>, string[]>>
             processLaunch: LaunchCommand -> Async<LaunchOutcome>

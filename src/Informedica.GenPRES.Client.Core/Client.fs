@@ -250,8 +250,8 @@ module Client =
     /// otherwise the plan totals.
     let nutritionTotals (state: ClientState) =
         match state.Loader.Totals with
-        | Resolved totals
-        | Refreshing totals -> Some totals
+        | Resolved answer
+        | Refreshing answer -> Some answer.Totals
         | HasNotStartedYet
         | InProgress -> state.Lanes.OrderPlan |> OrderPlanState.plan |> Option.map _.Totals
 

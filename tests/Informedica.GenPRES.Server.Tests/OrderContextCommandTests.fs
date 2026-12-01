@@ -758,7 +758,7 @@ let tests =
                                 openWith =
                                     fun pat cs _ ->
                                         answering "openWith" (Informedica.GenOrder.Lib.OrderPlan.create pat cs)
-                                totals = fun _ _ _ -> async { return Ok Informedica.GenOrder.Lib.Totals.empty }
+                                totals = fun _ _ _ -> async { return Ok(GenOrderTotals.empty, None) }
                             }
 
                         let env =

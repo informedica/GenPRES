@@ -797,6 +797,12 @@ module TotalsFixtures =
 
     let someTotals = Informedica.GenPRES.Shared.Models.Totals.empty
 
+    let someAnswer: TotalsAnswer =
+        {
+            Totals = someTotals
+            RemainingVolume = None
+        }
+
 
 open TotalsFixtures
 
@@ -824,13 +830,13 @@ let totalsTests =
                     |> fst
 
                 twice
-                |> LoaderMachine.transition (landedTotals 1 (Ok someTotals))
+                |> LoaderMachine.transition (landedTotals 1 (Ok someAnswer))
                 |> Expect.equal "query 1 dropped" (twice, [])
 
                 twice
-                |> LoaderMachine.transition (landedTotals 2 (Ok someTotals))
+                |> LoaderMachine.transition (landedTotals 2 (Ok someAnswer))
                 |> fun (state, effects) ->
-                    state.Totals |> Expect.equal "query 2 landed" (Resolved someTotals)
+                    state.Totals |> Expect.equal "query 2 landed" (Resolved someAnswer)
 
                     effects
                     |> Expect.equal
@@ -865,7 +871,7 @@ let totalsTests =
                 (fst cleared).Totals |> Expect.equal "cleared" HasNotStartedYet
 
                 fst cleared
-                |> LoaderMachine.transition (landedTotals 1 (Ok someTotals))
+                |> LoaderMachine.transition (landedTotals 1 (Ok someAnswer))
                 |> Expect.equal "the answer still out dropped" (fst cleared, [])
             }
         ]

@@ -16,6 +16,7 @@ open Informedica.GenPRES.Server.Tests.TestProviders
 
 
 module GenOrderTypes = Informedica.GenOrder.Lib.Types
+module GenOrderTotals = Informedica.GenOrder.Lib.Totals
 
 
 let patient = StubEhrPatient.contractPatient
@@ -59,7 +60,7 @@ let echoPort seen : OrderPlanPort =
         totals =
             fun _ _ _ ->
                 seen.Value <- "totals" :: seen.Value
-                async { return Ok Informedica.GenOrder.Lib.Totals.empty }
+                async { return Ok(GenOrderTotals.empty, None) }
     }
 
 
@@ -270,7 +271,46 @@ let tests =
                 seen.Value |> Expect.equal "the totals asked" [ "totals" ]
 
                 answer
-                |> Expect.equal "empty totals" (Ok Informedica.GenPRES.Shared.Models.Totals.empty)
+                |> Result.map (fun answer -> answer.Totals, answer.RemainingVolume)
+                |> Expect.equal
+                    "empty totals and no remaining volume"
+                    (Ok(Informedica.GenPRES.Shared.Models.Totals.empty, None))
+            }
+
+            testAsync "the remaining volume from the plan port reaches the answer to the totals query" {
+                let remaining: GenOrderTypes.TotalNorm =
+                    {
+                        Name = "volume"
+                        Min = Some(45N / 2N)
+                        Max = Some 40N
+                    }
+
+                let port =
+                    { echoPort (ref []) with
+                        totals = fun _ _ _ -> async { return Ok(GenOrderTotals.empty, Some remaining) }
+                    }
+
+                let! answer =
+                    OrderPlanCommand.processTotals
+                        (envOver true port)
+                        {
+                            PatientData = patient
+                            OrderContexts = [| ctx |]
+                            Norms = [||]
+                        }
+
+                answer
+                |> Result.map _.RemainingVolume
+                |> Expect.equal
+                    "22.5 to 40"
+                    (Ok(
+                        Some
+                            {
+                                Name = "volume"
+                                Min = Some 22.5m
+                                Max = Some 40m
+                            }
+                    ))
             }
 
             testAsync "the norms of a totals query reach the plan port as norms of GenORDER" {
@@ -281,7 +321,7 @@ let tests =
                         totals =
                             fun _ _ norms ->
                                 received.Value <- Some norms
-                                async { return Ok Informedica.GenOrder.Lib.Totals.empty }
+                                async { return Ok(GenOrderTotals.empty, None) }
                     }
 
                 let! _ =

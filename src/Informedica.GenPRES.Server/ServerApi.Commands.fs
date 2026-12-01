@@ -272,17 +272,23 @@ module OrderPlanCommand =
                 )
 
 
-    /// The totals over the orders of the query, from the plan port. The patient of the query and of every
-    /// context are checked first, as for a plan command.
+    /// The totals over the orders of the query and the volume that is left within the volume norm, from the
+    /// plan port. The patient of the query and of every context are checked first, as for a plan command.
     let processTotals (env: AppEnv) (query: TotalsQuery) =
         let today = env.today ()
+
+        let toAnswer (totals, remaining) : TotalsAnswer =
+            {
+                Totals = totals |> Totals.Dto.toDto |> OrderContextMapper.totalsBack
+                RemainingVolume = remaining |> Option.map (Totals.Dto.normToDto >> OrderContextMapper.normBack)
+            }
 
         Patient.overAll
             (query.PatientData
              :: (query.OrderContexts |> Array.map _.PatientData |> Array.toList))
             (fun () ->
                 answerWith
-                    (Totals.Dto.toDto >> OrderContextMapper.totalsBack)
+                    toAnswer
                     (both (Patient.parse today query.PatientData) (parseContexts today query.OrderContexts))
                     (fun (pat, pcs) -> env.orderPlan.totals pat pcs (query.Norms |> toNorms))
             )

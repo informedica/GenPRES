@@ -120,13 +120,14 @@ type OrderPlanPort =
                 -> GenOrder.PlanContext[]
                 -> GenOrder.TotalNorm[]
                 -> Async<Result<GenOrder.OrderPlan, string[]>>
-        // Calculates the totals over the orders of the contexts for the patient data, without changing a plan. A
-        // norm takes the place of the norm of the Totals row with its name.
+        // Calculates the totals over the orders of the contexts for the patient data, and the volume that is left
+        // within the volume norm, without changing a plan. A norm takes the place of the norm of the Totals row
+        // with its name.
         totals:
             CorePatientData
                 -> GenOrder.PlanContext[]
                 -> GenOrder.TotalNorm[]
-                -> Async<Result<GenOrder.Totals, string[]>>
+                -> Async<Result<GenOrder.Totals * GenOrder.TotalNorm option, string[]>>
     }
 
 

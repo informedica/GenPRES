@@ -347,6 +347,64 @@ module Totals =
         | None, None -> None
 
 
+    /// Returns the highest volume per kg per time of the orders that count in the totals, in perKgUnit. Returns 0
+    /// when no order has a volume, and None when the volume has no highest value.
+    let highestVolumePerKg routeMapping formRoutes wght fu tu perKgUnit ords =
+        let ords = ords |> Array.filter (isTotalsOrder routeMapping formRoutes)
+
+        match calc ords wght "volume" fu tu |> Array.tryHead with
+        | None -> Some 0N
+        | Some(_, _, perKg) ->
+            perKg
+            |> Variable.convertToUnit perKgUnit
+            |> Variable.getValueRange
+            |> ValueRange.getMax
+            |> Option.map (ValueRange.Maximum.toValueUnit >> ValueUnit.getValue >> Array.max)
+
+
+    /// Returns the volume row for the patient, with its norm replaced by the valid norm in norms with the name
+    /// volume, and the unit of the row per kg per time. Returns None without a weight, without a volume row for
+    /// the patient, and for a row without a unit or a time unit.
+    let volumeRow totals norms age wght gestAge =
+        let row =
+            gestAgeOrTerm age gestAge
+            |> Option.bind (fun gestAge ->
+                totals
+                |> Array.tryFind (fun (row: TotalsData) ->
+                    row |> appliesTo age wght gestAge && row.Name |> String.equalsCapInsens "volume"
+                )
+            )
+            |> Option.map (withNorm norms)
+
+        match wght, row with
+        | Some _,
+          Some({
+                   Unit = Some fu
+                   TimeUnit = Some tu
+               } as row) -> Some(row, fu, tu, fu |> ValueUnit.per Units.Weight.kiloGram |> ValueUnit.per tu)
+        | _ -> None
+
+
+    /// Returns the volume that is left within the volume norm of the patient while the orders are below the
+    /// minimum of the norm: each bound of the norm minus the highest volume of the orders. The norm is the valid
+    /// norm in norms with the name volume, or else the norm of the Totals row that applies to the patient.
+    /// Returns None when the orders reach the minimum of the norm, when the norm has no minimum, when the volume
+    /// of the orders has no highest value, without a weight and without a volume row for the patient.
+    let remainingVolume routeMapping formRoutes totals norms age wght gestAge ords =
+        volumeRow totals norms age wght gestAge
+        |> Option.bind (fun (row, fu, tu, perKgUnit) ->
+            match ords |> highestVolumePerKg routeMapping formRoutes wght fu tu perKgUnit, row.MinPerTimeAdj with
+            | Some used, Some lowest when used < lowest ->
+                Some
+                    {
+                        Name = row.Name
+                        Min = Some(lowest - used)
+                        Max = row.MaxPerTimeAdj |> Option.map (fun highest -> highest - used)
+                    }
+            | _ -> None
+        )
+
+
     /// Returns a total of 0 in the unit u.
     let zero u =
         Name.create [ "total" ]

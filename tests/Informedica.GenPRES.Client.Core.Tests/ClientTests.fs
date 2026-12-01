@@ -1410,9 +1410,13 @@ let slotViewTests =
                                     Source = NormSource.Standard
                                 }
                     }
-                let reply: Reply<Totals> =
+                let reply: Reply<TotalsAnswer> =
                     {
-                        Response = combined
+                        Response =
+                            {
+                                Totals = combined
+                                RemainingVolume = None
+                            }
                         Notice = None
                     }
                 let slots = withSlots [ "s-1", narrowed feeding [||] ]

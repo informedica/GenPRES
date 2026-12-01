@@ -120,7 +120,7 @@ module StubAdapters =
             addOrderContexts = fun _ _ _ -> async { return Ok answer }
             removeOrderContexts = fun _ _ -> async { return Ok answer }
             openWith = fun _ _ _ -> async { return Ok answer }
-            totals = fun _ _ _ -> async { return Ok Informedica.GenOrder.Lib.Totals.empty }
+            totals = fun _ _ _ -> async { return Ok(GenOrderTotals.empty, None) }
         }
 
 
@@ -5556,7 +5556,7 @@ module PlanTests =
                             removeOrderContexts = fun p _ -> answering "removeOrderContexts" p
                             openWith =
                                 fun pat cs _ -> answering "openWith" (Informedica.GenOrder.Lib.OrderPlan.create pat cs)
-                            totals = fun _ _ _ -> async { return Ok Informedica.GenOrder.Lib.Totals.empty }
+                            totals = fun _ _ _ -> async { return Ok(GenOrderTotals.empty, None) }
                         }
 
                     let env =
