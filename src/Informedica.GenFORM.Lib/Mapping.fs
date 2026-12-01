@@ -112,6 +112,7 @@ module Mapping =
             MaxPerTime = get "MaxPerTime" |> toBrOpt
             MinPerTimeAdj = get "MinPerTimeAdj" |> toBrOpt
             MaxPerTimeAdj = get "MaxPerTimeAdj" |> toBrOpt
+            IsNutrition = get "IsNutr" |> String.equalsCapInsens "x"
         }
 
 

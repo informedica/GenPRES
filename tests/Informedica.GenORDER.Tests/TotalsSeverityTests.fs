@@ -119,6 +119,7 @@ module Fixtures =
             MaxPerTime = None
             MinPerTimeAdj = None
             MaxPerTimeAdj = None
+            IsNutrition = true
         }
 
 
@@ -739,10 +740,12 @@ let isTotalsOrderTests =
                 |> Expect.isTrue "any component"
             }
 
-            test "the getTotals of an order that does not count are empty" {
+            test "the getTotals of an order that does not count have a volume of 0" {
                 [| infusion.Value |]
                 |> Totals.getTotals routeMapping [||] [| volume |] [||] None weight None
-                |> Expect.equal "empty" Totals.empty
+                |> _.Volume
+                |> Option.map _.Text
+                |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
             }
 
             test "only the orders that count add to the totals" {

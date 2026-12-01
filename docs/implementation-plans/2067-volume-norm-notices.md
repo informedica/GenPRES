@@ -147,7 +147,7 @@ Each step is one pull request within the limit of 200 changed source lines.
 
 GenFORM and GenORDER, with their tests, and a new column in the Totals sheet.
 
-- `src/Informedica.GenFORM.Lib/Types.fs`: `TotalsData.IsNutr: bool`, with the sheet column on the field.
+- `src/Informedica.GenFORM.Lib/Types.fs`: `TotalsData.IsNutrition: bool`, with the sheet column `IsNutr` on the field.
 - `src/Informedica.GenFORM.Lib/Mapping.fs`: `totalsRow` (`Mapping.fs:97`) reads the column `IsNutr`, true for an
   x in any case and with spaces around it (`String.equalsCapInsens`).
 - `src/Informedica.GenORDER.Lib/Totals.fs`: `zero`, a total of 0 in a unit; `getTotals` (`Totals.fs:357`) adds a
