@@ -159,7 +159,7 @@ module Totals =
             {|
                 title: string
                 norm: TotalNorm
-                isSet: bool
+                isCustom: bool
                 isBusy: bool
                 getTerm: string -> Terms -> string
                 onSet: TotalNorm -> unit
@@ -288,7 +288,7 @@ module Totals =
                                 (Terms.``Totals Standard Norm`` |> getTerm "Standard norm")
                                 Components.ActionBar.Kind.Secondary
                                 props.onReset
-                                (not props.isSet || props.isBusy)
+                                (not props.isCustom || props.isBusy)
                             action
                                 (Terms.``Ok `` |> getTerm "Ok")
                                 Components.ActionBar.Kind.Primary
@@ -345,12 +345,12 @@ module Totals =
         (props:
             {|
                 label: string
-                isSet: bool
+                isCustom: bool
                 disabled: bool
                 onClick: unit -> unit
             |})
         =
-        let color = if props.isSet then "primary" else "default"
+        let color = if props.isCustom then "primary" else "default"
         let handleClick = fun _ -> props.onClick ()
 
         JSX.jsx
@@ -369,7 +369,7 @@ module Totals =
         """
 
 
-    let private adjustedNoticeSx = {| marginBottom = 2 |}
+    let private customNoticeSx = {| marginBottom = 2 |}
 
 
     let private splitIntoColumns maxCols (arr: 'a[]) =
@@ -483,8 +483,6 @@ module Totals =
                 source: string
                 totals: Totals
                 stateLabels: Components.TotalStateIcon.Labels
-                // The norms of the plan, which the totals are calculated with.
-                norms: TotalNorm[]
                 // None where the norms cannot be set, such as the totals of the workbench order on the Prescribe page.
                 normEdit: NormEdit option
                 getTerm: string -> Terms -> string
@@ -500,7 +498,11 @@ module Totals =
             |> Option.map _.Norm
             |> Option.filter (fun norm -> norm.Name <> "")
 
-        let isSet (norm: TotalNorm) = props.norms |> TotalNorm.isSet norm.Name
+        // whether the total of a row was checked against a custom norm
+        let isCustom name =
+            name
+            |> TotalsDisplay.substanceToTotal props.totals
+            |> Option.exists (fun total -> total.Source = NormSource.Custom)
 
         let seenRef = React.useRef (TotalsChangePolicy.initial props.source props.totals)
         let timerRef = React.useRef (None: int option)
@@ -576,16 +578,16 @@ module Totals =
                             |> cell iconCellSx
                             [| items |> Array.last |] |> typoGraphy None |> cell noFlashSx
                             match props.normEdit, normOf name with
-                            | Some edit, Some norm ->
+                            | Some edit, Some _ ->
                                 EditNormButton
                                     {|
                                         label =
-                                            if isSet norm then
+                                            if isCustom name then
                                                 Terms.``Totals Change Adjusted Norm``
                                                 |> props.getTerm "Change the adjusted norm"
                                             else
                                                 Terms.``Totals Adjust Norm`` |> props.getTerm "Adjust the norm"
-                                        isSet = isSet norm
+                                        isCustom = isCustom name
                                         disabled = edit.isBusy
                                         onClick = fun () -> setEditing (Some name)
                                     |}
@@ -611,17 +613,14 @@ module Totals =
                 $"table{i + 1}", Components.BasicTable.View {| rows = mapRow props.totals col |} |> toReact
             )
 
-        // the totals shown whose norm the prescriber set, so an adjusted norm is not overlooked
-        let adjustedNotice =
-            let adjusted =
-                activeRows
-                |> Array.map Array.head
-                |> Array.filter (fun name -> normOf name |> Option.exists isSet)
+        // the totals shown that were checked against a custom norm, so a custom norm is not overlooked
+        let customNotice =
+            let custom = activeRows |> Array.map Array.head |> Array.filter isCustom
 
-            if adjusted |> Array.isEmpty then
+            if custom |> Array.isEmpty then
                 Unchecked.defaultof<JSX.Element>
             else
-                let names = adjusted |> String.concat ", "
+                let names = custom |> String.concat ", "
 
                 let adjustedFor =
                     Terms.``Totals Norm Adjusted For``
@@ -641,7 +640,7 @@ module Totals =
                     $"""
                 import Box from '@mui/material/Box';
 
-                <Box sx={adjustedNoticeSx}>{notice}</Box>
+                <Box sx={customNoticeSx}>{notice}</Box>
                 """
 
         let closeEditor () = setEditing None
@@ -665,7 +664,7 @@ module Totals =
                     {|
                         title = $"%s{normTerm} %s{name} (%s{unit})"
                         norm = norm
-                        isSet = isSet norm
+                        isCustom = isCustom name
                         isBusy = edit.isBusy
                         getTerm = props.getTerm
                         onSet =
@@ -707,7 +706,7 @@ module Totals =
             import Stack from '@mui/material/Stack';
             import Box from '@mui/material/Box';
             <Box sx={sxBox}>
-                {adjustedNotice}
+                {customNotice}
                 <Stack sx={sxStack} direction="row" spacing={3} >
                     {content |> withKey}
                 </Stack>

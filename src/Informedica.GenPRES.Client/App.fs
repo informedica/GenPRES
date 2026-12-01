@@ -550,6 +550,7 @@ type private Projection(state: State, dispatch: Msg -> unit) =
 
     interface AppEnv.IOrderContext with
         member _.OrderContext = Client.orderContext state
+        member _.WorkbenchTotals = Client.workbenchTotals state
 
         member _.OrderContextMsg cmd =
             Messages.workbench (OrderContextMsg.Command(cmd, Elmish.newRequest ()))

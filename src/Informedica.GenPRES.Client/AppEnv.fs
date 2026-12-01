@@ -46,6 +46,9 @@ type IBusy =
 type IOrderContext =
     /// The workbench as the pages show it.
     abstract OrderContext: OrderContextMachine.OrderContextView
+    /// The totals of the workbench order checked against the norms of the plan; None while they are not loaded, on
+    /// another page than the Prescribe page and without a context in the workbench.
+    abstract WorkbenchTotals: Totals option
     abstract OrderContextMsg: Api.OrderViewCommand -> unit
     /// Restores the workbench as it was before the recalculation, when the recalculation list closes
     /// without a selection.

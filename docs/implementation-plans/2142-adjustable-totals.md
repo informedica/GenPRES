@@ -181,7 +181,9 @@ Client UI code, without a script.
 - `src/Informedica.GenPRES.Client/AppEnv.fs` and `App.fs`: `SetNorm` and `ResetNorm` on `IOrderPlan`, which dispatch
   the plan changes.
 - `src/Informedica.GenPRES.Client/Pages/GenPres.fs`: the totals bar of the plan and the nutrition page get the norm
-  editor; the totals of the workbench order on the Prescribe page do not.
+  editor; the totals of the workbench order on the Prescribe page do not. Since #2149 the Prescribe page shows the
+  totals of the workbench order checked against the norms of the plan; see
+  [2149-workbench-totals-norms.md](2149-workbench-totals-norms.md).
 - `src/Informedica.GenPRES.Client/Views/Totals.fs`: a pencil beside each total that has a norm, in the primary
   colour when the prescriber set the norm; it opens a popup with a field for the minimum and for the maximum, and the
   actions cancel, standard norm (reset, only for a norm that was set) and OK (only for a valid norm). A field with a
@@ -189,9 +191,11 @@ Client UI code, without a script.
   disabled, since the plan ignores a change then.
 - `src/Informedica.GenPRES.Client/Views/Totals.fs`: a warning notice above the totals that names each total whose
   norm the prescriber set, wherever the totals are calculated with the norms of the plan: the totals bar of the plan
-  and the nutrition page. The totals of the workbench order on the Prescribe page are calculated with the norms of the
-  Totals sheet and show no notice; calculating them with the norms of the plan follows in a later issue. The print
-  view does not show the notice yet; that follows in a later issue.
+  and the nutrition page. The totals of the workbench order on the Prescribe page were calculated with the norms of
+  the Totals sheet and showed no notice; since #2149 they are checked against the norms of the plan, and the notice
+  names every total with a custom norm on each of the three pages, see
+  [2149-workbench-totals-norms.md](2149-workbench-totals-norms.md). The print view does not show the notice yet; that
+  follows in a later issue.
 - The labels of the pencil and the popup and the text of the notice as terms in `Terms.fs` and `localization.tsv`.
 
 About 280 changed source lines, above the limit of 200: the pull request waives the limit. The pencil, the popup and

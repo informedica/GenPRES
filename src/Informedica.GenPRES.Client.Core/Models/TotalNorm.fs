@@ -25,7 +25,3 @@ module TotalNorm =
 
     /// Removes the norm with the name from the norms, so the total has the norm of the Totals sheet again.
     let remove name (norms: TotalNorm[]) = norms |> Array.filter (fun n -> n.Name <> name)
-
-
-    /// Whether the norms hold a norm with the name, which means the prescriber set the norm of that total.
-    let isSet name (norms: TotalNorm[]) = norms |> Array.exists (fun n -> n.Name = name)

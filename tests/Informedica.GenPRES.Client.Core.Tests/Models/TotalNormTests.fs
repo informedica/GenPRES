@@ -55,9 +55,4 @@ let tests =
                 |> TotalNorm.remove "volume"
                 |> Expect.equal "unchanged" [| energy |]
             }
-
-            test "isSet tells whether the norms hold a norm with the name" {
-                [| volume |] |> TotalNorm.isSet "volume" |> Expect.isTrue "volume is set"
-                [| volume |] |> TotalNorm.isSet "energie" |> Expect.isFalse "energy is not set"
-            }
         ]
