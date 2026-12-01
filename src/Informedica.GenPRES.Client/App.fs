@@ -157,6 +157,11 @@ module private Effects =
                 (fun result -> LoaderMachine.Landing.Interactions(check, opened, result))
         | LoaderMachine.LoaderEffect.FetchTotals(number, query) ->
             call serverApi.processTotals query (fun result -> LoaderMachine.Landing.Totals(number, opened, result))
+        | LoaderMachine.LoaderEffect.FetchWorkbenchTotals(number, query) ->
+            call
+                serverApi.processContextTotals
+                query
+                (fun result -> LoaderMachine.Landing.WorkbenchTotals(number, opened, result))
         | LoaderMachine.LoaderEffect.FetchEmergencyList(number, pat) ->
             call
                 serverApi.getEmergencyList

@@ -196,6 +196,30 @@ let tests =
                 |> Expect.equal "the contexts" "AddMany 1"
             }
 
+            test "the trail names the workbench totals query, its fetch and its landing with their number" {
+                let query: ContextTotalsQuery =
+                    {
+                        OrderContext = OrderContext.empty
+                        Norms = [||]
+                    }
+
+                LoaderMachine.LoaderMsg.QueryWorkbenchTotals(Some query)
+                |> Trail.Loader.msg
+                |> Expect.equal "the query" "QueryWorkbenchTotals ContextTotalsQuery"
+
+                LoaderMachine.LoaderMsg.QueryWorkbenchTotals None
+                |> Trail.Loader.msg
+                |> Expect.equal "the empty query" "QueryWorkbenchTotals none"
+
+                LoaderMachine.LoaderEffect.FetchWorkbenchTotals(3, query)
+                |> Trail.Loader.effect
+                |> Expect.equal "the fetch" "FetchWorkbenchTotals 3 ContextTotalsQuery"
+
+                LoaderMachine.LoaderMsg.Landed(LoaderMachine.Landing.WorkbenchTotals(3, None, Error [| "down" |]))
+                |> Trail.Loader.msg
+                |> Expect.stringStarts "the landing" "Landed WorkbenchTotals 3 no token"
+            }
+
             test "the trail counts the checked continuous list rows and shows a chosen row as its context" {
                 LoaderMachine.LoaderMsg.CheckContinuousListRows [| 1; 2 |]
                 |> Trail.Loader.msg

@@ -1438,6 +1438,185 @@ let slotViewTests =
         ]
 
 
+/// A client with paracetamol in the workbench and a plan of one order, for the workbench totals query.
+module WorkbenchTotalsFixtures =
+
+    /// The paracetamol context of the workbench.
+    let paracetamol = context "w-1" "paracetamol"
+
+
+    /// The client on the page, with the context in the workbench and the plan of one order with the norms.
+    let withWorkbenchOn page norms =
+        let state = initial Url.none
+
+        { state with
+            Shell = { state.Shell with Page = page }
+            Lanes =
+                { Lanes.initial (Some draft) with
+                    OrderContext = OrderContextState.evaluated patient paracetamol
+                    OrderPlan = OrderPlanState.settled patient { one with Norms = norms } None
+                }
+        }
+
+
+    /// Another patient with a weight and a height, so the workbench starts for the answered patient data.
+    let measuredOther =
+        { otherDraft with
+            Weight = { otherDraft.Weight with Measured = Some 30000<gram> }
+            Height = { otherDraft.Height with Measured = Some 130<cm> }
+        }
+
+
+    let workbenchQuery: ContextTotalsQuery =
+        {
+            OrderContext = paracetamol
+            Norms = [| volume |]
+        }
+
+
+    /// The workbench totals queries the message makes the client ask the loader.
+    let workbenchQueries msg state =
+        let _, _, steps = state |> transition (LanesTests.counter ()) msg
+
+        steps
+        |> List.choose (
+            function
+            | ClientStep.Loader(LoaderMsg.QueryWorkbenchTotals query, _, _) -> Some query
+            | _ -> None
+        )
+
+
+open WorkbenchTotalsFixtures
+
+
+[<Tests>]
+let workbenchTotalsQueryTests =
+    testList
+        "the workbench totals query the client derives"
+        [
+            test "on the Prescribe page the query holds the workbench context and the norms of the order plan" {
+                withWorkbenchOn Page.Page.Prescribe [| volume |]
+                |> Client.workbenchTotalsQuery
+                |> Expect.equal "the context with the volume norm" (Some workbenchQuery)
+            }
+
+            test "an order plan without norms gives a query without norms" {
+                withWorkbenchOn Page.Page.Prescribe [||]
+                |> Client.workbenchTotalsQuery
+                |> Option.map _.Norms
+                |> Expect.equal "no norms" (Some [||])
+            }
+
+            test "without an order plan the query holds no norms" {
+                let state = withWorkbenchOn Page.Page.Prescribe [| volume |]
+
+                { state with Lanes = { state.Lanes with OrderPlan = OrderPlanState.noPatientData } }
+                |> Client.workbenchTotalsQuery
+                |> Option.map _.Norms
+                |> Expect.equal "no norms" (Some [||])
+            }
+
+            test "on another page there is no query" {
+                for page in [ Page.Page.OrderPlan; Page.Page.Nutrition; Page.Page.Formulary ] do
+                    withWorkbenchOn page [| volume |]
+                    |> Client.workbenchTotalsQuery
+                    |> Expect.isNone $"no query on %A{page}"
+            }
+
+            test "without a workbench context there is no query" {
+                let state = withWorkbenchOn Page.Page.Prescribe [| volume |]
+
+                { state with Lanes = { state.Lanes with OrderContext = OrderContextState.noPatientData } }
+                |> Client.workbenchTotalsQuery
+                |> Expect.isNone "no query"
+            }
+
+            test "a norm that is set or reset asks the query again, the same query is not asked again" {
+                let without = withWorkbenchOn Page.Page.Prescribe [||]
+                let set = withWorkbenchOn Page.Page.Prescribe [| volume |]
+
+                Client.workbenchTotalsFollow without set
+                |> Expect.equal
+                    "asked with the norm"
+                    [ ClientMsg.Loader(LoaderMsg.QueryWorkbenchTotals(Some workbenchQuery)) ]
+
+                Client.workbenchTotalsFollow set without
+                |> Expect.equal
+                    "asked without the norm"
+                    [
+                        ClientMsg.Loader(LoaderMsg.QueryWorkbenchTotals(Some { workbenchQuery with Norms = [||] }))
+                    ]
+
+                Client.workbenchTotalsFollow set set |> Expect.isEmpty "not asked again"
+            }
+
+            test "coming to the Prescribe page asks the query, and leaving it clears the totals" {
+                let onPlan = withWorkbenchOn Page.Page.OrderPlan [| volume |]
+
+                onPlan
+                |> workbenchQueries (ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe))
+                |> Expect.equal "asked" [ Some workbenchQuery ]
+
+                withWorkbenchOn Page.Page.Prescribe [| volume |]
+                |> workbenchQueries (ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.OrderPlan))
+                |> Expect.equal "cleared" [ None ]
+            }
+
+            test "a cleared patient clears the totals, and the next patient is asked for without the norms" {
+                let withNorm = withWorkbenchOn Page.Page.Prescribe [| volume |]
+                let clear = ClientMsg.Lanes(LanesMsg.Patient(PatientMsg.Changed(None, "r-1")))
+
+                withNorm |> workbenchQueries clear |> Expect.equal "cleared" [ None ]
+
+                let opening =
+                    withNorm
+                    |> after clear
+                    |> after (ClientMsg.Lanes(LanesMsg.Patient(PatientMsg.Changed(Some measuredOther, "r-2"))))
+
+                opening
+                |> workbenchQueries (
+                    ClientMsg.Lanes(LanesMsg.Patient(PatientMsg.Answered("r-2", Ok(measuredOther |> asPatient))))
+                )
+                |> List.map (Option.map _.Norms)
+                |> Expect.equal "asked without norms" [ Some [||] ]
+            }
+
+            test "the workbench totals are the totals the server answered, also while they are asked again" {
+                let state = withWorkbenchOn Page.Page.Prescribe [| volume |]
+                let reply: Reply<Totals> =
+                    {
+                        Response = Totals.empty
+                        Notice = None
+                    }
+
+                state |> Client.workbenchTotals |> Expect.isNone "not asked"
+
+                let asked =
+                    state
+                    |> after (ClientMsg.Loader(LoaderMsg.QueryWorkbenchTotals(Some workbenchQuery)))
+
+                asked |> Client.workbenchTotals |> Expect.isNone "first asked"
+
+                let landed =
+                    asked
+                    |> after (
+                        ClientMsg.Loader(
+                            LoaderMsg.Landed(
+                                Landing.WorkbenchTotals(asked.Loader.WorkbenchTotalsQueryNumber, None, Ok reply)
+                            )
+                        )
+                    )
+
+                landed |> Client.workbenchTotals |> Expect.equal "loaded" (Some Totals.empty)
+
+                landed
+                |> after (ClientMsg.Loader(LoaderMsg.QueryWorkbenchTotals(Some workbenchQuery)))
+                |> Client.workbenchTotals
+                |> Expect.equal "still shown while asked again" (Some Totals.empty)
+            }
+        ]
+
+
 /// The real link rule of ataluren on the workbench: the morning and midday dose offers the evening dose.
 module WorkbenchOfferFixtures =
 

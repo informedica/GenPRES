@@ -42,12 +42,17 @@ module BusyPolicy =
 
 
     /// Whether a pending request disables the menu, the title bar and the patient panel. Every request
-    /// does, except the medication names, the totals and the two list loads, which start without a user action.
+    /// does, except the medication names, the two totals loads and the two list loads, which start without a user
+    /// action.
     let any out =
         out
         |> List.exists (fun request ->
             match request with
-            | Request.Load(Load.DrugNames | Load.Totals | Load.EmergencyList | Load.ContinuousList) -> false
+            | Request.Load Load.DrugNames
+            | Request.Load Load.Totals
+            | Request.Load Load.WorkbenchTotals
+            | Request.Load Load.EmergencyList
+            | Request.Load Load.ContinuousList -> false
             | _ -> true
         )
 

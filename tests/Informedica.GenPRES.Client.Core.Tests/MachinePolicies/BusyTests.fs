@@ -44,6 +44,7 @@ let allLoads =
         Load.Interactions
         Load.DrugNames
         Load.Totals
+        Load.WorkbenchTotals
         Load.LogFiles
         Load.LogAnalysis
         Load.Reload
@@ -197,6 +198,7 @@ let tests =
                         $"%A{request}"
                         (request <> Request.Load Load.DrugNames
                          && request <> Request.Load Load.Totals
+                         && request <> Request.Load Load.WorkbenchTotals
                          && request <> Request.Load Load.EmergencyList
                          && request <> Request.Load Load.ContinuousList)
             }
@@ -243,6 +245,7 @@ let tests =
                     Load.Interactions, [ Page.Page.Interactions ]
                     Load.DrugNames, [ Page.Page.Interactions ]
                     Load.Totals, []
+                    Load.WorkbenchTotals, []
                     Load.LogFiles, [ Page.Page.Settings ]
                     Load.LogAnalysis, [ Page.Page.Settings ]
                     Load.Reload, [ Page.Page.Settings ]

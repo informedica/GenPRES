@@ -133,25 +133,30 @@ A migration of a script for Client.Core, with its tests.
 - `src/Informedica.GenPRES.Client.Core/Client.fs`: `workbenchTotalsQuery` derives the query from the state: on the
   Prescribe page, the workbench context with the norms of the order plan, or no norms without an order plan; None
   without a workbench context or on another page. `transition` asks the loader to query again when the query
-  changed, next to the totals query of the nutrition page.
+  changed, next to the totals query of the nutrition page. `workbenchTotals` returns the totals the loader holds,
+  for the Prescribe page of step 4.
 - `src/Informedica.GenPRES.Client.Core/StateMachines/LoaderMachine.fs`: the message `QueryWorkbenchTotals`, the
   effect `FetchWorkbenchTotals`, the landing and the state `WorkbenchTotals`, numbered as the nutrition totals, so an
   older answer never replaces a newer one.
-- `src/Informedica.GenPRES.Client.Core/Policies/BusyPolicy.fs` and `ServerErrorPolicy.fs`: the new load disables no
-  page, as the nutrition totals do, and has its error source.
-- `src/Informedica.GenPRES.Client.Core/Trail.fs`: the lines of the new message, effect and landing.
+- `src/Informedica.GenPRES.Client.Core/Helpers/Loads.fs`, `Policies/BusyPolicy.fs` and `ServerErrorPolicy.fs`: the
+  new load `WorkbenchTotals` disables no page, as the nutrition totals do, and has its error source.
+- `src/Informedica.GenPRES.Client.Core/Trail.fs`: the lines of the new load, error source, message, effect and
+  landing.
+- `src/Informedica.GenPRES.Client/App.fs`: the app carries out `FetchWorkbenchTotals` with `processContextTotals`.
+  It is client UI code, changed in this step because the match on the effects of the loader has no wildcard.
 - Tests in `tests/Informedica.GenPRES.Client.Core.Tests/`: the query holds the norms of the order plan; a norm set
   or reset changes the query; after a patient with a volume norm is cleared and the next patient opens, the query
-  holds no norms; the query is None on another page; the loader keeps only the answer of the last query.
+  holds no norms; the query is None on another page; the loader keeps only the answer of the last query; the trail
+  names the new message, effect and landing.
 
-About 50 changed source lines.
+About 118 added and 5 deleted source lines.
 
 ### Step 4: the Prescribe page shows the queried totals, and the totals view reads the custom norms
 
 Client UI code, without a script.
 
-- `src/Informedica.GenPRES.Client/App.fs` and `AppEnv.fs`: the app carries out `FetchWorkbenchTotals` with
-  `processContextTotals` and gives the pages the workbench totals.
+- `src/Informedica.GenPRES.Client/App.fs` and `AppEnv.fs`: the app gives the pages the workbench totals
+  (`Client.workbenchTotals`).
 - `src/Informedica.GenPRES.Client/Pages/GenPres.fs`: the Prescribe page shows the workbench totals of the query; the
   three totals views lose `norms`, and `planNorms` goes.
 - `src/Informedica.GenPRES.Client/Views/Totals.fs`: the notice names the totals whose `Source` is `Custom`, and the
