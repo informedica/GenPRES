@@ -1283,10 +1283,10 @@ let totalsQueryTests =
                 |> Expect.equal "no query" []
             }
 
-            test "another patient removes the slot and sends the empty query" {
+            test "another patient removes the slot and sends the query of the order plan alone" {
                 withSlot feedingSlot
                 |> queries (ClientMsg.Lanes(LanesMsg.Slot("s-1", OrderContextMsg.PatientDataChanged(None, "r-1"))))
-                |> Expect.equal "the empty query" [ None ]
+                |> Expect.equal "the order of the order plan" [ Some [| "o-c-1" |] ]
             }
         ]
 
@@ -1410,16 +1410,22 @@ let slotViewTests =
                                     Source = NormSource.Standard
                                 }
                     }
+                let remaining: TotalNorm = { noNorm with Min = Some 20m }
+
                 let reply: Reply<TotalsAnswer> =
                     {
                         Response =
                             {
                                 Totals = combined
-                                RemainingVolume = None
+                                RemainingVolume = Some remaining
                             }
                         Notice = None
                     }
                 let slots = withSlots [ "s-1", narrowed feeding [||] ]
+
+                slots
+                |> Client.nutritionRemainingVolume
+                |> Expect.isNone "no remaining volume before the answer"
 
                 let asked =
                     slots
@@ -1435,9 +1441,47 @@ let slotViewTests =
                 |> Expect.equal "the combined totals" (Some combined)
 
                 landed
+                |> Client.nutritionRemainingVolume
+                |> Expect.equal "the remaining volume of the answer" (Some remaining)
+
+                landed
                 |> after (ClientMsg.Loader(LoaderMsg.QueryTotals(Client.totalsQuery landed)))
                 |> Client.nutritionTotals
                 |> Expect.equal "still shown while asked again" (Some combined)
+            }
+
+            test "the totals are pending while they are asked, the first time and again" {
+                let slots = withSlots [ "s-1", narrowed feeding [||] ]
+
+                let reply: Reply<TotalsAnswer> =
+                    {
+                        Response =
+                            {
+                                Totals = Totals.empty
+                                RemainingVolume = None
+                            }
+                        Notice = None
+                    }
+
+                let asked =
+                    slots
+                    |> after (ClientMsg.Loader(LoaderMsg.QueryTotals(Client.totalsQuery slots)))
+
+                let landed =
+                    asked
+                    |> after (
+                        ClientMsg.Loader(
+                            LoaderMsg.Landed(Landing.Totals(asked.Loader.TotalsQueryNumber, None, Ok reply))
+                        )
+                    )
+
+                let askedAgain =
+                    landed
+                    |> after (ClientMsg.Loader(LoaderMsg.QueryTotals(Client.totalsQuery landed)))
+
+                [ slots; asked; landed; askedAgain ]
+                |> List.map Client.nutritionTotalsPending
+                |> Expect.equal "not asked, asked, answered, asked again" [ false; true; false; true ]
             }
         ]
 
