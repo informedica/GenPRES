@@ -9929,15 +9929,193 @@ module Tests =
                 ]
 
 
-    module DoseTypeValueTests =
+    /// Dose rule rows for a test, given as cells by column name.
+    module DoseRuleRows =
 
         /// The columns of the DoseRules sheet, in the order of dataToCsv.
-        let private columns =
+        let columns =
             DoseRuleData.headers
             |> List.head
             |> String.split "\t"
             |> List.map String.trim
             |> List.toArray
+
+        /// Parses the rows, each given as its cells by column name, with the DoseRules parser. A column without a
+        /// cell is empty.
+        let parse (rows: (string * string) list list) =
+            [|
+                columns
+                for cells in rows do
+                    let m = cells |> Map.ofList
+                    columns |> Array.map (fun c -> m |> Map.tryFind c |> Option.defaultValue "")
+            |]
+            |> DoseRuleData.parseDoseRuleData
+            |> Result.defaultWith (fun msgs -> failtest $"the rows do not parse: %A{msgs}")
+
+
+    /// The checks of checkRules besides the unit checks: the adjust unit, the ranges, the generic and the route.
+    module RuleRefusalTests =
+
+        /// A paracetamol row: oral, discontinuous 4 times a day, at most 500 mg per dose.
+        let private baseRow =
+            [
+                "Source", "NKF"
+                "Generic", "paracetamol"
+                "Route", "ORAAL"
+                "Indication", "pijn"
+                "DoseType", "discontinuous"
+                "Freqs", "4"
+                "FreqUnit", "dag"
+                "Component", "paracetamol"
+                "Substance", "paracetamol"
+                "DoseUnit", "mg"
+                "MaxQty", "500"
+            ]
+
+        /// The base row with the given cells replaced.
+        let private rowWith cells =
+            let m = cells |> Map.ofList
+            baseRow |> List.filter (fst >> m.ContainsKey >> not) |> List.append cells
+
+        /// Parses the rows, each the base row with the given cells replaced, and sets their ids.
+        let private parse rows =
+            rows
+            |> List.map rowWith
+            |> DoseRuleRows.parse
+            |> Array.map DoseRuleData.setDataHashIds
+
+        /// The rows that checkRules keeps and its messages, for rows that are each the base row with the given cells
+        /// replaced.
+        let private checkRows rows = rows |> parse |> DoseRuleData.checkRules
+
+        /// The rows that checkRules keeps and its messages, for the base row with the given cells replaced.
+        let private check cells = [ cells ] |> checkRows
+
+
+        let tests =
+            testList
+                "Rule refusals"
+                [
+                    testList
+                        "a dose rule is left out, with a message that gives the reason"
+                        [
+                            for name, cells, reason in
+                                [
+                                    "for a negative MinAge", [ ("MinAge", "-1") ], "the negative value -1 in MinAge"
+                                    "for a negative MaxQty", [ ("MaxQty", "-500") ], "the negative value -500 in MaxQty"
+                                    "for a negative MinInt", [ ("MinInt", "-1") ], "the negative value -1 in MinInt"
+                                    "for MaxWeight 0", [ ("MaxWeight", "0") ], "the value 0 in MaxWeight"
+                                    "for MaxQty 0", [ ("MaxQty", "0") ], "the value 0 in MaxQty"
+                                    "for MaxDur 0", [ ("MaxDur", "0") ], "the value 0 in MaxDur"
+                                    "for MinAge greater than MaxAge",
+                                    [ "MinAge", "365"; "MaxAge", "30" ],
+                                    "MinAge 365 greater than MaxAge 30"
+                                    "for MinQty greater than MaxQty",
+                                    [ ("MinQty", "600") ],
+                                    "MinQty 600 greater than MaxQty 500"
+                                    "for MinInt greater than MaxInt",
+                                    [ "MinInt", "8"; "MaxInt", "4" ],
+                                    "MinInt 8 greater than MaxInt 4"
+                                    "for the adjust unit lb",
+                                    [ ("AdjustUnit", "lb") ],
+                                    "has the adjust unit lb, which is not kg or m2"
+                                    "for an empty generic",
+                                    [ ("Generic", "") ],
+                                    "the row for paracetamol has no generic"
+                                    "for an empty route", [ ("Route", "") ], "the row for paracetamol has no route"
+                                ] do
+                                test name {
+                                    let rows, msgs = cells |> check
+
+                                    rows |> Expect.isEmpty "left out"
+
+                                    msgs
+                                    |> Array.map (fun msg ->
+                                        msg |> String.contains "is left out", msg |> String.contains reason
+                                    )
+                                    |> Expect.equal "one message with the reason" [| true, true |]
+                                }
+                        ]
+
+                    testList
+                        "a dose rule is kept"
+                        [
+                            for name, cells in
+                                [
+                                    "for the base row", []
+                                    "for MinWeight 0", [ ("MinWeight", "0") ]
+                                    "for MinQty 0", [ ("MinQty", "0") ]
+                                    "for MinAge equal to MaxAge", [ "MinAge", "30"; "MaxAge", "30" ]
+                                    "for the adjust unit KG", [ "AdjustUnit", "KG"; "MaxQty", ""; "MaxQtyAdj", "15" ]
+                                    "for the adjust unit m2", [ "AdjustUnit", "m2"; "MaxQty", ""; "MaxQtyAdj", "15" ]
+                                ] do
+                                test name {
+                                    let rows, msgs = cells |> check
+
+                                    rows |> Expect.hasLength "kept" 1
+                                    msgs |> Expect.isEmpty "no message"
+                                }
+                        ]
+
+                    test "a dose rule with more than one reason gets one message with all reasons" {
+                        let _, msgs = [ "MaxQty", "0"; "AdjustUnit", "lb"; "Route", "" ] |> check
+
+                        msgs
+                        |> Array.map (fun msg ->
+                            [ "the value 0 in MaxQty"; "the adjust unit lb"; "has no route" ]
+                            |> List.map (fun reason -> msg |> String.contains reason)
+                        )
+                        |> Expect.equal "one message with the three reasons" [| [ true; true; true ] |]
+                    }
+
+                    test "an adjust unit that is not kg or m2 on a row with a per kg value gives only that reason" {
+                        let _, msgs = [ "AdjustUnit", "lb"; "MaxQty", ""; "MaxQtyAdj", "15" ] |> check
+
+                        msgs
+                        |> Array.map (fun msg ->
+                            msg |> String.contains "has the adjust unit lb, which is not kg or m2",
+                            msg |> String.contains "without an adjust unit"
+                        )
+                        |> Expect.equal "the adjust unit named, not reported as missing" [| true, false |]
+                    }
+
+                    test "rows with the adjust units kg and lb are named as they are written" {
+                        let _, msgs =
+                            [
+                                [ "AdjustUnit", "kg"; "MaxQty", ""; "MaxQtyAdj", "15" ]
+                                [ "Substance", "codeine"; "AdjustUnit", "lb"; "MaxQty", ""; "MaxQtyAdj", "1" ]
+                            ]
+                            |> checkRows
+
+                        msgs
+                        |> Array.map (String.contains "its rows have different adjust units (kg, lb)")
+                        |> Expect.equal "one message with both units" [| true |]
+                    }
+
+                    test "a patient range with a problem is reported once for a dose rule with two rows" {
+                        let _, msgs =
+                            [ [ ("MinAge", "-1") ]; [ "Substance", "codeine"; "MinAge", "-1" ] ]
+                            |> checkRows
+
+                        msgs
+                        |> Array.map (String.split "the rule has the negative value -1 in MinAge" >> List.length)
+                        |> Expect.equal "one message with the reason once" [| 2 |]
+                    }
+
+                    test "a dose rule with a reason is left out through the load, with the message" {
+                        let rules, msgs =
+                            [ [ ("MaxQty", "0") ] ] |> parse |> DoseRuleLoader.fromData [||] [||] [||] [||]
+
+                        rules |> Expect.isEmpty "left out"
+
+                        msgs
+                        |> List.filter (fun msg -> $"%A{msg}" |> String.contains "the value 0 in MaxQty")
+                        |> Expect.hasLength "one message" 1
+                    }
+                ]
+
+
+    module DoseTypeValueTests =
 
         /// A paracetamol row with only the generic, the route and the substance.
         let private baseRow =
@@ -9951,16 +10129,7 @@ module Tests =
             ]
 
         /// Parses a row of the base row with the given cells added, with the DoseRules parser.
-        let private parse cells =
-            let m = baseRow @ cells |> Map.ofList
-
-            [|
-                columns
-                columns |> Array.map (fun c -> m |> Map.tryFind c |> Option.defaultValue "")
-            |]
-            |> DoseRuleData.parseDoseRuleData
-            |> Result.defaultWith (fun msgs -> failtest $"the row does not parse: %A{msgs}")
-            |> Array.exactlyOne
+        let private parse cells = [ baseRow @ cells ] |> DoseRuleRows.parse |> Array.exactlyOne
 
         /// Every value of a row: the frequencies, the times and the dose limits.
         let private allValues =
@@ -14618,7 +14787,7 @@ module Tests =
                     test "a rule without any dose value gets no unit warning" {
                         rowsWithoutLimits
                         |> Array.map DoseRuleData.setDataHashIds
-                        |> DoseRuleData.checkUnits
+                        |> DoseRuleData.checkRules
                         |> snd
                         |> Expect.isEmpty "no warning"
                     }
@@ -14636,7 +14805,7 @@ module Tests =
 
                         [| absolute |]
                         |> Array.map DoseRuleData.setDataHashIds
-                        |> DoseRuleData.checkUnits
+                        |> DoseRuleData.checkRules
                         |> snd
                         |> Expect.hasLength "one warning" 1
                     }
@@ -17711,6 +17880,7 @@ module Tests =
                 RuleCheckTests.tests
                 RuleUnitTests.tests
                 RenalUnitTests.tests
+                RuleRefusalTests.tests
                 DoseTypeValueTests.tests
                 PrescribableTests.tests
                 RuleSetTests.tests

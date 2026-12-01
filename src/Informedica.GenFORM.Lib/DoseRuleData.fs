@@ -716,22 +716,25 @@ module DoseRuleData =
     /// Returns the reasons to refuse a dose rule, given as its rows: rows with different adjust units (an empty
     /// unit counts as one), a per kg or per m2 value without an adjust unit, or a value without its dose or
     /// rate unit. The rule takes its adjust unit from its first row, so mixed adjust units can give
-    /// a wrong dose. A value without its unit is lost, so the rule could lose a maximum.
+    /// a wrong dose. A value without its unit is lost, so the rule could lose a maximum. The adjust units are
+    /// compared as text, ignoring case, so an adjust unit that is not kg or m2 is named as it is written.
     let unitRefusals (rows: DoseRuleData[]) =
         [
-            let units = rows |> Array.map adjustUnitOf |> Array.distinct
+            let units =
+                rows
+                |> Array.map (_.ScheduleData.AdjustUnit >> String.trim >> String.toLower)
+                |> Array.distinct
 
             if units |> Array.length > 1 then
-                let names =
-                    units
-                    |> Array.map (DoseRule.adjStr >> fun s -> if s = "" then "none" else s)
-                    |> String.concat ", "
+                let names = units |> Array.map (fun s -> if s = "" then "none" else s) |> String.concat ", "
 
                 $"its rows have different adjust units (%s{names}); give every row of the rule the rule's adjust unit"
 
             for r in
                 rows
-                |> Array.filter (fun r -> r |> hasAdjustedValue && r |> adjustUnitOf |> Option.isNone) do
+                |> Array.filter (fun r ->
+                    r |> hasAdjustedValue && r.ScheduleData.AdjustUnit |> String.isNullOrWhiteSpace
+                ) do
                 let name = r.ScheduleData.DoseLimitData |> rowName
                 $"the row for %s{name} has a per kg or per m2 value without an adjust unit"
 
@@ -754,16 +757,124 @@ module DoseRuleData =
         | _ -> None
 
 
-    /// Returns the rows of the dose rules that pass the unit checks, with a message for each refused rule and
-    /// each rule with an adjust unit but no per kg or per m2 value. The rows have their ids; the rows of a rule
-    /// share a RuleId.
-    let checkUnits (data: DoseRuleData[]) =
+    /// Returns a reason for each row with an adjust unit that is not empty and not kg or m2.
+    let adjustUnitRefusals (rows: DoseRuleData[]) =
+        [
+            for r in rows do
+                let name = r.ScheduleData.DoseLimitData |> rowName
+                let u = r.ScheduleData.AdjustUnit
+
+                if u |> String.isNullOrWhiteSpace |> not && r |> adjustUnitOf |> Option.isNone then
+                    $"the row for %s{name} has the adjust unit %s{u}, which is not kg or m2"
+        ]
+
+
+    /// Returns the patient ranges of a row, each as the name of its columns without Min or Max, with the min and the
+    /// max. The rows of a dose rule have the same patient ranges.
+    let patientRanges (r: DoseRuleData) =
+        let p = r.Patient
+
+        [
+            "Age", p.MinAge, p.MaxAge
+            "Weight", p.MinWeight, p.MaxWeight
+            "BSA", p.MinBSA, p.MaxBSA
+            "GestAge", p.MinGestAge, p.MaxGestAge
+            "PMAge", p.MinPMAge, p.MaxPMAge
+        ]
+
+
+    /// Returns the schedule and the dose limit ranges of a row, each as the name of its columns without Min or Max,
+    /// with the min and the max.
+    let doseRanges (r: DoseRuleData) =
+        let s = r.ScheduleData
+        let l = s.DoseLimitData
+
+        [
+            "Time", s.MinTime, s.MaxTime
+            "Int", s.MinInt, s.MaxInt
+            "Dur", s.MinDur, s.MaxDur
+            "Qty", l.MinQty, l.MaxQty
+            "QtyAdj", l.MinQtyAdj, l.MaxQtyAdj
+            "PerTime", l.MinPerTime, l.MaxPerTime
+            "PerTimeAdj", l.MinPerTimeAdj, l.MaxPerTimeAdj
+            "Rate", l.MinRate, l.MaxRate
+            "RateAdj", l.MinRateAdj, l.MaxRateAdj
+        ]
+
+
+    /// Returns what is wrong with each of the ranges: a negative value, a max of 0, or a min greater than the max.
+    /// A min of 0 and a min equal to the max are valid.
+    let rangeProblems ranges =
+        [
+            for range, min, max in ranges do
+                for column, value in [ ($"Min%s{range}", min); ($"Max%s{range}", max) ] do
+                    match value with
+                    | Some v when v < 0N -> $"the negative value %s{v |> BigRational.toString} in %s{column}"
+                    | _ -> ()
+
+                if max = Some 0N then
+                    $"the value 0 in Max%s{range}"
+
+                match min, max with
+                | Some mn, Some mx when mn > mx ->
+                    let mn = mn |> BigRational.toString
+                    let mx = mx |> BigRational.toString
+
+                    $"Min%s{range} %s{mn} greater than Max%s{range} %s{mx}"
+                | _ -> ()
+        ]
+
+
+    /// Returns a reason for each range of a dose rule, given as its rows, that has a problem. A patient range is
+    /// checked once for the rule, a schedule or a dose limit range for each row.
+    let rangeRefusals (rows: DoseRuleData[]) =
+        [
+            for problem in rows |> Array.head |> patientRanges |> rangeProblems do
+                $"the rule has %s{problem}"
+
+            for r in rows do
+                let name = r.ScheduleData.DoseLimitData |> rowName
+
+                for problem in r |> doseRanges |> rangeProblems do
+                    $"the row for %s{name} has %s{problem}"
+        ]
+
+
+    /// Returns a reason for each row without a generic and for each row without a route.
+    let genericAndRouteRefusals (rows: DoseRuleData[]) =
+        [
+            for r in rows do
+                let name = r.ScheduleData.DoseLimitData |> rowName
+
+                if r.Generic.Name |> String.isNullOrWhiteSpace then
+                    $"the row for %s{name} has no generic"
+
+                if r.Route |> String.isNullOrWhiteSpace then
+                    $"the row for %s{name} has no route"
+        ]
+
+
+    /// Returns the reasons to refuse a dose rule, given as its rows: the reasons of unitRefusals, an adjust unit
+    /// that is not kg or m2, a range with a negative value, a max of 0 or a min greater than the max, and a row
+    /// without a generic or a route.
+    let refusals rows =
+        [
+            yield! rows |> unitRefusals
+            yield! rows |> adjustUnitRefusals
+            yield! rows |> rangeRefusals
+            yield! rows |> genericAndRouteRefusals
+        ]
+
+
+    /// Returns the rows of the dose rules without refusals, with a message for each refused rule and each rule with
+    /// an adjust unit but no per kg or per m2 value. The rows have their ids; the rows of a rule share a RuleId.
+    let checkRules (data: DoseRuleData[]) =
         let rules = data |> Array.groupBy _.RuleId
 
         let refused =
             rules
             |> Array.choose (fun (id, rows) ->
-                match rows |> unitRefusals with
+                match rows |> refusals with
                 | [] -> None
                 | reasons ->
                     let reasons = reasons |> String.concat "; "
