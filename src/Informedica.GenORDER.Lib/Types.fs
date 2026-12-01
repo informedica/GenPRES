@@ -355,6 +355,15 @@ module Types =
     type DilutionLimit = Informedica.GenForm.Lib.Types.DilutionLimit
 
 
+    /// The side of a target value on which the nearest value of a range is taken.
+    [<RequireQualifiedAccess>]
+    type NearestSide =
+        /// The highest value at or below the target, but not below the lowest value at or above the floor.
+        | AtMost of floor: ValueUnit
+        /// The lowest value at or above the target.
+        | AtLeast
+
+
     /// Commands that can be executed on an order for calculations
     type OrderCommand =
         | CalcMinMax of Order
@@ -380,6 +389,8 @@ module Types =
         | DecreaseOrderableDoseQuantity of ntimes: int * useCalc: bool
         | IncreaseOrderableDoseQuantity of ntimes: int * useCalc: bool
         | SetOrderableDoseQuantityPerc of perc: int
+        /// Sets the dose quantity to the value nearest to the target on the given side.
+        | SetOrderableDoseQuantityNearest of target: ValueUnit * NearestSide
         | SetMinOrderableDoseQuantity
         | SetMaxOrderableDoseQuantity
         | SetMedianOrderableDoseQuantity
@@ -486,6 +497,9 @@ module Types =
         | Nth of int
         /// The value at the given percentage through the values, from 0 to 100.
         | Percentile of int
+        /// The value nearest to the target on the given side, or the end of the range on that side of the
+        /// target when the range has no value there.
+        | Nearest of ValueUnit * NearestSide
         /// The value the given number of increments up, or down when the number is negative.
         | Step of int * StepIncrement
 

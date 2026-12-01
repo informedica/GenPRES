@@ -469,6 +469,8 @@ module OrderContext =
         | SetMedianOrderableDoseQuantityProperty of OrderContext
         /// The dose quantity at a percentage of its range.
         | SetOrderableDoseQuantityPercProperty of OrderContext * perc: int
+        /// The dose quantity at the value nearest to the target on the given side.
+        | SetOrderableDoseQuantityNearestProperty of OrderContext * target: ValueUnit * NearestSide
         // DoseRate property commands (ntimes = number of times to adjust, useCalc = use calculated increment)
         | DecreaseOrderableDoseRateProperty of OrderContext * ntimes: int * useCalc: bool
         | IncreaseOrderableDoseRateProperty of OrderContext * ntimes: int * useCalc: bool
@@ -532,6 +534,7 @@ module OrderContext =
             | SetMaxOrderableDoseQuantityProperty ctx -> ctx
             | SetMedianOrderableDoseQuantityProperty ctx -> ctx
             | SetOrderableDoseQuantityPercProperty(ctx, _) -> ctx
+            | SetOrderableDoseQuantityNearestProperty(ctx, _, _) -> ctx
             // DoseRate property commands
             | DecreaseOrderableDoseRateProperty(ctx, _, _) -> ctx
             | IncreaseOrderableDoseRateProperty(ctx, _, _) -> ctx
@@ -573,6 +576,17 @@ module OrderContext =
             | SetMaxOrderableDoseQuantityProperty _ -> "SetMaxOrderableDoseQuantityProperty"
             | SetMedianOrderableDoseQuantityProperty _ -> "SetMedianOrderableDoseQuantityProperty"
             | SetOrderableDoseQuantityPercProperty(_, perc) -> $"SetOrderableDoseQuantityPercProperty perc=%i{perc}"
+            | SetOrderableDoseQuantityNearestProperty(_, target, side) ->
+                let target = target |> ValueUnit.toStringDecimalDutchShort
+
+                let side =
+                    match side with
+                    | NearestSide.AtMost floor ->
+                        let floor = floor |> ValueUnit.toStringDecimalDutchShort
+                        $"AtMost floor=%s{floor}"
+                    | NearestSide.AtLeast -> "AtLeast"
+
+                $"SetOrderableDoseQuantityNearestProperty target=%s{target} side=%s{side}"
             | DecreaseOrderableDoseRateProperty(_, ntimes, useCalc) ->
                 $"DecreaseOrderableDoseRateProperty ntimes={ntimes} useCalc={useCalc}"
             | IncreaseOrderableDoseRateProperty(_, ntimes, useCalc) ->
@@ -1956,6 +1970,11 @@ Scenarios: {scenarios}
                 ctx
                 (SetOrderableDoseQuantityPerc perc)
                 (fun ctx -> SetOrderableDoseQuantityPercProperty(ctx, perc))
+        | SetOrderableDoseQuantityNearestProperty(ctx, target, side) ->
+            processPropertyCmd
+                ctx
+                (SetOrderableDoseQuantityNearest(target, side))
+                (fun ctx -> SetOrderableDoseQuantityNearestProperty(ctx, target, side))
         // Dose Rate property commands
         | DecreaseOrderableDoseRateProperty(ctx, ntimes, useCalc) ->
             processPropertyCmd

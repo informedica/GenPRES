@@ -320,6 +320,36 @@ module OrderPlan =
             (patientData |> CorePatientData.gestationalAgeInDays)
 
 
+    /// Returns the dose quantity of the order of the context that brings the volume of that order and of the orders
+    /// of the other contexts within the volume norm of the patient of the context, with the side on which the
+    /// nearest value is taken, as Totals.correctedDose calculates it. Each context adds an order when it has
+    /// exactly one scenario. Returns None for a context without exactly one scenario, and when the dose needs no
+    /// correction or cannot be corrected.
+    let volumeCorrection routeMapping formRoutes totalsData norms others pc =
+        pc
+        |> PlanContext.contribution
+        |> Option.bind (fun sc ->
+            let patientData = pc.Context.PatientData
+
+            let ords =
+                others
+                |> Array.choose PlanContext.contribution
+                |> Array.map _.Order
+                |> Array.append [| sc.Order |]
+
+            sc.Order
+            |> Totals.correctedDose
+                routeMapping
+                formRoutes
+                totalsData
+                norms
+                (patientData |> CorePatientData.ageInDays)
+                (patientData |> CorePatientData.weightInKg)
+                (patientData |> CorePatientData.gestationalAgeInDays)
+                ords
+        )
+
+
     /// Calculates the totals of every context and of the plan again for the patient data of the plan. Each total
     /// is checked against the norm of the plan with the name of its Totals row, or else against the standard norm
     /// of the row. The plan totals cover the filtered contexts. The patient
