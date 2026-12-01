@@ -1437,6 +1437,7 @@ module DoseRuleToDataTests =
                     "MaxPerTime"
                     "MinPerTimeAdj"
                     "MaxPerTimeAdj"
+                    "IsNutr"
                 ],
                 [],
                 [],
@@ -1682,6 +1683,17 @@ module DoseRuleToDataTests =
 
                         (parsed.MinGestAge, parsed.MaxGestAge)
                         |> Expect.equal "259 days to no maximum" (Some 259N, None)
+                    }
+
+                    test "Totals reads IsNutr as true only for an x, in any case" {
+                        let isNutr cell =
+                            let get c = if c = "IsNutr" then cell else ""
+
+                            (Mapping.totalsRow get (fun _ -> None)).IsNutrition
+
+                        [ "x"; "X"; "true"; "" ]
+                        |> List.map isNutr
+                        |> Expect.equal "true, true, false, false" [ true; true; false; false ]
                     }
                 ]
 

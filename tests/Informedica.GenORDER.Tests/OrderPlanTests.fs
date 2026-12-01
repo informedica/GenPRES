@@ -117,6 +117,7 @@ module Fixtures =
             MaxPerTime = None
             MinPerTimeAdj = min
             MaxPerTimeAdj = max
+            IsNutrition = true
         }
 
 
@@ -245,7 +246,9 @@ let tests =
                 { p with Filtered = [| "c-supp" |] }
                 |> OrderPlan.recalculate [||] formRoutes [| volume |]
                 |> _.Totals
-                |> Expect.equal "the suppository alone has no volume" Totals.empty
+                |> _.Volume
+                |> Option.map _.Text
+                |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
 
                 { p with PatientData = PatientData.unknown }
                 |> OrderPlan.recalculate [||] formRoutes [| volume |]
@@ -3686,6 +3689,7 @@ module TotalsOverFixtures =
             MaxPerTime = None
             MinPerTimeAdj = None
             MaxPerTimeAdj = None
+            IsNutrition = true
         }
 
 
@@ -3715,16 +3719,20 @@ let totalsOverTests =
                 |> Expect.isSome "the infusion has a volume"
             }
 
-            test "a context that is not narrowed adds nothing" {
+            test "a context that is not narrowed adds nothing to a volume of 0" {
                 [| suppository; wide |]
                 |> OrderPlan.totalsOver [||] formRoutes [| volume |] [||] child
-                |> Expect.equal "the suppository has no volume" Totals.empty
+                |> _.Volume
+                |> Option.map _.Text
+                |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
             }
 
-            test "no contexts, no totals" {
+            test "without contexts the volume is 0" {
                 [||]
                 |> OrderPlan.totalsOver [||] formRoutes [| volume |] [||] child
-                |> Expect.equal "empty" Totals.empty
+                |> _.Volume
+                |> Option.map _.Text
+                |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
             }
 
             test "the totals of the plan are the totals over the contexts its filter keeps" {
@@ -3738,7 +3746,9 @@ let totalsOverTests =
                 { p with Filtered = [| "c-supp" |] }
                 |> OrderPlan.recalculate [||] formRoutes [| volume |]
                 |> _.Totals
-                |> Expect.equal "the suppository alone" Totals.empty
+                |> _.Volume
+                |> Option.map _.Text
+                |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
             }
 
             // the infusion of 0.525 to 2.1 mL/kg/day lies within a volume row of 0.5 to 3 mL/kg/day, and below a

@@ -238,9 +238,10 @@ let contextTotalsTests =
                 =! Ok(Some(GenOrderTypes.TotalState.BelowNorm, GenOrderTypes.NormSource.Custom))
             }
 
-            testAsync "a context without scenarios has no totals" {
-                let! totals = ContextTotalsFixtures.port().totals (ContextTotalsFixtures.planContext [||]) [||]
+            testAsync "a context without scenarios has a volume of 0" {
+                let! volume = ContextTotalsFixtures.planContext [||] |> ContextTotalsFixtures.volumeOf [||]
 
-                totals =! Ok GenOrderTotals.empty
+                volume
+                =! Ok(Some(GenOrderTypes.TotalState.BelowNorm, GenOrderTypes.NormSource.Standard))
             }
         ]

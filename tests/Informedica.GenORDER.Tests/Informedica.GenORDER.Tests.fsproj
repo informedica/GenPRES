@@ -17,6 +17,7 @@
     <Compile Include="TotalsGolden.fs" />
     <Compile Include="TotalsGestAgeTests.fs" />
     <Compile Include="TotalsSeverityTests.fs" />
+    <Compile Include="TotalsRemainingVolumeTests.fs" />
     <Compile Include="OrderPlanTests.fs" />
     <Compile Include="OrderContextRuleTests.fs" />
     <Compile Include="StandardOrderTests.fs" />

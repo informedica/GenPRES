@@ -347,13 +347,21 @@ module Totals =
         | None, None -> None
 
 
+    /// Returns a total of 0 in the unit u.
+    let zero u =
+        Name.create [ "total" ]
+        |> Variable.empty
+        |> Variable.setValueRange (0N |> ValueUnit.singleWithUnit u |> ValueRange.ValueSet.create |> ValSet)
+
+
     /// Calculates the totals of the orders per kg and per time unit, each checked against the Totals row that
     /// applies to the age, weight and gestational age of the patient: per kg per time against the valid norm in
     /// norms with the name of the row, or else against the standard norm of the row, and per time against the
     /// row. The total has a custom norm when the norm in norms differs from the standard norm.
     /// Only the orders whose route and form are marked Totals in the FormRoute rows count. A total that lies
-    /// partly outside the bounds of its Totals row is a Warning block. Every total is None without a weight, or
-    /// when the gestational age is required and not given.
+    /// partly outside the bounds of its Totals row is a Warning block. Without an order that counts, every
+    /// total whose Totals row for the patient is marked as a nutrition total is 0. Every total is None without a
+    /// weight, or when the gestational age is required and not given.
     let getTotals routeMapping formRoutes totals norms age wght gestAge ords =
         match gestAgeOrTerm age gestAge with
         | None -> empty
@@ -381,18 +389,25 @@ module Totals =
                         let perTimeUnit = fu |> ValueUnit.per tu
                         let perKgUnit = fu |> ValueUnit.per Units.Weight.kiloGram |> ValueUnit.per tu
 
-                        // calc gives the volume in mL whatever the unit of the volume row, so the totals are
-                        // converted to the units of their row
-                        calc t.Name fu tu
-                        |> Array.map (fun (n, perTime, perKg) ->
-                            n,
-                            (t,
-                             source,
-                             perTimeUnit,
-                             perKgUnit,
-                             perTime |> Variable.convertToUnit perTimeUnit,
-                             perKg |> Variable.convertToUnit perKgUnit)
-                        )
+                        // calc gives nothing without an order that counts, so a nutrition total is set to 0 to be
+                        // checked against its norm
+                        if ords |> Array.isEmpty && t.IsNutrition && wght.IsSome then
+                            [|
+                                t.Name, (t, source, perTimeUnit, perKgUnit, zero perTimeUnit, zero perKgUnit)
+                            |]
+                        else
+                            // calc gives the volume in mL whatever the unit of the volume row, so the totals are
+                            // converted to the units of their row
+                            calc t.Name fu tu
+                            |> Array.map (fun (n, perTime, perKg) ->
+                                n,
+                                (t,
+                                 source,
+                                 perTimeUnit,
+                                 perKgUnit,
+                                 perTime |> Variable.convertToUnit perTimeUnit,
+                                 perKg |> Variable.convertToUnit perKgUnit)
+                            )
                     | _ -> [||]
                 )
 

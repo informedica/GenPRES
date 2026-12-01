@@ -975,6 +975,9 @@ module Types =
                 MaxPerTime: BigRational option
                 MinPerTimeAdj: BigRational option
                 MaxPerTimeAdj: BigRational option
+                /// sheet column "IsNutr": an x marks a nutrition total, such as volume or energy, which is 0 without
+                /// an order that counts; an empty cell is any other total, such as an excipient
+                IsNutrition: bool
             }
 
 
