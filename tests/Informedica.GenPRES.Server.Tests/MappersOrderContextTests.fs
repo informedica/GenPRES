@@ -342,6 +342,7 @@ let tests =
                                 Norm = Totals.noNorm
                                 Text = Informedica.GenOrder.Lib.Types.Valid "#50 kcal#/dag"
                                 State = Informedica.GenOrder.Lib.Types.TotalState.WithinNorm
+                                Source = NormSource.Standard
                             })
                 | Error e -> failtest $"no plan context: %A{e}"
             }
@@ -827,6 +828,7 @@ let totalsTests =
                                 Norm = Totals.noNorm
                                 Text = Types.Warning "#142# ml/kg/dag (120 - 150)"
                                 State = Types.TotalState.OutsideNorm
+                                Source = Types.NormSource.Standard
                             }
                 }
                 |> Totals.Dto.toDto
@@ -969,6 +971,7 @@ let totalsTests =
                         Norm = Totals.noNorm |> Totals.Dto.normToDto
                         Text = Valid [| Normal "1" |] |> OrderContextMapper.textBlock
                         State = "loud"
+                        Custom = false
                     }
 
                 (fun () -> dto |> OrderContextMapper.totalBack |> ignore)

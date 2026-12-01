@@ -278,7 +278,7 @@ module Pipeline =
 
                     // no weight -> no per-weight aggregation -> Volume None, but the
                     // call completes without any Google-sheet access.
-                    let result = Totals.getTotals [||] [||] syntheticTotals None None None [| ord |]
+                    let result = Totals.getTotals [||] [||] syntheticTotals [||] None None None [| ord |]
 
                     result.Volume |> Expect.isNone "no weight -> no volume total"
                 }
@@ -5469,6 +5469,7 @@ module OrderPlanDtoTests =
                             Norm = Totals.noNorm
                             Text = Valid "100 ml"
                             State = TotalState.WithinNorm
+                            Source = NormSource.Standard
                         }
                 Energy =
                     Some
@@ -5476,6 +5477,7 @@ module OrderPlanDtoTests =
                             Norm = Totals.noNorm
                             Text = Warning "50 kcal"
                             State = TotalState.AboveNorm
+                            Source = NormSource.Standard
                         }
                 Protein = None
                 Carbohydrate = None
@@ -5486,6 +5488,7 @@ module OrderPlanDtoTests =
                             Norm = Totals.noNorm
                             Text = Valid "3 mmol"
                             State = TotalState.WithinNorm
+                            Source = NormSource.Standard
                         }
                 Potassium = None
                 Chloride = None

@@ -66,24 +66,20 @@ module Totals =
            | _ -> true
 
 
-    /// Replaces the bounds per kg per time of each Totals row by the bounds of the valid norm with the name of
-    /// the row, ignoring case. A row without such a norm keeps its bounds.
-    let adjust norms (rows: TotalsData[]) =
-        let norms = norms |> Array.filter isValidNorm
-
-        rows
-        |> Array.map (fun row ->
-            match
-                norms
-                |> Array.tryFind (fun norm -> norm.Name |> String.equalsCapInsens row.Name)
-            with
-            | Some norm ->
-                { row with
-                    MinPerTimeAdj = norm.Min
-                    MaxPerTimeAdj = norm.Max
-                }
-            | None -> row
-        )
+    /// Returns the Totals row with its standard norm per kg per time replaced by the valid norm with the name of
+    /// the row, ignoring case. A row without such a norm keeps its standard norm.
+    let withNorm norms (row: TotalsData) =
+        match
+            norms
+            |> Array.filter isValidNorm
+            |> Array.tryFind (fun norm -> norm.Name |> String.equalsCapInsens row.Name)
+        with
+        | Some norm ->
+            { row with
+                MinPerTimeAdj = norm.Min
+                MaxPerTimeAdj = norm.Max
+            }
+        | None -> row
 
 
     let isVolume (var: Variable) =
@@ -305,8 +301,8 @@ module Totals =
     /// Returns the total with its state against the bounds of its Totals row: the total per kg per time against
     /// MinPerTimeAdj and MaxPerTimeAdj in perKgUnit, and the total per time against MinPerTime and MaxPerTime in
     /// perTimeUnit. The text is a Warning block when the total is below, above or outside the norm. The total
-    /// carries the norm per kg per time of the row.
-    let toTotal (row: TotalsData) perTimeUnit perKgUnit perTime perKg text =
+    /// carries the norm per kg per time of the row and the source of that norm.
+    let toTotal source (row: TotalsData) perTimeUnit perKgUnit perTime perKg text =
         let state =
             combineStates
                 (perKg |> normState perKgUnit row.MinPerTimeAdj row.MaxPerTimeAdj)
@@ -327,6 +323,7 @@ module Totals =
                 | TotalState.AboveNorm
                 | TotalState.OutsideNorm -> Warning text
             State = state
+            Source = source
         }
 
 
@@ -347,22 +344,35 @@ module Totals =
         | None, None -> None
 
 
-    /// Calculates the totals of the orders per kg and per time unit, with the norm of the Totals row that
-    /// applies to the age, weight and gestational age of the patient. Only the orders whose route and form
-    /// are marked Totals in the FormRoute rows count. A total that lies partly outside the bounds of its
-    /// Totals row is a Warning block. Every total is None without a weight, or when the gestational age is
-    /// required and not given.
-    let getTotals routeMapping formRoutes totals age wght gestAge ords =
+    /// Calculates the totals of the orders per kg and per time unit, each checked against the Totals row that
+    /// applies to the age, weight and gestational age of the patient: per kg per time against the valid norm in
+    /// norms with the name of the row, or else against the standard norm of the row, and per time against the
+    /// row. The total has a custom norm when the norm in norms differs from the standard norm.
+    /// Only the orders whose route and form are marked Totals in the FormRoute rows count. A total that lies
+    /// partly outside the bounds of its Totals row is a Warning block. Every total is None without a weight, or
+    /// when the gestational age is required and not given.
+    let getTotals routeMapping formRoutes totals norms age wght gestAge ords =
         match gestAgeOrTerm age gestAge with
         | None -> empty
         | Some gestAge ->
             let ords = ords |> Array.filter (isTotalsOrder routeMapping formRoutes)
             let calc = calc ords wght
-            let totals = totals |> Array.filter (appliesTo age wght gestAge)
+
+            let rows =
+                totals
+                |> Array.filter (appliesTo age wght gestAge)
+                |> Array.map (fun row ->
+                    let replaced = row |> withNorm norms
+                    replaced,
+                    (if replaced = row then
+                         NormSource.Standard
+                     else
+                         NormSource.Custom)
+                )
 
             let calculated =
-                totals
-                |> Array.collect (fun t ->
+                rows
+                |> Array.collect (fun (t, source) ->
                     match t.Unit, t.TimeUnit with
                     | Some fu, Some tu ->
                         let perTimeUnit = fu |> ValueUnit.per tu
@@ -374,6 +384,7 @@ module Totals =
                         |> Array.map (fun (n, perTime, perKg) ->
                             n,
                             (t,
+                             source,
                              perTimeUnit,
                              perKgUnit,
                              perTime |> Variable.convertToUnit perTimeUnit,
@@ -385,7 +396,7 @@ module Totals =
             let get n =
                 calculated
                 |> Array.tryFind (fst >> String.equalsCapInsens n)
-                |> Option.map (fun (_, (row, perTimeUnit, perKgUnit, perTime, perKg)) ->
+                |> Option.map (fun (_, (row, source, perTimeUnit, perKgUnit, perTime, perKg)) ->
                     let s = perKg |> Variable.getValueRange |> ValueRange.toMarkdown 3
 
                     let text =
@@ -393,7 +404,7 @@ module Totals =
                         | Some norm -> $"%s{s} %s{norm}"
                         | None -> s
 
-                    text |> toTotal row perTimeUnit perKgUnit perTime perKg
+                    text |> toTotal source row perTimeUnit perKgUnit perTime perKg
                 )
 
             {
@@ -450,12 +461,14 @@ module Totals =
             }
 
 
-        /// A total as its text block Dto, its state as text and its norm.
+        /// A total as its text block Dto, its state as text, its norm, and whether the norm is custom.
         type TotalDto =
             {
                 Text: TextBlock.Dto.Dto
                 State: string
                 Norm: NormDto
+                /// True for a custom norm, false for the standard norm
+                Custom: bool
             }
 
 
@@ -486,6 +499,7 @@ module Totals =
                 Text = t.Text |> TextBlock.Dto.toDto
                 State = t.State |> stateToString
                 Norm = t.Norm |> normToDto
+                Custom = t.Source = NormSource.Custom
             }
 
 
@@ -501,6 +515,11 @@ module Totals =
                         Norm = dto.Norm |> normFromDto
                         Text = text
                         State = state
+                        Source =
+                            if dto.Custom then
+                                NormSource.Custom
+                            else
+                                NormSource.Standard
                     }
 
                 return total

@@ -601,6 +601,7 @@ let componentQuantityTests =
                         OrderLogging.noOp
                         provider
                         (fun () -> [||])
+                        [||]
                         restore
                         OrderContext.UpdateOrderContext
                     |> Result.map (

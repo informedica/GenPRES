@@ -297,6 +297,9 @@ module OrderContextMapper =
             Norm = t.Norm |> norm
             Text = t.Text |> textBlock
             State = t.State |> totalState |> TotalsDto.stateToString
+            // Stop-gap until the contract carries the source of the norm (#2149, step 2): every total maps to
+            // the standard norm.
+            Custom = false
         }
 
 

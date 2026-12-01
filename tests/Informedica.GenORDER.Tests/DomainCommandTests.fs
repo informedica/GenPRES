@@ -103,6 +103,7 @@ let tests =
                     OrderLogging.noOp
                     (OrderPlanTests.NoRules())
                     (fun () -> [||])
+                    [||]
                     (fun ctx ->
                         OrderContext.ChangeFilter(ctx, OrderCategory.Medication, FilterField.Indication, Some 0)
                     )
@@ -169,7 +170,7 @@ let tests =
 /// The plan's answer to a command over a plan context holding this context.
 let inPlan ctx cmd =
     PlanContext.create "c-1" OrderCategory.Medication ctx
-    |> PlanContext.evaluateOutcome start OrderLogging.noOp (OrderPlanTests.NoRules()) (fun () -> [||]) cmd
+    |> PlanContext.evaluateOutcome start OrderLogging.noOp (OrderPlanTests.NoRules()) (fun () -> [||]) [||] cmd
     |> Result.map (
         function
         | Evaluated pc -> pc.Context, None

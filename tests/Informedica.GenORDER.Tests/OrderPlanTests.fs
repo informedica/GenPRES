@@ -323,6 +323,7 @@ let tests =
                                             Norm = Totals.noNorm
                                             Text = Valid "10 kcal"
                                             State = TotalState.WithinNorm
+                                            Source = NormSource.Standard
                                         }
                             }
                     }
@@ -343,6 +344,7 @@ let tests =
                                 Norm = Totals.noNorm
                                 Text = Valid "10 kcal"
                                 State = TotalState.WithinNorm
+                                Source = NormSource.Standard
                             })
                     ids p |> Expect.equal "its order follows" [| "o-drug"; "o-lipid" |]
                 | Error e -> failtest $"{e}"
@@ -464,6 +466,7 @@ let tests =
                                             Norm = Totals.noNorm
                                             Text = Valid "5 ml"
                                             State = TotalState.WithinNorm
+                                            Source = NormSource.Standard
                                         }
                             }
                     }
@@ -488,6 +491,7 @@ let tests =
                             Norm = Totals.noNorm
                             Text = Valid "5 ml"
                             State = TotalState.WithinNorm
+                            Source = NormSource.Standard
                         })
                 ids p |> Expect.equal "its order after the others" [| "o-drug"; "o-p" |]
 
@@ -884,11 +888,11 @@ let evaluateTests =
 
             test "no totals data, or no scenario: no totals" {
                 pcmContext
-                |> OrderContext.contextTotals [||] [||] [||]
+                |> OrderContext.contextTotals [||] [||] [||] [||]
                 |> Expect.equal "no data" Totals.empty
 
                 { pcmContext with Scenarios = [||] }
-                |> OrderContext.contextTotals [||] [||] [||]
+                |> OrderContext.contextTotals [||] [||] [||] [||]
                 |> Expect.equal "no scenario" Totals.empty
             }
         ]
@@ -2370,7 +2374,7 @@ let refusalTests =
 
                     let evaluateOutcome cmd pc =
                         pc
-                        |> PlanContext.evaluateOutcome start OrderLogging.noOp (NoRules()) (fun () -> [||]) cmd
+                        |> PlanContext.evaluateOutcome start OrderLogging.noOp (NoRules()) (fun () -> [||]) [||] cmd
 
                     test "a pick the rules no longer offer is gone from the reconciled filter" {
                         let held = EvaluateFixtures.pcmContext.Filter
@@ -2482,6 +2486,7 @@ module RefusedFixtures =
                 OrderLogging.noOp
                 provider
                 (fun () -> [||])
+                [||]
                 OrderContext.UpdateOrderContext
         with
         | Ok(Refused(pc, _)) -> pc.Context
@@ -2934,6 +2939,7 @@ let linkTests =
                                                     Norm = Totals.noNorm
                                                     Text = Warning "5 ml"
                                                     State = TotalState.AboveNorm
+                                                    Source = NormSource.Standard
                                                 }
                                     }
                             }
@@ -2950,6 +2956,7 @@ let linkTests =
                                         Norm = Totals.noNorm
                                         Text = Warning "5 ml"
                                         State = TotalState.AboveNorm
+                                        Source = NormSource.Standard
                                     }
                             ))
                     }
@@ -3698,20 +3705,20 @@ let totalsOverTests =
         [
             test "the totals over the contexts count every order narrowed to one" {
                 [| suppository; infusionContext |]
-                |> OrderPlan.totalsOver [||] formRoutes [| volume |] child
+                |> OrderPlan.totalsOver [||] formRoutes [| volume |] [||] child
                 |> _.Volume
                 |> Expect.isSome "the infusion has a volume"
             }
 
             test "a context that is not narrowed adds nothing" {
                 [| suppository; wide |]
-                |> OrderPlan.totalsOver [||] formRoutes [| volume |] child
+                |> OrderPlan.totalsOver [||] formRoutes [| volume |] [||] child
                 |> Expect.equal "the suppository has no volume" Totals.empty
             }
 
             test "no contexts, no totals" {
                 [||]
-                |> OrderPlan.totalsOver [||] formRoutes [| volume |] child
+                |> OrderPlan.totalsOver [||] formRoutes [| volume |] [||] child
                 |> Expect.equal "empty" Totals.empty
             }
 
@@ -3721,12 +3728,61 @@ let totalsOverTests =
                 p
                 |> OrderPlan.recalculate [||] formRoutes [| volume |]
                 |> _.Totals
-                |> Expect.equal "the same" (OrderPlan.totalsOver [||] formRoutes [| volume |] child p.Contexts)
+                |> Expect.equal "the same" (OrderPlan.totalsOver [||] formRoutes [| volume |] [||] child p.Contexts)
 
                 { p with Filtered = [| "c-supp" |] }
                 |> OrderPlan.recalculate [||] formRoutes [| volume |]
                 |> _.Totals
                 |> Expect.equal "the suppository alone" Totals.empty
+            }
+
+            // the infusion of 0.525 to 2.1 mL/kg/day lies within a volume row of 0.5 to 3 mL/kg/day, and below a
+            // custom norm of 1 to 3 mL/kg/day
+            test "the totals of a context are checked against the norms, a differing norm as a custom norm" {
+                let volume norms =
+                    context [| infusion |]
+                    |> OrderContext.contextTotalsFor
+                        [||]
+                        formRoutes
+                        [| volumeRow (Some(1N / 2N)) (Some 3N) |]
+                        norms
+                        child
+                    |> _.Volume
+                    |> Option.map (fun t -> t.State, t.Source)
+
+                volume [||]
+                |> Expect.equal "within the standard norm" (Some(TotalState.WithinNorm, NormSource.Standard))
+
+                volume
+                    [|
+                        {
+                            Name = "volume"
+                            Min = Some 1N
+                            Max = Some 3N
+                        }
+                    |]
+                |> Expect.equal "below the custom norm" (Some(TotalState.BelowNorm, NormSource.Custom))
+            }
+
+            test "the totals over the contexts are checked against the norms, a differing norm as a custom norm" {
+                let volume norms =
+                    [| suppository; infusionContext |]
+                    |> OrderPlan.totalsOver [||] formRoutes [| volumeRow (Some(1N / 2N)) (Some 3N) |] norms child
+                    |> _.Volume
+                    |> Option.map (fun t -> t.State, t.Source)
+
+                volume [||]
+                |> Expect.equal "within the standard norm" (Some(TotalState.WithinNorm, NormSource.Standard))
+
+                volume
+                    [|
+                        {
+                            Name = "volume"
+                            Min = Some 1N
+                            Max = Some 3N
+                        }
+                    |]
+                |> Expect.equal "below the custom norm" (Some(TotalState.BelowNorm, NormSource.Custom))
             }
         ]
 

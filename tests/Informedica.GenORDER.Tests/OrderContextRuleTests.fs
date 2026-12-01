@@ -487,6 +487,7 @@ let tests =
                             Scenarios.testStart
                             OrderLogging.noOp
                             (provider |> OrderContext.withDoseRulesOf pc.Context)
+                            [||]
                             set
                             OrderContext.UpdateOrderContext
 

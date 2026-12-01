@@ -811,8 +811,17 @@ module Types =
         }
 
 
-    /// A total as a text block with the total and its norm, the state of the total against the norm, and the
-    /// norm. The name Total is taken by the order variable of a dose total.
+    /// Where the norm of a total comes from.
+    [<RequireQualifiedAccess>]
+    type NormSource =
+        /// The standard norm of the Totals row
+        | Standard
+        /// A norm of the patient with another minimum or maximum than the Totals row
+        | Custom
+
+
+    /// A total as a text block with the total and its norm, the state of the total against the norm, the norm, and
+    /// where the norm comes from. The name Total is taken by the order variable of a dose total.
     type IntakeTotal =
         {
             /// The norm per kg per time the total is checked against
@@ -821,6 +830,8 @@ module Types =
             Text: TextBlock
             /// The state of the total against the norm
             State: TotalState
+            /// Whether the norm is the standard norm of the Totals row or a custom norm
+            Source: NormSource
         }
 
 
