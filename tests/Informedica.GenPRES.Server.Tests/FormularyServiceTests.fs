@@ -11,9 +11,8 @@ open ServerApi
 /// A paracetamol dose rule with the id and the source.
 let doseRule id source : DoseRule =
     {
-        Id = id
-        DataId = id
-        GroupId = id
+        Id = HashId.ofFields [ id ]
+        DataId = RuleDataId.empty
         SortNo = 0
         Source = source
         SourceText = ""

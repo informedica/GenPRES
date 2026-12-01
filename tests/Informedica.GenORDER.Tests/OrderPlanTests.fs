@@ -1257,7 +1257,8 @@ type UndilutedVancomycin() =
 
     let solutionRule: SolutionRule =
         {
-            Id = ""
+            Id = HashId.empty
+            DataId = RuleDataId.empty
             SourceText = ""
             GPKs = [||]
             HPKs = [||]
@@ -1368,7 +1369,8 @@ module Electrolytes =
         let limit u = ValueUnit.singleWithUnit u >> Limit.inclusive >> Some
 
         {
-            Id = ""
+            Id = HashId.empty
+            DataId = RuleDataId.empty
             SourceText = ""
             GPKs = [||]
             HPKs = [||]
@@ -2024,7 +2026,8 @@ let selectsRulesTests =
 let scenarioAccessTests =
     let solutionRule access : SolutionRule =
         {
-            Id = ""
+            Id = HashId.empty
+            DataId = RuleDataId.empty
             SourceText = ""
             GPKs = [||]
             HPKs = [||]

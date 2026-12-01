@@ -736,6 +736,56 @@ module DoseRuleProductTests =
                     |> Expect.equal "both substances live in the one component" [| "amoxicilline"; "clavulaanzuur" |]
                 }
 
+                testList
+                    "Id and DataId"
+                    [
+                        let row =
+                            { baseData with
+                                Route = "ORAAL"
+                                Generic = { emptyGen with Name = "amoxicilline/clavulaanzuur" }
+                                ScheduleData =
+                                    { emptySched with
+                                        DoseLimitData =
+                                            { emptyDL with
+                                                Component = "amoxicilline/clavulaanzuur"
+                                                Substance = "amoxicilline"
+                                                DoseUnit = "mg"
+                                                MaxQty = Some 250N
+                                            }
+                                    }
+                            }
+
+                        // the row with the ids of the data
+                        let withIds = row |> DoseRuleData.setDataHashIds
+
+                        test "a dose rule has the RuleId and the GrpId of its rows" {
+                            buildRules [| row |]
+                            |> Array.map _.DataId
+                            |> Expect.equal
+                                "the RuleId and the GrpId"
+                                [| RuleDataId.create withIds.RuleId (Some withIds.GrpId) |]
+                        }
+
+                        test "the dose rules of one data rule have the same DataId and each an Id of its own" {
+                            // no form: one dose rule for the tablet and one for the drops
+                            let rules = buildRules [| mkData "citalopram" "ORAAL" "" "" [||] [||] |]
+
+                            rules.Length > 1 |> Expect.isTrue "more than one dose rule"
+
+                            rules |> Array.distinctBy _.DataId |> Expect.hasLength "one DataId" 1
+
+                            rules
+                            |> Array.distinctBy _.Id
+                            |> Expect.hasLength "each dose rule has an Id of its own" rules.Length
+                        }
+
+                        test "the Id of a dose rule is a hash" {
+                            buildRules [| row |]
+                            |> Array.map (_.Id >> HashId.toString >> HashId.isHash)
+                            |> Expect.equal "a hash" [| true |]
+                        }
+                    ]
+
                 // --- unit tests for the fromData build helpers ---
 
                 test "dataGroupKey groups by selection key" {
@@ -4432,7 +4482,8 @@ module Tests =
                     test "the condition of a solution rule names its access, the tube included" {
                         let rule access : SolutionRule =
                             {
-                                Id = ""
+                                Id = HashId.empty
+                                DataId = RuleDataId.empty
                                 SourceText = ""
                                 GPKs = [||]
                                 HPKs = [||]
@@ -7878,9 +7929,8 @@ module Tests =
 
         let doseRule patientText scheduleText =
             {
-                Id = "1"
-                DataId = "1"
-                GroupId = "1"
+                Id = HashId.ofFields [ "1" ]
+                DataId = RuleDataId.empty
                 SortNo = 0
                 Source = Other ""
                 SourceText = ""
@@ -8323,7 +8373,8 @@ module Tests =
         /// A paracetamol iv solution rule for a patient category, named by its indication.
         let rule name patCat : SolutionRule =
             {
-                Id = ""
+                Id = HashId.empty
+                DataId = RuleDataId.empty
                 SourceText = ""
                 GPKs = [||]
                 HPKs = [||]
@@ -8497,7 +8548,8 @@ module Tests =
         /// A solution rule for any patient with a generic, a form and a route.
         let rule generic form route : SolutionRule =
             {
-                Id = ""
+                Id = HashId.empty
+                DataId = RuleDataId.empty
                 SourceText = ""
                 GPKs = [||]
                 HPKs = [||]
@@ -9553,7 +9605,8 @@ module Tests =
 
         let private solutionRule volumeAdjust : SolutionRule =
             {
-                Id = ""
+                Id = HashId.empty
+                DataId = RuleDataId.empty
                 SourceText = ""
                 GPKs = [||]
                 HPKs = [||]
@@ -10170,9 +10223,8 @@ module Tests =
 
         let doseRule generic limits =
             {
-                Id = "1"
-                DataId = "1"
-                GroupId = "1"
+                Id = HashId.ofFields [ "1" ]
+                DataId = RuleDataId.empty
                 SortNo = 0
                 Source = Other "test"
                 SourceText = ""
@@ -10216,7 +10268,8 @@ module Tests =
 
         let solutionRule generic conc =
             {
-                Id = ""
+                Id = HashId.empty
+                DataId = RuleDataId.empty
                 SourceText = ""
                 GPKs = [||]
                 HPKs = [||]
@@ -10624,7 +10677,7 @@ module Tests =
                             test "the same rule expanded for two forms gives one warning" {
                                 let dr = doseRule "paracetamol" [| substanceLimit "paracetamol" (range mg 500N 100N) |]
 
-                                [| dr; { dr with Id = "2" } |]
+                                [| dr; { dr with Id = HashId.ofFields [ "2" ] } |]
                                 |> DoseRule.invertedRanges
                                 |> List.length
                                 |> Expect.equal "one" 1
@@ -10733,7 +10786,7 @@ module Tests =
                             test "the same warning from a rule expanded for two forms is given once" {
                                 let dr = withProducts [| volumeProduct "1" (Some 10N); volumeProduct "2" (Some 1N) |]
 
-                                [| dr; { dr with Id = "2" } |]
+                                [| dr; { dr with Id = HashId.ofFields [ "2" ] } |]
                                 |> DoseRule.disagreeingDivisibles
                                 |> List.length
                                 |> Expect.equal "one" 1
@@ -14911,10 +14964,25 @@ module Tests =
                                 |> Array.map _.Id
                                 |> Expect.equal
                                     "one rule with the RuleId"
-                                    (data
+                                    (data |> SolutionRule.setDataHashIds |> Array.map _.RuleId |> Array.distinct)
+                            }
+
+                            test "a solution rule has the RuleId of its rows and no rule group" {
+                                [| row |]
+                                |> rules
+                                |> Array.map _.DataId
+                                |> Expect.equal
+                                    "the RuleId and no GroupId"
+                                    ([| row |]
                                      |> SolutionRule.setDataHashIds
-                                     |> Array.map (_.RuleId >> HashId.toString)
-                                     |> Array.distinct)
+                                     |> Array.map (fun r -> RuleDataId.create r.RuleId None))
+                            }
+
+                            test "the Id of a solution rule is a hash" {
+                                [| row |]
+                                |> rules
+                                |> Array.map (_.Id >> HashId.toString >> HashId.isHash)
+                                |> Expect.equal "a hash" [| true |]
                             }
 
                             test "the ids are hashes of 12 characters" {
@@ -16326,7 +16394,8 @@ module Tests =
 
             let rule: SolutionRule =
                 {
-                    Id = ""
+                    Id = HashId.empty
+                    DataId = RuleDataId.empty
                     SourceText = ""
                     GPKs = [||]
                     HPKs = [||]
