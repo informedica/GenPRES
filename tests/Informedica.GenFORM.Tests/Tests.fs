@@ -15195,6 +15195,17 @@ module Tests =
                                         |> Expect.equal "the ids of the two rows of the data" [| rows |> dataIdOf |]
                                     }
 
+                                    test "a row that is left out for a diluent of a diluent row is not in the DataId" {
+                                        // the same dilution target as the diluent row gives for NaCl 0,9%
+                                        let leftOut = { diluentRow with Component = "NaCl 0,9%" }
+
+                                        [| morfineRow; diluentRow; leftOut |]
+                                        |> dataIds parenteral
+                                        |> Expect.equal
+                                            "only the ids of the rows that are used"
+                                            [| [| morfineRow; diluentRow |] |> dataIdOf |]
+                                    }
+
                                     test "a row that is left out for a row with the same RowId is not in the DataId" {
                                         let leftOut = { morfineRow with MaxConc = Some 2N }
 

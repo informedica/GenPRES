@@ -509,14 +509,21 @@ module SolutionRule =
         data
         : Result<_, Message list>
         =
-        // The ids of the rows of each rule as the data has them: a diluent row is one row here, with the RowId of
-        // the diluent row, and of the rows with the same RowId only the row that is used.
+        // One row for each dilution target of a rule, the diluent rows expanded to their diluents.
+        let rows = data |> dedupedRows parenteral |> fst
+
+        // The Id of each row that is used. A row of an expanded diluent row has the Id of the diluent row.
+        let usedIds = rows |> Array.map _.Id |> Set.ofArray
+
+        // The ids of the rows of each rule as the data has them, for the rows that are used. A diluent row is one
+        // row here, with the RowId of the diluent row.
         let dataIds =
             data
             |> Array.map setDataId
             |> setDataHashIds
-            |> dedupRowsByRowId
-            |> fst
+            |> Array.filter (fun r -> usedIds |> Set.contains r.Id)
+            // two rows with the same content have the same Id and are one row of the rule
+            |> Array.distinctBy _.Id
             |> Array.groupBy _.RuleId
             |> Array.map (fun (ruleId, rs) ->
                 let rs = rs |> Array.sortBy _.RowNo |> Array.toList
@@ -525,10 +532,7 @@ module SolutionRule =
             )
             |> Map.ofArray
 
-        data
-        // One row for each dilution target of a rule, the diluent rows expanded to their diluents.
-        |> dedupedRows parenteral
-        |> fst
+        rows
         |> Array.groupBy (fun r ->
             let du = r.Unit |> UnitsParse.fromString
             let au = r.AdjustUnit |> Units.adjustUnit
