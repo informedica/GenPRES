@@ -489,6 +489,17 @@ module Totals =
                 stateLabels: Components.TotalStateIcon.Labels
                 // None where the norms cannot be set, such as the totals of the workbench order on the Prescribe page.
                 normEdit: NormEdit option
+                // the volume that is left within the volume norm; None where it is not shown and when the volume
+                // reaches the minimum of the norm
+                remainingVolume: TotalNorm option
+                // raises or lowers the dose of the parenteral nutrition order so the volume comes within the norm, with
+                // whether the button is disabled; None where no such order can be changed
+                correctVolume:
+                    {|
+                        direction: IntakePolicy.VolumeCorrection
+                        disabled: bool
+                        onClick: unit -> unit
+                    |} option
                 getTerm: string -> Terms -> string
             |})
         =
@@ -613,6 +624,25 @@ module Totals =
                 $"table{i + 1}", Components.BasicTable.View {| rows = mapRow props.totals col |} |> toReact
             )
 
+        // a notice of the kind with an optional action button, above the rows
+        let notice kind action message =
+            let view =
+                Components.Notice.View
+                    {|
+                        kind = kind
+                        title = None
+                        message = message
+                        action = action
+                        onClose = None
+                    |}
+
+            JSX.jsx
+                $"""
+            import Box from '@mui/material/Box';
+
+            <Box sx={customNoticeSx}>{view}</Box>
+            """
+
         // the totals shown that were checked against a custom norm, so a custom norm is not overlooked
         let customNotice =
             let custom = activeRows |> TotalsDisplay.customSubstances props.totals
@@ -626,22 +656,51 @@ module Totals =
                     Terms.``Totals Norm Adjusted For``
                     |> props.getTerm "The norm is adjusted for this patient for"
 
-                let notice =
-                    Components.Notice.View
-                        {|
-                            kind = Components.Notice.Kind.Warning
-                            title = None
-                            message = $"%s{adjustedFor}: %s{names}"
-                            action = None
-                            onClose = None
-                        |}
+                notice Components.Notice.Kind.Warning None $"%s{adjustedFor}: %s{names}"
 
-                JSX.jsx
-                    $"""
-                import Box from '@mui/material/Box';
+        // the button that changes the dose of the parenteral nutrition order in the direction, where such an order
+        // can be changed that way
+        let correctAction direction label =
+            match props.correctVolume with
+            | Some correct when correct.direction = direction ->
+                Some
+                    {|
+                        label = label
+                        onClick = correct.onClick
+                        disabled = correct.disabled
+                    |}
+            | _ -> None
 
-                <Box sx={customNoticeSx}>{notice}</Box>
-                """
+        // the volume that is left within the volume norm while the volume is below the norm, so the prescriber
+        // sees what an order still has to add
+        let remainingNotice =
+            match props.remainingVolume |> TotalsDisplay.remainingVolumeText with
+            | None -> Unchecked.defaultof<JSX.Element>
+            | Some text ->
+                let remaining =
+                    Terms.``Totals Remaining Volume``
+                    |> props.getTerm "The volume is below the norm. Volume still to add"
+
+                let raise =
+                    Terms.``Totals Raise Parenteral Nutrition``
+                    |> props.getTerm "Raise the parenteral nutrition"
+                    |> correctAction IntakePolicy.VolumeCorrection.Raise
+
+                notice Components.Notice.Kind.Info raise $"%s{remaining}: %s{text}"
+
+        // a volume above the norm is named above the rows, so it is not overlooked
+        let aboveNotice =
+            if props.totals |> TotalsDisplay.volumeIsAboveNorm then
+                let lower =
+                    Terms.``Totals Lower Parenteral Nutrition``
+                    |> props.getTerm "Lower the parenteral nutrition"
+                    |> correctAction IntakePolicy.VolumeCorrection.Lower
+
+                Terms.``Totals Volume Above Norm``
+                |> props.getTerm "The volume is above the norm"
+                |> notice Components.Notice.Kind.Warning lower
+            else
+                Unchecked.defaultof<JSX.Element>
 
         let closeEditor () = setEditing None
 
@@ -708,6 +767,8 @@ module Totals =
             import Stack from '@mui/material/Stack';
             import Box from '@mui/material/Box';
             <Box sx={sxBox}>
+                {remainingNotice}
+                {aboveNotice}
                 {customNotice}
                 <Stack sx={sxStack} direction="row" spacing={3} >
                     {content |> withKey}

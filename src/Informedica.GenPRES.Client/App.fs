@@ -622,6 +622,9 @@ type private Projection(state: State, dispatch: Msg -> unit) =
         member _.Slots = Client.slots state
 
         member _.Totals = Client.nutritionTotals state
+        member _.RemainingVolume = Client.nutritionRemainingVolume state
+        member _.TotalsPending = Client.nutritionTotalsPending state
+        member _.TotalsQuery = Client.totalsQuery state
 
         member _.StartSlot category =
             Msg.Lanes(LanesMsg.StartSlot(Elmish.newRequest (), category, Elmish.newRequest ()))

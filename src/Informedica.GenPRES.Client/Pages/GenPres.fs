@@ -7,6 +7,7 @@ module GenPres =
 
     open Informedica.GenPRES.Client.Core.Models
     open Informedica.GenPRES.Client.Core.Helpers
+    open Informedica.GenPRES.Client.Core.Policies
     open Informedica.GenPRES.Client.Core.StateMachines
     open Informedica.GenPRES.Client.Core.MachinePolicies
 
@@ -18,6 +19,7 @@ module GenPres =
     open Informedica.GenPRES.Shared
     open Informedica.GenPRES.Shared.Types
     open OrderPlanMachine
+    open OrderContextMachine
 
 
     /// Holds the state, the messages and the update function of the side menu: the page items, the selected page and
@@ -317,20 +319,64 @@ module GenPres =
                             totals = totals
                             stateLabels = stateLabels
                             normEdit = None
+                            remainingVolume = None
+                            correctVolume = None
                             getTerm = getTerm
                         |}
                 )
             // The nutrition page shows the combined totals of the plan and the slots, so the combined intake
             // is seen before an order is prescribed.
             | Global.Pages.Nutrition ->
-                (AppEnv.asEnv<AppEnv.INutrition> props.appEnv).Totals
+                let nutrition = AppEnv.asEnv<AppEnv.INutrition> props.appEnv
+
+                // the parenteral nutrition order each slot shows, for a slot that is settled on one order and is not
+                // being prescribed
+                let slotOrders =
+                    nutrition.Slots
+                    |> List.choose (fun slot ->
+                        match slot.Context with
+                        | OrderContextView.Settled ctx when
+                            not slot.Prescribing
+                            && ctx.Category = OrderCategory.Nutrition NutritionCategory.TPN
+                            ->
+                            ctx.Scenarios |> Array.tryExactlyOne |> Option.map (fun sc -> slot.Id, sc.Order)
+                        | _ -> None
+                    )
+
+                nutrition.Totals
                 |> Option.map (fun totals ->
+                    // The server calculates the dose from the orders and the norms the command carries. The button
+                    // is disabled while the totals are asked, because the direction comes from the totals shown, and
+                    // while any request a user started runs, such as a slot or a counted field, because the command
+                    // carries the contexts of the last answers.
+                    let correctVolume =
+                        match
+                            IntakePolicy.volumeCorrection totals nutrition.RemainingVolume slotOrders,
+                            nutrition.TotalsQuery
+                        with
+                        | Some(direction, slotId, ord), Some query ->
+                            let command =
+                                Api.OrderViewCommand.SetOrderableDoseQuantityToVolumeNorm(
+                                    query.OrderContexts |> IntakePolicy.contextsWithout ord,
+                                    query.Norms
+                                )
+
+                            Some
+                                {|
+                                    direction = direction
+                                    disabled = nutrition.TotalsPending || busy.Any
+                                    onClick = fun () -> nutrition.SlotCommand(slotId, command)
+                                |}
+                        | _ -> None
+
                     Views.Totals.View
                         {|
                             source = "nutrition"
                             totals = totals
                             stateLabels = stateLabels
                             normEdit = Some normEdit
+                            remainingVolume = nutrition.RemainingVolume
+                            correctVolume = correctVolume
                             getTerm = getTerm
                         |}
                 )
@@ -344,6 +390,8 @@ module GenPres =
                             totals = tp.Totals
                             stateLabels = stateLabels
                             normEdit = Some normEdit
+                            remainingVolume = None
+                            correctVolume = None
                             getTerm = getTerm
                         |}
                     |> Some
