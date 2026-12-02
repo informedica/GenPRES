@@ -117,10 +117,44 @@ module Fixture =
 
         OrderContext.rulesVerdict logger order.Value (rules ctx.PatientData) (rules current)
 
-    let check provider start current =
-        context provider (patient start) |> verdict provider (patient current)
+    /// Whether the rules no longer apply after the patient data move from the start patient to the current
+    /// patient.
+    let checkPatients provider start current = context provider start |> verdict provider current
+
+    let check provider start current = checkPatients provider (patient start) (patient current)
 
     let onData = DataUpdateFixtures.onData
+
+    /// A provider with two rules of the suppository with the same dose limits. The function a changes the patient
+    /// category of the first rule, the function b that of the second rule.
+    let twoCategories a b =
+        let row cat =
+            let r = RuleFixtures.row "ICK"
+            { r with Patient = r.Patient |> cat }
+
+        RulesOf([| row a; row b |] |> RuleFixtures.rules) :> Resources.IResourceProvider
+
+    /// A rule below 0.5 m2 and a rule from 0.5 m2.
+    let bsaRules () =
+        let half = Some(1N / 2N)
+        twoCategories (fun c -> { c with MaxBSA = half }) (fun c -> { c with MinBSA = half })
+
+    /// A rule for location A and a rule for location B.
+    let locationRules () =
+        twoCategories (fun c -> { c with Location = "A" }) (fun c -> { c with Location = "B" })
+
+    /// A patient of 10 kg with the height in cm. At 10 kg, a height of 75 or 80 cm gives a BSA below 0.5 m2,
+    /// and a height of 100 cm gives a BSA above 0.5 m2.
+    let withHeight cm = RuleFixtures.patient (Some 1N) false (Some 10N) (Some cm)
+
+    /// A patient of 10 kg at the location.
+    let atLocation loc = { patient 10N with Location = Some loc }
+
+    /// The number of rules found for the patient.
+    let ruleCount provider pat =
+        context provider pat
+        |> OrderContext.rulesFor logger provider pat
+        |> Result.map Array.length
 
 
 [<Tests>]
@@ -168,6 +202,37 @@ let tests =
 
             test "another rule row with the same limits also gives a notice" {
                 Fixture.check (Fixture.provider 100) (19N / 2N) (21N / 2N)
+                |> Expect.equal "notice" (Some true)
+            }
+
+            test "the BSA rules are found below and above 0.5 m2" {
+                let p = Fixture.bsaRules ()
+
+                [ 75N; 80N; 100N ]
+                |> List.map (Fixture.withHeight >> Fixture.ruleCount p)
+                |> Expect.equal "one rule each" [ Ok 1; Ok 1; Ok 1 ]
+            }
+
+            test "the location rules are found at each location" {
+                let p = Fixture.locationRules ()
+
+                [ "A"; "B" ]
+                |> List.map (Fixture.atLocation >> Fixture.ruleCount p)
+                |> Expect.equal "one rule each" [ Ok 1; Ok 1 ]
+            }
+
+            test "a BSA that moves into the other BSA range gives a notice" {
+                Fixture.checkPatients (Fixture.bsaRules ()) (Fixture.withHeight 80N) (Fixture.withHeight 100N)
+                |> Expect.equal "notice" (Some true)
+            }
+
+            test "a BSA that changes within one BSA range gives no notice" {
+                Fixture.checkPatients (Fixture.bsaRules ()) (Fixture.withHeight 80N) (Fixture.withHeight 75N)
+                |> Expect.equal "no notice" (Some false)
+            }
+
+            test "a patient who moves to the other location gives a notice" {
+                Fixture.checkPatients (Fixture.locationRules ()) (Fixture.atLocation "A") (Fixture.atLocation "B")
                 |> Expect.equal "notice" (Some true)
             }
 
