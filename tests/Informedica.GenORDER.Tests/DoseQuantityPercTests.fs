@@ -156,8 +156,8 @@ module Fixture =
     let composed = lazy (selected.Value |> compose)
 
 
-    // the TPN after a reset: the preset is gone and the component quantities are lists again
-    let uncomposed = lazy (selected.Value |> run ReCalcValues)
+    // the TPN with value lists, so the component quantities are lists
+    let uncomposed = lazy (selected.Value |> Tests.TestOrder.withValueLists)
 
 
     // the TPN with a dose and a rate maximum, composed as above
@@ -283,6 +283,9 @@ let rateValue (ord: Order) =
 let percentages = [ 10..10..100 ]
 
 
+let mL n = n |> ValueUnit.singleWithUnit Units.Volume.milliLiter
+
+
 [<Tests>]
 let tests =
     testList
@@ -307,7 +310,7 @@ let tests =
                 |> Expect.isFalse "the rate is a range"
             }
 
-            test "the composed fixture is composed, the order after a reset is not" {
+            test "the composed fixture is composed, the order with value lists is not" {
                 (composed.Value |> Order.isComposed, uncomposed.Value |> Order.isComposed)
                 |> Expect.equal "only the composed order should have every component set" (true, false)
             }
@@ -517,4 +520,30 @@ let tests =
                 |> Result.map (OrderContext.Command.get >> _.Scenarios >> Array.map (_.Order >> value))
                 |> Expect.equal "the dose of a move to 50%" (Ok [| composed.Value |> perc 50 |> value |])
             }
+
+            test "the composed TPN got the median preset" {
+                composed.Value |> OrderProcessor.OrderAction.gotPreset |> Expect.isTrue "preset"
+            }
+
+            // the expected rate is the median of the rates that the dose quantity after the move allows
+            for name, cmd, dose, rate in
+                [
+                    "to 100%", SetOrderableDoseQuantityPerc 100, 1079N, 99N / 2N
+                    "to 50%", SetOrderableDoseQuantityPerc 50, 540N, 124N / 5N
+                    "to the nearest at least 300 mL",
+                    SetOrderableDoseQuantityNearest(300N |> mL, NearestSide.AtLeast),
+                    300N,
+                    69N / 5N
+                    "to the nearest at most 400 mL",
+                    SetOrderableDoseQuantityNearest(400N |> mL, NearestSide.AtMost(100N |> mL)),
+                    400N,
+                    92N / 5N
+                ] do
+                test $"a move %s{name} sets the rate to its median, and the order is solved" {
+                    let moved = composed.Value |> run (fun o -> ChangeProperty(o, cmd))
+
+                    moved |> Order.isSolved |> Expect.isTrue "solved"
+                    (moved |> value, moved |> rateValue)
+                    |> Expect.equal "the dose and the rate" (Some [| dose |], Some [| rate |])
+                }
         ]

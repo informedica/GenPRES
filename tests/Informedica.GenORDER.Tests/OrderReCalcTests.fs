@@ -292,18 +292,17 @@ let tests =
                 |> Expect.isEmpty "every pick solves"
             }
 
-            test "tpn: the item rate recalculated after the median rate gives the rate list back" {
+            test "tpn: the item rate recalculated sets the median of the rate list, 27 mL/uur of 25 to 29" {
                 let ord =
-                    // the tpn is preset when it is made, and a reset gives the lists back
-                    let processed = Scenarios.tpn |> processed |> Tests.TestOrder.solve ReCalcValues
-                    let qty = processed |> doseQuantity
+                    // the tpn is preset, so the value lists are made for it
+                    let withLists = Scenarios.tpn |> processed |> Tests.TestOrder.withValueLists
+                    let qty = withLists |> doseQuantity
                     let n = qty |> baseValues |> Array.length
 
-                    match processed |> pick (n / 2) qty with
+                    match withLists |> pick (n / 2) qty with
                     | Ok ord -> ord
                     | Error(_, msgs) -> failtest $"the dose quantity pick: %A{msgs}"
 
-                let rates = [| 25N .. 29N |]
                 ord
                 |> rate
                 |> Tests.TestOrder.valuesOf
@@ -312,22 +311,34 @@ let tests =
                 match ord |> reCalc (ord |> itemRate) with
                 | Error(_, msgs) -> failtest $"the recalculation: %A{msgs}"
                 | Ok reCalced ->
+                    reCalced |> Order.isSolved |> Expect.isTrue "solved"
+
                     reCalced
                     |> rate
                     |> Tests.TestOrder.valuesOf
-                    |> Expect.equal "25 to 29 mL/uur" rates
-
-                    match reCalced |> pick 0 (reCalced |> rate) with
-                    | Error(_, msgs) -> failtest $"the rate pick: %A{msgs}"
-                    | Ok picked ->
-                        picked |> Order.isSolved |> Expect.isTrue "solved with the picked rate"
-
-                        picked
-                        |> reCalc (picked |> itemRate)
-                        |> Result.toOption
-                        |> Option.map (rate >> Tests.TestOrder.valuesOf)
-                        |> Expect.equal "25 to 29 mL/uur again" (Some rates)
+                    |> Expect.equal "27 mL/uur, the median of 25 to 29" [| 27N |]
             }
+
+            for name, med in
+                [
+                    "tpn", Scenarios.tpn
+                    "tpnComplete", Scenarios.tpnComplete
+                    "tpnKaliumConcentrationBinding", Scenarios.tpnKaliumConcentrationBinding
+                    "tpnKaliumRateBinding", Scenarios.tpnKaliumRateBinding
+                ] do
+                test $"%s{name}: the item rate recalculated gives a single rate, and the order is solved" {
+                    let ord = med |> processed
+
+                    match ord |> reCalc (ord |> itemRate) with
+                    | Error(_, msgs) -> failtest $"the recalculation: %A{msgs}"
+                    | Ok reCalced ->
+                        reCalced |> Order.isSolved |> Expect.isTrue "solved"
+                        reCalced
+                        |> rate
+                        |> Tests.TestOrder.valuesOf
+                        |> Array.length
+                        |> Expect.equal "one rate" 1
+                }
 
             test
                 "once timed KCl: the item rate recalculated gives a rate list, every pick keeps the time within 60 to 120 min" {
@@ -412,9 +423,9 @@ let componentQuantityTests =
         "the component quantities set again"
         [
             test "an order whose components do not all hold one quantity has no component quantities" {
-                // the tpn is preset when it is made, and a reset gives the lists back
+                // the tpn is preset, so the value lists are made for it
                 rebuilt ()
-                |> Tests.TestOrder.solve ReCalcValues
+                |> Tests.TestOrder.withValueLists
                 |> OrderContext.componentQuantities
                 |> Expect.isNone "not solved"
             }
