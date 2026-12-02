@@ -156,7 +156,9 @@ We handle reports in order of severity: the more severe the issue, the higher it
 6. **Dependency Management**
    - Dependencies pinned via `paket.lock` and `package-lock.json`; updates are reviewed manually
    - **Dependabot security updates** are enabled for the client's npm dependencies and open a pull request per advisory; they do not cover the .NET side, since Dependabot cannot read Paket's lock file
-   - No SBOM generation or secret scanning (see the checklist below and [security review E8](docs/security/2026-04-10-security-review.md#e8--no-automated-secret-scanning))
+   - **An SPDX 2.2 SBOM** of the release bundle (the server publish output and the client bundle) is attached to each GitHub Release by the `publish-sbom` job in `.github/workflows/tag-release.yml`; it lists the NuGet and the npm packages that ship, not the base image
+   - **osv-scanner** checks the SBOM for known vulnerabilities when the release is made, and `.github/workflows/sbom-scan.yml` checks the SBOM of each release every week and keeps a tracking issue of the findings
+   - No secret scanning (see the checklist below and [security review E8](docs/security/2026-04-10-security-review.md#e8--no-automated-secret-scanning))
 
 7. **Build & Deployment**
    - **Proprietary `GENPRES_URL_ID` is never baked into the published Docker image** — the `Dockerfile` declares `ENV GENPRES_URL_ID=` / `ENV GENPRES_PASSWORD=` with empty defaults so the variables remain discoverable in container management UIs (Plesk, Portainer, Kubernetes manifests). Operators inject the real values at runtime via `docker run -e`, Docker secret, or Kubernetes secret
@@ -166,12 +168,12 @@ We handle reports in order of severity: the more severe the issue, the higher it
 
 ### Security Practices: in place and missing
 
-- [x] **Dependency advisories** — Dependabot security updates on the client's npm packages. The .NET packages are not covered: Dependabot does not read `paket.lock`, so a Paket advisory is found only by a manual check
+- [x] **Dependency advisories** — Dependabot security updates on the client's npm packages, and osv-scanner over the SBOM of each release, for the NuGet and the npm packages, at the release and every week
 - [x] **Security-focused code reviews** — the [security review of 2026-04-10](docs/security/2026-04-10-security-review.md) and the [baseline in force](docs/security/security-baseline.md) it produced
 - [x] **Threat model** — [STRIDE threat model](docs/security/threat-model.md), a living document revised in a pull request whenever a threat or a mitigation comes to mind
 - [ ] **Secret scanning** — no `gitleaks` or equivalent in the pre-commit hook or in CI ([E8](docs/security/2026-04-10-security-review.md#e8--no-automated-secret-scanning))
-- [ ] **SBOM generation** — nothing produces a bill of materials for a published image
-- [ ] **Advisory checks for the .NET dependencies** — the gap Dependabot leaves
+- [x] **SBOM generation** — an SPDX 2.2 SBOM of the release bundle per GitHub Release; the base image is not covered
+- [ ] **Advisory checks for the .NET dependencies** — osv-scanner checks the NuGet packages only in the SBOM of a release. Dependabot does not read `paket.lock`, so no check runs before a release and no pull request is opened for an advisory
 - [ ] **Penetration testing** — the review of 2026-04-10 was static with light dynamic verification only; nothing has probed a running deployment
 - [ ] **Security certification for medical device software** — tracked with the rest of the MDR work, outside this repository
 
