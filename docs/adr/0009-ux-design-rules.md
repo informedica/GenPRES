@@ -191,7 +191,7 @@ the completing action.
   the screen is not quietly different from the others.
 - Decisions taken under the rules are not recorded here. They are recorded in their issue and in
   the plan that builds them, which cites the rule by number. This ADR changes only when a rule
-  changes.
+  or a principle changes; a decision taken under them never changes it.
 - Discussion [#477](https://github.com/informedica/GenPRES/discussions/477) is closed with a link
   to this ADR. The wider UI and UX discussion
   ([#406](https://github.com/informedica/GenPRES/discussions/406)) stays open.
