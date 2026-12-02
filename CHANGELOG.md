@@ -1,5 +1,5 @@
 ---
-last_commit_released: da8db652101beeecaefde6acf0175662d6d2604b
+last_commit_released: 29001721f6da0518485ac7f3f87e3f4ec199384f
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,21 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.67 - 2026-12-02
+
+### 🚀 Features
+
+* *(genorder)* Preset the median rate after a reset ([c89fa3b9](https://github.com/informedica/GenPRES/commit/c89fa3b98fc178949b8f0fb2630b6b6a6d212812))
+* *(ui)* Show dose per time in nutrition summary ([c52e60f7](https://github.com/informedica/GenPRES/commit/c52e60f7ae8a1ffaa7164918fb32c7def4be22c0))
+* *(ui)* Set TPN dose to 100% from the lock notice ([854efc41](https://github.com/informedica/GenPRES/commit/854efc41c8f69ec4d8ca84f368bbe8b73ffebc3a))
+
+### 🐞 Bug Fixes
+
+* *(genform)* Read UseGenName as a flag column ([e670aace](https://github.com/informedica/GenPRES/commit/e670aace201582bf88cd38158769a974d013817e))
+* *(ui)* Keep the close button of a notice with an action ([6a4612d1](https://github.com/informedica/GenPRES/commit/6a4612d1ad2d062cccfcb5db93d96c52ab477d12))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/da8db652101beeecaefde6acf0175662d6d2604b..29001721f6da0518485ac7f3f87e3f4ec199384f)</small></strong>
 
 ## 0.1.2-alpha.66 - 2026-12-01
 
