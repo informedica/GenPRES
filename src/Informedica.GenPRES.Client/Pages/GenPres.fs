@@ -19,7 +19,6 @@ module GenPres =
     open Informedica.GenPRES.Shared
     open Informedica.GenPRES.Shared.Types
     open OrderPlanMachine
-    open OrderContextMachine
 
 
     /// Holds the state, the messages and the update function of the side menu: the page items, the selected page and
@@ -329,29 +328,15 @@ module GenPres =
             | Global.Pages.Nutrition ->
                 let nutrition = AppEnv.asEnv<AppEnv.INutrition> props.appEnv
 
-                // the parenteral nutrition order each slot shows, for a slot that is settled on one order and is not
-                // being prescribed
-                let slotOrders =
-                    nutrition.Slots
-                    |> List.choose (fun slot ->
-                        match slot.Context with
-                        | OrderContextView.Settled ctx when
-                            not slot.Prescribing
-                            && ctx.Category = OrderCategory.Nutrition NutritionCategory.TPN
-                            ->
-                            ctx.Scenarios |> Array.tryExactlyOne |> Option.map (fun sc -> slot.Id, sc.Order)
-                        | _ -> None
-                    )
-
                 nutrition.Totals
                 |> Option.map (fun totals ->
-                    // The server calculates the dose from the orders and the norms the command carries. The button
-                    // is disabled while the totals are asked, because the direction comes from the totals shown, and
-                    // while any request a user started runs, such as a slot or a counted field, because the command
-                    // carries the contexts of the last answers.
+                    // The server calculates the dose from the orders and the norms the command carries.
                     let correctVolume =
                         match
-                            IntakePolicy.volumeCorrection totals nutrition.RemainingVolume slotOrders,
+                            IntakePolicy.volumeCorrection
+                                totals
+                                nutrition.RemainingVolume
+                                nutrition.ParenteralNutritionOrders,
                             nutrition.TotalsQuery
                         with
                         | Some(direction, slotId, ord), Some query ->
@@ -364,7 +349,7 @@ module GenPres =
                             Some
                                 {|
                                     direction = direction
-                                    disabled = nutrition.TotalsPending || busy.Any
+                                    disabled = nutrition.VolumeCorrectionWaits
                                     onClick = fun () -> nutrition.SlotCommand(slotId, command)
                                 |}
                         | _ -> None

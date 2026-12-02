@@ -1321,6 +1321,10 @@ module SlotViewFixtures =
         let state, _, _ = state |> transition (LanesTests.counter ()) msg
         state
 
+    /// A command sent to the slot with this id, which leaves a request out for the slot.
+    let slotCommand slotId =
+        ClientMsg.Lanes(LanesMsg.Slot(slotId, OrderContextMsg.Command(OrderViewCommand.ClearAllFilterProperty, "r-1")))
+
 
 open SlotViewFixtures
 
@@ -1483,6 +1487,78 @@ let slotViewTests =
                 |> List.map Client.nutritionTotalsPending
                 |> Expect.equal "not asked, asked, answered, asked again" [ false; true; false; true ]
             }
+
+            testList
+                "the parenteral nutrition orders a volume correction changes"
+                [
+                    // the TPN with two orders, not yet narrowed
+                    let twoTpn = { tpn with Scenarios = [| scenario "o-tpn-1" "TPN"; scenario "o-tpn-2" "TPN" |] }
+
+                    test "the TPN narrowed to one order, not the feeding" {
+                        withSlots [ "s-1", narrowed feeding [||]; "s-2", narrowed tpn [||] ]
+                        |> Client.parenteralNutritionOrders
+                        |> List.map (fun (slotId, ord) -> slotId, ord.Id)
+                        |> Expect.equal "the TPN" [ ("s-2", "o-tpn") ]
+                    }
+
+                    test "a TPN with two orders is not chosen" {
+                        withSlots [ ("s-2", answeredWith OrderViewCommand.ClearAllFilterProperty twoTpn [||]) ]
+                        |> Client.parenteralNutritionOrders
+                        |> Expect.isEmpty "no order"
+                    }
+
+                    test "a TPN being prescribed is not chosen" {
+                        withSlots [ ("s-2", narrowed tpn [||]) ]
+                        |> after (ClientMsg.Lanes(LanesMsg.Prescribe(Some "s-2", "o-tpn", "r-1")))
+                        |> Client.parenteralNutritionOrders
+                        |> Expect.isEmpty "no order"
+                    }
+
+                    test "a TPN that waits for an answer is not settled, so it is not chosen" {
+                        withSlots [ ("s-2", narrowed tpn [||]) ]
+                        |> after (slotCommand "s-2")
+                        |> Client.parenteralNutritionOrders
+                        |> Expect.isEmpty "no order"
+                    }
+                ]
+
+            testList
+                "a volume correction waits"
+                [
+                    let settled = withSlots [ ("s-2", narrowed tpn [||]) ]
+
+                    test "no request: the correction does not wait" {
+                        settled |> Client.volumeCorrectionWaits |> Expect.isFalse "free"
+                    }
+
+                    test "the totals are being asked" {
+                        settled
+                        |> after (ClientMsg.Loader(LoaderMsg.QueryTotals(Client.totalsQuery settled)))
+                        |> Client.volumeCorrectionWaits
+                        |> Expect.isTrue "waits"
+                    }
+
+                    test "a request of a slot runs" {
+                        settled
+                        |> after (slotCommand "s-2")
+                        |> Client.volumeCorrectionWaits
+                        |> Expect.isTrue "waits"
+                    }
+
+                    test "a counted field is being counted" {
+                        settled
+                        |> after (ClientMsg.Shell(ShellMsg.CountingChanged true))
+                        |> Client.volumeCorrectionWaits
+                        |> Expect.isTrue "waits"
+                    }
+
+                    test "a request of the order plan runs" {
+                        settled
+                        |> after (ClientMsg.Lanes(LanesMsg.Prescribe(Some "s-2", "o-tpn", "r-1")))
+                        |> Client.volumeCorrectionWaits
+                        |> Expect.isTrue "waits"
+                    }
+                ]
         ]
 
 

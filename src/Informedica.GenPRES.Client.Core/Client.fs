@@ -248,6 +248,23 @@ module Client =
         )
 
 
+    /// Returns each nutrition slot that is settled on a parenteral nutrition order context with a single scenario and
+    /// is not being prescribed, with the order of that scenario. A volume correction changes the dose of such an
+    /// order.
+    let parenteralNutritionOrders (state: ClientState) =
+        state
+        |> slots
+        |> List.choose (fun slot ->
+            match slot.Context with
+            | OrderContextView.Settled ctx when
+                not slot.Prescribing
+                && ctx.Category = OrderCategory.Nutrition NutritionCategory.TPN
+                ->
+                ctx.Scenarios |> Array.tryExactlyOne |> Option.map (fun sc -> slot.Id, sc.Order)
+            | _ -> None
+        )
+
+
     /// Returns the totals of the nutrition page: the combined totals of the plan and the slots when loaded,
     /// otherwise the plan totals.
     let nutritionTotals (state: ClientState) =
@@ -337,6 +354,12 @@ module Client =
 
     /// Whether a request that changes this page is in progress.
     let busyPage page (state: ClientState) = state |> busy |> BusyPolicy.page page
+
+
+    /// Whether a volume correction waits: while the totals of the nutrition page are being asked, because the
+    /// direction comes from the totals shown, and while any request runs, because the correction carries the order
+    /// contexts of the last answers.
+    let volumeCorrectionWaits (state: ClientState) = nutritionTotalsPending state || busyAny state
 
 
     /// Returns the start-up status; once started, it stays started.
