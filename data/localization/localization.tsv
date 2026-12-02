@@ -278,6 +278,7 @@ Nutrition Component	Component	Component	Composant	Komponente	Componente	Componen
 Nutrition Quantity	Quantity	Hoeveelheid	Quantité	Menge	Cantidad	Quantità
 Nutrition Recommended Range	Recommended range	Aanbevolen range	Plage recommandée	Empfohlener Bereich	Rango recomendado	Intervallo consigliato
 Nutrition Composition Locked	Set the dose quantity to 100% first to change the composition.	Zet de toedien hoeveelheid eerst op 100% om de samenstelling te wijzigen.	Réglez d'abord la quantité administrée sur 100 % pour modifier la composition.	Setzen Sie die verabreichte Menge zuerst auf 100 %, um die Zusammensetzung zu ändern.	Ajuste primero la cantidad administrada al 100 % para cambiar la composición.	Imposta prima la quantità somministrata al 100% per modificare la composizione.
+Nutrition Set Dose To 100	Set to 100%	Zet op 100%	Régler sur 100 %	Auf 100 % setzen	Ajustar al 100 %	Imposta al 100%
 Nutrition Intake Caption	dose quantity as a percentage of the total	toedien hoeveelheid als percentage van totaal	quantité administrée en pourcentage du total	verabreichte Menge als Prozentsatz der Gesamtmenge	cantidad administrada como porcentaje del total	quantità somministrata come percentuale del totale
 Nutrition Share Of Total	{0}% of total	{0}% van totaal	{0} % du total	{0} % der Gesamtmenge	{0} % del total	{0}% del totale
 Totals Within Norm	Within the norm	Binnen de norm	Dans la norme	Innerhalb der Norm	Dentro de la norma	Entro la norma

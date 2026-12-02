@@ -1206,6 +1206,11 @@ module NutritionSlot =
             Terms.``Nutrition Composition Locked``
             |> getTerm "Set the dose quantity to 100% first to change the composition."
 
+        let setDoseTo100Text = Terms.``Nutrition Set Dose To 100`` |> getTerm "Set to 100%"
+
+        // Sets the dose to 100% of the total as the intake slider does, which unlocks the composition.
+        let setDoseTo100 () = SetDoseQuantityPercProperty 100 |> dispatch
+
         // padding, because the Stack the notice sits in sets the top margin of its children
         let compositionNoticeSx = {| paddingTop = 1 |}
 
@@ -1217,7 +1222,13 @@ module NutritionSlot =
                             kind = Components.Notice.Kind.Info
                             title = None
                             message = compositionLockedText
-                            action = None
+                            action =
+                                Some
+                                    {|
+                                        label = setDoseTo100Text
+                                        onClick = setDoseTo100
+                                        disabled = held
+                                    |}
                             onClose = Some(fun () -> setLockNoticeDismissed true)
                         |}
 
