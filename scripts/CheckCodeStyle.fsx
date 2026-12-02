@@ -577,9 +577,9 @@ let checkSource file (source: string) =
 
 
 // ---------------------------------------------------------------------------
-// The libraries the rules run over. The gate covers GenUNITS and GenSOLVER, from the bottom of the
-// dependency order upward; GenORDER follows when it is brought under it. A library added to this
-// list is added to the include list of the code-style-check task in .husky/task-runner.json too.
+// The libraries the rules run over. The gate covers GenUNITS, GenSOLVER and GenORDER, working up from the
+// bottom of the dependency order. A library added to this list needs adding to the include list of the
+// code-style-check task in .husky/task-runner.json too.
 // ---------------------------------------------------------------------------
 
 let root = Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, ".."))
@@ -592,6 +592,7 @@ let projects =
     [
         "src/Informedica.GenUNITS.Lib/Informedica.GenUNITS.Lib.fsproj"
         "src/Informedica.GenSOLVER.Lib/Informedica.GenSOLVER.Lib.fsproj"
+        "src/Informedica.GenORDER.Lib/Informedica.GenORDER.Lib.fsproj"
     ]
 
 
@@ -667,7 +668,7 @@ let compareBaseline (baseline: string list) (findings: Finding list) =
 
 let baselineHeader =
     [
-        "# Findings of scripts/CheckCodeStyle.fsx present when GenUNITS and GenSOLVER joined the check (issue #1665)."
+        "# Findings of scripts/CheckCodeStyle.fsx present when GenUNITS, GenSOLVER and GenORDER joined (issue #1665)."
         "# Reason, for every line: present at adoption, no effect on a calculated value or a clinical text."
         "# Rule, file and key, tab separated. Fix a finding and run --prune-baseline to delete its line."
         "# Add lines only when a library joins the check; a new finding in a checked library is fixed, not baselined."

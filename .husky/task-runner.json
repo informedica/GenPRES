@@ -57,6 +57,7 @@
             "include": [
                 "src/Informedica.GenUNITS.Lib/**",
                 "src/Informedica.GenSOLVER.Lib/**",
+                "src/Informedica.GenORDER.Lib/**",
                 "scripts/CheckCodeStyle.fsx",
                 "scripts/CheckCodeStyle.baseline.tsv"
             ],

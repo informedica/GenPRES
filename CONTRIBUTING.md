@@ -173,7 +173,7 @@ For the full list of helper scripts (run modes, Docker, tests, hooks) and what e
 
 ## Code Style Check
 
-`scripts/CheckCodeStyle.fsx` checks the comment and layout rules that Fantomas does not check. For now it covers GenUNITS and GenSOLVER. The pre-commit hook runs it when you commit a file of these libraries, and CI runs it on every build. Unlike the Markdown lint, it blocks the commit.
+`scripts/CheckCodeStyle.fsx` checks the comment and layout rules that Fantomas does not check. For now it covers GenUNITS, GenSOLVER and GenORDER. The pre-commit hook runs it when you commit a file of these libraries, and CI runs it on every build. Unlike the Markdown lint, it blocks the commit.
 
 Old findings are listed in `scripts/CheckCodeStyle.baseline.tsv`. The check fails on a new finding, and on a listed finding that is gone. So:
 

@@ -85,7 +85,7 @@ Only Infrastructure and Presentation touch the network, filesystem, environment,
 
 ## Code Style Check
 
-`scripts/CheckCodeStyle.fsx` checks the comment and layout rules of the F# coding instructions that Fantomas does not enforce, for the libraries in its project list (GenUNITS and GenSOLVER for now). It parses the source only and needs no build. CI runs it on every build, and the pre-commit hook runs it when a commit stages a file of a checked library or of the checker.
+`scripts/CheckCodeStyle.fsx` checks the comment and layout rules of the F# coding instructions that Fantomas does not enforce, for the libraries in its project list (GenUNITS, GenSOLVER and GenORDER for now). It parses the source only and needs no build. CI runs it on every build, and the pre-commit hook runs it when a commit stages a file of a checked library or of the checker.
 
 Findings present when a library joined the check are listed in `scripts/CheckCodeStyle.baseline.tsv`. A new finding fails the run, and so does a baseline entry that no longer matches a finding, so fixing or deleting code can fail it too.
 

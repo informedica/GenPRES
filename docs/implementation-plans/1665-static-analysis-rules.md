@@ -39,11 +39,27 @@ header it writes, which now matches the header of the file. GenSOLVER has 209 fi
 43 BLANK-001 and 12 COMMENT-002. They are added to `scripts/CheckCodeStyle.baseline.tsv` for the same
 reason as the GenUNITS entries, which are untouched: the baseline now holds 662 entries, 453 for
 GenUNITS and 209 for GenSOLVER. The header names both libraries and allows new lines only when a
-library joins the check. GenORDER is the next library to join.
+library joins the check.
+
+## Third step: GenORDER
+
+GenORDER is added to the project list of the checker, and to the include list of the `code-style-check`
+task in `.husky/task-runner.json`, so the pre-commit hook runs when a commit touches the library. The
+rules and the logic of the checker are unchanged, and no file under `src/` or `tests/` changes.
+
+GenORDER has 913 findings: 828 DOC-001, 84 BLANK-001 and 1 COMMENT-002. They are added to the baseline
+for the same reason as the earlier entries: they were there when the library joined, and none changes a
+calculated value or a clinical text. They were written with the checker's own `--write-baseline` on a
+copy of the script that lists GenORDER only, then merged into the existing entries with a byte-wise
+sort. The merged body is identical to what `--write-baseline` gives over all three libraries, so the
+existing entries are untouched.
+
+The baseline now holds 1510 entries: 415 for GenUNITS, 182 for GenSOLVER and 913 for GenORDER. The first
+two are 65 fewer than the 662 at the second step, as three later commits fixed findings and deleted
+their entries. The header names all three libraries.
 
 ## Not in these steps
 
-- GenORDER. It is added to the project list in the checker, with its baseline, in its own step.
 - Rules on the safety of a calculation, such as `failwith`, catch-all exception handlers that return
   a fallback value, partial collection functions and culture-sensitive string functions. These need a
   decision per finding and should be checked against the hazards in the risk management file, which
@@ -51,11 +67,11 @@ library joins the check. GenORDER is the next library to join.
 - Treating compiler warnings as errors. No project sets `TreatWarningsAsErrors` today.
 - Moving the checker from a script to a compiled project with tests under `tests/`.
 - The text of SW-TPL-01 and SW-TPL-11, which lives in the MDR documentation repository. It should
-  describe this check as a layout and comment check on GenUNITS and GenSOLVER, and add each library as
-  it joins.
+  describe this check as a layout and comment check on GenUNITS, GenSOLVER and GenORDER, and add each
+  library as it joins.
 
 ## Open questions
 
-- Whether the 662 baseline entries are fixed before more libraries join, or stay in the baseline.
+- Whether the 1510 baseline entries are fixed before more libraries join, or stay in the baseline.
   Fixing the DOC-001 entries means writing comments, which the AGENTS.md policy allows without a
   script; the BLANK-001 entries are whitespace edits to `.fs` files, which the policy does not list.
