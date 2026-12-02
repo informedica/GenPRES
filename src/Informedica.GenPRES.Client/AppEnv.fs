@@ -111,8 +111,10 @@ type INutrition =
     abstract Totals: Totals option
     /// The volume that is left within the volume norm for the combined totals; None while they are not loaded.
     abstract RemainingVolume: TotalNorm option
-    /// Whether the combined totals are being asked from the server, so the totals shown can be out of date.
-    abstract TotalsPending: bool
+    /// Whether a volume correction waits: while the combined totals are being asked or any request runs.
+    abstract VolumeCorrectionWaits: bool
+    /// Each slot settled on a parenteral nutrition order that is not being prescribed, with that order.
+    abstract ParenteralNutritionOrders: (string * Order) list
     /// The query of the combined totals: the orders of the order plan and of the slots, with the norms; None
     /// without an order plan.
     abstract TotalsQuery: Api.TotalsQuery option
