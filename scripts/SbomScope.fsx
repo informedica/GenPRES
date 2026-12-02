@@ -1,11 +1,18 @@
-// This reads the files that determine which components a release SBOM may list and compares the SBOM with them.
+// This reads the files that determine which components a release SBOM may list, compares the SBOM with them, and
+// finds the authors of its packages in the package metadata.
 //
-// These functions accept parsed JSON or lines of text so SbomComponentsTests.fsx can test them with small samples.
-// SbomComponents.fsx contains the command line that stages input for sbom-tool and verifies its output.
+// Most functions accept parsed JSON or lines of text, so SbomComponentsTests.fsx can test them with small samples. The
+// functions that read package metadata from disk (nugetAuthors, npmAuthors, readJson) take the folders to read from,
+// so the tests can point them at temporary folders. SbomComponents.fsx contains the command line that stages input
+// for sbom-tool, adds the authors to its output and verifies it.
 
 open System
 open System.IO
+open System.Text.Json
 open System.Text.Json.Nodes
+open System.Text.RegularExpressions
+open System.Xml
+open System.Xml.Linq
 
 
 /// Raises a FormatException when an input file does not have the shape this script expects.
@@ -156,9 +163,10 @@ let parsePaketLock (lines: string seq) =
     |> Seq.toList
 
 
-/// Returns the packages from parsed package-lock.json without the root entry. A key without a node_modules segment
-/// raises a FormatException, and a link entry without a version gets an empty version.
-let parseLockfile lockfile =
+/// Returns packages from parsed package-lock.json, excluding the root entry. Each package includes its lockfile key
+/// as its install path. A key without a node_modules segment raises a FormatException. Link entries without a version
+/// have an empty version.
+let parseLockfileEntries lockfile =
     let segment = "node_modules/"
 
     [
@@ -173,9 +181,26 @@ let parseLockfile lockfile =
                         |> Option.map (fun value -> value.GetValue<string>())
                         |> Option.defaultValue ""
 
+                    entry.Key,
                     { Package = PackageId.create (entry.Key.Substring(at + segment.Length)) version
                       IsDev = isDev entry.Value }
     ]
+
+
+/// Returns packages in the parsed package-lock.json, excluding the root entry. It raises a FormatException when a key
+/// has no node_modules segment and uses an empty version for link entries without one.
+let parseLockfile lockfile =
+    lockfile |> parseLockfileEntries |> List.map snd
+
+
+/// Returns each package's install path in package-lock.json, such as node_modules/a/node_modules/b, using the first
+/// path when a package appears more than once.
+let npmInstallPaths lockfile =
+    lockfile
+    |> parseLockfileEntries
+    |> List.map (fun (path, entry) -> entry.Package, path)
+    |> List.distinctBy fst
+    |> Map.ofList
 
 
 /// Removes entries marked as development-only and the root entry's devDependencies from parsed package-lock.json.
@@ -198,6 +223,15 @@ let removeDevDependencies manifest =
     (manifest: JsonNode).AsObject().Remove "devDependencies" |> ignore
 
 
+/// Returns the ecosystem named by a package URL and raises a FormatException if the URL has no ecosystem.
+let ecosystemOfLocator (locator: string) =
+    match locator.Substring(4).Split('/', 2) with
+    | [| "nuget"; _ |] -> Ecosystem.Nuget
+    | [| "npm"; _ |] -> Ecosystem.Npm
+    | [| other; _ |] -> Ecosystem.Other other
+    | _ -> formatError $"package URL %s{locator} has no ecosystem"
+
+
 /// Returns packages with a package URL from parsed SPDX and raises a FormatException if a package URL has no ecosystem.
 let parseSpdx sbom =
     [
@@ -212,14 +246,7 @@ let parseSpdx sbom =
                         (reference |> stringProp "referenceType") = "purl"
                         && locator.StartsWith("pkg:", StringComparison.Ordinal)
                     then
-                        let ecosystem =
-                            match locator.Substring(4).Split('/', 2) with
-                            | [| "nuget"; _ |] -> Ecosystem.Nuget
-                            | [| "npm"; _ |] -> Ecosystem.Npm
-                            | [| other; _ |] -> Ecosystem.Other other
-                            | _ -> formatError $"package URL %s{locator} has no ecosystem"
-
-                        { Ecosystem = ecosystem
+                        { Ecosystem = ecosystemOfLocator locator
                           Component =
                             PackageId.create
                                 (spdxPackage |> stringProp "name")
@@ -268,3 +295,220 @@ let checkScope shippingGroups libraries paketEntries npmEntries spdxPackages =
         LeakedNuget = sbomNuget |> Set.filter (fun id -> Set.contains id.Name nonShippingOnly)
         LeakedNpm = Set.intersect sbomNpm (Set.difference (npmIds true) (npmIds false))
     }
+
+
+/// What setOriginators did to one NuGet or npm package.
+type Enrichment =
+    /// The package got its supplier and originator.
+    | Written of SpdxPackage
+    /// No author was found for the package, so its fields are as they were.
+    | NoAuthor of SpdxPackage
+
+
+/// Reports what setOriginators did to an SBOM.
+type EnrichReport =
+    {
+        /// The NuGet and npm packages that got a supplier and an originator, in SBOM order.
+        Enriched: SpdxPackage list
+        /// The NuGet and npm packages for which no author was found, in SBOM order.
+        Unresolved: SpdxPackage list
+    }
+
+
+/// Puts a text on one line: every run of white space and control characters becomes a single space.
+let singleLine text =
+    Regex.Replace(text, @"[\s\p{Cc}]+", " ").Trim()
+
+
+/// Removes the parts of an author text between angle brackets and between parentheses, where package metadata puts an
+/// email address and a url. A part that is not closed runs to the end of the text.
+let withoutAddresses text =
+    Regex.Replace(text, @"<[^>]*>?|\([^)]*\)?", " ")
+
+
+/// Returns the name in an author text such as "Name <email> (url)" on one line. A text that is only an email address or
+/// a url has no name, and the result is then None.
+let authorName text =
+    let name = text |> withoutAddresses |> singleLine
+
+    let isAddress =
+        not (name.Contains ' ')
+        && (name.Contains '@'
+            || name.StartsWith("http://", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("https://", StringComparison.OrdinalIgnoreCase)
+            || name.StartsWith("www.", StringComparison.OrdinalIgnoreCase))
+
+    if String.IsNullOrEmpty name || isAddress then None else Some name
+
+
+/// Splits an authors text on semicolons and commas outside of angle brackets and parentheses and returns the names
+/// without their email addresses and urls. Authors that have no name are left out.
+let splitAuthors (text: string) =
+    text
+    |> withoutAddresses
+    |> _.Split([| ';'; ',' |])
+    |> Array.choose authorName
+    |> Array.toList
+
+
+/// Returns the authors of a nuspec, split on semicolons and commas, without their email addresses and urls. A nuspec
+/// without an authors element has no authors. Raises a FormatException when the text is not XML.
+let parseNuspecAuthors (nuspec: string) =
+    try
+        XDocument.Parse(nuspec).Descendants()
+        |> Seq.tryFind (fun element -> element.Name.LocalName = "authors")
+        |> Option.map (fun element -> splitAuthors element.Value)
+        |> Option.defaultValue []
+    with :? XmlException as error ->
+        formatError $"a nuspec is not valid XML: %s{error.Message}"
+
+
+/// Returns the author of a parsed npm package.json without the email address and the url. The author is either a string
+/// such as "Name <email> (url)" or an object with a name. A manifest without a usable author has no authors.
+let parseNpmAuthor manifest =
+    let nameOf (text: string) = authorName text |> Option.toList
+
+    match manifest |> tryProp "author" with
+    | Some(:? JsonValue as value) -> nameOf (value.GetValue<string>())
+    | Some(:? JsonObject as author) ->
+        match author |> tryProp "name" with
+        | Some name -> nameOf (name.GetValue<string>())
+        | None -> []
+    | _ -> []
+
+
+/// Returns an SPDX supplier or originator for the authors of a package, or None if there are none. The value is on one
+/// line. SPDX requires a Person: or Organization: prefix, and package metadata does not say which an author is, so
+/// every author is written under Organization:.
+let formatOriginator names =
+    match names |> List.map singleLine |> List.filter (not << String.IsNullOrEmpty) with
+    | [] -> None
+    | names ->
+        let joined = String.Join(", ", names)
+        Some $"Organization: %s{joined}"
+
+
+/// Sets the supplier and the originator of the NuGet and npm packages in a parsed SPDX document to the authors that the
+/// lookup finds for them, and reports which packages got them and which did not. A package that has a supplier or an
+/// originator already, a package without a package URL and a package of another ecosystem are left as they are.
+let setOriginators authorsOf sbom =
+    let isUnset name package =
+        match package |> tryProp name with
+        | None -> true
+        | Some value -> value.GetValue<string>() = "NOASSERTION"
+
+    let ecosystemOf package =
+        package
+        |> tryProp "externalRefs"
+        |> Option.bind (fun refs ->
+            refs.AsArray()
+            |> Seq.tryPick (fun reference ->
+                let locator = reference |> stringProp "referenceLocator"
+                let isPurl = (reference |> stringProp "referenceType") = "purl"
+
+                match isPurl && locator.StartsWith("pkg:", StringComparison.Ordinal) with
+                | false -> None
+                | true ->
+                    match ecosystemOfLocator locator with
+                    | Ecosystem.Other _ -> None
+                    | ecosystem -> Some ecosystem
+            )
+        )
+
+    let enrich package ecosystem =
+        let id = PackageId.create (package |> stringProp "name") (package |> stringProp "versionInfo")
+        let spdxPackage = { Ecosystem = ecosystem; Component = id }
+
+        match authorsOf (ecosystem, id) |> formatOriginator with
+        | Some value ->
+            package["supplier"] <- JsonValue.Create value
+            package["originator"] <- JsonValue.Create value
+            Written spdxPackage
+        | None -> NoAuthor spdxPackage
+
+    let results =
+        (sbom |> prop "packages").AsArray()
+        |> Seq.toList
+        |> List.choose (fun package ->
+            ecosystemOf package
+            |> Option.filter (fun _ -> isUnset "supplier" package && isUnset "originator" package)
+            |> Option.map (enrich package)
+        )
+
+    {
+        Enriched = results |> List.choose (function Written package -> Some package | NoAuthor _ -> None)
+        Unresolved = results |> List.choose (function NoAuthor package -> Some package | Written _ -> None)
+    }
+
+
+/// Returns the ecosystems for which the report has packages without authors and none with authors. This is the
+/// pattern of a lookup that does not work at all, for example one that looks in the wrong folder, and not of packages
+/// whose metadata names no author.
+let failedEcosystems report =
+    let hasPackage ecosystem packages =
+        packages |> List.exists (fun package -> package.Ecosystem = ecosystem)
+
+    [ Ecosystem.Nuget; Ecosystem.Npm ]
+    |> List.filter (fun ecosystem ->
+        hasPackage ecosystem report.Unresolved && not (hasPackage ecosystem report.Enriched)
+    )
+
+
+/// Returns the authors in the nuspec of a NuGet package. NuGet stores a package in a folder named after the lowercase
+/// id and version, but the nuspec in it keeps the casing of the id, so the file name is compared without regard to
+/// case. A package that is in none of the folders has no authors.
+let nugetAuthors folders (id: PackageId) =
+    let nuspecName = $"%s{id.Name}.nuspec"
+
+    folders
+    |> List.tryPick (fun folder ->
+        let versionFolder =
+            Path.Combine(folder, id.Name.ToLowerInvariant(), id.Version.ToLowerInvariant())
+
+        if Directory.Exists versionFolder then
+            Directory.EnumerateFiles(versionFolder, "*.nuspec")
+            |> Seq.tryFind (fun path ->
+                String.Equals(Path.GetFileName path, nuspecName, StringComparison.OrdinalIgnoreCase)
+            )
+            |> Option.map (File.ReadAllText >> parseNuspecAuthors)
+        else
+            None
+    )
+    |> Option.defaultValue []
+
+
+/// Returns the author in the package.json of an installed npm package. The package is found at the install path that
+/// the lockfile gives for its name and version, under the client folder, so a package that is installed at two versions
+/// gets the right one. A package that is not in the lockfile or not installed has no authors, and neither has one whose
+/// installed name or version differs from the SBOM, as an alias has, so the author of another package is never used.
+let npmAuthors (clientDir: string) (installPaths: Map<PackageId, string>) (id: PackageId) =
+    match installPaths |> Map.tryFind id with
+    | None -> []
+    | Some installPath ->
+        let path = Path.Combine(clientDir, installPath, "package.json")
+
+        if File.Exists path then
+            let manifest = readJson path
+            let valueOf name = manifest |> tryProp name |> Option.map _.GetValue<string>()
+
+            match valueOf "name", valueOf "version" with
+            | Some name, Some version when name = id.Name && version = id.Version -> parseNpmAuthor manifest
+            | _ -> []
+        else
+            []
+
+
+/// Looks up the authors of a package. Package metadata that cannot be read is passed to warn and gives no authors, so
+/// that third-party metadata cannot stop a release. An exception of another type is not caught.
+let authorsOrWarn warn (lookup: PackageId -> string list) id =
+    try
+        lookup id
+    with
+    | :? FormatException
+    | :? InvalidOperationException
+    | :? ArgumentException
+    | :? JsonException
+    | :? IOException
+    | :? UnauthorizedAccessException as error ->
+        warn $"the authors of %s{id.Name}@%s{id.Version} cannot be read: %s{error.Message}"
+        []

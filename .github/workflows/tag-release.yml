@@ -8,7 +8,7 @@ name: Tag and Release
 # release.yml: a failure here must not stop the test and format matrix, and it runs on a different event
 # (pull_request closed) than release.yml (push to master). See ADR-0005 and issues #470 and #459.
 #
-# The version number, pre-release flag, and release body all come from scripts/ReleaseNotes.fsx instead 
+# The version number, pre-release flag, and release body all come from scripts/ReleaseNotes.fsx instead
 # of being parsed here. That means this workflow and a local dry run before merging a release PR use the
 # same code. The script reads <Version> through
 # scripts/Versioning.fsx, which is the same path used by `dotnet run CheckVersions`. Directory.Build.props
@@ -21,7 +21,7 @@ name: Tag and Release
 #    "Merge pull request #NNN from informedica/release/master", not "chore: release ...".
 #
 # Because all three merge methods remain enabled (ADR-0005, design choice 2), the trigger must work regardless
-# of merge method. ShipIt always pushes its release branch as `release/master` and labels the PR 
+# of merge method. ShipIt always pushes its release branch as `release/master` and labels the PR
 # `easybuild-release:pending`, so the branch name is the main signal here. The label is the fallback equivalent.
 
 on:
@@ -493,6 +493,19 @@ jobs:
           -li true \
           -lto 180 \
           -V Warning
+
+    - name: Add the authors to the SBOM
+      # sbom-tool leaves the supplier of almost every package as NOASSERTION. This script uses the author in each
+      # NuGet package's nuspec and each npm package's package.json for the supplier and originator fields. It lists
+      # the packages for which it finds no author, marks a NuGet package among them with a warning, and fails when
+      # no package of NuGet or of npm gets an author, because the lookup is then broken. It runs before the checks
+      # and scan so they, the dry-run artifact, and the attached file all use the same document. sbom-tool's
+      # manifest.spdx.json.sha256 is then out of date, but it is not attached. The attach step computes a checksum
+      # for the file it uploads.
+      run: >-
+        dotnet fsi scripts/SbomComponents.fsx enrich
+        deploy/Informedica.GenPRES.Server.deps.json
+        "$RUNNER_TEMP/sbom/_manifest/spdx_2.2/manifest.spdx.json"
 
     - name: Verify the SBOM scope
       # Fails when a package in the server's deps.json is missing, when a NuGet package that occurs only in the
