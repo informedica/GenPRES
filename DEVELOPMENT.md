@@ -292,7 +292,12 @@ Actions to create and approve pull requests"**.
 4. Creates a draft GitHub Release with the section as body, flagged pre-release when the version is one.
 5. In the `publish-sbom` job, attaches the SBOM and its sha256 file to the draft and then publishes the
    release. The repository has immutable releases, so the SBOM must be attached before publishing. When
-   this job fails, the release stays a draft.
+   this job fails, the release stays a draft. Before the checks, `scripts/SbomComponents.fsx enrich` writes
+   the authors from the package metadata (the nuspec of a NuGet package, the `package.json` of an npm
+   package) into the supplier and originator of each package. A package for which no author is found keeps
+   `NOASSERTION`: the metadata has none, or it is not found or unreadable. The step lists those packages in
+   the job log, marks a NuGet package among them with a warning, and fails when no package of NuGet or of npm
+   gets an author, because the lookup is then broken.
 
 Both steps are idempotent, so re-running is safe. The trigger is the merged PR's head ref, which
 holds for every merge method.
