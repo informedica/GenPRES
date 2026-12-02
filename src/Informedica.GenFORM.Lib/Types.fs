@@ -295,7 +295,7 @@ module Types =
             /// Divisible on the Product.
             Divisible: int option
             /// Whether the substances take the G-Standaard generic name instead of the substance name;
-            /// sheet column "UseGenName", "x" for true
+            /// sheet column "UseGenName", x or TRUE in any case for true, an empty cell or FALSE for false
             UseGenName: bool
             /// The mmol per unit of the form, for the substance with the same name as the product
             Mmol: BigRational option

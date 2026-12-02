@@ -1862,6 +1862,27 @@ module FormularyProductTests =
                             | Ok _ -> failtest "expected an error"
                         }
                     ]
+
+                testList
+                    "UseGenName"
+                    [
+                        for value, expected in flagValues do
+                            test $"UseGenName = '%s{value}' gives %b{expected}" {
+                                (parseOne [ "GPKODE", "88730"; "UseGenName", value ]).UseGenName
+                                |> Expect.equal "UseGenName read as a flag" expected
+                            }
+
+                        test "UseGenName = 'yes' fails the parse with the column, the value and the GPKODE" {
+                            match parse [ "GPKODE", "88730"; "UseGenName", "yes" ] with
+                            | Error msgs ->
+                                let text = $"%A{msgs}"
+
+                                [ "UseGenName"; "'yes'"; "88730" ]
+                                |> List.forall text.Contains
+                                |> Expect.isTrue $"the message names all three: %s{text}"
+                            | Ok _ -> failtest "expected an error"
+                        }
+                    ]
             ]
 
 

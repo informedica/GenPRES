@@ -90,7 +90,7 @@ module Product =
                         Generic = get "Generic"
                         TallMan = get "TallMan"
                         Divisible = get "Divisible" |> Int32.tryParse
-                        UseGenName = get "UseGenName" = "x"
+                        UseGenName = getFlag "UseGenName"
                         Mmol = get "Mmol" |> Double.tryParse |> Option.bind BigRational.fromFloat
                         Form = get "Form" |> Option.ofObj
                         Routes = routes
