@@ -28,14 +28,14 @@
     <Compile Include="MedicationTextTests.fs" />
     <Compile Include="PlaceholderProductTests.fs" />
     <Compile Include="MedicationSchemaTests.fs" />
-    <Compile Include="DoseQuantityPercTests.fs" />
-    <Compile Include="TotalsVolumeCorrectionTests.fs" />
     <Compile Include="DivisibilityTests.fs" />
     <Compile Include="StrictPreparationTests.fs" />
     <Compile Include="SplitByDivisibleTests.fs" />
     <Compile Include="ReconstitutionOrderTests.fs" />
     <Compile Include="PredilutionOrderTests.fs" />
     <Compile Include="Tests.fs" />
+    <Compile Include="DoseQuantityPercTests.fs" />
+    <Compile Include="TotalsVolumeCorrectionTests.fs" />
     <Compile Include="OrderReCalcTests.fs" />
     <Compile Include="DataUpdateFixtures.fs" />
     <Compile Include="RecalculationTests.fs" />

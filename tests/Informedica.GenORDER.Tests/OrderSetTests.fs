@@ -67,11 +67,8 @@ let tests =
             }
 
             test "a step on a component quantity that holds a list is refused, and keeps the order" {
-                // the tpn is preset when it is made, and a reset gives the lists back
-                let ord =
-                    Scenarios.tpn
-                    |> OrderReCalcTests.processed
-                    |> Tests.TestOrder.solve ReCalcValues
+                // the tpn is preset, so the value lists are made for it
+                let ord = Scenarios.tpn |> OrderReCalcTests.processed |> Tests.TestOrder.withValueLists
 
                 let gluc = OrderVariableReference.ComponentOrderableQuantity "gluc 10%"
 

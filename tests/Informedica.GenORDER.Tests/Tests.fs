@@ -158,9 +158,25 @@ module TestOrder =
         med |> toOrder |> solve CalcMinMax |> solve CalcValues |> solve SolveOrder
 
 
-    /// The processed order after a reset. A timed order with three or more components is preset to the
-    /// median of each component quantity and of the rate when it is made; a reset gives its value lists back.
-    let processedAndReset med = med |> processed |> solve ReCalcValues
+    /// A timed order with three or more components set back to its calculated constraints, with value lists and a
+    /// rate list without a selected rate, solved with values when that solves the order.
+    let withValueLists ord =
+        let effs =
+            [
+                OrderEffect.SetAllOrderVariableRangesBack SetBackTo.Calculated
+                OrderEffect.EnumerateOrderVariableValues(ValueCap.Default, RateList.WithoutRate, None)
+                OrderEffect.EnumerateRateValues(ValueCap.Default, RateSelection.OfferRates, None)
+                OrderEffect.Unless([ OrderCondition.OrderSolved ], OrderEffect.SolveOrder SolveMode.Values)
+            ]
+
+        ord
+        |> OrderProcessor.OrderEffect.run Order.ValueCaps.defaults OrderLogging.noOp effs
+        |> Result.defaultWith (fun (_, f) -> failtest $"no value lists: %A{f}")
+
+
+    /// The processed order with value lists. A timed order with three or more components is preset to the
+    /// median of each component quantity and of the rate, also after a reset.
+    let processedWithLists med = med |> processed |> withValueLists
 
 
     /// The values of an order variable, none when it holds no value set.
@@ -5957,12 +5973,12 @@ module ReachablePickTests =
                 }
 
                 test "a binding kalium concentration limit raises the first tpn dose quantity from 380 to 530 mL" {
-                    // the tpn is preset when it is made, and a reset gives the lists back
+                    // the tpn is preset, so the value lists are made for it
                     let firstDoseQuantity med =
                         med
                         |> solvedWith processed
                         |> snd
-                        |> solve ReCalcValues
+                        |> withValueLists
                         |> _.Orderable.Dose.Quantity
                         |> Quantity.toOrdVar
                         |> valuesOf
@@ -6150,8 +6166,8 @@ module RateAfterQuantityTests =
                 }
 
                 test
-                    "processed amfo timed, and tpn after a reset, keep the rate and the time ranges while the dose quantity is a list" {
-                    for ord in [ Scenarios.tpn |> processedAndReset; Scenarios.amfoTimed |> processed ] do
+                    "processed amfo timed, and tpn with value lists, keep the rate and the time ranges while the dose quantity is a list" {
+                    for ord in [ Scenarios.tpn |> processedWithLists; Scenarios.amfoTimed |> processed ] do
 
                         ord |> doseQuantity |> valuesOf |> Array.length > 1
                         |> Expect.isTrue "a list of dose quantities"
@@ -6161,7 +6177,7 @@ module RateAfterQuantityTests =
                 }
 
                 test "a tpn dose quantity pick gives the rate the median of its list, the time within 20 to 24 uur" {
-                    let ord, _ = Scenarios.tpn |> processedAndReset |> pickMiddleDoseQuantity
+                    let ord, _ = Scenarios.tpn |> processedWithLists |> pickMiddleDoseQuantity
 
                     ord
                     |> rate
@@ -6176,7 +6192,7 @@ module RateAfterQuantityTests =
                 }
 
                 test "a completed tpn solves with the median rate, 18 mL/uur at 380 mL" {
-                    let ord = Scenarios.tpn |> processedAndReset |> complete
+                    let ord = Scenarios.tpn |> processedWithLists |> complete
 
                     ord |> Order.isSolved |> Expect.isTrue "solved"
                     ord |> doseQuantity |> valuesOf |> Expect.equal "380 mL" [| 380N |]
@@ -6216,7 +6232,7 @@ module RateAfterQuantityTests =
                 }
 
                 test "the rate stepper sets a rate that is a range to its minimum, its median and its maximum" {
-                    let ord = Scenarios.tpn |> processedAndReset
+                    let ord = Scenarios.tpn |> processedWithLists
                     let range = ord |> rate |> OrderVariable.getVar |> Variable.getValueRange
 
                     let bound get toVu =
@@ -6243,8 +6259,8 @@ module RateAfterQuantityTests =
 
 
 /// A timed or once timed order with three or more components, each with one concentration, is preset when
-/// its min and max are calculated: each component quantity is set to its median and then the rate, so the
-/// order is solved when it is shown.
+/// its min and max are calculated and after a reset: each component quantity is set to its median and then
+/// the rate, so the order is solved when it is shown.
 module MedianPresetTests =
 
     open TestOrder
@@ -6270,6 +6286,14 @@ module MedianPresetTests =
     let private presetEffects med = med |> toOrder |> OrderProcessor.OrderAction.presetEffects
 
 
+    /// The component quantities, the dose quantity and the rate of an order.
+    let private preset ord =
+        ord |> componentQuantities, ord |> doseQuantity |> valuesOf, ord |> rate |> valuesOf
+
+
+    let private change cmd ord = ord |> solve (fun o -> ChangeProperty(o, cmd))
+
+
     let tests =
         testList
             "the median preset of a timed order with three or more components"
@@ -6285,6 +6309,37 @@ module MedianPresetTests =
 
                     ord |> doseQuantity |> valuesOf |> Expect.equal "570 mL" [| 570N |]
                     ord |> rate |> valuesOf |> Expect.equal "26,2 mL/uur" [| 131N / 5N |]
+                }
+
+                test "a reset of the tpn gives the median of each component quantity and of the rate again" {
+                    let ord = Scenarios.tpn |> processed |> solve ReCalcValues
+
+                    ord |> Order.isSolved |> Expect.isTrue "solved"
+
+                    ord
+                    |> componentQuantities
+                    |> Expect.equal "193, 66, 22 and 289 mL" [ [| 193N |]; [| 66N |]; [| 22N |]; [| 289N |] ]
+
+                    ord |> doseQuantity |> valuesOf |> Expect.equal "570 mL" [| 570N |]
+                    ord |> rate |> valuesOf |> Expect.equal "26,2 mL/uur" [| 131N / 5N |]
+                }
+
+                test "a reset of the tpn after a changed component quantity gives the preset again" {
+                    let changed =
+                        Scenarios.tpn
+                        |> processed
+                        |> change (IncreaseComponentOrderableQuantity("gluc 10%", 1, true))
+
+                    let made = Scenarios.tpn |> calculated
+
+                    changed
+                    |> preset
+                    |> Expect.notEqual "the change moved the order" (made |> preset)
+
+                    changed
+                    |> solve ReCalcValues
+                    |> preset
+                    |> Expect.equal "the preset as when the order was made" (made |> preset)
                 }
 
                 for name, med in
@@ -6303,13 +6358,11 @@ module MedianPresetTests =
                         ord |> solve CalcValues |> Expect.equal "the same order" ord
                     }
 
-                    test $"%s{name}: a reset gives the component quantities as value lists again" {
-                        med
-                        |> calculated
-                        |> solve ReCalcValues
-                        |> componentQuantities
-                        |> List.exists (fun vs -> vs |> Array.length > 1)
-                        |> Expect.isTrue "a component quantity with more than one value"
+                    test $"%s{name}: a reset gives the order as it was made, solved" {
+                        let reset = med |> processed |> solve ReCalcValues
+
+                        reset |> Order.isSolved |> Expect.isTrue "solved"
+                        reset |> preset |> Expect.equal "the same preset" (med |> calculated |> preset)
                     }
 
                 for name, med in
@@ -6351,6 +6404,13 @@ module MedianPresetTests =
 
                         med |> presetEffects |> Expect.isEmpty "no effects"
                         med |> calculated |> Order.isSolved |> Expect.isFalse "not solved"
+                    }
+
+                    test $"%s{name}: a reset does not preset the order, also when one concentration is left" {
+                        let ord = med |> calculated
+
+                        ord |> OrderProcessor.OrderAction.gotPreset |> Expect.isFalse "no preset"
+                        ord |> solve ReCalcValues |> Order.isSolved |> Expect.isFalse "not solved"
                     }
             ]
 
