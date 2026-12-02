@@ -251,8 +251,8 @@ browser: drop `html` from that list or add `add_header Cache-Control "no-cache"`
 
 ### CI/CD Pipeline (GitHub Actions)
 
-`.github/workflows/build.yml` runs on every push or pull request to `master` on Ubuntu, Windows and
-macOS:
+`.github/workflows/build.yml` runs on every push or pull request to `master` on Ubuntu and
+Windows:
 
 1. Checkout
 2. Install the .NET SDK from `global.json`
