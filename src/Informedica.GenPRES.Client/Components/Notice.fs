@@ -77,16 +77,36 @@ module Notice =
                 <AlertTitle>{title}</AlertTitle>
                 """
 
+        // The Alert draws its own close button only without an action, so with an action the close
+        // button is drawn here, next to the action button.
         let action =
             match props.action with
             | None -> null
             | Some act ->
                 let onClick = fun _ -> act.onClick ()
 
+                let closeButton =
+                    match props.onClose with
+                    | None -> null
+                    | Some close ->
+                        let onCloseClick = fun _ -> close ()
+
+                        JSX.jsx
+                            $"""
+                        import IconButton from '@mui/material/IconButton';
+                        import CloseIcon from '@mui/icons-material/Close';
+                        <IconButton color="inherit" size="small" aria-label="Close" title="Close" onClick={onCloseClick}>
+                            <CloseIcon fontSize="small" />
+                        </IconButton>
+                        """
+
                 JSX.jsx
                     $"""
                 import Button from '@mui/material/Button';
-                <Button color="inherit" size="small" onClick={onClick} disabled={act.disabled}>{act.label}</Button>
+                <>
+                    <Button color="inherit" size="small" onClick={onClick} disabled={act.disabled}>{act.label}</Button>
+                    {closeButton}
+                </>
                 """
 
         let onClose =
