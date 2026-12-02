@@ -530,7 +530,7 @@ module NutritionSlot =
         |}
 
 
-    // Shows an order as pills: the frequency, the dose quantity and the adjusted dose quantity, each
+    // Shows an order as pills: the frequency, the dose quantity and the adjusted dose per time, each
     // with the severity of its value. A value the order does not have shows no pill. A single value is
     // written with the Dutch decimal comma, as in the administration text of the server.
     let adminSummary (ord: Order) =
@@ -555,7 +555,7 @@ module NutritionSlot =
                     [|
                         ord.Schedule.Frequency |> part
                         ord.Orderable.Dose.Quantity |> part
-                        ord.Orderable.Dose.QuantityAdjust |> part
+                        ord.Orderable.Dose.PerTimeAdjust |> part
                     |]
             |}
 
