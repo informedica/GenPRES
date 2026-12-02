@@ -2,11 +2,11 @@
 
 **Date**: 2026-09-10
 
-**Status**: Proposed
+**Status**: Accepted (2026-12-02); amended (2026-12-02): the branch of a maintenance line is not named here
 
 **Related Issue**: [#580 — Scope switch to expose only the accredited parts in production](https://github.com/informedica/GenPRES/issues/580)
 
-**Related Plan**: [Implementation plan for issue #580](https://github.com/informedica/GenPRES/pull/581) (PR, not yet merged)
+**Related Plan**: [Implementation plan for issue #580](../implementation-plans/580-scope-switch.md)
 
 ## Context
 
@@ -26,7 +26,7 @@ reused `release/master` branch on every push, the release manager merges it, and
 `tag-release.yml` tags the merge commit and publishes a Docker image ([ADR-0005](0005-build-system-versioning-and-release.md)).
 Every version so far is a pre-release (`0.1.2-alpha.N`), and nothing in the repository says which
 versions may run in production. `GENPRES_PROD`
-selects the data set. Issue #580 and its plan (PR #581) add `GENPRES_SCOPE=accredited|full`, a
+selects the data set. Issue #580 and its plan add `GENPRES_SCOPE=accredited|full`, a
 server-enforced switch with the accredited feature list as code in `Informedica.GenPRES.Shared`,
 so that a production server withholds the features that are not accredited. That plan frames
 the switch as the way to avoid a release branch: "one trunk, two surfaces".
@@ -86,8 +86,8 @@ verification.
 ### 2. Which code runs in production: a maintenance line per certified release
 
 - When a release is certified, its version is a stable SemVer without pre-release marker, tagged
-  and published as today. A branch `maintenance/<major.minor>` is cut at that tag. The name
-  follows IEC 62304's own term for the phase; `release/` is taken by ShipIt's PR branch.
+  and published as today. A branch for that release is cut at that tag: the maintenance line. The
+  software development plan in the MDR documentation names the branch.
 - A production server runs only a tag from a maintenance line, with `GENPRES_PROD=1` and
   `GENPRES_SCOPE=accredited`. Test and acceptance servers run the line's release candidates
   and, separately, `master` alphas with `GENPRES_SCOPE=full`, so that the full suite keeps being
@@ -126,8 +126,8 @@ because acceptance would then test a different binary from the one in production
 
 - **The release automation must learn the line.** `release.yml` runs on pushes to `master` only,
   and `tag-release.yml` fires on a merged PR whose head is `release/master`. A maintenance line
-  needs ShipIt allowed on `maintenance/*` (ShipIt names its PR branch after the base branch, so
-  `release/maintenance/<major.minor>`), the `pre_release` front matter dropped on the line so
+  needs ShipIt allowed on the branch of the line (ShipIt names its PR branch after the base
+  branch, so it is not `release/master`), the `pre_release` front matter dropped on the line so
   that it produces stable patch versions while `master` keeps producing alphas, a `CHANGELOG.md`
   that diverges per line (cherry-picks leave it out), a Docker tag per patch, and `:latest`
   moving only on a line's stable release. This is the implementation issue that follows this
@@ -135,7 +135,7 @@ because acceptance would then test a different binary from the one in production
 - **Governance and contributor documents follow.** GOVERNANCE.md gains a maintenance and
   hotfix section next to release authority; CONTRIBUTING.md gains the cherry-pick rule and the
   Chart C classification in the PR template; DEVELOPMENT.md gains the environment table of
-  plan #581 with the line named. The sentence in plan #581 that the switch avoids a release
+  the plan of #580 with the line named. The sentence in the plan of #580 that the switch avoids a release
   branch becomes: no release branch is needed for feature isolation; the maintenance line exists
   for the code baseline.
 - **Production becomes a defined configuration.** A production server is a maintenance-line
@@ -157,7 +157,7 @@ because acceptance would then test a different binary from the one in production
 
 ## Alternatives considered
 
-- **Trunk only: the scope switch plus tags, as plan #581 proposes.** A correction to a certified
+- **Trunk only: the scope switch plus tags, as the plan of #580 proposes.** A correction to a certified
   feature is then a release of `master` as it stands, under change control. Rejected: the switch
   selects features, not code, and every such release carries every change to shared code merged
   since certification, which either re-verifies far more than the correction or ships it
@@ -186,7 +186,7 @@ because acceptance would then test a different binary from the one in production
 - [ADR-0005: Build System Versioning and Release Automation](0005-build-system-versioning-and-release.md)
   — ShipIt, `release/master`, tags and the Docker image.
 - [Issue #580](https://github.com/informedica/GenPRES/issues/580) and its
-  [implementation plan, PR #581](https://github.com/informedica/GenPRES/pull/581) — the scope
+  [implementation plan](../implementation-plans/580-scope-switch.md) — the scope
   switch, the environment table, the accredited list as code.
 - [GOVERNANCE.md](../../GOVERNANCE.md) — change control, safety-critical changes, release authority.
 - MDCG 2020-3 Rev.1, *Guidance on significant changes regarding the transitional provision under
