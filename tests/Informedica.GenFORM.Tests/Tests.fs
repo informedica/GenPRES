@@ -14055,6 +14055,39 @@ module Tests =
         let limitsNone = solutionRule [||]
 
 
+        /// A substance limit with a maximum concentration in mg/mL, for the substance of the product of the
+        /// component.
+        let concentrationLimit substance componentName max =
+            { SolutionRule.DilutionLimit.create (DilutionTarget.Substance substance) with
+                Concentration = range (mg |> ValueUnit.per mL) 0N max
+                Products = [| parenteral componentName |]
+            }
+
+
+        /// A solution rule that limits each component only by the concentration of a substance of it, with the
+        /// volume as given.
+        let limitsBothByConcentration volume =
+            { solutionRule
+                  [|
+                      concentrationLimit "natrium" "NaCl 3%" 30N
+                      concentrationLimit "kalium" "KCl 7,4%" 40N
+                  |] with
+                SolutionLimit = { (solutionRule [||]).SolutionLimit with Volume = volume }
+            }
+
+
+        /// The dose rule without limits as a continuous dose rule.
+        let continuousWithoutLimits = { withoutLimits with DoseType = Continuous "" }
+
+
+        /// The solution rule with a maximum drip rate of 1 mL per hour.
+        let withDripRate (solRule: SolutionRule) =
+            { solRule with
+                SolutionLimit =
+                    { solRule.SolutionLimit with DripRate = range (mL |> ValueUnit.per Units.Time.hour) 0N 1N }
+            }
+
+
         let prescriptionRule dr solRules : PrescriptionRule =
             {
                 PatientData = TestPatient.unknown
@@ -14209,6 +14242,121 @@ module Tests =
                                 |> Expect.isSome "kept"
                             }
 
+                            test "a substance concentration in a bounded volume limits a component" {
+                                prescriptionRule withoutLimits [| limitsBothByConcentration (range mL 0N 24N) |]
+                                |> PrescriptionRule.withLimitingSolutionRules
+                                |> Expect.isSome "kept"
+                            }
+
+                            test "a substance concentration without a bounded volume does not limit" {
+                                prescriptionRule withoutLimits [| limitsBothByConcentration MinMax.empty |]
+                                |> PrescriptionRule.withLimitingSolutionRules
+                                |> Expect.isNone "dropped"
+                            }
+
+                            test "a list of volumes bounds the volume for a substance concentration" {
+                                let solRule =
+                                    let r = limitsBothByConcentration MinMax.empty
+
+                                    { r with
+                                        SolutionLimit =
+                                            { r.SolutionLimit with
+                                                Volumes = [| 24N |] |> ValueUnit.withUnit mL |> Some
+                                            }
+                                    }
+
+                                prescriptionRule withoutLimits [| solRule |]
+                                |> PrescriptionRule.withLimitingSolutionRules
+                                |> Expect.isSome "kept"
+                            }
+
+                            test "a substance concentration of another component does not limit the component" {
+                                let solRule =
+                                    { limitsBothByConcentration (range mL 0N 24N) with
+                                        DilutionLimits =
+                                            [|
+                                                concentrationLimit "natrium" "NaCl 3%" 30N
+                                                concentrationLimit "kalium" "NaCl 3%" 40N
+                                            |]
+                                    }
+
+                                prescriptionRule withoutLimits [| solRule |]
+                                |> PrescriptionRule.withLimitingSolutionRules
+                                |> Expect.isNone "dropped"
+                            }
+
+                            test "the load keeps a dose rule a substance concentration in a bounded volume limits" {
+                                [| withoutLimits |]
+                                |> DoseRule.removeEmptyLimits (
+                                    SolutionRule.anyLimitsDoseRule
+                                        ivRouteMapping
+                                        [| limitsBothByConcentration (range mL 0N 24N) |]
+                                )
+                                |> Expect.equal "the dose rule" [| withoutLimits |]
+                            }
+
+                            test "a drip rate does not count for a dose rule that is not continuous" {
+                                prescriptionRule
+                                    withoutLimits
+                                    [| limitsBothByConcentration MinMax.empty |> withDripRate |]
+                                |> PrescriptionRule.withLimitingSolutionRules
+                                |> Expect.isNone "dropped"
+                            }
+
+                            testList
+                                "a continuous dose"
+                                [
+                                    test "a substance concentration with a maximum drip rate determines the dose" {
+                                        prescriptionRule
+                                            continuousWithoutLimits
+                                            [| limitsBothByConcentration MinMax.empty |> withDripRate |]
+                                        |> PrescriptionRule.withLimitingSolutionRules
+                                        |> Expect.isSome "kept"
+                                    }
+
+                                    test "a substance concentration in a bounded volume without a drip rate does not" {
+                                        prescriptionRule
+                                            continuousWithoutLimits
+                                            [| limitsBothByConcentration (range mL 0N 24N) |]
+                                        |> PrescriptionRule.withLimitingSolutionRules
+                                        |> Expect.isNone "dropped"
+                                    }
+
+                                    test "a component quantity without a drip rate does not determine the dose" {
+                                        prescriptionRule continuousWithoutLimits [| limitsBoth |]
+                                        |> PrescriptionRule.withLimitingSolutionRules
+                                        |> Expect.isNone "dropped"
+                                    }
+
+                                    test "a component quantity with a maximum drip rate determines the dose" {
+                                        prescriptionRule continuousWithoutLimits [| limitsBoth |> withDripRate |]
+                                        |> PrescriptionRule.withLimitingSolutionRules
+                                        |> Expect.isSome "kept"
+                                    }
+
+                                    test
+                                        "the load keeps a continuous dose rule a concentration and a drip rate determine" {
+                                        [| continuousWithoutLimits |]
+                                        |> DoseRule.removeEmptyLimits (
+                                            SolutionRule.anyLimitsDoseRule
+                                                ivRouteMapping
+                                                [| limitsBothByConcentration MinMax.empty |> withDripRate |]
+                                        )
+                                        |> Expect.equal "the dose rule" [| continuousWithoutLimits |]
+                                    }
+
+                                    test
+                                        "the load drops a continuous dose rule without a drip rate in its solution rule" {
+                                        [| continuousWithoutLimits |]
+                                        |> DoseRule.removeEmptyLimits (
+                                            SolutionRule.anyLimitsDoseRule
+                                                ivRouteMapping
+                                                [| limitsBothByConcentration (range mL 0N 24N); limitsBoth |]
+                                        )
+                                        |> Expect.isEmpty "no dose rule"
+                                    }
+                                ]
+
                             testList
                                 "the dose count"
                                 [
@@ -14241,14 +14389,15 @@ module Tests =
                         ]
 
                     testList
-                        "limitsComponent"
+                        "limitsComponentDose"
                         [
                             let m2 = Units.BSA.m2
                             let withWeightAndBsa = patient (Some 10N) |> TestPatient.withBsa 0.5m
 
                             let limits pat au =
-                                PrescriptionRule.limitsComponent
+                                PrescriptionRule.limitsComponentDose
                                     pat
+                                    withoutLimits.DoseType
                                     { limitsBothPerKg with AdjustUnit = Some au }
                                     "NaCl 3%"
 
