@@ -91,6 +91,17 @@ module Patient =
 - Pattern matching over if-else chains; total functions over partial matches; validate inputs early
 - A choice is a DU, never a boolean flag
 - Pure logic apart from IO; dependencies passed as parameters
+- In a module named after a type, a function takes the value of that type as its last parameter, so that the value can be piped in
+
+```fsharp
+// Bad - the solution rule cannot be piped in
+let componentLimit (solRule: SolutionRule) name = ...
+
+// Good
+let componentLimit name (solRule: SolutionRule) = ...
+
+solRule |> SolutionRule.componentLimit "morfine"
+```
 
 **Type annotations.** F# infers types; annotate only where it cannot: a member access on a parameter whose type is not yet known (`provider.Get`), an overloaded method or operator, or a record expression the compiler resolves to the wrong type. Inference reads top to bottom and never looks at call sites, so let the body fix the type first: pipe the known value in (`xs |> List.map _.Length`) or use a module function (`String.length s`) over a member (`s.Length`). Do not annotate to document; the reference shows the inferred type. When changing existing code, remove the annotations it does not need.
 
