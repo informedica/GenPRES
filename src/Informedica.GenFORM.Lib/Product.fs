@@ -17,6 +17,7 @@ module Product =
     module GenPresProduct = Informedica.ZIndex.Lib.GenPresProduct
     module CorePatientData = Informedica.GenCore.Lib.Patients.PatientData
     module ATCGroup = Informedica.ZIndex.Lib.ATCGroup
+    module ZIndexTypes = Informedica.ZIndex.Lib.Types
 
 
     let parseFormularyProducts (data: string[][]) : Result<FormularyProduct[], Message list> =
@@ -571,9 +572,21 @@ module Product =
         }
 
 
-    let rename defaultName useGenName (subst: Informedica.ZIndex.Lib.Types.ProductSubstance) =
+    let rename defaultName useGenName (subst: ZIndexTypes.ProductSubstance) =
         if useGenName then subst.GenericName else defaultName
         |> String.toLower
+
+
+    /// Returns the routes of a G-Standaard product: its G-Standaard routes followed by the routes of its Formulary
+    /// row, mapped through the route mapping, without duplicates. A route that the route mapping does not know is
+    /// left out.
+    let routes routeMapping (fpOpt: FormularyProduct option) (gp: ZIndexTypes.GenericProduct) =
+        fpOpt
+        |> Option.map _.Routes
+        |> Option.defaultValue [||]
+        |> Array.append gp.Route
+        |> Array.choose (Mapping.mapRoute routeMapping)
+        |> Array.distinct
 
 
     let map
@@ -586,7 +599,7 @@ module Product =
         synonyms
         formQuantities
         (fpOpt: FormularyProduct option)
-        (gp: Informedica.ZIndex.Lib.Types.GenericProduct)
+        (gp: ZIndexTypes.GenericProduct)
         =
 
         let atc = gp.ATC |> ATCGroup.findByATC5
@@ -596,11 +609,14 @@ module Product =
             |> Mapping.mapUnit unitMapping
             |> Option.defaultValue NoUnit
 
-        let reqReconst = Mapping.requiresReconstitution routeMapping formRoutes (gp.Route, formUnit, gp.Form)
+        let productRoutes = gp |> routes routeMapping fpOpt
+
+        let reqReconst =
+            Mapping.requiresReconstitution routeMapping formRoutes (productRoutes, formUnit, gp.Form)
 
         let formUnit = if not reqReconst then formUnit else Units.Volume.milliLiter
 
-        let mapSubst (s: Informedica.ZIndex.Lib.Types.ProductSubstance) =
+        let mapSubst (s: ZIndexTypes.ProductSubstance) =
             let su =
                 s.SubstanceUnit
                 |> Mapping.mapUnit unitMapping
@@ -649,7 +665,7 @@ module Product =
                 |> Array.toList
             Label = gp.Label
             Form = gp.Form |> String.toLower
-            Routes = gp.Route |> Array.choose (Mapping.mapRoute routeMapping)
+            Routes = productRoutes
             FormQuantities = formQuantities |> ValueUnit.withUnit formUnit
             FormUnit = formUnit
             RequiresReconstitution = reqReconst
@@ -712,7 +728,7 @@ module Product =
 
     /// The G-Standaard name of a generic product: the GStand column of its Formulary row, else the Generic column,
     /// lowercased; the ZIndex name when the product has no Formulary row.
-    let gstandName (fp: FormularyProduct option) (gp: Informedica.ZIndex.Lib.Types.GenericProduct) =
+    let gstandName (fp: FormularyProduct option) (gp: ZIndexTypes.GenericProduct) =
         fp
         |> Option.map (fun fp -> fp.GStandName |> Option.defaultValue fp.Generic |> String.toLower)
         |> Option.defaultValue gp.Name
@@ -750,7 +766,7 @@ module Product =
         parenteral
         enteral
         (formularyProducts: FormularyProduct[])
-        (genPresProducts: Informedica.ZIndex.Lib.Types.GenPresProduct[])
+        (genPresProducts: ZIndexTypes.GenPresProduct[])
         : ProductComponent[]
         =
         let reconstitution = reconstitution |> Array.map (ProductReconstitution.create parenteral)
@@ -777,7 +793,7 @@ module Product =
             |> Array.map (fun gp -> (formByGpk |> Map.tryFind gp.Id), gp)
 
         // Builds one product component per pair of Formulary row and generic product.
-        let buildProduct (fp: FormularyProduct option, gp: Informedica.ZIndex.Lib.Types.GenericProduct) =
+        let buildProduct (fp: FormularyProduct option, gp: ZIndexTypes.GenericProduct) =
             // The G-Standaard name selects the substance that the Mmol column applies to. The rules
             // select the product by its product name, the AltName when there is one. A brand or form
             // suffix in the Formulary Generic stays out of both names and goes into the label.
@@ -868,8 +884,9 @@ module Product =
     /// Keeps only the ZIndex generic products that the dose rule data can select, so fewer product
     /// components are built. A generic product is kept when its GPK is in the GPKs of a row, when one
     /// of its trade products is in the HPKs of a row, or, for a row with neither, when its product name
-    /// is the component name of the row and one of its routes is the route of the row. Returns the
-    /// GenPresProducts with only the kept generic products, and leaves out a GenPresProduct with none.
+    /// is the component name of the row and one of its routes, the Formulary routes included, is the route
+    /// of the row. Returns the GenPresProducts with only the kept generic products, and leaves out a
+    /// GenPresProduct with none.
     /// Product.filter then selects the products per rule from this result, so the dose rules are the
     /// same as without this filter.
     /// </summary>
@@ -877,8 +894,8 @@ module Product =
         routeMapping
         (formularyProducts: FormularyProduct[])
         (data: DoseRuleData[])
-        (genPresProducts: Informedica.ZIndex.Lib.Types.GenPresProduct[])
-        : Informedica.ZIndex.Lib.Types.GenPresProduct[]
+        (genPresProducts: ZIndexTypes.GenPresProduct[])
+        : ZIndexTypes.GenPresProduct[]
         =
 
         let formByGpk =
@@ -934,15 +951,16 @@ module Product =
                 | None -> ()
 
         // single pass: keep each GenericProduct if any criterion matches
-        let keepGp (gp: Informedica.ZIndex.Lib.Types.GenericProduct) =
+        let keepGp (gp: ZIndexTypes.GenericProduct) =
             gpkSet.Contains(string gp.Id)
             || (gp.PrescriptionProducts
                 |> Array.collect _.TradeProducts
                 |> Array.exists (fun tp -> hpkSet.Contains(string tp.Id)))
-            || (let name = productName virtualNames (formByGpk |> Map.tryFind gp.Id) gp |> canon
+            || (let fpOpt = formByGpk |> Map.tryFind gp.Id
+                let name = productName virtualNames fpOpt gp |> canon
 
-                gp.Route
-                |> Array.choose (Mapping.mapRoute routeMapping)
+                gp
+                |> routes routeMapping fpOpt
                 |> Array.exists (fun r ->
                     match nameByRoute.TryGetValue r with
                     | true, s -> s.Contains name

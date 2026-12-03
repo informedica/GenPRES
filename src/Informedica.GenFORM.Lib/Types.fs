@@ -303,8 +303,9 @@ module Types =
             /// where it is the form of the virtual product.
             Form: string option
             /// The routes, separated by ";" in the sheet column "Routes". Required on a parenteral and an
-            /// enteral row, where each route must be in the Routes sheet. Empty on a medication row, which
-            /// takes its routes from the G-Standaard.
+            /// enteral row, where each route must be in the Routes sheet. On a medication row, the routes are
+            /// added to the routes the product has in the G-Standaard; a route that the Routes sheet does not
+            /// know is left out.
             Routes: string[]
             /// Brand
             Brand: string option

@@ -2162,6 +2162,7 @@ module ProductNameTests =
 
     open Expecto
     open Expecto.Flip
+    open Informedica.GenUnits.Lib
     open Informedica.GenForm.Lib
 
     module CC = DoseRuleToDataTests.ColumnContract
@@ -2199,6 +2200,10 @@ module ProductNameTests =
             {
                 Long = "INTRAVENEUS"
                 Short = "iv"
+            }
+            {
+                Long = "INTRA-ARTERIEEL"
+                Short = "ia"
             }
         |]
 
@@ -2318,19 +2323,22 @@ module ProductNameTests =
         ]
 
 
-    let build rows gps =
-        gps
-        |> Array.map genPresProduct
+    /// The products built from the GenPresProducts with the given form routes and Formulary rows.
+    let buildFrom formRoutes rows gpps =
+        gpps
         |> Product.fromGenPresProducts
             logger
             unitMapping
             routeMapping
             [| infusionConcentrate |]
-            [||]
+            formRoutes
             [||]
             [||]
             [||]
             (formulary rows)
+
+
+    let build rows gps = gps |> Array.map genPresProduct |> buildFrom [||] rows
 
 
     let single (ps: ProductComponent[]) =
@@ -2351,6 +2359,43 @@ module ProductNameTests =
 
 
     let lipidComplex = "amfotericine b lipidencomplex"
+
+
+    /// The KCl fixture, filtered for a dose rule for kaliumchloride on the route, with the given Formulary rows.
+    let filterKcl rows route =
+        [| kcl |> genPresProduct |]
+        |> Product.filterGenPresProductsByData
+            routeMapping
+            (formulary rows)
+            [| DoseRuleProductTests.mkData "kaliumchloride" route "" "" [||] [||] |]
+
+
+    /// The GPKs of the KCl fixture that the prefilter keeps for a dose rule for kaliumchloride on the route.
+    let prefilterKcl rows route =
+        filterKcl rows route |> Array.collect _.GenericProducts |> Array.map _.Id
+
+
+    /// The Formulary row of the KCl fixture with the route INTRA-ARTERIEEL added.
+    let kclArterialRow = kclRow "" @ [ "Routes", "INTRA-ARTERIEEL" ]
+
+
+    /// A form route that requires reconstitution of the form of the KCl fixture on the route INTRA-ARTERIEEL only.
+    let arterialReconstitution: FormRoute =
+        {
+            Route = "INTRA-ARTERIEEL"
+            Form = infusionConcentrate
+            Unit = Units.Volume.milliLiter
+            DoseUnit = Units.Volume.milliLiter
+            MinDoseQty = None
+            MaxDoseQty = None
+            MinDoseQtyPerKg = None
+            MaxDoseQtyPerKg = None
+            Divisibility = None
+            Timed = false
+            Reconstitute = true
+            IsSolution = false
+            Totals = false
+        }
 
 
     let tests =
@@ -2396,6 +2441,37 @@ module ProductNameTests =
                             |> Expect.isTrue "the substance has a molar concentration"
                         }
 
+                        test "the Routes of a medication row are added to the routes of the G-Standaard" {
+                            (build [ kclArterialRow ] [| kcl |] |> single).Routes
+                            |> Expect.equal "both routes" [| "INTRAVENEUS"; "INTRA-ARTERIEEL" |]
+                        }
+
+                        test "a route of a medication row that the G-Standaard has already is listed once" {
+                            (build [ kclRow "" @ [ "Routes", "INTRAVENEUS" ] ] [| kcl |] |> single).Routes
+                            |> Expect.equal "the route once" [| "INTRAVENEUS" |]
+                        }
+
+                        test "a route of a medication row that the route mapping does not know is left out" {
+                            (build [ kclRow "" @ [ "Routes", "ONBEKEND" ] ] [| kcl |] |> single).Routes
+                            |> Expect.equal "the G-Standaard route" [| "INTRAVENEUS" |]
+                        }
+
+                        test "a Formulary route that requires reconstitution makes the product require it" {
+                            [| kcl |> genPresProduct |]
+                            |> buildFrom [| arterialReconstitution |] [ kclArterialRow ]
+                            |> single
+                            |> _.RequiresReconstitution
+                            |> Expect.isTrue "requires reconstitution"
+                        }
+
+                        test "without the Formulary route, that form route does not apply to the product" {
+                            [| kcl |> genPresProduct |]
+                            |> buildFrom [| arterialReconstitution |] [ kclRow "" ]
+                            |> single
+                            |> _.RequiresReconstitution
+                            |> Expect.isFalse "no reconstitution"
+                        }
+
                         test "only the name changes: the rest is the same as without the AltName" {
                             let withAlt = build [ kclRow "KCl 7,4%" ] [| kcl |] |> single
                             let without = build [ kclRow "" ] [| kcl |] |> single
@@ -2434,6 +2510,22 @@ module ProductNameTests =
                         test "a dose rule for plain amfotericine b no longer keeps Abelcet" {
                             prefilter [ abelcetRow lipidComplex ] "amfotericine b"
                             |> Expect.isEmpty "the AltName replaces the GStand name"
+                        }
+
+                        test "a dose rule on a route that only the Formulary row adds keeps the product" {
+                            prefilterKcl [ kclArterialRow ] "ia" |> Expect.equal "KCl kept" [| 48232 |]
+                        }
+
+                        test "without the Formulary route, a dose rule on that route drops the product" {
+                            prefilterKcl [ kclRow "" ] "ia" |> Expect.isEmpty "KCl dropped"
+                        }
+
+                        test "a product kept on a Formulary route is built with that route" {
+                            filterKcl [ kclArterialRow ] "ia"
+                            |> buildFrom [||] [ kclArterialRow ]
+                            |> single
+                            |> _.Routes
+                            |> Expect.equal "both routes" [| "INTRAVENEUS"; "INTRA-ARTERIEEL" |]
                         }
                     ]
             ]
