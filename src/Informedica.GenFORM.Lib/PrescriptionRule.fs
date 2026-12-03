@@ -253,13 +253,13 @@ module PrescriptionRule =
     /// the component.
     let limitsComponentDose patientData doseType (solRule: SolutionRule) name =
         match solRule.AdjustUnit |> PatientData.adjustValue patientData with
-        | Some _ -> SolutionRule.canLimitComponentDose doseType solRule name
+        | Some _ -> SolutionRule.canLimitComponentDose doseType name solRule
         | None ->
             solRule |> SolutionRule.boundsRateWhenContinuous doseType
             && solRule
                |> SolutionRule.componentLimit name
                |> Option.exists (fun dl -> dl.Quantity.Max |> Option.isSome || dl.Quantities |> Option.isSome)
-            || SolutionRule.limitsComponentDoseBySubstanceConcentration doseType solRule name
+            || SolutionRule.limitsComponentDoseBySubstanceConcentration doseType name solRule
 
 
     /// Keeps the solution rules with a dose count of at least 1 that limit every component without a limit,

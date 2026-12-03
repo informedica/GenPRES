@@ -14055,12 +14055,24 @@ module Tests =
         let limitsNone = solutionRule [||]
 
 
-        /// A substance limit with a maximum concentration in mg/mL, for the substance of the product of the
-        /// component.
+        /// A substance limit with a maximum concentration in mg/mL, with a product of the component that holds the
+        /// substance.
         let concentrationLimit substance componentName max =
+            let product =
+                { parenteral componentName with
+                    Substances =
+                        [|
+                            {
+                                Name = substance
+                                Concentration = None
+                                MolarConcentration = None
+                            }
+                        |]
+                }
+
             { SolutionRule.DilutionLimit.create (DilutionTarget.Substance substance) with
                 Concentration = range (mg |> ValueUnit.per mL) 0N max
-                Products = [| parenteral componentName |]
+                Products = [| product |]
             }
 
 
@@ -14278,6 +14290,22 @@ module Tests =
                                                 concentrationLimit "natrium" "NaCl 3%" 30N
                                                 concentrationLimit "kalium" "NaCl 3%" 40N
                                             |]
+                                    }
+
+                                prescriptionRule withoutLimits [| solRule |]
+                                |> PrescriptionRule.withLimitingSolutionRules
+                                |> Expect.isNone "dropped"
+                            }
+
+                            test "a substance that no product of the component holds does not limit the component" {
+                                let misspelled =
+                                    { concentrationLimit "natrium" "NaCl 3%" 30N with
+                                        DilutionLimitTarget = DilutionTarget.Substance "natrim"
+                                    }
+
+                                let solRule =
+                                    { limitsBothByConcentration (range mL 0N 24N) with
+                                        DilutionLimits = [| misspelled; concentrationLimit "kalium" "KCl 7,4%" 40N |]
                                     }
 
                                 prescriptionRule withoutLimits [| solRule |]

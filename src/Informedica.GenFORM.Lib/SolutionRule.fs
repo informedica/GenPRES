@@ -1051,8 +1051,9 @@ module SolutionRule =
     /// dose type. A substance of the component has a maximum concentration, and the solution rule bounds the drip
     /// rate of a continuous dose or the volume of any other dose. The dose of the substance is then at most the
     /// concentration times that rate or volume. A substance limit belongs to the component when one of its
-    /// products has the component name as its generic, without regard to case.
-    let limitsComponentDoseBySubstanceConcentration doseType (solRule: SolutionRule) name =
+    /// products has the component name as its generic and holds the substance, both without regard to case, as
+    /// the order applies the limit only to a substance of that name.
+    let limitsComponentDoseBySubstanceConcentration doseType name (solRule: SolutionRule) =
         let boundsRateOrVolume =
             match doseType with
             | Continuous _ -> solRule.SolutionLimit.DripRate.Max |> Option.isSome
@@ -1066,9 +1067,13 @@ module SolutionRule =
         && solRule.DilutionLimits
            |> Array.exists (fun dl ->
                match dl.DilutionLimitTarget with
-               | DilutionTarget.Substance _ ->
+               | DilutionTarget.Substance s ->
                    dl.Concentration.Max |> Option.isSome
-                   && dl.Products |> Array.exists (_.Generic >> String.equalsCapInsens name)
+                   && dl.Products
+                      |> Array.exists (fun p ->
+                          p.Generic |> String.equalsCapInsens name
+                          && p.Substances |> Array.exists (_.Name >> String.equalsCapInsens s)
+                      )
                | DilutionTarget.Component _ -> false
            )
 
@@ -1078,7 +1083,7 @@ module SolutionRule =
     /// unit or a list of quantities, and for a continuous dose the solution rule also has a maximum drip rate. Or
     /// a substance of the component has a maximum concentration, as limitsComponentDoseBySubstanceConcentration
     /// describes.
-    let canLimitComponentDose doseType (solRule: SolutionRule) name =
+    let canLimitComponentDose doseType name (solRule: SolutionRule) =
         solRule |> boundsRateWhenContinuous doseType
         && solRule
            |> componentLimit name
@@ -1087,7 +1092,7 @@ module SolutionRule =
                || dl.QuantityAdjust.Max |> Option.isSome
                || dl.Quantities |> Option.isSome
            )
-        || limitsComponentDoseBySubstanceConcentration doseType solRule name
+        || limitsComponentDoseBySubstanceConcentration doseType name solRule
 
 
     /// Whether a solution rule that applies to the dose rule and can meet its patient can determine the dose
@@ -1099,7 +1104,8 @@ module SolutionRule =
         |> Array.exists (fun solRule ->
             solRule |> canMeetDoseRule routeMapping dr
             && solRule |> hasDoseCountOfAtLeastOne
-            && names |> Array.forall (canLimitComponentDose dr.DoseType solRule)
+            && names
+               |> Array.forall (fun name -> canLimitComponentDose dr.DoseType name solRule)
         )
 
 
