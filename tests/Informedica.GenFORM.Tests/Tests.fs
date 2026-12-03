@@ -2162,6 +2162,7 @@ module ProductNameTests =
 
     open Expecto
     open Expecto.Flip
+    open Informedica.GenUnits.Lib
     open Informedica.GenForm.Lib
 
     module CC = DoseRuleToDataTests.ColumnContract
@@ -2322,22 +2323,22 @@ module ProductNameTests =
         ]
 
 
-    /// The products built from the GenPresProducts with the given Formulary rows.
-    let buildFrom rows gpps =
+    /// The products built from the GenPresProducts with the given form routes and Formulary rows.
+    let buildFrom formRoutes rows gpps =
         gpps
         |> Product.fromGenPresProducts
             logger
             unitMapping
             routeMapping
             [| infusionConcentrate |]
-            [||]
+            formRoutes
             [||]
             [||]
             [||]
             (formulary rows)
 
 
-    let build rows gps = gps |> Array.map genPresProduct |> buildFrom rows
+    let build rows gps = gps |> Array.map genPresProduct |> buildFrom [||] rows
 
 
     let single (ps: ProductComponent[]) =
@@ -2376,6 +2377,25 @@ module ProductNameTests =
 
     /// The Formulary row of the KCl fixture with the route INTRA-ARTERIEEL added.
     let kclArterialRow = kclRow "" @ [ "Routes", "INTRA-ARTERIEEL" ]
+
+
+    /// A form route that requires reconstitution of the form of the KCl fixture on the route INTRA-ARTERIEEL only.
+    let arterialReconstitution: FormRoute =
+        {
+            Route = "INTRA-ARTERIEEL"
+            Form = infusionConcentrate
+            Unit = Units.Volume.milliLiter
+            DoseUnit = Units.Volume.milliLiter
+            MinDoseQty = None
+            MaxDoseQty = None
+            MinDoseQtyPerKg = None
+            MaxDoseQtyPerKg = None
+            Divisibility = None
+            Timed = false
+            Reconstitute = true
+            IsSolution = false
+            Totals = false
+        }
 
 
     let tests =
@@ -2436,6 +2456,22 @@ module ProductNameTests =
                             |> Expect.equal "the G-Standaard route" [| "INTRAVENEUS" |]
                         }
 
+                        test "a Formulary route that requires reconstitution makes the product require it" {
+                            [| kcl |> genPresProduct |]
+                            |> buildFrom [| arterialReconstitution |] [ kclArterialRow ]
+                            |> single
+                            |> _.RequiresReconstitution
+                            |> Expect.isTrue "requires reconstitution"
+                        }
+
+                        test "without the Formulary route, that form route does not apply to the product" {
+                            [| kcl |> genPresProduct |]
+                            |> buildFrom [| arterialReconstitution |] [ kclRow "" ]
+                            |> single
+                            |> _.RequiresReconstitution
+                            |> Expect.isFalse "no reconstitution"
+                        }
+
                         test "only the name changes: the rest is the same as without the AltName" {
                             let withAlt = build [ kclRow "KCl 7,4%" ] [| kcl |] |> single
                             let without = build [ kclRow "" ] [| kcl |] |> single
@@ -2486,7 +2522,7 @@ module ProductNameTests =
 
                         test "a product kept on a Formulary route is built with that route" {
                             filterKcl [ kclArterialRow ] "ia"
-                            |> buildFrom [ kclArterialRow ]
+                            |> buildFrom [||] [ kclArterialRow ]
                             |> single
                             |> _.Routes
                             |> Expect.equal "both routes" [| "INTRAVENEUS"; "INTRA-ARTERIEEL" |]

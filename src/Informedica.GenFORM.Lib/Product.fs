@@ -609,7 +609,10 @@ module Product =
             |> Mapping.mapUnit unitMapping
             |> Option.defaultValue NoUnit
 
-        let reqReconst = Mapping.requiresReconstitution routeMapping formRoutes (gp.Route, formUnit, gp.Form)
+        let productRoutes = gp |> routes routeMapping fpOpt
+
+        let reqReconst =
+            Mapping.requiresReconstitution routeMapping formRoutes (productRoutes, formUnit, gp.Form)
 
         let formUnit = if not reqReconst then formUnit else Units.Volume.milliLiter
 
@@ -662,7 +665,7 @@ module Product =
                 |> Array.toList
             Label = gp.Label
             Form = gp.Form |> String.toLower
-            Routes = gp |> routes routeMapping fpOpt
+            Routes = productRoutes
             FormQuantities = formQuantities |> ValueUnit.withUnit formUnit
             FormUnit = formUnit
             RequiresReconstitution = reqReconst
