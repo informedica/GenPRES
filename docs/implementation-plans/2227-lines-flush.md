@@ -114,6 +114,8 @@ the solution rule. A discontinuous flush was not tried in the browser.
     section; step 4b adds the Lines section on top of them.
   - b. Step 4a adds the Lines section with its slots; step 4b adds the summary of the section.
   - c. One pull request with the limit waived.
+
+  The maintainer chose a.
 - **The order of the steps.** Steps 1 and 2 do not depend on steps 3 and 4, or on each other. A flush order needs all
   four before it works.
 - **The rule set check (#2231).** The check of the rule sets warns about a dose rule generic, which needs no product,
@@ -225,18 +227,33 @@ started. Before step 3, a rule set row with a flush category is not a rule set c
 
 ### Step 4: the Lines section on the nutrition page
 
-For #2227. Client UI code, edited directly. See the open point on the size.
+For #2227. Client UI code, edited directly. The maintainer chose split a of the open point on the size: step 4a moves
+the parts that the slot view of a feeding and the slot view of a flush share, step 4b adds the Lines section.
+
+#### Step 4a: the shared parts of a slot view
+
+A refactor of the enteral section; the page looks and works the same.
+
+- `src/Informedica.GenPRES.Client/Views/NutritionSlot.fs`:
+  - `fieldRow`, moved from `EnteralNutrition.fs` (`EnteralNutrition.fs:35`) and no longer private;
+  - `slotFrame`, the heading with the remove button, the filters and the details once there is an order, taken out
+    of the slot view of a feeding.
+- `src/Informedica.GenPRES.Client/Views/EnteralNutrition.fs`: the slot view of a feeding uses `slotFrame`, and the
+  section reaches the slot views of the client through the module alias `Client`, as `ParenteralNutrition.fs` does.
+
+About 290 changed source lines, of which about 170 move `fieldRow` unchanged. A move is a pure refactor, so the limit
+is waived.
+
+#### Step 4b: the Lines section
 
 - `src/Informedica.GenPRES.Client/Views/LinesNutrition.fs`, new, with its `Compile Include` in
   `Informedica.GenPRES.Client.fsproj` after `EnteralNutrition.fs`:
   - `isContinuous`, whether an order context is a continuous flush;
   - `flushSummary`, the pills of a flush: the rate of a continuous flush, or the frequency and the quantity of a
     discontinuous flush, then the quantity per kg per day;
-  - a slot view: the filters until there is an order, then the row of fields in the columns of the table above, the
-    remove button beside the heading, and the prescribe bar;
+  - a slot view: the row of fields in the columns of the table above and the prescribe bar, laid out by
+    `slotFrame`;
   - `Section`: one collapsible panel with the flush slots, the summary of each, and a button for each kind of flush.
-- `src/Informedica.GenPRES.Client/Views/EnteralNutrition.fs`: `fieldRow` (`EnteralNutrition.fs:35`) is no longer
-  private, so the Lines section uses the same columns.
 - `src/Informedica.GenPRES.Client/Views/NutritionSlot.fs`: the list `lines` after `parenteral`
   (`NutritionSlot.fs:44`), for the slots the Lines section shows.
 - `src/Informedica.GenPRES.Client.Core/Models/Terms.fs` and `data/localization/localization.tsv`: the case
@@ -244,4 +261,5 @@ For #2227. Client UI code, edited directly. See the open point on the size.
 - `src/Informedica.GenPRES.Client/Views/Nutrition.fs`: the Lines section before the enteral section, with a divider,
   and the comment of the module names it.
 
-About 320 changed source lines in one pull request, so this step is split as the open point decides.
+About 270 changed source lines, still above the limit. Whether step 4b waives the limit or is split once more is open
+for the maintainer.

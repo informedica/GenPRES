@@ -1,6 +1,8 @@
 namespace Views
 
 
+module Client = Informedica.GenPRES.Client.Core.Client
+
 #nowarn "1104"
 
 /// Shows the enteral part of the nutrition page: one collapsible section with the feeding slots, each with its fields
@@ -13,7 +15,6 @@ module EnteralNutrition =
     open Informedica.GenPRES.Client.Core.StateMachines
 
     open Fable.Core
-    open Fable.Core.JsInterop
     open Fable.React
     open Feliz
     open Informedica.GenPRES.Shared
@@ -25,94 +26,6 @@ module EnteralNutrition =
     open FSharp.Core
     open OrderPlanMachine
     open NutritionSlot
-
-
-    /// Lays out the fields of a feeding or a supplement on one row: the first item, the frequency, the
-    /// dose quantity and the dose per time, so a feeding and its supplements share the same columns.
-    /// When the row is narrower than the items need, all items stack in one column; they never wrap
-    /// part of the way and never scroll sideways. A container query on the row width decides this, not
-    /// the window width. A field that has no buttons here drops the room for them.
-    let private fieldRow
-        (first: JSX.Element)
-        (frequency: JSX.Element)
-        (doseQuantity: JSX.Element)
-        (dosePerTime: JSX.Element)
-        =
-        let containerSx =
-            {| Components.QuantityField.dropUnusedSlotsSx with
-                containerType = "inline-size"
-                width = "100%"
-            |}
-
-        // The least row width: the first item with the room for a severity mark, the frequency with its
-        // inner buttons, the dose with all its buttons, the dose per time without buttons, and the gaps.
-        let rowWidth =
-            200
-            + Components.QuantityField.markWidth
-            + Components.QuantityField.fieldWidthInnerSlots
-            + Components.QuantityField.fieldWidth
-            + Components.QuantityField.fieldWidthWithoutSlots
-            + 3 * 16
-
-        let flexSx =
-            createObj
-                [
-                    "display" ==> "flex"
-                    "flexWrap" ==> "nowrap"
-                    "gap" ==> 2
-                    "alignItems" ==> "flex-end"
-                    $"@container (max-width: %i{rowWidth - 1}px)"
-                    ==> {|
-                            flexDirection = "column"
-                            alignItems = "stretch"
-                        |}
-                ]
-
-        // The first item reserves the room for a severity mark, as the fields do, so all gaps look the
-        // same.
-        let itemSx =
-            {|
-                flex = "1 1 0%"
-                minWidth = 200
-                paddingRight = $"%i{Components.QuantityField.markWidth}px"
-                ``& .MuiFormControl-root`` = {| width = "100%" |}
-                ``& .MuiAutocomplete-root`` = {| minWidth = "unset" |}
-            |}
-
-        // Each column has the least width of the widest form of its field, whatever buttons the field
-        // shows, so a feeding and its supplements get the same columns: the frequency with its inner
-        // buttons, whether it is selected or stepped; the dose with all its buttons; the dose per time
-        // without buttons.
-        let columnSx minWidth =
-            {|
-                flex = "1 1 0%"
-                minWidth = minWidth
-            |}
-
-        let frequencyItemSx = columnSx Components.QuantityField.fieldWidthInnerSlots
-        let doseQuantityItemSx = columnSx Components.QuantityField.fieldWidth
-        let dosePerTimeItemSx = columnSx Components.QuantityField.fieldWidthWithoutSlots
-
-        JSX.jsx
-            $"""
-        import Box from '@mui/material/Box';
-        <Box sx={containerSx}>
-            <Box sx={flexSx}>
-                <Box sx={itemSx}>
-                    {first}
-                </Box>
-                <Box sx={frequencyItemSx}>
-                    {frequency}
-                </Box>
-                <Box sx={doseQuantityItemSx}>
-                    {doseQuantity}
-                </Box>
-                <Box sx={dosePerTimeItemSx}>
-                    {dosePerTime}
-                </Box>
-            </Box>
-        </Box>
-        """
 
 
     /// Shows one supplement offer that is switched on: its name with a remove button that switches it
@@ -314,59 +227,12 @@ module EnteralNutrition =
             </Stack>
             """
 
-        let filterSx = {| marginBottom = 2 |}
-
-        // Once there is an order, the composition filter moves into the row with the fields.
-        let filterControls =
-            JSX.jsx
-                $"""
-            import Stack from '@mui/material/Stack';
-            <Stack direction="column" spacing={2} sx={filterSx}>
-                {if slot.Order.IsSome then null else genericFilter}
-                {slot.IndicationFilter}
-                {slot.DoseTypeFilter}
-                {slot.ScenarioNotice}
-            </Stack>
-            """
-
-        let orderDetails = if slot.Order.IsSome then details else null
-
         // The controls that send a request also wait while a field counts its step clicks. The page
         // itself stays enabled then, because the counting field is on the page.
         let counting = React.useContext Global.counting
         let waiting = props.busy || counting.Counting
 
-        let removeButton =
-            match props.onRemove with
-            | Some onRemove ->
-                // The remove button waits during a request, because the plan takes one change at a time.
-                Components.RemoveIconButton.View
-                    {|
-                        label = Terms.``Delete`` |> getTerm "Delete"
-                        onRemove = onRemove
-                        busy = waiting
-                    |}
-            | None -> null
-
-        // The heading shows the chosen feeding, or the category before one is chosen, with the remove
-        // button beside it.
-        let heading =
-            Components.SectionHeading.View
-                {|
-                    label = props.nutritionContext.Filter.Generic |> Option.defaultValue slot.Label
-                    action = Some removeButton
-                |}
-
-        JSX.jsx
-            $"""
-        import Box from '@mui/material/Box';
-
-        <Box>
-            {heading}
-            {filterControls}
-            {orderDetails}
-        </Box>
-        """
+        slot |> slotFrame getTerm waiting props.onRemove details props.nutritionContext
 
 
     /// Shows the enteral section: one collapsible panel with the feeding slots, the administration of
@@ -377,7 +243,7 @@ module EnteralNutrition =
         (props:
             {|
                 plan: OrderPlan
-                slots: Informedica.GenPRES.Client.Core.Client.SlotView list
+                slots: Client.SlotView list
                 nutrition: AppEnv.INutrition
                 // True while a change to the plan is under way; no slot can be prescribed then.
                 planChanging: bool
@@ -405,7 +271,7 @@ module EnteralNutrition =
             |> List.filter (snd >> isOneOf enteral)
 
         // A slot that is being prescribed takes no input, its remove button and its offers included.
-        let slotOf (slot: Informedica.GenPRES.Client.Core.Client.SlotView, nc: OrderContext) =
+        let slotOf (slot: Client.SlotView, nc: OrderContext) =
             let busy = props.busy || slot.Prescribing
 
             // Each offer with its index among the offers of the slot; the commands name an offer by
