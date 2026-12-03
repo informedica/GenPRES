@@ -244,17 +244,22 @@ module PrescriptionRule =
         |> Array.map _.Name
 
 
-    /// Returns true when the first dilution limit of the component has a maximum quantity or a list of
-    /// quantities. When the patient has the value for the adjust unit of the solution rule, a maximum quantity
-    /// per adjust unit also counts. The order uses only that dilution limit. A minimum alone does not limit the
-    /// component.
-    let limitsComponent patientData (solRule: SolutionRule) name =
+    /// Returns true when the solution rule determines the dose of the component for the patient, for a dose of
+    /// the dose type. The first dilution limit of the component has a maximum quantity or a list of quantities,
+    /// and for a continuous dose the solution rule also has a maximum drip rate. When the patient has the value
+    /// for the adjust unit of the solution rule, a maximum quantity per adjust unit also counts. Or a substance
+    /// of the component has a maximum concentration, as SolutionRule.limitsComponentDoseBySubstanceConcentration
+    /// describes. The order uses only the first dilution limit of the component. A minimum alone does not limit
+    /// the component.
+    let limitsComponentDose patientData doseType (solRule: SolutionRule) name =
         match solRule.AdjustUnit |> PatientData.adjustValue patientData with
-        | Some _ -> SolutionRule.canLimitComponent solRule name
+        | Some _ -> SolutionRule.canLimitComponentDose doseType name solRule
         | None ->
-            solRule
-            |> SolutionRule.componentLimit name
-            |> Option.exists (fun dl -> dl.Quantity.Max |> Option.isSome || dl.Quantities |> Option.isSome)
+            solRule |> SolutionRule.boundsRateWhenContinuous doseType
+            && solRule
+               |> SolutionRule.componentLimit name
+               |> Option.exists (fun dl -> dl.Quantity.Max |> Option.isSome || dl.Quantities |> Option.isSome)
+            || SolutionRule.limitsComponentDoseBySubstanceConcentration doseType name solRule
 
 
     /// Keeps the solution rules with a dose count of at least 1 that limit every component without a limit,
@@ -269,7 +274,8 @@ module PrescriptionRule =
                 pr.SolutionRules
                 |> Array.filter (fun solRule ->
                     solRule |> SolutionRule.hasDoseCountOfAtLeastOne
-                    && names |> Array.forall (limitsComponent pr.PatientData solRule)
+                    && names
+                       |> Array.forall (limitsComponentDose pr.PatientData pr.DoseRule.DoseType solRule)
                 )
 
             match limiting with
