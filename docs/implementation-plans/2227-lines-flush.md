@@ -248,18 +248,26 @@ is waived.
 
 - `src/Informedica.GenPRES.Client/Views/LinesNutrition.fs`, new, with its `Compile Include` in
   `Informedica.GenPRES.Client.fsproj` after `EnteralNutrition.fs`:
-  - `isContinuous`, whether an order context is a continuous flush;
-  - `flushSummary`, the pills of a flush: the rate of a continuous flush, or the frequency and the quantity of a
-    discontinuous flush, then the quantity per kg per day;
-  - a slot view: the row of fields in the columns of the table above and the prescribe bar, laid out by
-    `slotFrame`;
-  - `Section`: one collapsible panel with the flush slots, the summary of each, and a button for each kind of flush.
-- `src/Informedica.GenPRES.Client/Views/NutritionSlot.fs`: the list `lines` after `parenteral`
-  (`NutritionSlot.fs:44`), for the slots the Lines section shows.
+  - a slot view, which takes the kind of the flush: the row of fields in the columns of the table above and the
+    prescribe bar, laid out by `slotFrame`;
+  - `Section`: one collapsible panel with the flush slots, the summary of each with `summaryOf` and
+    `FlushPolicy.summaryVariables`, and a button for each kind of flush. The slots shown are those with a flush kind.
+- `src/Informedica.GenPRES.Client.Core/Policies/FlushPolicy.fs`, new, written first in a script with its tests, so the
+  view holds no domain decisions:
+  - `FlushKind`, a continuous or a discontinuous flush;
+  - `kind`, the kind of flush of an order context, None for any other order context;
+  - `summaryVariables`, the order variables that describe a flush: the rate of a continuous flush, or the frequency
+    and the dose quantity of a discontinuous flush, then the adjusted dose per time.
+
+  Its tests in `tests/Informedica.GenPRES.Client.Core.Tests/Policies/FlushPolicyTests.fs`.
+- `src/Informedica.GenPRES.Client/Views/NutritionSlot.fs`:
+  - `summaryOf`, the pills of the order variables a function takes from an order, taken out of `adminSummary`, so
+    the summary of a flush reuses it;
+  - the comment of `fieldRow` names a flush.
 - `src/Informedica.GenPRES.Client.Core/Models/Terms.fs` and `data/localization/localization.tsv`: the case
   `Nutrition Lines Section`, the heading of the section, with its row.
 - `src/Informedica.GenPRES.Client/Views/Nutrition.fs`: the Lines section before the enteral section, with a divider,
   and the comment of the module names it.
 
-About 270 changed source lines, still above the limit. Whether step 4b waives the limit or is split once more is open
+About 310 changed source lines, still above the limit. Whether step 4b waives the limit or is split once more is open
 for the maintainer.

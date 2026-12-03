@@ -56,6 +56,7 @@
     <Compile Include="Policies/PlanWorkPolicyTests.fs" />
     <Compile Include="Policies/ServerErrorPolicyTests.fs" />
     <Compile Include="Policies/UrlPolicyTests.fs" />
+    <Compile Include="Policies/FlushPolicyTests.fs" />
 
     <!-- the state machines -->
     <Compile Include="StateMachines/OrderPlanFixtures.fs" />
