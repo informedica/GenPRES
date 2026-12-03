@@ -655,6 +655,8 @@ module NutritionSlot =
             | Some NutritionCategory.TPN -> Terms.``Nutrition TPN`` |> getTerm name
             | Some NutritionCategory.Lipid -> Terms.``Nutrition Lipids`` |> getTerm name
             | Some NutritionCategory.ElectrolyteGlucose -> Terms.``Nutrition Electrolytes Glucose`` |> getTerm name
+            | Some NutritionCategory.ContinuousFlush -> Terms.``Nutrition Continuous Flush`` |> getTerm name
+            | Some NutritionCategory.DiscontinuousFlush -> Terms.``Nutrition Discontinuous Flush`` |> getTerm name
             | None -> name
 
         let isMobile = Mui.Hooks.useIsMobile ()

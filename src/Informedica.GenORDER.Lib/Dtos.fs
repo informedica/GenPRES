@@ -427,6 +427,8 @@ module OrderCategoryDto =
         | OrderCategory.Nutrition NutritionCategory.TPN -> "nutrition:tpn"
         | OrderCategory.Nutrition NutritionCategory.Lipid -> "nutrition:lipid"
         | OrderCategory.Nutrition NutritionCategory.ElectrolyteGlucose -> "nutrition:electrolyte-glucose"
+        | OrderCategory.Nutrition NutritionCategory.ContinuousFlush -> "nutrition:continuous-flush"
+        | OrderCategory.Nutrition NutritionCategory.DiscontinuousFlush -> "nutrition:discontinuous-flush"
 
 
     let fromString (s: string) : Result<OrderCategory, DtoError> =
@@ -437,4 +439,6 @@ module OrderCategoryDto =
         | "nutrition:tpn" -> Ok(OrderCategory.Nutrition NutritionCategory.TPN)
         | "nutrition:lipid" -> Ok(OrderCategory.Nutrition NutritionCategory.Lipid)
         | "nutrition:electrolyte-glucose" -> Ok(OrderCategory.Nutrition NutritionCategory.ElectrolyteGlucose)
+        | "nutrition:continuous-flush" -> Ok(OrderCategory.Nutrition NutritionCategory.ContinuousFlush)
+        | "nutrition:discontinuous-flush" -> Ok(OrderCategory.Nutrition NutritionCategory.DiscontinuousFlush)
         | s -> Error(DtoError.UnknownCategory s)

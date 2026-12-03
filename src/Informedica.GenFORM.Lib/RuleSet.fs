@@ -145,6 +145,8 @@ module RuleSet =
             NutritionCategory.TPN
             NutritionCategory.Lipid
             NutritionCategory.ElectrolyteGlucose
+            NutritionCategory.ContinuousFlush
+            NutritionCategory.DiscontinuousFlush
         |]
 
 
@@ -165,6 +167,8 @@ module RuleSet =
         | RuleSetKind.Nutrition NutritionCategory.TPN -> "TPN"
         | RuleSetKind.Nutrition NutritionCategory.Lipid -> "Lipid"
         | RuleSetKind.Nutrition NutritionCategory.ElectrolyteGlucose -> "ElectrolyteGlucose"
+        | RuleSetKind.Nutrition NutritionCategory.ContinuousFlush -> "ContinuousFlush"
+        | RuleSetKind.Nutrition NutritionCategory.DiscontinuousFlush -> "DiscontinuousFlush"
         | RuleSetKind.EmergencyList -> "EmergencyList"
         | RuleSetKind.StandardInfusions -> "StandardInfusions"
 

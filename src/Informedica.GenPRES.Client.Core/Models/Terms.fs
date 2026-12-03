@@ -397,5 +397,8 @@ type Terms =
     | ``Settings No Report``
     // the heading above the enteral supplements of a feeding
     | ``Nutrition Enteral Supplements``
+    // the two flush categories of the nutrition page
+    | ``Nutrition Continuous Flush``
+    | ``Nutrition Discontinuous Flush``
     // the progress text while the resources reload
     | ``Settings Reloading Resources``

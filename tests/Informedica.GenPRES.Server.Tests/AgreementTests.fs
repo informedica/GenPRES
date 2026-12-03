@@ -25,6 +25,8 @@ let categories =
         NutritionCategory.TPN
         NutritionCategory.Lipid
         NutritionCategory.ElectrolyteGlucose
+        NutritionCategory.ContinuousFlush
+        NutritionCategory.DiscontinuousFlush
     ]
 
 

@@ -185,6 +185,8 @@ let tests =
                         NutritionCategory.TPN
                         NutritionCategory.Lipid
                         NutritionCategory.ElectrolyteGlucose
+                        NutritionCategory.ContinuousFlush
+                        NutritionCategory.DiscontinuousFlush
                     ] do
                     OrderCategory.Nutrition c
                     |> OrderContextMapper.Category.toDomain
