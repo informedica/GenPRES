@@ -400,5 +400,7 @@ type Terms =
     // the two flush categories of the nutrition page
     | ``Nutrition Continuous Flush``
     | ``Nutrition Discontinuous Flush``
+    // the heading of the Lines section of the nutrition page
+    | ``Nutrition Lines Section``
     // the progress text while the resources reload
     | ``Settings Reloading Resources``

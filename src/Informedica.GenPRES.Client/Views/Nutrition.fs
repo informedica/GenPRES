@@ -3,8 +3,8 @@ namespace Views
 
 #nowarn "1104"
 
-/// Shows the nutrition page: the patient notice, the enteral section and the parenteral section. Shows no sections
-/// without patient data.
+/// Shows the nutrition page: the patient notice, the lines section, the enteral section and the parenteral section.
+/// Shows no sections without patient data.
 module Nutrition =
 
     open Informedica.GenPRES.Client.Core.Policies
@@ -73,6 +73,7 @@ module Nutrition =
 
                 let enteral = EnteralNutrition.Section sectionProps
                 let parenteral = ParenteralNutrition.Section sectionProps
+                let linesSection = LinesNutrition.Section sectionProps
 
                 JSX.jsx
                     $"""
@@ -80,6 +81,8 @@ module Nutrition =
                 import Divider from '@mui/material/Divider';
 
                 <Stack direction="column" spacing={1}>
+                    {linesSection}
+                    <Divider sx={dividerSx} />
                     {enteral}
                     <Divider sx={dividerSx} />
                     {parenteral}

@@ -73,8 +73,8 @@ module NutritionSlot =
         Components.ActionBar.View {| actions = [| resetAction; prescribe |] |}
 
 
-    /// Lays out the fields of a feeding or a supplement on one row: the first item, the frequency, the
-    /// dose quantity and the dose per time, so a feeding and its supplements share the same columns.
+    /// Lays out the fields of a feeding, a supplement or a flush on one row: the first item, the frequency
+    /// or the rate, the dose quantity and the dose per time, so these orders share the same columns.
     /// When the row is narrower than the items need, all items stack in one column; they never wrap
     /// part of the way and never scroll sideways. A container query on the row width decides this, not
     /// the window width. A field that has no buttons here drops the room for them.
@@ -614,10 +614,10 @@ module NutritionSlot =
         |}
 
 
-    // Shows an order as pills: the frequency, the dose quantity and the adjusted dose per time, each
-    // with the severity of its value. A value the order does not have shows no pill. A single value is
-    // written with the Dutch decimal comma, as in the administration text of the server.
-    let adminSummary (ord: Order) =
+    /// Shows an order as pills: the order variables that variablesOf takes from the order, each with the
+    /// severity of its value. A value the order does not have shows no pill. A single value is written with
+    /// the Dutch decimal comma, as in the administration text of the server.
+    let summaryOf (variablesOf: Order -> OrderVariable[]) (ord: Order) =
         let render ovar =
             match
                 ovar
@@ -635,13 +635,20 @@ module NutritionSlot =
         Components.AdministrationSummary.View
             {|
                 name = ord.Orderable.Name
-                parts =
-                    [|
-                        ord.Schedule.Frequency |> part
-                        ord.Orderable.Dose.Quantity |> part
-                        ord.Orderable.Dose.PerTimeAdjust |> part
-                    |]
+                parts = ord |> variablesOf |> Array.map part
             |}
+
+
+    /// Shows an order as pills: the frequency, the dose quantity and the adjusted dose per time.
+    let adminSummary (ord: Order) =
+        ord
+        |> summaryOf (fun ord ->
+            [|
+                ord.Schedule.Frequency
+                ord.Orderable.Dose.Quantity
+                ord.Orderable.Dose.PerTimeAdjust
+            |]
+        )
 
 
     /// The controls of one slot, built from its order context and ready to be laid out.

@@ -62,6 +62,7 @@
     <Compile Include="Policies/ServerErrorPolicy.fs" />
     <Compile Include="Policies/BusyPolicy.fs" />
     <Compile Include="Policies/UrlPolicy.fs" />
+    <Compile Include="Policies/FlushPolicy.fs" />
 
     <!-- the state machines -->
     <Compile Include="StateMachines/PatientMachine.fs" />
