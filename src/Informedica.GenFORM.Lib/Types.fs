@@ -896,6 +896,8 @@ module Types =
         | TPN
         | Lipid
         | ElectrolyteGlucose
+        | ContinuousFlush
+        | DiscontinuousFlush
 
 
     /// What a rule set selects the dose rules for.
@@ -989,7 +991,7 @@ module Types =
         type RuleSetData =
             {
                 /// sheet column "Category": EnteralFeeding, EnteralSupplement, TPN, Lipid, ElectrolyteGlucose,
-                /// EmergencyList or StandardInfusions
+                /// ContinuousFlush, DiscontinuousFlush, EmergencyList or StandardInfusions
                 Category: string
                 /// sheet column "Label": the label of the category; the label of the first row of the category is used
                 Label: string

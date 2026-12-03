@@ -31,6 +31,8 @@ let tests =
                             NutritionCategory.TPN, "Totale Parenterale Voeding"
                             NutritionCategory.Lipid, "Vetten"
                             NutritionCategory.ElectrolyteGlucose, "Elektrolyten/Glucose"
+                            NutritionCategory.ContinuousFlush, "Continue Flush"
+                            NutritionCategory.DiscontinuousFlush, "Discontinue Flush"
                         ] do
                         test $"{category}" {
                             { OrderContext.empty with

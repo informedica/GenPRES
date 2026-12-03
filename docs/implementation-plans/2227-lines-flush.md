@@ -196,14 +196,17 @@ script.
 - `src/Informedica.GenORDER.Lib/Dtos.fs`: `OrderCategoryDto` (`Dtos.fs:418`) stores the categories as
   `nutrition:continuous-flush` and `nutrition:discontinuous-flush`, and reads them back.
 - `src/Informedica.GenPRES.Shared/Types.fs`: the cases of the contract `NutritionCategory` (`Types.fs:583`).
-- `src/Informedica.GenPRES.Shared/Models.fs`: the Dutch names in `NutritionCategory.label` (`Models.fs:572`).
+- `src/Informedica.GenPRES.Shared/Models.fs`: the Dutch names in `NutritionCategory.label` (`Models.fs:572`), with
+  the English word flush, as in the localization.
 - `src/Informedica.GenPRES.Server/ServerApi.Mappers.OrderContext.fs`: the cases in both directions of `Category`
-  (`ServerApi.Mappers.OrderContext.fs:32`).
+  (`ServerApi.Mappers.OrderContext.fs:32`). The file wrote every GenORDER case by its full name, so the maintainer
+  chose to remove the full names of the whole file in this step: the aliases stand at the head of
+  `OrderContextMapper`, with `GenFormTypes` and `SharedScenario` added, and `SharedApi` at the head of `Command`.
 - `src/Informedica.GenPRES.Client.Core/Models/Terms.fs` and `data/localization/localization.tsv`: the cases
-  `Nutrition Lines Section`, `Nutrition Continuous Flush` and `Nutrition Discontinuous Flush`, with their rows.
-- `src/Informedica.GenPRES.Client/Views/NutritionSlot.fs`: the list `lines` after `parenteral`
-  (`NutritionSlot.fs:44`), and the two labels in the match of the slot label (`NutritionSlot.fs:657`), which is
-  exhaustive.
+  `Nutrition Continuous Flush` and `Nutrition Discontinuous Flush`, with their rows. Every language uses the word
+  flush.
+- `src/Informedica.GenPRES.Client/Views/NutritionSlot.fs`: the two labels in the match of the slot label
+  (`NutritionSlot.fs:657`), which is exhaustive.
 - Tests:
   - `tests/Informedica.GenFORM.Tests/Tests.fs`: the flush names map to the flush rule set kinds, and flush rule sets
     give the flush categories for their indication and generic.
@@ -213,7 +216,8 @@ script.
   - `tests/Informedica.GenPRES.Client.Core.Tests/Models/OrderContextTextTests.fs`: the label of a nutrition order
     gets the two Dutch names.
 
-About 45 changed source lines.
+About 45 changed source lines for the categories and about 150 for the full names of the server mapper, 198 in
+all. The list `lines` and the term `Nutrition Lines Section` moved to step 4, which uses them.
 
 Between step 3 and step 4 the categories exist, but the nutrition page has no Lines section, so a flush slot cannot be
 started. Before step 3, a rule set row with a flush category is not a rule set category and is left out
@@ -233,6 +237,10 @@ For #2227. Client UI code, edited directly. See the open point on the size.
   - `Section`: one collapsible panel with the flush slots, the summary of each, and a button for each kind of flush.
 - `src/Informedica.GenPRES.Client/Views/EnteralNutrition.fs`: `fieldRow` (`EnteralNutrition.fs:35`) is no longer
   private, so the Lines section uses the same columns.
+- `src/Informedica.GenPRES.Client/Views/NutritionSlot.fs`: the list `lines` after `parenteral`
+  (`NutritionSlot.fs:44`), for the slots the Lines section shows.
+- `src/Informedica.GenPRES.Client.Core/Models/Terms.fs` and `data/localization/localization.tsv`: the case
+  `Nutrition Lines Section`, the heading of the section, with its row.
 - `src/Informedica.GenPRES.Client/Views/Nutrition.fs`: the Lines section before the enteral section, with a divider,
   and the comment of the module names it.
 

@@ -13206,6 +13206,17 @@ module Tests =
                         |> Expect.equal "every kind round-trips" (RuleSet.kinds |> Array.map Some)
                     }
 
+                    test "the flush category names map to the flush rule set kinds" {
+                        [ "ContinuousFlush"; "DiscontinuousFlush" ]
+                        |> List.map RuleSet.kindOfName
+                        |> Expect.equal
+                            "the flush kinds"
+                            [
+                                Some(RuleSetKind.Nutrition NutritionCategory.ContinuousFlush)
+                                Some(RuleSetKind.Nutrition NutritionCategory.DiscontinuousFlush)
+                            ]
+                    }
+
                     test "a name that is not a rule set category maps to no rule set kind" {
                         [ "Enteral"; "tpn"; "" ]
                         |> List.map RuleSet.kindOfName
@@ -13302,6 +13313,26 @@ module Tests =
                         |> Expect.equal
                             "the feeding without regard to case, none for another generic or a missing name"
                             [ Some NutritionCategory.EnteralFeeding; None; None; None ]
+                    }
+
+                    test "the flush categories of an indication and a generic the flush rule sets name" {
+                        let sets =
+                            [|
+                                row "ContinuousFlush" "Continue Flush" "Spoelen arteriele lijn" "heparine"
+                                row "DiscontinuousFlush" "Discontinue Flush" "Spoelen perifere lijn" "NaCl 0,9%"
+                            |]
+                            |> RuleSet.ofData
+
+                        [
+                            RuleSet.nutritionCategoryOf sets (Some "Spoelen arteriele lijn") (Some "heparine")
+                            RuleSet.nutritionCategoryOf sets (Some "Spoelen perifere lijn") (Some "NaCl 0,9%")
+                        ]
+                        |> Expect.equal
+                            "the continuous and the discontinuous flush"
+                            [
+                                Some NutritionCategory.ContinuousFlush
+                                Some NutritionCategory.DiscontinuousFlush
+                            ]
                     }
 
                     test "a product is found without regard to case" {

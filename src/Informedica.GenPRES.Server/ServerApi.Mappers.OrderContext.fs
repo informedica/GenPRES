@@ -11,6 +11,17 @@ open Informedica.GenPRES.Shared.Types
 /// link errors and Dto errors.
 module OrderContextMapper =
 
+    module TextBlockDto = Informedica.GenOrder.Lib.TextBlock.Dto
+    module FilterDto = Informedica.GenOrder.Lib.Filter.Dto
+    module ScenarioDto = Informedica.GenOrder.Lib.OrderScenario.Dto
+    module ContextDto = Informedica.GenOrder.Lib.OrderContext.Dto
+    module PlanContextDto = Informedica.GenOrder.Lib.PlanContext.Dto
+    module TotalsDto = Informedica.GenOrder.Lib.Totals.Dto
+    module GenOrderTypes = Informedica.GenOrder.Lib.Types
+    module GenFormTypes = Informedica.GenForm.Lib.Types
+    module SharedScenario = Informedica.GenPRES.Shared.Models.OrderScenario
+
+
     /// Writes text items as marked-up text, with bold text between # characters and italic text between | characters.
     /// The markup has no escape, so an item cannot contain # or |. The items come from Mappers.parseTextItem, which
     /// splits text on these two characters, so an item never contains them.
@@ -33,41 +44,32 @@ module OrderContextMapper =
 
         let toDomain =
             function
-            | OrderCategory.Medication -> Informedica.GenOrder.Lib.Types.OrderCategory.Medication
+            | OrderCategory.Medication -> GenOrderTypes.OrderCategory.Medication
             | OrderCategory.Nutrition c ->
                 match c with
-                | NutritionCategory.EnteralFeeding -> Informedica.GenOrder.Lib.Types.NutritionCategory.EnteralFeeding
-                | NutritionCategory.EnteralSupplement ->
-                    Informedica.GenOrder.Lib.Types.NutritionCategory.EnteralSupplement
-                | NutritionCategory.TPN -> Informedica.GenOrder.Lib.Types.NutritionCategory.TPN
-                | NutritionCategory.Lipid -> Informedica.GenOrder.Lib.Types.NutritionCategory.Lipid
-                | NutritionCategory.ElectrolyteGlucose ->
-                    Informedica.GenOrder.Lib.Types.NutritionCategory.ElectrolyteGlucose
-                |> Informedica.GenOrder.Lib.Types.OrderCategory.Nutrition
+                | NutritionCategory.EnteralFeeding -> GenOrderTypes.NutritionCategory.EnteralFeeding
+                | NutritionCategory.EnteralSupplement -> GenOrderTypes.NutritionCategory.EnteralSupplement
+                | NutritionCategory.TPN -> GenOrderTypes.NutritionCategory.TPN
+                | NutritionCategory.Lipid -> GenOrderTypes.NutritionCategory.Lipid
+                | NutritionCategory.ElectrolyteGlucose -> GenOrderTypes.NutritionCategory.ElectrolyteGlucose
+                | NutritionCategory.ContinuousFlush -> GenOrderTypes.NutritionCategory.ContinuousFlush
+                | NutritionCategory.DiscontinuousFlush -> GenOrderTypes.NutritionCategory.DiscontinuousFlush
+                |> GenOrderTypes.OrderCategory.Nutrition
 
 
         let ofDomain =
             function
-            | Informedica.GenOrder.Lib.Types.OrderCategory.Medication -> OrderCategory.Medication
-            | Informedica.GenOrder.Lib.Types.OrderCategory.Nutrition c ->
+            | GenOrderTypes.OrderCategory.Medication -> OrderCategory.Medication
+            | GenOrderTypes.OrderCategory.Nutrition c ->
                 match c with
-                | Informedica.GenOrder.Lib.Types.NutritionCategory.EnteralFeeding -> NutritionCategory.EnteralFeeding
-                | Informedica.GenOrder.Lib.Types.NutritionCategory.EnteralSupplement ->
-                    NutritionCategory.EnteralSupplement
-                | Informedica.GenOrder.Lib.Types.NutritionCategory.TPN -> NutritionCategory.TPN
-                | Informedica.GenOrder.Lib.Types.NutritionCategory.Lipid -> NutritionCategory.Lipid
-                | Informedica.GenOrder.Lib.Types.NutritionCategory.ElectrolyteGlucose ->
-                    NutritionCategory.ElectrolyteGlucose
+                | GenOrderTypes.NutritionCategory.EnteralFeeding -> NutritionCategory.EnteralFeeding
+                | GenOrderTypes.NutritionCategory.EnteralSupplement -> NutritionCategory.EnteralSupplement
+                | GenOrderTypes.NutritionCategory.TPN -> NutritionCategory.TPN
+                | GenOrderTypes.NutritionCategory.Lipid -> NutritionCategory.Lipid
+                | GenOrderTypes.NutritionCategory.ElectrolyteGlucose -> NutritionCategory.ElectrolyteGlucose
+                | GenOrderTypes.NutritionCategory.ContinuousFlush -> NutritionCategory.ContinuousFlush
+                | GenOrderTypes.NutritionCategory.DiscontinuousFlush -> NutritionCategory.DiscontinuousFlush
                 |> OrderCategory.Nutrition
-
-
-    module TextBlockDto = Informedica.GenOrder.Lib.TextBlock.Dto
-    module FilterDto = Informedica.GenOrder.Lib.Filter.Dto
-    module ScenarioDto = Informedica.GenOrder.Lib.OrderScenario.Dto
-    module ContextDto = Informedica.GenOrder.Lib.OrderContext.Dto
-    module PlanContextDto = Informedica.GenOrder.Lib.PlanContext.Dto
-    module TotalsDto = Informedica.GenOrder.Lib.Totals.Dto
-    module GenOrderTypes = Informedica.GenOrder.Lib.Types
 
 
     let doseType (dt: DoseType) =
@@ -78,7 +80,7 @@ module OrderContextMapper =
     let doseTypeBack (s: string) =
         s
         |> DoseTypeDto.fromString
-        |> Result.defaultValue Informedica.GenForm.Lib.Types.NoDoseType
+        |> Result.defaultValue GenFormTypes.NoDoseType
         |> Mappers.mapFromOrderDoseTypeToSharedDoseType
 
 
@@ -215,7 +217,7 @@ module OrderContextMapper =
 
 
     let scenarioBack (dto: ScenarioDto.Dto) : OrderScenario =
-        Informedica.GenPRES.Shared.Models.OrderScenario.create
+        SharedScenario.create
             dto.Indication
             dto.Name
             dto.Form
@@ -398,7 +400,7 @@ module OrderContextMapper =
             Category =
                 dto.Category
                 |> OrderCategoryDto.fromString
-                |> Result.defaultValue Informedica.GenOrder.Lib.Types.OrderCategory.Medication
+                |> Result.defaultValue GenOrderTypes.OrderCategory.Medication
                 |> Category.ofDomain
             DemoVersion = demo
             Filter = dto.Context.Filter |> filterBack
@@ -416,6 +418,7 @@ module OrderContextMapper =
 
         module Domain = Informedica.GenOrder.Lib.OrderContext
         module Ctx = Informedica.GenPRES.Shared.Models.OrderContext
+        module SharedApi = Informedica.GenPRES.Shared.Api
 
 
         /// Maps a filter field to GenORDER.
@@ -464,20 +467,16 @@ module OrderContextMapper =
         /// Maps a seed source to GenORDER.
         let seedSource (source: SeedSource) =
             match source with
-            | SeedSource.Url -> Informedica.GenOrder.Lib.Types.SeedSource.Url
-            | SeedSource.Formulary -> Informedica.GenOrder.Lib.Types.SeedSource.Formulary
-            | SeedSource.Parenteralia -> Informedica.GenOrder.Lib.Types.SeedSource.Parenteralia
-            | SeedSource.Reload -> Informedica.GenOrder.Lib.Types.SeedSource.Reload
+            | SeedSource.Url -> GenOrderTypes.SeedSource.Url
+            | SeedSource.Formulary -> GenOrderTypes.SeedSource.Formulary
+            | SeedSource.Parenteralia -> GenOrderTypes.SeedSource.Parenteralia
+            | SeedSource.Reload -> GenOrderTypes.SeedSource.Reload
 
 
         /// Maps an order view command to the GenORDER command for an order context of the
         /// category. Throws ArgumentException for SetArgumentationProperty and
         /// SetOrderableDoseQuantityToVolumeNorm, which the server handles itself.
-        let toDomain
-            category
-            (cmd: Informedica.GenPRES.Shared.Api.OrderViewCommand)
-            : Informedica.GenOrder.Lib.Types.OrderContext -> Domain.Command
-            =
+        let toDomain category (cmd: SharedApi.OrderViewCommand) : GenOrderTypes.OrderContext -> Domain.Command =
             let category = category |> Category.toDomain
 
             let setNth t n =
@@ -487,93 +486,73 @@ module OrderContextMapper =
                 fun ctx -> Domain.ReCalcOrderValue(ctx, snd (propertyCommands t))
 
             match cmd with
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.ResetOrderScenario -> Domain.ResetOrderScenario
+            | SharedApi.OrderViewCommand.ResetOrderScenario -> Domain.ResetOrderScenario
             // Frequency property commands
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.DecreaseScheduleFrequencyProperty ->
-                Domain.DecreaseScheduleFrequencyProperty
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.IncreaseScheduleFrequencyProperty ->
-                Domain.IncreaseScheduleFrequencyProperty
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetMinScheduleFrequencyProperty ->
-                Domain.SetMinScheduleFrequencyProperty
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetMaxScheduleFrequencyProperty ->
-                Domain.SetMaxScheduleFrequencyProperty
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetMedianScheduleFrequencyProperty ->
-                Domain.SetMedianScheduleFrequencyProperty
+            | SharedApi.OrderViewCommand.DecreaseScheduleFrequencyProperty -> Domain.DecreaseScheduleFrequencyProperty
+            | SharedApi.OrderViewCommand.IncreaseScheduleFrequencyProperty -> Domain.IncreaseScheduleFrequencyProperty
+            | SharedApi.OrderViewCommand.SetMinScheduleFrequencyProperty -> Domain.SetMinScheduleFrequencyProperty
+            | SharedApi.OrderViewCommand.SetMaxScheduleFrequencyProperty -> Domain.SetMaxScheduleFrequencyProperty
+            | SharedApi.OrderViewCommand.SetMedianScheduleFrequencyProperty -> Domain.SetMedianScheduleFrequencyProperty
             // DoseQuantity property commands
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.DecreaseOrderableDoseQuantityProperty(ntimes, useCalc) ->
+            | SharedApi.OrderViewCommand.DecreaseOrderableDoseQuantityProperty(ntimes, useCalc) ->
                 fun ctx -> Domain.DecreaseOrderableDoseQuantityProperty(ctx, ntimes, useCalc)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.IncreaseOrderableDoseQuantityProperty(ntimes, useCalc) ->
+            | SharedApi.OrderViewCommand.IncreaseOrderableDoseQuantityProperty(ntimes, useCalc) ->
                 fun ctx -> Domain.IncreaseOrderableDoseQuantityProperty(ctx, ntimes, useCalc)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetMinOrderableDoseQuantityProperty ->
+            | SharedApi.OrderViewCommand.SetMinOrderableDoseQuantityProperty ->
                 Domain.SetMinOrderableDoseQuantityProperty
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetMaxOrderableDoseQuantityProperty ->
+            | SharedApi.OrderViewCommand.SetMaxOrderableDoseQuantityProperty ->
                 Domain.SetMaxOrderableDoseQuantityProperty
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetMedianOrderableDoseQuantityProperty ->
+            | SharedApi.OrderViewCommand.SetMedianOrderableDoseQuantityProperty ->
                 Domain.SetMedianOrderableDoseQuantityProperty
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetOrderableDoseQuantityPercProperty perc ->
+            | SharedApi.OrderViewCommand.SetOrderableDoseQuantityPercProperty perc ->
                 fun ctx -> Domain.SetOrderableDoseQuantityPercProperty(ctx, perc)
             // DoseRate property commands
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.DecreaseOrderableDoseRateProperty(ntimes, useCalc) ->
+            | SharedApi.OrderViewCommand.DecreaseOrderableDoseRateProperty(ntimes, useCalc) ->
                 fun ctx -> Domain.DecreaseOrderableDoseRateProperty(ctx, ntimes, useCalc)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.IncreaseOrderableDoseRateProperty(ntimes, useCalc) ->
+            | SharedApi.OrderViewCommand.IncreaseOrderableDoseRateProperty(ntimes, useCalc) ->
                 fun ctx -> Domain.IncreaseOrderableDoseRateProperty(ctx, ntimes, useCalc)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetMinOrderableDoseRateProperty ->
-                Domain.SetMinOrderableDoseRateProperty
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetMaxOrderableDoseRateProperty ->
-                Domain.SetMaxOrderableDoseRateProperty
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetMedianOrderableDoseRateProperty ->
-                Domain.SetMedianOrderableDoseRateProperty
+            | SharedApi.OrderViewCommand.SetMinOrderableDoseRateProperty -> Domain.SetMinOrderableDoseRateProperty
+            | SharedApi.OrderViewCommand.SetMaxOrderableDoseRateProperty -> Domain.SetMaxOrderableDoseRateProperty
+            | SharedApi.OrderViewCommand.SetMedianOrderableDoseRateProperty -> Domain.SetMedianOrderableDoseRateProperty
             // Component Quantity property commands
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.DecreaseComponentOrderableQuantityProperty(cmp,
-                                                                                                         ntimes,
-                                                                                                         useCalc) ->
+            | SharedApi.OrderViewCommand.DecreaseComponentOrderableQuantityProperty(cmp, ntimes, useCalc) ->
                 fun ctx -> Domain.DecreaseComponentQuantityProperty(ctx, cmp, ntimes, useCalc)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.IncreaseComponentOrderableQuantityProperty(cmp,
-                                                                                                         ntimes,
-                                                                                                         useCalc) ->
+            | SharedApi.OrderViewCommand.IncreaseComponentOrderableQuantityProperty(cmp, ntimes, useCalc) ->
                 fun ctx -> Domain.IncreaseComponentQuantityProperty(ctx, cmp, ntimes, useCalc)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetMinComponentOrderableQuantityProperty cmp ->
+            | SharedApi.OrderViewCommand.SetMinComponentOrderableQuantityProperty cmp ->
                 fun ctx -> Domain.SetMinComponentQuantityProperty(ctx, cmp)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetMaxComponentOrderableQuantityProperty cmp ->
+            | SharedApi.OrderViewCommand.SetMaxComponentOrderableQuantityProperty cmp ->
                 fun ctx -> Domain.SetMaxComponentQuantityProperty(ctx, cmp)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetMedianComponentOrderableQuantityProperty cmp ->
+            | SharedApi.OrderViewCommand.SetMedianComponentOrderableQuantityProperty cmp ->
                 fun ctx -> Domain.SetMedianComponentQuantityProperty(ctx, cmp)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetNthFilterProperty(f, n) ->
+            | SharedApi.OrderViewCommand.SetNthFilterProperty(f, n) ->
                 fun ctx -> Domain.ChangeFilter(ctx, category, field f, Some n)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.ClearFilterProperty f ->
+            | SharedApi.OrderViewCommand.ClearFilterProperty f ->
                 fun ctx -> Domain.ChangeFilter(ctx, category, field f, None)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.ClearAllFilterProperty -> Domain.ClearAllFilter
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetNthDiluentProperty n ->
+            | SharedApi.OrderViewCommand.ClearAllFilterProperty -> Domain.ClearAllFilter
+            | SharedApi.OrderViewCommand.SetNthDiluentProperty n ->
                 fun ctx -> Domain.ChangeFilter(ctx, category, FilterField.Diluent, Some n)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.ClearDiluentProperty ->
+            | SharedApi.OrderViewCommand.ClearDiluentProperty ->
                 fun ctx -> Domain.ChangeFilter(ctx, category, FilterField.Diluent, None)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetNthComponentsProperty ns ->
-                fun ctx -> Domain.SetNthComponents(ctx, ns)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SelectNthOrderScenario n ->
-                fun ctx -> Domain.SelectNthOrderScenario(ctx, n)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetNthScheduleProperty(prop, n) ->
-                setNth (Ctx.Target.Schedule prop) n
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.ReCalcScheduleProperty prop ->
-                reCalc (Ctx.Target.Schedule prop)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetNthOrderableProperty(prop, n) ->
-                setNth (Ctx.Target.Orderable prop) n
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.ReCalcOrderableProperty prop ->
-                reCalc (Ctx.Target.Orderable prop)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetNthComponentProperty(cmp, prop, n) ->
+            | SharedApi.OrderViewCommand.SetNthComponentsProperty ns -> fun ctx -> Domain.SetNthComponents(ctx, ns)
+            | SharedApi.OrderViewCommand.SelectNthOrderScenario n -> fun ctx -> Domain.SelectNthOrderScenario(ctx, n)
+            | SharedApi.OrderViewCommand.SetNthScheduleProperty(prop, n) -> setNth (Ctx.Target.Schedule prop) n
+            | SharedApi.OrderViewCommand.ReCalcScheduleProperty prop -> reCalc (Ctx.Target.Schedule prop)
+            | SharedApi.OrderViewCommand.SetNthOrderableProperty(prop, n) -> setNth (Ctx.Target.Orderable prop) n
+            | SharedApi.OrderViewCommand.ReCalcOrderableProperty prop -> reCalc (Ctx.Target.Orderable prop)
+            | SharedApi.OrderViewCommand.SetNthComponentProperty(cmp, prop, n) ->
                 setNth (Ctx.Target.Component(cmp, prop)) n
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.ReCalcComponentProperty(cmp, prop) ->
-                reCalc (Ctx.Target.Component(cmp, prop))
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetNthItemProperty(cmp, itm, prop, n) ->
+            | SharedApi.OrderViewCommand.ReCalcComponentProperty(cmp, prop) -> reCalc (Ctx.Target.Component(cmp, prop))
+            | SharedApi.OrderViewCommand.SetNthItemProperty(cmp, itm, prop, n) ->
                 setNth (Ctx.Target.Item(cmp, itm, prop)) n
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.ReCalcItemProperty(cmp, itm, prop) ->
-                reCalc (Ctx.Target.Item(cmp, itm, prop))
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SeedFilter(source, ind, gen, rte, frm, dt) ->
+            | SharedApi.OrderViewCommand.ReCalcItemProperty(cmp, itm, prop) -> reCalc (Ctx.Target.Item(cmp, itm, prop))
+            | SharedApi.OrderViewCommand.SeedFilter(source, ind, gen, rte, frm, dt) ->
                 fun ctx ->
                     let dt = dt |> Option.map Mappers.mapFromSharedDoseTypeToOrderDoseType
                     Domain.SeedFilter(ctx, seedSource source, ind, gen, rte, frm, dt)
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetArgumentationProperty _ ->
+            | SharedApi.OrderViewCommand.SetArgumentationProperty _ ->
                 invalidArg (nameof cmd) "the argumentation is written by the server, without the domain"
-            | Informedica.GenPRES.Shared.Api.OrderViewCommand.SetOrderableDoseQuantityToVolumeNorm _ ->
+            | SharedApi.OrderViewCommand.SetOrderableDoseQuantityToVolumeNorm _ ->
                 invalidArg (nameof cmd) "the server calculates the dose quantity first and sets the nearest value"
 
 

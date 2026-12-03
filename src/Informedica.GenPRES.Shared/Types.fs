@@ -586,6 +586,8 @@ module Types =
         | TPN
         | Lipid
         | ElectrolyteGlucose
+        | ContinuousFlush
+        | DiscontinuousFlush
 
 
     /// What kind of order a context holds: a medication, or a nutrition order of a category. It is stored

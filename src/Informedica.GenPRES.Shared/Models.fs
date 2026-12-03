@@ -579,6 +579,8 @@ module Models =
             | NutritionCategory.TPN -> "Totale Parenterale Voeding"
             | NutritionCategory.Lipid -> "Vetten"
             | NutritionCategory.ElectrolyteGlucose -> "Elektrolyten/Glucose"
+            | NutritionCategory.ContinuousFlush -> "Continue Flush"
+            | NutritionCategory.DiscontinuousFlush -> "Discontinue Flush"
 
 
     /// Holds the empty order context and the changes a user makes to an order context: filter choices, diluent,

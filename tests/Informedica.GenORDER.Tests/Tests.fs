@@ -5650,6 +5650,8 @@ module OrderPlanDtoTests =
                                 OrderCategory.Nutrition NutritionCategory.TPN
                                 OrderCategory.Nutrition NutritionCategory.Lipid
                                 OrderCategory.Nutrition NutritionCategory.ElectrolyteGlucose
+                                OrderCategory.Nutrition NutritionCategory.ContinuousFlush
+                                OrderCategory.Nutrition NutritionCategory.DiscontinuousFlush
                             ]
                             |> List.map (fun c -> c |> OrderCategoryDto.toString |> OrderCategoryDto.fromString)
                             |> List.forall Result.isOk
