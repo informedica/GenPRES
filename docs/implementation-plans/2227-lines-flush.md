@@ -92,7 +92,7 @@ sheets and is not part of this implementation plan.
 
 ## Confidence
 
-High. The prototype builds without warnings and the client compiles with Fable. Its tests pass: GenFORM 2174,
+High. The prototype builds without warnings and the client compiles with Fable. Its tests pass: GenFORM 2177,
 GenORDER 1816, Server 3393 and Client.Core 1582. With the new code disabled, the new tests of #2232 and #2233 fail.
 With the rules of 2026-12-03, the condition of step 2 drops no dose rule that is kept today: 18115 dose rules load,
 and the same six dose rules without limits are kept, five timed Na/K samenstelling rules and the arterial line
@@ -128,17 +128,25 @@ Each step is one pull request within the limit of 200 changed source lines, unle
 
 For #2232. GenFORM, with its tests, through a script.
 
-- `src/Informedica.GenFORM.Lib/Product.fs`: in `map`, the routes of the product (`Product.fs:652`) are the routes of
-  the G-Standaard followed by the routes of the Formulary row, mapped through the route mapping, without
-  duplicates. A route that the route mapping does not know is left out, as for a G-Standaard route.
+- `src/Informedica.GenFORM.Lib/Product.fs`: a new function `routes routeMapping fpOpt gp`, before `map`, returns the
+  routes of the G-Standaard followed by the routes of the Formulary row, mapped through the route mapping, without
+  duplicates. A route that the route mapping does not know is left out, as for a G-Standaard route. Two places use
+  it:
+  - `map`, for the routes of the product (`Product.fs:652`);
+  - `filterGenPresProductsByData` (`Product.fs:876`), for the route check of a dose rule without GPKs or HPKs. The
+    resource loader runs this filter before the products are built (`Resources.fs:633`). Without this, a product
+    that only a Formulary route selects is left out before `map` adds that route.
 - `src/Informedica.GenFORM.Lib/Types.fs`: the comment on `FormularyProduct.Routes` (`Types.fs:305`) says that the
   routes of a medication row are added to the routes of the G-Standaard, where it now says that the column is empty
   on a medication row.
-- Tests in `tests/Informedica.GenFORM.Tests/Tests.fs`, in the tests of `fromGenPresProducts`: a route of a medication
-  row is added to the G-Standaard route; a route the G-Standaard already lists appears once; a route that the route
-  mapping does not know is left out. The route mapping of these tests gets INTRA-ARTERIEEL.
+- Tests in `tests/Informedica.GenFORM.Tests/Tests.fs`; the route mapping of these tests gets INTRA-ARTERIEEL:
+  - in the tests of `fromGenPresProducts`: a route of a medication row is added to the G-Standaard route; a route the
+    G-Standaard already lists appears once; a route that the route mapping does not know is left out;
+  - in the tests of `filterGenPresProductsByData`: a dose rule on a route that only the Formulary row adds keeps the
+    product; without that route the product is left out; a product the filter keeps on a Formulary route is built
+    with that route, through the filter and then `fromGenPresProducts`.
 
-About 10 changed source lines. No medication row in the rules workbooks fills the Routes column today, so no product
+About 26 changed source lines. No medication row in the rules workbooks fills the Routes column today, so no product
 changes.
 
 ### Step 2: a solution rule keeps a dose rule without limits only when it determines the dose
