@@ -52,7 +52,12 @@ module Patient =
                 |> PatientReadinessPolicy.missing
                 |> Option.map (fun t -> term (PatientReadinessPolicy.english t) t)
 
-            [ pat |> Option.map toString; missing ]
+            // A measured weight or height outside the estimated range, in the same text as on the other pages.
+            let range =
+                pat
+                |> PatientReadinessPolicy.rangeMessage (fun t -> term (PatientReadinessPolicy.english t) t)
+
+            [ pat |> Option.map toString; missing; range ]
             |> List.choose id
             |> List.filter (fun s -> s <> "")
             |> String.concat "\n\n"
@@ -305,7 +310,7 @@ module Patient =
         // its value. A field that is not clearable can be changed but not emptied. The placeholder is
         // a key and an optional text: while the user has chosen no value, the list opens on the key
         // and the box shows the text greyed.
-        let createField readOnly clearable placeholder label sel changeValue vs =
+        let createField readOnly clearable severity placeholder label sel changeValue vs =
             Components.SimpleSelect.View
                 {|
                     label = label
@@ -317,7 +322,7 @@ module Patient =
                     readOnly = readOnly
                     hasClear = clearable && not readOnly
                     canStep = false
-                    severity = Severity.Normal
+                    severity = severity
                     minWidth = None
                     description = None
                     reCalc = None
@@ -329,16 +334,28 @@ module Patient =
 
         // Renal function has no unknown option, so the clear button is the only way back to no
         // value, also for an identified patient.
-        let createSelect label sel changeValue vs = createField false true None label sel changeValue vs
+        let createSelect label sel changeValue vs =
+            createField false true Severity.Normal None label sel changeValue vs
 
         // Weight, height and gestational age can be cleared only for an anonymous patient. The field
         // holds only a measured value; an estimate is the placeholder, so picking the estimated value
         // records it as measured.
-        let createMeasureSelect placeholder label sel changeValue vs =
-            createField false (not identified) placeholder label sel changeValue vs
+        let createMeasureSelect severity placeholder label sel changeValue vs =
+            createField false (not identified) severity placeholder label sel changeValue vs
 
         // the age fields: read-only for an identified patient, whose age the platform computes
-        let createAgeSelect label sel changeValue vs = createField identified true None label sel changeValue vs
+        let createAgeSelect label sel changeValue vs =
+            createField identified true Severity.Normal None label sel changeValue vs
+
+        // A measured weight or height outside the estimated range from P3 to P97, as the server decides, marks its
+        // field as a warning.
+        let rangeSeverity outsideRange =
+            match outsideRange with
+            | Some _ -> Severity.Warning
+            | None -> Severity.Normal
+
+        let weightSeverity = pat |> Option.bind _.Weight.OutsideRange |> rangeSeverity
+        let heightSeverity = pat |> Option.bind _.Height.OutsideRange |> rangeSeverity
 
         // The lists of the selects come from the options the server sends with the patient data; without
         // patient data the lists are empty until the answer arrives.
@@ -575,6 +592,7 @@ module Patient =
                 wghts
                 |> selectList (fun g -> $"%g{float g / 1000.}")
                 |> createMeasureSelect
+                    weightSeverity
                     (pat |> Option.bind weightPlaceholder)
                     (Terms.``Patient Weight`` |> getTerm "Weight" |> (fun s -> $"{s} (kg)"))
                     (pat |> Option.bind (_.Weight.Measured >> weightToNone))
@@ -586,6 +604,7 @@ module Patient =
                 hghts
                 |> selectList whole
                 |> createMeasureSelect
+                    heightSeverity
                     (pat
                      |> Option.bind (fun p ->
                          p.Height.Estimated
@@ -604,6 +623,7 @@ module Patient =
                     |> withoutZero
                     |> selectList whole
                     |> createMeasureSelect
+                        Severity.Normal
                         None
                         (Terms.``Patient Age weeks`` |> getTerm "weeks" |> (fun s -> $"GA {s}"))
                         (pat |> Option.bind PatientRead.getGAWeeks |> zeroToNone)
@@ -616,6 +636,7 @@ module Patient =
                     |> withoutZero
                     |> selectList whole
                     |> createMeasureSelect
+                        Severity.Normal
                         None
                         (Terms.``Patient Age days`` |> getTerm "days" |> (fun s -> $"GA {s}"))
                         (pat |> Option.bind PatientRead.getGADays |> zeroToNone)

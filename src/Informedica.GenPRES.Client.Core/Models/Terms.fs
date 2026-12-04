@@ -186,6 +186,10 @@ type Terms =
     // patient younger than 28 days.
     | ``Patient Age unknown``
     | ``Patient Gestational age unknown``
+    | ``Patient Weight below P3``
+    | ``Patient Weight above P97``
+    | ``Patient Height below P3``
+    | ``Patient Height above P97``
     // Shared UI terms
     | Print
     | ``Not Configured``

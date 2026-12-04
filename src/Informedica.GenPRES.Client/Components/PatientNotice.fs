@@ -2,7 +2,8 @@ namespace Components
 
 
 /// Shows a warning at the top of a page when the patient data on the patient panel lack the data the page needs, as
-/// PatientReadinessPolicy decides, with the same words on every page. Shows nothing when the patient data is enough.
+/// PatientReadinessPolicy decides, or when the measured weight or height is outside the estimated range, as the server
+/// decides. Uses the same words on every page and shows nothing when there is nothing to warn about.
 module PatientNotice =
 
     open Informedica.GenPRES.Client.Core.Policies
@@ -35,19 +36,15 @@ module PatientNotice =
         let tr term =
             Global.getLocalizedTerm localizationTerms context.Localization (PatientReadinessPolicy.english term) term
 
-        match
-            envPatient.Draft
-            |> PatientReadinessPolicy.readiness
-            |> PatientReadinessPolicy.notice props.needs
-        with
+        match envPatient.Draft |> PatientReadinessPolicy.patientMessage tr props.needs with
         | None -> null
-        | Some words ->
+        | Some message ->
             let notice =
                 Notice.View
                     {|
                         kind = Notice.Kind.Warning
                         title = None
-                        message = words |> PatientReadinessPolicy.message tr
+                        message = message
                         action = None
                         onClose = None
                     |}

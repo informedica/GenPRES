@@ -97,6 +97,10 @@ module PatientReadinessPolicy =
         | Terms.``Patient Gestational age unknown`` ->
             "Gestational age unknown: enter it, the patient is younger than 28 days"
         | Terms.``Patient Needed Plan Medication`` -> "The medication of the order plan needs a patient"
+        | Terms.``Patient Weight below P3`` -> "Weight {0} below P3 ({1}) for the age: check the weight"
+        | Terms.``Patient Weight above P97`` -> "Weight {0} above P97 ({1}) for the age: check the weight"
+        | Terms.``Patient Height below P3`` -> "Height {0} below P3 ({1}) for the age: check the height"
+        | Terms.``Patient Height above P97`` -> "Height {0} above P97 ({1}) for the age: check the height"
         | term -> $"{term}"
 
 
@@ -124,6 +128,53 @@ module PatientReadinessPolicy =
         ]
 
 
+    /// Returns the sentences for a measured weight or height outside the estimated range from P3 to P97, as the
+    /// server decides; an empty list without patient data or when both are inside the range.
+    let rangeSentences (draft: PatientData option) =
+        match draft with
+        | None -> []
+        | Some p ->
+            [
+                match p.Weight.OutsideRange with
+                | Some OutsideRange.BelowP3 -> Terms.``Patient Weight below P3``
+                | Some OutsideRange.AboveP97 -> Terms.``Patient Weight above P97``
+                | None -> ()
+                match p.Height.OutsideRange with
+                | Some OutsideRange.BelowP3 -> Terms.``Patient Height below P3``
+                | Some OutsideRange.AboveP97 -> Terms.``Patient Height above P97``
+                | None -> ()
+            ]
+
+
+    /// Fills the measured value and the crossed percentile into the translated sentence of a range term. Returns any
+    /// other sentence unchanged, and a range sentence unchanged when a value is absent. A weight is given in gram when
+    /// the measured weight or the percentile is under 3 kg, so that a measured weight and a percentile a few gram apart
+    /// read differently.
+    let fillRange (draft: PatientData option) term text =
+        let fill measured limit toText =
+            match measured, limit with
+            | Some m, Some l -> text |> TermText.fill [ toText m l m; toText m l l ]
+            | _ -> text
+
+        let weightText measured limit g =
+            if measured < 3000<gram> || limit < 3000<gram> then
+                $"%i{int g} g"
+            else
+                PatientText.weightText g
+
+        let heightText _ _ h = PatientText.heightText h
+
+        match draft with
+        | None -> text
+        | Some p ->
+            match term with
+            | Terms.``Patient Weight below P3`` -> weightText |> fill p.Weight.Measured p.Weight.EstimatedP3
+            | Terms.``Patient Weight above P97`` -> weightText |> fill p.Weight.Measured p.Weight.EstimatedP97
+            | Terms.``Patient Height below P3`` -> heightText |> fill p.Height.Measured p.Height.EstimatedP3
+            | Terms.``Patient Height above P97`` -> heightText |> fill p.Height.Measured p.Height.EstimatedP97
+            | _ -> text
+
+
     /// Returns the notice terms for a page with the given needs; None when the draft has what the page
     /// needs. A page that works without a patient shows a notice only while there is no patient. A page
     /// that calculates says what is missing, also while it calculates without it.
@@ -141,5 +192,30 @@ module PatientReadinessPolicy =
             | Readiness.Patient missing -> Some(sentences missing)
 
 
-    /// The text of a notice: its sentences translated and joined.
-    let message (tr: Terms -> string) (sentences: Terms list) = sentences |> List.map tr |> TermText.sentences
+    /// Returns the range sentences of the patient data translated, filled with the values and joined; None when the
+    /// weight and the height are inside the range.
+    let rangeMessage tr draft =
+        match draft |> rangeSentences with
+        | [] -> None
+        | terms ->
+            terms
+            |> List.map (fun term -> term |> tr |> fillRange draft term)
+            |> TermText.sentences
+            |> Some
+
+
+    /// Returns the terms of the patient notice of a page: the readiness notice for the needs of the page, followed by
+    /// the warnings for a weight or height outside the estimated range. Returns None when there is nothing to say.
+    let patientNotice needs draft =
+        match draft |> readiness |> notice needs, rangeSentences draft with
+        | None, [] -> None
+        | None, range -> Some range
+        | Some words, range -> Some(words @ range)
+
+
+    /// Returns the text of the patient notice of a page, with the values filled into the range sentences; None
+    /// when there is nothing to say.
+    let patientMessage tr needs draft =
+        draft
+        |> patientNotice needs
+        |> Option.map (List.map (fun term -> term |> tr |> fillRange draft term) >> TermText.sentences)
