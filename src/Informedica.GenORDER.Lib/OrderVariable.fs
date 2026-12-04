@@ -1223,9 +1223,11 @@ module OrderVariable =
     /// A single value (minimum equal to maximum) moves by n increments. For a range, the first step goes
     /// to the minimum when stepping up and to the maximum when stepping down, and each further step moves
     /// one increment; with only one bound, the first step goes to that bound. A decrease, or an increase
-    /// from only a minimum, that falls below the floor returns the floor. The floor is the calculated
-    /// increment for a large step, also when the large increment is ten times that, and the defined
-    /// increment for a small step.
+    /// from only a minimum, that falls below the floor returns the floor. The floor is the defined
+    /// increment, or the calculated increment when there is no defined increment, for a large and for a
+    /// small step. A large step from a single value moves to the next multiple of the large increment,
+    /// so that a value off those multiples comes back onto them. A large step up from only a minimum goes
+    /// to the first multiple of the large increment at or above the minimum and above zero.
     /// </summary>
     /// <param name="isStepUp">Whether the operation is an increase, otherwise decrease</param>
     /// <param name="useLarge">Whether the large increment should be used, see largeIncrement</param>
@@ -1233,11 +1235,13 @@ module OrderVariable =
     /// <param name="ovar">The OrderVariable to step</param>
     /// <returns>The OrderVariable with the stepped value, unchanged when there is no floor or increment</returns>
     let step isStepUp useLarge n (ovar: OrderVariable) =
-        let floor, incr =
+        let floor = ovar.DefinedConstraints.Incr |> Option.orElse ovar.CalculatedConstraints.Incr
+
+        let incr =
             if useLarge then
-                ovar.CalculatedConstraints.Incr, ovar |> largeIncrement
+                ovar |> largeIncrement
             else
-                ovar.DefinedConstraints.Incr, ovar.DefinedConstraints.Incr
+                ovar.DefinedConstraints.Incr
 
         match floor, incr with
         | None, _
@@ -1258,17 +1262,45 @@ module OrderVariable =
                 else
                     (n |> BigRational.fromInt |> ValueUnit.singleWithUnit Units.Count.times) * incr
 
+            let toBase vu = vu |> ValueUnit.getBaseValue |> Array.head
+            let times k = (k |> ValueUnit.singleWithUnit Units.Count.times) * incr
+
+            // Returns the value that is n multiples of the large increment above the multiple at or below v for a
+            // step up, and n multiples below the multiple at or above v for a step down. A value that is not a
+            // multiple of the large increment so becomes one.
+            let snap v =
+                let r = toBase v / toBase incr
+
+                let k =
+                    if isStepUp then
+                        (r |> BigRational.toMaxMultipleOf 1N) + BigRational.fromInt n
+                    else
+                        (r |> BigRational.toMinMultipleOf 1N) - BigRational.fromInt n
+
+                k |> times
+
+            // Returns the value that is n - 1 multiples of the large increment above the first multiple at or above
+            // the minimum m. That first multiple is at least one large increment, so an exclusive minimum of zero
+            // starts at the large increment.
+            let snapFromMin m =
+                let k = toBase m / toBase incr |> BigRational.toMinMultipleOf 1N |> max 1N
+                k + BigRational.fromInt (n - 1) |> times
+
             let vr =
                 match isStepUp, minVal, maxVal with
                 // Increase: there is both a min and max
                 | true, Some minVal, Some maxVal ->
                     // A specific value has been set, increase that value
                     if minVal = maxVal then
-                        minVal + (incr |> calcIncr n)
+                        if useLarge then
+                            minVal |> snap
+                        else
+                            minVal + (incr |> calcIncr n)
                     else
                         // No specific value has been set, start with the min value
                         minVal + (incr |> calcIncr (n - 1))
                 // Increase: prefer stepping from minVal, otherwise from maxVal
+                | true, Some minVal, None when useLarge -> minVal |> snapFromMin
                 | true, Some minVal, None ->
                     let vu = minVal + (incr |> calcIncr (n - 1))
                     // An exclusive minimum of zero gives a value below the floor.
@@ -1280,7 +1312,11 @@ module OrderVariable =
                 | false, Some minVal, Some maxVal ->
                     // A specific value has been set, decrease that value
                     if minVal = maxVal then
-                        let vu = minVal - (incr |> calcIncr n)
+                        let vu =
+                            if useLarge then
+                                minVal |> snap
+                            else
+                                minVal - (incr |> calcIncr n)
                         if vu <? floor then floor else vu
                     else
                         // No specific value has been set, start with the max value

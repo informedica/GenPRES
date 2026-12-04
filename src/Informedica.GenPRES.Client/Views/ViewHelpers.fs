@@ -374,7 +374,8 @@ module ViewHelpers =
     /// defined increment) and of the large step (LargeIncr), and returns the key and label of the predicted
     /// value. Like the server step, the prediction is not bounded by the defined range, which would make it
     /// lower than the server answer. Only the ceiling, which the solver enforces, and a floor of one
-    /// increment apply. Returns None without a current value or a positive defined increment.
+    /// increment apply. A large step moves to the next multiple of the large increment, as the server step
+    /// does. Returns None without a current value or a positive defined increment.
     let ovarStepTo
         (ceiling: decimal option)
         (format: decimal -> string)
@@ -398,12 +399,21 @@ module ViewHelpers =
                     let v = ceiling |> Option.map (min v) |> Option.defaultValue v
                     max v smallIncr
 
+                // Like the server step, a large step moves to the next multiple of the large increment in its
+                // direction, so that a value off those multiples, such as the floor, comes back onto them.
+                let snap largeDelta =
+                    let r = Math.Round(cur / largeIncr, 10)
+                    let k = if largeDelta > 0 then Math.Floor r else Math.Ceiling r
+                    (k + decimal largeDelta) * largeIncr
+
                 (fun (smallDelta, largeDelta) ->
+                    let start = if largeDelta = 0 then cur else snap largeDelta
+
                     // The server sends each value as a decimal converted from a float, so the value has about
                     // 15 significant digits. Adding the increments to the current value can then give noise,
                     // such as 0.2499999999999998 for 0.25. Rounding to 10 decimals removes the noise.
                     let next =
-                        cur + decimal smallDelta * smallIncr + decimal largeDelta * largeIncr
+                        start + decimal smallDelta * smallIncr
                         |> applyBounds
                         |> fun v -> Math.Round(v, 10)
 
@@ -435,29 +445,29 @@ module ViewHelpers =
             None
 
 
-    /// Counts the whole steps of incr between the current value and the ceiling, at least 0. Returns None
-    /// without a ceiling, a current value or a positive increment.
-    let stepsToCeiling (ceiling: decimal option) (incr: decimal option) (ovar: OrderVariable) : int option =
-        match ceiling, ovar.Variable.Vals |> Option.bind firstSnd, incr with
-        | Some ceil, Some cur, Some i when i > 0M -> System.Math.Floor((ceil - cur) / i) |> int |> max 0 |> Some
-        | _ -> None
-
-
     /// Counts the defined-increment steps that fit below the ceiling. An increase capped at this count
     /// does not pass the ceiling, which the solver would reject by reverting the value. Returns 0 at the
     /// maximum, and None without a ceiling or a positive increment.
     let incrementStepsToCeiling (ceiling: decimal option) (ovar: OrderVariable) : int option =
-        ovar |> stepsToCeiling ceiling (definedIncrement ovar)
+        match ceiling, ovar.Variable.Vals |> Option.bind firstSnd, definedIncrement ovar with
+        | Some ceil, Some cur, Some i when i > 0M -> Math.Floor((ceil - cur) / i) |> int |> max 0 |> Some
+        | _ -> None
 
 
-    /// <summary>
-    /// Like <see cref="incrementStepsToCeiling"/>, but counts steps of LargeIncr, or of the defined
-    /// increment when the server sends none.
-    /// </summary>
+    /// Counts the large steps that fit below the ceiling, of LargeIncr or of the defined increment when the
+    /// server sends none. A large step moves to the next multiple of the large increment, so the count is
+    /// the number of multiples above the current value and at or below the ceiling, at least 0. Returns
+    /// None without a ceiling, a current value or a positive increment.
     let largeIncrementStepsToCeiling (ceiling: decimal option) (ovar: OrderVariable) : int option =
         let largeIncr = ovar.LargeIncr |> Option.bind firstSnd |> Option.orElse (definedIncrement ovar)
 
-        ovar |> stepsToCeiling ceiling largeIncr
+        // Rounding to 10 decimals removes the float noise of the server value, as in ovarStepTo. The types are
+        // given because Fable cannot infer that the division is on decimals.
+        let multiples (v: decimal) (i: decimal) = Math.Floor(Math.Round(v / i, 10))
+
+        match ceiling, ovar.Variable.Vals |> Option.bind firstSnd, largeIncr with
+        | Some ceil, Some cur, Some i when i > 0M -> multiples ceil i - multiples cur i |> int |> max 0 |> Some
+        | _ -> None
 
 
     /// The steps of a frequency field: one increment per click, so no large step and no step
