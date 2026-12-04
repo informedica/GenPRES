@@ -27,6 +27,7 @@ open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 
 module Lanes = Informedica.GenPRES.Client.Core.Lanes
 module Client = Informedica.GenPRES.Client.Core.Client
+module CompletedOrderPolicyTests = Informedica.GenPRES.Client.Core.Tests.Policies.CompletedOrderPolicyTests
 
 
 /// Messages played one after another over the state, with fresh request ids; the state, the effects
@@ -1295,6 +1296,9 @@ let totalsQueryTests =
 /// The feeding slot of TotalsQueryFixtures and a TPN slot.
 module SlotViewFixtures =
 
+    /// The context with every scenario solved, so that a slot with it is completed.
+    let solve = CompletedOrderPolicyTests.solve
+
     let tpn =
         { context "" "TPN" with
             Category = OrderCategory.Nutrition NutritionCategory.TPN
@@ -1332,10 +1336,10 @@ let slotViewTests =
                 |> Expect.equal "the feeding, one offer" [ "s-1", 1, false ]
             }
 
-            test "the slot prescribed waits for the add, the other slot does not" {
+            test "the completed slot waits for the add, the slot not completed does not" {
                 let state =
-                    withSlots [ "s-1", narrowed feeding [||]; "s-2", narrowed tpn [||] ]
-                    |> after (ClientMsg.Lanes(LanesMsg.Prescribe(Some "s-1", "o-feeding", "r-1")))
+                    withSlots [ "s-1", narrowed (solve feeding) [||]; "s-2", narrowed tpn [||] ]
+                    |> after (ClientMsg.Lanes(LanesMsg.PrescribeCompleted "r-1"))
 
                 state
                 |> Client.slots
@@ -1485,8 +1489,8 @@ let slotViewTests =
                     }
 
                     test "a TPN being prescribed is not chosen" {
-                        withSlots [ ("s-2", narrowed tpn [||]) ]
-                        |> after (ClientMsg.Lanes(LanesMsg.Prescribe(Some "s-2", "o-tpn", "r-1")))
+                        withSlots [ ("s-2", narrowed (solve tpn) [||]) ]
+                        |> after (ClientMsg.Lanes(LanesMsg.PrescribeCompleted "r-1"))
                         |> Client.parenteralNutritionOrders
                         |> Expect.isEmpty "no order"
                     }
@@ -1530,8 +1534,8 @@ let slotViewTests =
                     }
 
                     test "a request of the order plan runs" {
-                        settled
-                        |> after (ClientMsg.Lanes(LanesMsg.Prescribe(Some "s-2", "o-tpn", "r-1")))
+                        withSlots [ ("s-2", narrowed (solve tpn) [||]) ]
+                        |> after (ClientMsg.Lanes(LanesMsg.PrescribeCompleted "r-1"))
                         |> Client.volumeCorrectionWaits
                         |> Expect.isTrue "waits"
                     }

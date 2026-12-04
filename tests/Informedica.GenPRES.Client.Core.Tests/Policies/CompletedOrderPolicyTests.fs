@@ -4,6 +4,7 @@ namespace Informedica.GenPRES.Client.Core.Tests.Policies
 /// Which nutrition orders are completed and when the notice of the completed orders shows.
 module CompletedOrderPolicyTests =
 
+    open Informedica.GenPRES.Shared
     open Informedica.GenPRES.Client.Core.Policies
 
     open Expecto
@@ -12,10 +13,9 @@ module CompletedOrderPolicyTests =
     module OrderFixtures = Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 
 
-    /// A context with a single scenario whose orderable quantity and dose quantity each have a single value; the
-    /// default schedule asks for no rate and no frequency.
-    let solved id =
-        let ctx = OrderFixtures.context id "TPN"
+    /// The context with the orderable quantity and the dose quantity of every scenario set to a single value; the
+    /// default schedule asks for no rate and no frequency, so the order of each scenario is solved.
+    let solve (ctx: Types.OrderContext) =
         let value = OrderFixtures.valueIn "ml" 10m
 
         { ctx with
@@ -28,6 +28,10 @@ module CompletedOrderPolicyTests =
                     }
                 )
         }
+
+
+    /// A context with a single scenario whose orderable quantity and dose quantity each have a single value.
+    let solved id = OrderFixtures.context id "TPN" |> solve
 
 
     /// A context with a single scenario whose dose has no value.

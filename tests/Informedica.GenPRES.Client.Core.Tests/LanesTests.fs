@@ -1065,8 +1065,7 @@ let tests =
             test "the prescribe click: the order into the plan and the plan page opened, the workbench untouched" {
                 let lanes = twoOrdersOnWorkbench ()
 
-                let after, effects, steps =
-                    lanes |> Lanes.transition (counter ()) (LanesMsg.Prescribe(None, "o-2", "r-1"))
+                let after, effects, steps = lanes |> Lanes.transition (counter ()) (LanesMsg.Prescribe("o-2", "r-1"))
 
                 steps
                 |> List.choose (
@@ -1087,7 +1086,7 @@ let tests =
                 |> Expect.isSome "the order is still on the workbench"
 
                 lanes
-                |> Lanes.transition (counter ()) (LanesMsg.Prescribe(None, "o-9", "r-1"))
+                |> Lanes.transition (counter ()) (LanesMsg.Prescribe("o-9", "r-1"))
                 |> fun (_, effects, steps) -> effects, steps
                 |> Expect.equal "nothing for an order the workbench does not show" ([], [])
             }
@@ -1101,8 +1100,7 @@ let tests =
                         OrderContext = OrderContextState.evaluated patient workbench
                     }
 
-                let after, effects, steps =
-                    lanes |> Lanes.transition (counter ()) (LanesMsg.Prescribe(None, "o-1", "r-1"))
+                let after, effects, steps = lanes |> Lanes.transition (counter ()) (LanesMsg.Prescribe("o-1", "r-1"))
 
                 steps
                 |> List.exists (
@@ -1152,7 +1150,7 @@ let tests =
             test "a prescription that fails: the plan as before, the workbench narrowed to the order, no reset" {
                 let clicked, _, _ =
                     twoOrdersOnWorkbench ()
-                    |> Lanes.transition (counter ()) (LanesMsg.Prescribe(None, "o-2", "r-1"))
+                    |> Lanes.transition (counter ()) (LanesMsg.Prescribe("o-2", "r-1"))
 
                 let after, effects, steps =
                     clicked
@@ -1179,7 +1177,7 @@ let tests =
                 |> Expect.isSome "the order is still on the workbench"
 
                 after
-                |> Lanes.transition (counter ()) (LanesMsg.Prescribe(None, "o-2", "r-2"))
+                |> Lanes.transition (counter ()) (LanesMsg.Prescribe("o-2", "r-2"))
                 |> fun (_, effects, _) -> planRequest effects
                 |> Expect.equal "the retry is the same click" (Some "r-2")
             }
@@ -1187,7 +1185,7 @@ let tests =
             test "a prescription that lands: the plan, then the workbench reset, in the transition of the answer" {
                 let clicked, _, _ =
                     twoOrdersOnWorkbench ()
-                    |> Lanes.transition (counter ()) (LanesMsg.Prescribe(None, "o-2", "r-1"))
+                    |> Lanes.transition (counter ()) (LanesMsg.Prescribe("o-2", "r-1"))
 
                 let after, effects, steps =
                     clicked
@@ -1539,38 +1537,13 @@ let slotPrescribeTests =
     testList
         "the slot prescribe"
         [
-            test "a slot is prescribed with its slot id, and the nutrition page stays" {
-                let _, effects, steps =
-                    prescribing
-                    |> Lanes.transition (counter ()) (LanesMsg.Prescribe(Some "s-1", "o-2", "r-1"))
-
-                steps |> added |> Expect.equal "the TPN order o-2 of s-1" [ "s-1", [| "o-2" |] ]
-                effects
-                |> List.contains LanesEffect.GoToPlanPage
-                |> Expect.isFalse "no page switch"
-            }
-
             test "the workbench is prescribed with an empty id, and the plan page opens" {
-                let _, effects, steps =
-                    prescribing
-                    |> Lanes.transition (counter ()) (LanesMsg.Prescribe(None, "o-2", "r-1"))
+                let _, effects, steps = prescribing |> Lanes.transition (counter ()) (LanesMsg.Prescribe("o-2", "r-1"))
 
                 steps |> added |> Expect.equal "the paracetamol order o-2" [ "", [| "o-2" |] ]
                 effects
                 |> List.last
                 |> Expect.equal "the plan page opened" LanesEffect.GoToPlanPage
-            }
-
-            test "nothing is added for an order the slot does not show, or a slot that is gone" {
-                prescribing
-                |> Lanes.transition (counter ()) (LanesMsg.Prescribe(Some "s-1", "o-9", "r-1"))
-                |> fun (_, effects, steps) -> effects, steps
-                |> Expect.equal "not shown" ([], [])
-
-                prescribing
-                |> Lanes.transition (counter ()) (LanesMsg.Prescribe(Some "s-9", "o-2", "r-1"))
-                |> fun (_, effects, steps) -> effects, steps
-                |> Expect.equal "no slot" ([], [])
             }
 
             test "the answer to an add names the context sent" {
@@ -1723,9 +1696,7 @@ let prescribeLinkedTests =
                         OrderContext = eveningOn
                     }
 
-                let _, _, steps =
-                    lanes
-                    |> Lanes.transition (counter ()) (LanesMsg.Prescribe(None, "o-main", "r-3"))
+                let _, _, steps = lanes |> Lanes.transition (counter ()) (LanesMsg.Prescribe("o-main", "r-3"))
 
                 steps
                 |> addedWithLinked
@@ -1751,9 +1722,7 @@ let prescribeLinkedTests =
                         OrderContext = atalurenOffered
                     }
 
-                let _, _, steps =
-                    lanes
-                    |> Lanes.transition (counter ()) (LanesMsg.Prescribe(None, "o-main", "r-3"))
+                let _, _, steps = lanes |> Lanes.transition (counter ()) (LanesMsg.Prescribe("o-main", "r-3"))
 
                 steps
                 |> addedWithLinked
@@ -1767,31 +1736,37 @@ let prescribeLinkedTests =
                         OrderContext = OrderContextMachineTests.OfferCommandFixtures.eveningOfTwoOn
                     }
 
-                let _, _, steps =
-                    lanes
-                    |> Lanes.transition (counter ()) (LanesMsg.Prescribe(None, "o-main", "r-3"))
+                let _, _, steps = lanes |> Lanes.transition (counter ()) (LanesMsg.Prescribe("o-main", "r-3"))
 
                 steps |> addedWithLinked |> Expect.isEmpty "refused"
             }
 
-            test "a feeding slot is prescribed with BMF turned on" {
-                let slot = answered selectScenario feeding [| bmf |] |> turnOn 0
+            test "a completed feeding slot is prescribed with BMF turned on" {
+                let solve = CompletedOrderPolicyTests.solve
+                let slot = answered selectScenario (solve feeding) [| solve bmf |] |> turnOn 0
 
                 let lanes =
                     { Lanes.initial (Some draft) with
                         OrderPlan = shown
-                        Slots = [ "s-1", slot ]
+                        Slots = [ ("s-1", slot) ]
                     }
 
-                let feedingOrder = "o-feeding"
-
-                let _, _, steps =
-                    lanes
-                    |> Lanes.transition (counter ()) (LanesMsg.Prescribe(Some "s-1", feedingOrder, "r-3"))
+                let _, _, steps = lanes |> Lanes.transition (counter ()) (LanesMsg.PrescribeCompleted "r-3")
 
                 steps
-                |> addedWithLinked
-                |> Expect.equal "the feeding of s-1 with BMF" [ ("s-1", [| feedingOrder |], [| "o-bmf" |]) ]
+                |> List.choose (
+                    function
+                    | LanesStep.Plan(OrderPlanMsg.Change(OrderPlanChange.AddMany contexts, _), _, _) ->
+                        contexts
+                        |> Array.map (fun (ctx, linked) ->
+                            ctx.Id,
+                            ctx.Scenarios |> Array.map _.Order.Id,
+                            linked |> Array.collect (_.Scenarios >> Array.map _.Order.Id)
+                        )
+                        |> Some
+                    | _ -> None
+                )
+                |> Expect.equal "the feeding of s-1 with BMF" [ [| ("s-1", [| "o-feeding" |], [| "o-bmf" |]) |] ]
             }
 
             test "the evening dose turned on in a slot reaches that slot" {

@@ -58,10 +58,9 @@ module Lanes =
         /// A server answer with an optional record notice. The answer goes to its machine and the notice
         /// goes to the session.
         | Answer of LanesMsg * from: OpenedToken option * RecordNotice option
-        /// Adds the order with the order id from the workbench, or from the nutrition slot with the slot id, to
-        /// the plan, with the linked orders that are turned on. The workbench or the slot is emptied when the
-        /// plan has added the orders.
-        | Prescribe of slotId: string option * orderId: string * request: string
+        /// Adds the order with the order id from the workbench to the plan, with the linked orders that are turned
+        /// on. The workbench is emptied when the plan has added the orders.
+        | Prescribe of orderId: string * request: string
         /// Adds the order contexts from a list to the plan, each without linked orders.
         | PrescribeContexts of OrderContext[] * request: string
         /// Adds the order of every completed nutrition slot to the plan in one request, each with its linked
@@ -263,41 +262,25 @@ module Lanes =
                 let lanes, told, toldTaken = step (LanesMsg.Session(SessionMsg.NoticeReceived(from, notice))) lanes
                 lanes, effects @ told, taken @ toldTaken
             | None -> lanes, effects, taken
-        // Nothing is added when the workbench or the slot no longer shows the order. For the workbench the
-        // plan page opens at once, but only when the plan request was sent. A slot stays on the nutrition
-        // page, so that the next slot can be composed. The context is emptied when the answer arrives, so a
-        // failed add keeps the order. Nothing changes the context meanwhile: a plan request disables every
-        // page except the nutrition page and locks the menu, and on the nutrition page the prescribed slot
-        // waits for the answer.
-        | LanesMsg.Prescribe(slotId, orderId, request) ->
-            let lane =
-                match slotId with
-                | None -> Some lanes.OrderContext
-                | Some id -> lanes |> slotOf id
-
+        // Nothing is added when the workbench no longer shows the order. The plan page opens at once, but only
+        // when the plan request was sent. The workbench is emptied when the answer arrives, so a failed add keeps
+        // the order. Nothing changes the workbench meanwhile: a plan request disables every page except the
+        // nutrition page and locks the menu.
+        | LanesMsg.Prescribe(orderId, request) ->
             // A linked order that is turned on but not narrowed to one scenario stops the prescribe.
-            let narrowed =
-                lane
-                |> Option.bind (fun lane ->
-                    match
-                        lane |> OrderContextState.narrowedTo orderId, lane |> OrderContextState.linkedToPrescribe
-                    with
-                    | Some ctx, Some linked -> Some(ctx, linked)
-                    | _ -> None
-                )
-
-            match narrowed with
-            | Some(ctx, linked) ->
-                // the context goes with its slot id, so that the answer empties that slot
-                let ctx = { ctx with Id = slotId |> Option.defaultValue ctx.Id }
-                lanes |> addToPlan slotId (OrderPlanChange.Add(ctx, linked)) request
-            | None -> lanes, [], []
+            match
+                lanes.OrderContext |> OrderContextState.narrowedTo orderId,
+                lanes.OrderContext |> OrderContextState.linkedToPrescribe
+            with
+            | Some ctx, Some linked -> lanes |> addToPlan None (OrderPlanChange.Add(ctx, linked)) request
+            | _ -> lanes, [], []
         // As for the workbench, the plan page opens at once, but only when the plan request was sent.
         | LanesMsg.PrescribeContexts(contexts, request) ->
             lanes
             |> addToPlan None (OrderPlanChange.AddMany(contexts |> Array.map (fun ctx -> ctx, [||]))) request
-        // The slots stay on the nutrition page, as for the prescribe of a single slot, so the plan page does not
-        // open. The server links each linked order to its main order.
+        // The slots stay on the nutrition page, so that the next slot can be composed, and the plan page does not
+        // open. Each prescribed slot waits for the answer, which empties the slot. The server links each linked
+        // order to its main order.
         | LanesMsg.PrescribeCompleted request ->
             match lanes |> completedSlots with
             | [] -> lanes, [], []
