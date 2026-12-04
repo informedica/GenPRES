@@ -619,6 +619,39 @@ module NutritionSlot =
         |}
 
 
+    /// The section panel of the nutrition page that is open, None when all panels are closed, and the function that
+    /// sets it. At most one panel is open at a time.
+    type OpenPanel =
+        {
+            /// The part whose panel is open; None when all panels are closed.
+            Open: NutritionPartPolicy.NutritionPart option
+            /// Sets the part whose panel is open; None closes all panels.
+            SetOpen: NutritionPartPolicy.NutritionPart option -> unit
+        }
+
+
+    /// The open section panel, provided by the nutrition page. Outside the page no panel is open.
+    let openPanel =
+        React.createContext (
+            defaultValue =
+                {
+                    Open = None
+                    SetOpen = ignore
+                }
+        )
+
+
+    /// Returns whether the panel of a part is open, and a toggle. The toggle closes the panel when it is open.
+    /// Otherwise the toggle opens the panel and closes the panel that was open.
+    let usePanelOpen part =
+        let panel = React.useContext openPanel
+        let isOpen = panel.Open = Some part
+
+        let toggle () = panel.SetOpen(if isOpen then None else Some part)
+
+        isOpen, toggle
+
+
     // The cells of the totals share the width of the summary after its label equally, so the same total lines up in
     // a column across the summaries above each other. On a phone the single volume cell has no least width, so it does
     // not wrap below the label.

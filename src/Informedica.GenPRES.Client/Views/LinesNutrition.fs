@@ -108,7 +108,7 @@ module LinesNutrition =
 
         let isMobile = Mui.Hooks.useIsMobile ()
 
-        let expanded, setExpanded = React.useState true
+        let expanded, toggle = usePanelOpen NutritionPartPolicy.NutritionPart.Lines
 
         // The controls that send a request also wait while a field counts its step clicks.
         let counting = React.useContext Global.counting
@@ -204,7 +204,7 @@ module LinesNutrition =
             Components.Disclosure.View
                 {|
                     isOpen = expanded
-                    onToggle = fun () -> setExpanded (not expanded)
+                    onToggle = toggle
                     summary = summary
                     children = children
                     summaryPlacement = Components.Disclosure.SummaryPlacement.Stacks
