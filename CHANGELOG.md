@@ -1,5 +1,5 @@
 ---
-last_commit_released: 7abe6738056bade8d010a33fed913a5b257ab845
+last_commit_released: b7717a2bbfe93127f8b32e8c204e5388acb46317
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,20 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.69 - 2026-12-04
+
+### 🚀 Features
+
+* *(client)* Warn about a weight or height outside the range ([b49eae28](https://github.com/informedica/GenPRES/commit/b49eae28143edba3b2c0346dda788d5a0c9cf7bf))
+* *(gencore)* Compare a value with the estimated range ([2d2258d6](https://github.com/informedica/GenPRES/commit/2d2258d6e874f423b03354a85fdbfa50f0777bdf))
+* *(server)* Send a weight or height outside the range ([73d2f16f](https://github.com/informedica/GenPRES/commit/73d2f16f905d147b2b6f7176ee4a6ebf1ff6667e))
+
+### 🐞 Bug Fixes
+
+* *(client)* Load no fonts or styles from outside the server ([28e2fa80](https://github.com/informedica/GenPRES/commit/28e2fa807228073d1f34ec2a30583473dcd9ddb4))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/7abe6738056bade8d010a33fed913a5b257ab845..b7717a2bbfe93127f8b32e8c204e5388acb46317)</small></strong>
 
 ## 0.1.2-alpha.68 - 2026-12-04
 
