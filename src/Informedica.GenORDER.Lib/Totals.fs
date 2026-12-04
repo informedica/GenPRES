@@ -331,11 +331,11 @@ module Totals =
         }
 
 
-    /// Writes a bound of a norm as a Dutch number with a decimal comma, in at least 3 significant digits.
+    /// Writes a bound of a norm as a Dutch number with a decimal comma, in at least 2 significant digits.
     let boundText bound =
         bound
         |> BigRational.toDouble
-        |> Double.toStringNumberNLWithoutTrailingZerosFixPrecision 3
+        |> Double.toStringNumberNLWithoutTrailingZerosFixPrecision 2
 
 
     /// Returns the norm of a total in brackets, "(0,1 - 0,3)" for a minimum and a maximum, "(max 4)" for a
@@ -539,7 +539,7 @@ module Totals =
                 calculated
                 |> Array.tryFind (fst >> String.equalsCapInsens n)
                 |> Option.map (fun (_, (row, source, perTimeUnit, perKgUnit, perTime, perKg)) ->
-                    let value = perKg |> Variable.getValueRange |> ValueRange.toMarkdown 3
+                    let value = perKg |> Variable.getValueRange |> ValueRange.toMarkdown 2
                     let norm = normText row.MinPerTimeAdj row.MaxPerTimeAdj |> Option.defaultValue ""
 
                     toTotal source row perTimeUnit perKgUnit perTime perKg value norm

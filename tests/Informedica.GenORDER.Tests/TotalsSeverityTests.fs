@@ -467,11 +467,11 @@ let getTotalsTests =
                 |> Option.map (fun t -> t.Value, t.NormText)
                 |> Expect.equal
                     "a warning value and a valid norm"
-                    (Some(Warning "#0,525# - #2,1# mL||/kg||/dag||", Valid "(max 0,1)"))
+                    (Some(Warning "#0,52# - #2,1# mL||/kg||/dag||", Valid "(max 0,1)"))
             }
 
             test "the value of a total is the total per kg and its norm the bounds per kg of its row" {
-                let value = "#0,525# - #2,1# mL||/kg||/dag||"
+                let value = "#0,52# - #2,1# mL||/kg||/dag||"
 
                 [
                     volume, ""
@@ -486,6 +486,13 @@ let getTotalsTests =
                     |> Option.map (fun t -> t.Value |> Order.Print.unwrap, t.NormText)
                     |> Expect.equal "the value and the norm" (Some(value, Valid norm))
                 )
+            }
+
+            test "the value of a total with three significant digits shows in two" {
+                volume
+                |> volumeOf
+                |> Option.map (_.Value >> Order.Print.unwrap)
+                |> Expect.equal "0,525 shows as 0,52" (Some "#0,52# - #2,1# mL||/kg||/dag||")
             }
 
             // the volume total then comes from the carbohydrate row, in mL/kg/min, while the bounds of the
@@ -547,7 +554,7 @@ let getTotalsTests =
                 |> Totals.getTotals routeMapping formRoutes [| liter |] [||] None weight None
                 |> _.Volume
                 |> Option.map (_.Value >> Order.Print.unwrap)
-                |> Option.map (String.contains "#0,000525# - #0,0021# l||/kg||/dag||")
+                |> Option.map (String.contains "#0,00052# - #0,0021# l||/kg||/dag||")
                 |> Expect.equal "in L/kg/day" (Some true)
             }
 
@@ -795,14 +802,14 @@ let normTextTests =
                 |> Expect.equal "should be (0,1 - 0,3)" (Some "(0,1 - 0,3)")
             }
 
-            test "a norm with three significant digits is not rounded" {
-                Totals.normText (Some(27N / 40N)) (Some(33N / 40N))
-                |> Expect.equal "should be (0,675 - 0,825)" (Some "(0,675 - 0,825)")
+            test "a norm with two significant digits is not rounded" {
+                Totals.normText (Some(13N / 20N)) (Some(17N / 20N))
+                |> Expect.equal "should be (0,65 - 0,85)" (Some "(0,65 - 0,85)")
             }
 
-            test "a norm with more significant digits is rounded to three" {
+            test "a norm with more significant digits is rounded to two" {
                 Totals.normText (Some(2N / 3N)) (Some(4N / 3N))
-                |> Expect.equal "should be (0,667 - 1,33)" (Some "(0,667 - 1,33)")
+                |> Expect.equal "should be (0,67 - 1,3)" (Some "(0,67 - 1,3)")
             }
 
             test "a norm with whole numbers has no decimals" {
