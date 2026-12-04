@@ -67,7 +67,8 @@ let context id category name : OrderContext =
                     Some
                         {
                             Norm = noNorm
-                            Text = Valid [| Normal "10 ml" |]
+                            Value = Valid [| Normal "10 ml" |]
+                            NormText = Valid [||]
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
                         }
@@ -90,7 +91,8 @@ let plan: OrderPlan =
                     Some
                         {
                             Norm = noNorm
-                            Text = Valid [| Bold "50 kcal" |]
+                            Value = Valid [| Bold "50 kcal" |]
+                            NormText = Valid [||]
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
                         }
@@ -166,8 +168,9 @@ let tests =
                         (Some
                             {
                                 Norm = Totals.noNorm
-                                Text = Informedica.GenOrder.Lib.Types.Valid "#50 kcal#"
-                                State = Informedica.GenOrder.Lib.Types.TotalState.WithinNorm
+                                Value = GenOrderTypes.Valid "#50 kcal#"
+                                NormText = GenOrderTypes.Valid ""
+                                State = GenOrderTypes.TotalState.WithinNorm
                                 Source = GenOrderTypes.NormSource.Standard
                             })
 

@@ -8,7 +8,9 @@ open Informedica.GenPRES.Client.Core.Models
 open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 
 
-let private warning = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
+let private warning = Warning [| Bold "142"; Normal " ml/kg/dag" |]
+
+let private norm = Valid [| Normal "(120 - 150)" |]
 
 let private valid = Valid [| Bold "80"; Normal " kCal/kg/dag" |]
 
@@ -18,7 +20,8 @@ let private intake =
             Some
                 {
                     Norm = noNorm
-                    Text = warning
+                    Value = warning
+                    NormText = norm
                     State = TotalState.AboveNorm
                     Source = NormSource.Custom
                 }
@@ -26,7 +29,8 @@ let private intake =
             Some
                 {
                     Norm = noNorm
-                    Text = valid
+                    Value = valid
+                    NormText = Valid [||]
                     State = TotalState.WithinNorm
                     Source = NormSource.Standard
                 }
@@ -38,18 +42,30 @@ let tests =
     testList
         "TotalsDisplay"
         [
-            test "the items of a total are the items of its block" {
+            test "the value of a total is the items of its value block" {
                 "volume"
-                |> TotalsDisplay.substanceToField intake
+                |> TotalsDisplay.substanceValue intake
                 |> Expect.equal "the items" (warning |> Severity.items)
             }
 
-            test "a total that is not there has no items" {
-                "eiwit" |> TotalsDisplay.substanceToField intake |> Expect.isEmpty "no items"
+            test "the norm of a total is the items of its norm block" {
+                "volume"
+                |> TotalsDisplay.substanceNorm intake
+                |> Expect.equal "the items" (norm |> Severity.items)
             }
 
-            test "an unknown name has no items" {
-                "onbekend" |> TotalsDisplay.substanceToField intake |> Expect.isEmpty "no items"
+            test "a total without a norm has no norm items" {
+                "energie" |> TotalsDisplay.substanceNorm intake |> Expect.isEmpty "no items"
+            }
+
+            test "a total that is not there has no value and no norm" {
+                "eiwit" |> TotalsDisplay.substanceValue intake |> Expect.isEmpty "no value"
+                "eiwit" |> TotalsDisplay.substanceNorm intake |> Expect.isEmpty "no norm"
+            }
+
+            test "an unknown name has no value and no norm" {
+                "onbekend" |> TotalsDisplay.substanceValue intake |> Expect.isEmpty "no value"
+                "onbekend" |> TotalsDisplay.substanceNorm intake |> Expect.isEmpty "no norm"
             }
 
             test "a Warning block has the severity Warning" {

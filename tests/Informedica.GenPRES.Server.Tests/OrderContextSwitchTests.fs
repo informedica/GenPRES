@@ -35,7 +35,8 @@ let ctx: OrderContext =
                     Some
                         {
                             Norm = noNorm
-                            Text = Valid [| Normal "10 ml" |]
+                            Value = Valid [| Normal "10 ml" |]
+                            NormText = Valid [||]
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
                         }

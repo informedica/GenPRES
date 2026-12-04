@@ -35,10 +35,10 @@ let tests =
                 [||]
                 |> Totals.getTotals routeMapping formRoutes [| adj (Some 80N) (Some 100N) |] [||] None weight None
                 |> _.Volume
-                |> Option.map (fun total -> total.State, total.Text)
+                |> Option.map (fun total -> total.State, total.Value, total.NormText)
                 |> Expect.equal
                     "0 below the norm"
-                    (Some(TotalState.BelowNorm, Warning "#0# mL||/kg||/dag|| (80 - 100)"))
+                    (Some(TotalState.BelowNorm, Warning "#0# mL||/kg||/dag||", Valid "(80 - 100)"))
             }
 
             test "without orders a total that is not marked as a nutrition total is not calculated" {

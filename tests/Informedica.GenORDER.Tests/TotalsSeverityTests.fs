@@ -148,13 +148,13 @@ module Fixtures =
 
 
     let isValid (total: IntakeTotal option) =
-        match total |> Option.map _.Text with
+        match total |> Option.map _.Value with
         | Some(Valid _) -> true
         | _ -> false
 
 
     let isWarning (total: IntakeTotal option) =
-        match total |> Option.map _.Text with
+        match total |> Option.map _.Value with
         | Some(Warning _) -> true
         | _ -> false
 
@@ -162,13 +162,15 @@ module Fixtures =
     let stateOf row = row |> volumeOf |> Option.map _.State
 
 
-    /// A total with a text block, within its norm for a Valid block and above it for any other block.
-    let intakeTotal text : IntakeTotal =
+    /// A total with the value block value and the norm text norm, within its norm for a Valid block and above it
+    /// for any other block.
+    let intakeTotal value norm : IntakeTotal =
         {
             Norm = Totals.noNorm
-            Text = text
+            Value = value
+            NormText = Valid norm
             State =
-                match text with
+                match value with
                 | Valid _ -> TotalState.WithinNorm
                 | _ -> TotalState.AboveNorm
             Source = NormSource.Standard
@@ -459,18 +461,30 @@ let getTotalsTests =
                 |> Expect.isTrue "warning"
             }
 
-            test "the text of a total is the total per kg with the bounds per kg of its row" {
+            test "a total above its norm has a Warning value and a Valid norm" {
+                adj None (Some(1N / 10N))
+                |> volumeOf
+                |> Option.map (fun t -> t.Value, t.NormText)
+                |> Expect.equal
+                    "a warning value and a valid norm"
+                    (Some(Warning "#0,525# - #2,1# mL||/kg||/dag||", Valid "(max 0,1)"))
+            }
+
+            test "the value of a total is the total per kg and its norm the bounds per kg of its row" {
+                let value = "#0,525# - #2,1# mL||/kg||/dag||"
+
                 [
-                    volume, "#0,525# - #2,1# mL||/kg||/dag||"
-                    adj (Some 1N) (Some 3N), "#0,525# - #2,1# mL||/kg||/dag|| (1 - 3)"
-                    adj None (Some 3N), "#0,525# - #2,1# mL||/kg||/dag|| (max 3)"
-                    perTime None (Some 50N), "#0,525# - #2,1# mL||/kg||/dag||"
+                    volume, ""
+                    adj (Some 1N) (Some 3N), "(1 - 3)"
+                    adj None (Some 3N), "(max 3)"
+                    adj (Some 1N) None, "(min 1)"
+                    perTime None (Some 50N), ""
                 ]
-                |> List.iter (fun (row, text) ->
+                |> List.iter (fun (row, norm) ->
                     row
                     |> volumeOf
-                    |> Option.map (_.Text >> Order.Print.unwrap)
-                    |> Expect.equal "the text" (Some text)
+                    |> Option.map (fun t -> t.Value |> Order.Print.unwrap, t.NormText)
+                    |> Expect.equal "the value and the norm" (Some(value, Valid norm))
                 )
             }
 
@@ -532,7 +546,7 @@ let getTotalsTests =
                 [| infusion.Value |]
                 |> Totals.getTotals routeMapping formRoutes [| liter |] [||] None weight None
                 |> _.Volume
-                |> Option.map (_.Text >> Order.Print.unwrap)
+                |> Option.map (_.Value >> Order.Print.unwrap)
                 |> Option.map (String.contains "#0,000525# - #0,0021# l||/kg||/dag||")
                 |> Expect.equal "in L/kg/day" (Some true)
             }
@@ -552,15 +566,15 @@ let dtoTests =
             test "the totals round trip through the Dto with their severity" {
                 let t =
                     { Totals.empty with
-                        Volume = Some(intakeTotal (Warning "142 ml/kg/dag (120 - 150)"))
-                        Energy = Some(intakeTotal (Valid "80 kCal/kg/dag"))
+                        Volume = Some(intakeTotal (Warning "142 ml/kg/dag") "(120 - 150)")
+                        Energy = Some(intakeTotal (Valid "80 kCal/kg/dag") "")
                     }
 
                 t |> Totals.Dto.toDto |> Totals.Dto.fromDto |> Expect.equal "the same" (Ok t)
             }
 
             test "the totals round trip through the canonical JSON" {
-                let t = { Totals.empty with Sodium = Some(intakeTotal (Warning "5 mmol/kg/dag (max 4)")) }
+                let t = { Totals.empty with Sodium = Some(intakeTotal (Warning "5 mmol/kg/dag") "(max 4)") }
 
                 t
                 |> Totals.Dto.toDto
@@ -582,10 +596,15 @@ let dtoTests =
                         Some
                             {
                                 Norm = Totals.noNorm |> Totals.Dto.normToDto
-                                Text =
+                                Value =
                                     {
                                         Kind = "loud"
                                         Text = "1"
+                                    }
+                                NormText =
+                                    {
+                                        Kind = "valid"
+                                        Text = ""
                                     }
                                 State = "withinNorm"
                                 Custom = false
@@ -601,10 +620,15 @@ let dtoTests =
                         Some
                             {
                                 Norm = Totals.noNorm |> Totals.Dto.normToDto
-                                Text =
+                                Value =
                                     {
                                         Kind = "valid"
                                         Text = "1"
+                                    }
+                                NormText =
+                                    {
+                                        Kind = "valid"
+                                        Text = ""
                                     }
                                 State = "loud"
                                 Custom = false
@@ -629,7 +653,8 @@ let dtoTests =
                                 Some
                                     {
                                         Norm = Totals.noNorm
-                                        Text = Valid "1"
+                                        Value = Valid "1"
+                                        NormText = Valid ""
                                         State = state
                                         Source = NormSource.Standard
                                     }
@@ -744,7 +769,7 @@ let isTotalsOrderTests =
                 [| infusion.Value |]
                 |> Totals.getTotals routeMapping [||] [| volume |] [||] None weight None
                 |> _.Volume
-                |> Option.map _.Text
+                |> Option.map _.Value
                 |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
             }
 
@@ -940,11 +965,11 @@ let totalNormTests =
                 |> Expect.equal "the patient's norm" (Some(norm "volume" (Some 2N) None))
             }
 
-            test "the text of a total with a custom norm shows that norm" {
+            test "the norm text of a total with a custom norm shows that norm" {
                 adj (Some 1N) (Some 3N)
                 |> volumeWith [| norm "volume" (Some 2N) None |]
-                |> Option.map (_.Text >> Order.Print.unwrap >> String.contains "(min 2)")
-                |> Expect.equal "min 2" (Some true)
+                |> Option.map _.NormText
+                |> Expect.equal "min 2" (Some(Valid "(min 2)"))
             }
         ]
 
@@ -1052,7 +1077,8 @@ let normDtoTests =
                     let t: IntakeTotal =
                         {
                             Norm = norm "volume" (Some 120N) (Some 150N)
-                            Text = Warning "142 ml/kg/dag (120 - 150)"
+                            Value = Warning "142 ml/kg/dag"
+                            NormText = Valid "(120 - 150)"
                             State = TotalState.AboveNorm
                             Source = source
                         }
@@ -1067,7 +1093,8 @@ let normDtoTests =
                 let t: IntakeTotal =
                     {
                         Norm = norm "volume" (Some 1N) None
-                        Text = Valid "2 ml/kg/dag (min 1)"
+                        Value = Valid "2 ml/kg/dag"
+                        NormText = Valid "(min 1)"
                         State = TotalState.WithinNorm
                         Source = NormSource.Custom
                     }

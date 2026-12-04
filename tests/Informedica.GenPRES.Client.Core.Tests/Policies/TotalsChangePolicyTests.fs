@@ -18,7 +18,8 @@ module TotalsChangePolicyTests =
         Some
             {
                 Norm = noNorm
-                Text = Valid [| Bold s; Normal unit |]
+                Value = Valid [| Bold s; Normal unit |]
+                NormText = Valid [||]
                 State = TotalState.WithinNorm
                 Source = NormSource.Standard
             }
@@ -62,16 +63,25 @@ module TotalsChangePolicyTests =
                             |> Expect.isEmpty "should be empty"
                         }
 
-                        test "an item that is not shown is not listed" {
+                        test "an item without a value is not listed" {
                             { totals with
                                 Volume =
                                     Some
                                         {
                                             Norm = noNorm
-                                            Text = Valid [| Normal "ml/kg/dag" |]
+                                            Value = Valid [||]
+                                            NormText = Valid [||]
                                             State = TotalState.WithinNorm
                                             Source = NormSource.Standard
                                         }
+                            }
+                            |> TotalsChangePolicy.changedItems totals
+                            |> Expect.isEmpty "should be empty"
+                        }
+
+                        test "a change of the norm alone is not listed" {
+                            { totals with
+                                Sodium = Some { totals.Sodium.Value with NormText = Valid [| Normal "(1 - 3)" |] }
                             }
                             |> TotalsChangePolicy.changedItems totals
                             |> Expect.isEmpty "should be empty"
@@ -83,7 +93,8 @@ module TotalsChangePolicyTests =
                                     Some
                                         {
                                             Norm = noNorm
-                                            Text = Warning [| Bold "3"; Normal "mmol/kg/dag" |]
+                                            Value = Warning [| Bold "3"; Normal "mmol/kg/dag" |]
+                                            NormText = Valid [||]
                                             State = TotalState.AboveNorm
                                             Source = NormSource.Standard
                                         }

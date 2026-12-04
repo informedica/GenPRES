@@ -566,7 +566,6 @@ module Totals =
             row
             |> Array.map (fun cells ->
                 let name = cells |> Array.head
-                let items = TotalsDisplay.substanceToField totals name
                 // a total outside its target range shows its value in the colour of its severity
                 let color = TotalsDisplay.substanceSeverity totals name |> Mui.Styles.severityColor
                 let isChanged = flash.names |> Set.contains name
@@ -578,7 +577,7 @@ module Totals =
                     cells =
                         [|
                             [| Normal name |] |> typoGraphy None |> cell noFlashSx
-                            items[0 .. (items.Length - 2)]
+                            TotalsDisplay.substanceValue totals name
                             |> typoGraphy color
                             |> cell (if isChanged then flashSx else box noFlashSx)
                             Components.TotalStateIcon.View
@@ -587,7 +586,7 @@ module Totals =
                                     labels = props.stateLabels
                                 |}
                             |> cell iconCellSx
-                            [| items |> Array.last |] |> typoGraphy None |> cell noFlashSx
+                            TotalsDisplay.substanceNorm totals name |> typoGraphy None |> cell noFlashSx
                             match props.normEdit, normOf name with
                             | Some edit, Some _ ->
                                 EditNormButton
@@ -612,8 +611,7 @@ module Totals =
             rows
             |> Array.filter (fun cells ->
                 let name = cells |> Array.head
-                let items = TotalsDisplay.substanceToField props.totals name
-                items |> Array.length >= 2
+                TotalsDisplay.substanceValue props.totals name |> Array.isEmpty |> not
             )
 
         let columns = splitIntoColumns 3 activeRows

@@ -195,8 +195,7 @@ module ParenteralPrint =
                 rows
                 |> Array.filter (fun cells ->
                     let name = cells |> Array.head
-                    let items = TotalsDisplay.substanceToField intake name
-                    items |> Array.length >= 2
+                    TotalsDisplay.substanceValue intake name |> Array.isEmpty |> not
                 )
 
             let totalsRows =
@@ -204,23 +203,14 @@ module ParenteralPrint =
                 |> Array.map (fun cells ->
                     let name = cells[0]
                     let unit = cells[2]
-                    let items = TotalsDisplay.substanceToField intake name
+                    let text items = items |> Array.map ViewHelpers.textItemText |> String.concat " "
 
-                    let value =
-                        if items.Length >= 2 then
-                            items[0 .. items.Length - 2]
-                            |> Array.map ViewHelpers.textItemText
-                            |> String.concat " "
-                        else
-                            ""
+                    let value = TotalsDisplay.substanceValue intake name |> text
 
                     let normal =
-                        if items.Length >= 1 then
-                            let s = items[items.Length - 1] |> ViewHelpers.textItemText
-
-                            if s = "" then "" else s + " " + unit
-                        else
-                            ""
+                        match TotalsDisplay.substanceNorm intake name |> text with
+                        | "" -> ""
+                        | s -> s + " " + unit
 
                     let icon =
                         Components.TotalStateIcon.View

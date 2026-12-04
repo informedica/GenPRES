@@ -210,7 +210,15 @@ let totalsOf (ords: Order[]) =
         "BenzylAlcohol", t.BenzylAlcohol
         "BoricAcid", t.BoricAcid
     ]
-    |> List.choose (fun (n, v) -> v |> Option.map (fun v -> n, v.Text |> Order.Print.unwrap))
+    |> List.choose (fun (n, v) ->
+        v
+        |> Option.map (fun v ->
+            // the value and the norm in one text, as the golden file holds them
+            match v.NormText |> Order.Print.unwrap with
+            | "" -> n, v.Value |> Order.Print.unwrap
+            | norm -> n, $"%s{v.Value |> Order.Print.unwrap} %s{norm}"
+        )
+    )
 
 
 [<Tests>]
