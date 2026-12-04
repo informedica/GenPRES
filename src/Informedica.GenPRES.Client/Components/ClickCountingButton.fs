@@ -11,8 +11,7 @@ module ClickCountingButton =
 
 
     /// A step button that calls onStep on each click and every 150 ms while it is pressed. The
-    /// caller adds up the steps and sends them as one command. The badge shows the count when it
-    /// is above one.
+    /// caller counts the steps and gives the count. The badge shows the count when it is above one.
     [<JSX.Component>]
     let View
         (props:
@@ -26,19 +25,33 @@ module ClickCountingButton =
 
         let intervalRef = React.useRef (None: int option)
 
-        // Cleanup the hold timer on unmount
-        React.useEffect ((fun () -> fun () -> intervalRef.current |> Option.iter JS.clearInterval), [||])
+        // the hold timer calls the step handler of the latest render, so a handler that steps from a value
+        // steps from the value the previous step set
+        let onStepRef = React.useRef props.onStep
+        onStepRef.current <- props.onStep
 
         let clearHoldInterval () =
             intervalRef.current |> Option.iter JS.clearInterval
             intervalRef.current <- None
+
+        // Cleanup the hold timer on unmount
+        React.useEffect ((fun () -> fun () -> intervalRef.current |> Option.iter JS.clearInterval), [||])
+
+        // a disabled button fires no mouseup, so the hold timer stops when the button is disabled
+        React.useEffect (
+            (fun () ->
+                if props.disabled then
+                    clearHoldInterval ()
+            ),
+            [| box props.disabled |]
+        )
 
         let handleClick = fun (_: Browser.Types.MouseEvent) -> props.onStep ()
 
         let handleHoldStart =
             fun (_: Browser.Types.Event) ->
                 clearHoldInterval ()
-                let id = JS.setInterval (fun () -> props.onStep ()) 150
+                let id = JS.setInterval (fun () -> onStepRef.current ()) 150
                 intervalRef.current <- Some id
 
         let handleHoldEnd = fun (_: Browser.Types.Event) -> clearHoldInterval ()

@@ -17,6 +17,7 @@ module Totals =
     open Informedica.GenPRES.Shared
     open Types
 
+    module ClickCountingButton = Components.ClickCountingButton
     module QuantityField = Components.QuantityField
 
 
@@ -93,7 +94,8 @@ module Totals =
 
 
     /// One bound of a norm as a number between a step down and a step up button, laid out as a quantity field of
-    /// the order popup. A missing step handler gives a disabled button.
+    /// the order popup. A button steps on each click and every 150 ms while it is held down, and shows the count of
+    /// its steps on a badge. A missing step handler gives a disabled button.
     [<JSX.Component>]
     let BoundField
         (props:
@@ -119,15 +121,47 @@ module Totals =
                 ``aria-label`` = props.label
             |}
 
-        let button step icon =
-            QuantityField.plainButton (step |> Option.isNone) (step |> Option.defaultValue ignore) icon
+        // the badge counts the steps of one button, as in a quantity field; the count is cleared 700 ms after the
+        // last step, and a step of the other button starts a new count
+        let downCount, setDownCount = React.useState 0
+        let upCount, setUpCount = React.useState 0
+        let timerRef = React.useRef (None: int option)
+
+        React.useEffect ((fun () -> fun () -> timerRef.current |> Option.iter JS.clearTimeout), [||])
+
+        let clearCounts () =
+            timerRef.current <- None
+            setDownCount 0
+            setUpCount 0
+
+        let counted step count setCount clearOther =
+            fun () ->
+                step ()
+                clearOther 0
+                setCount (count + 1)
+                timerRef.current |> Option.iter JS.clearTimeout
+                timerRef.current <- Some(JS.setTimeout clearCounts 700)
+
+        let button step count setCount clearOther icon =
+            let onStep =
+                step
+                |> Option.map (fun f -> counted f count setCount clearOther)
+                |> Option.defaultValue ignore
+
+            ClickCountingButton.View
+                {|
+                    disabled = step |> Option.isNone
+                    count = count
+                    onStep = onStep
+                    icon = icon
+                |}
 
         let down =
-            button props.onDown Mui.Icons.RemoveIcon
+            button props.onDown downCount setDownCount setUpCount Mui.Icons.RemoveIcon
             |> QuantityField.slot true true "4px 0 0 4px" props.stepDownTitle
 
         let up =
-            button props.onUp Mui.Icons.Add
+            button props.onUp upCount setUpCount setDownCount Mui.Icons.Add
             |> QuantityField.slot true false "0 4px 4px 0" props.stepUpTitle
 
         let fieldSx = QuantityField.fieldSx 0 false
