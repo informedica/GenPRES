@@ -5589,7 +5589,9 @@ module PlanTests =
                     let! _ = OrderPlanCommand.processCmd env (OrderPlanCommand.AddOrderContext(p, emptyCtx, [||]))
 
                     let! _ =
-                        OrderPlanCommand.processCmd env (OrderPlanCommand.AddOrderContexts(p, [| emptyCtx; emptyCtx |]))
+                        OrderPlanCommand.processCmd
+                            env
+                            (OrderPlanCommand.AddOrderContexts(p, [| (emptyCtx, [||]); (emptyCtx, [||]) |]))
 
                     let! _ = OrderPlanCommand.processCmd env (OrderPlanCommand.RemoveOrderContexts(p, [| "c-1" |]))
                     let! _ = OrderPlanCommand.processCmd env (OrderPlanCommand.Open(patient, [||], [||]))
@@ -5630,10 +5632,50 @@ module PlanTests =
                     let! result =
                         OrderPlanCommand.processCmd
                             env
-                            (OrderPlanCommand.AddOrderContexts(emptyPlan, [| emptyCtx; emptyCtx; emptyCtx |]))
+                            (OrderPlanCommand.AddOrderContexts(
+                                emptyPlan,
+                                [| (emptyCtx, [||]); (emptyCtx, [||]); (emptyCtx, [||]) |]
+                            ))
 
                     result |> Expect.equal "the refusal" (Error [| "refused" |])
                     added.Value |> Expect.equal "the third context is not sent" 2
+                }
+
+                testAsync "AddOrderContexts sends each context with its own linked orders" {
+                    let sent = ResizeArray()
+
+                    let env = makeEnv (formularyAlwaysOk Formulary.empty) (orderContextAlwaysOk emptyCtx)
+
+                    let env =
+                        { env with
+                            orderPlan =
+                                { env.orderPlan with
+                                    addOrderContexts =
+                                        fun p ctx linked ->
+                                            async {
+                                                sent.Add(ctx.Id, linked |> Array.map _.Id)
+                                                return Ok p
+                                            }
+                                }
+                        }
+                    let linked = { emptyCtx with Id = "l-1" }
+
+                    let! result =
+                        OrderPlanCommand.processCmd
+                            env
+                            (OrderPlanCommand.AddOrderContexts(
+                                emptyPlan,
+                                [|
+                                    ({ emptyCtx with Id = "s-1" }, [| linked |])
+                                    ({ emptyCtx with Id = "s-2" }, [||])
+                                |]
+                            ))
+
+                    result |> Result.isOk |> Expect.isTrue "added"
+
+                    sent
+                    |> Seq.toList
+                    |> Expect.equal "s-1 with l-1, s-2 alone" [ ("s-1", [| "l-1" |]); ("s-2", [||]) ]
                 }
 
                 test "the log names the command, never the plan" {
@@ -5652,7 +5694,7 @@ module PlanTests =
                     OrderPlanCommand.toString (OrderPlanCommand.AddOrderContext(p, OrderContext.empty, [||]))
                     |> Expect.equal "never the workbench" "AddOrderContext"
 
-                    OrderPlanCommand.toString (OrderPlanCommand.AddOrderContexts(p, [| OrderContext.empty |]))
+                    OrderPlanCommand.toString (OrderPlanCommand.AddOrderContexts(p, [| OrderContext.empty, [||] |]))
                     |> Expect.equal "the count, never the contexts" "AddOrderContexts 1"
 
                     OrderPlanCommand.toString (OrderPlanCommand.RemoveOrderContexts(p, [| "c-1"; "c-2" |]))

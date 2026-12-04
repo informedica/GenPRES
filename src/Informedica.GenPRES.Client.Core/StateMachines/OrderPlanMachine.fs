@@ -34,8 +34,9 @@ module OrderPlanMachine =
         /// Adds a context from the workbench or a nutrition slot, narrowed to a single scenario, with the
         /// selected linked orders, each narrowed to its selected scenario.
         | Add of OrderContext * linked: OrderContext[]
-        /// Adds contexts from a list, each narrowed to a single scenario, without linked orders.
-        | AddMany of OrderContext[]
+        /// Adds contexts from a list or from the nutrition slots, each narrowed to a single scenario, each with
+        /// its linked orders. The server links each linked order to its main order.
+        | AddMany of (OrderContext * OrderContext[])[]
         /// Removes the contexts with these ids.
         | Remove of ids: string[]
         /// Shows only the rows of the contexts with these ids; the totals follow the rows.
@@ -292,12 +293,14 @@ module OrderPlanMachine =
             | OrderPlanCart.Opened(_, tp), None -> OrderPlanView.Settled(tp, state.Selected)
 
 
-        /// Returns the context id of the add in progress: the slot id for a nutrition slot, the empty id for
-        /// the workbench. None when no add is in progress.
+        /// Returns the context ids of the add in progress: the slot id for a nutrition slot, the empty id for the
+        /// workbench or for a context from a list. Empty when no add is in progress.
         let adding state =
             match state.InFlight with
-            | Some(OrderPlanCommand.AddOrderContext(_, ctx, _), _) -> Some ctx.Id
-            | _ -> None
+            | Some(OrderPlanCommand.AddOrderContext(_, ctx, _), _) -> [ ctx.Id ]
+            | Some(OrderPlanCommand.AddOrderContexts(_, contexts), _) ->
+                contexts |> Array.toList |> List.map (fst >> _.Id)
+            | _ -> []
 
 
         /// Returns the request id in progress; None when no request runs.
@@ -436,6 +439,12 @@ module OrderPlanMachine =
                             // The workbench context has the empty id; a nutrition slot context has its slot id.
                             | OrderPlanCommand.AddOrderContext(_, ctx, _) ->
                                 OrderPlanEffect.OrderAdded(if ctx.Id = "" then None else Some ctx.Id)
+                            // Each slot of a prescribe of the completed orders is emptied. A
+                            // context from a list has no slot, and an empty id would empty the workbench.
+                            | OrderPlanCommand.AddOrderContexts(_, contexts) ->
+                                for ctx, _ in contexts do
+                                    if ctx.Id <> "" then
+                                        OrderPlanEffect.OrderAdded(Some ctx.Id)
                             | _ -> ()
                             yield!
                                 PatientDataSummaryPolicy.summaryOf sent tp

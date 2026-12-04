@@ -191,7 +191,7 @@ let tests =
                 |> Trail.Loader.msg
                 |> Expect.equal "the rows" "CheckEmergencyListRows 2"
 
-                OrderPlanChange.AddMany [| OrderContext.empty |]
+                OrderPlanChange.AddMany [| OrderContext.empty, [||] |]
                 |> Trail.Part.change
                 |> Expect.equal "the contexts" "AddMany 1"
             }
@@ -235,7 +235,7 @@ let tests =
             test "a plan command that adds order contexts shows how many, never the contexts" {
                 let plan = Informedica.GenPRES.Shared.Models.OrderPlan.create PatientData.empty [||]
 
-                OrderPlanCommand.AddOrderContexts(plan, [| OrderContext.empty; OrderContext.empty |])
+                OrderPlanCommand.AddOrderContexts(plan, [| (OrderContext.empty, [||]); (OrderContext.empty, [||]) |])
                 |> Trail.Part.planCommand Trail.Part.context
                 |> Expect.equal "the count" "AddOrderContexts 2"
             }

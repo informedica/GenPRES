@@ -19,6 +19,7 @@ open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 open OrderPlanFixtures
 
 module Lanes = Informedica.GenPRES.Client.Core.Lanes
+module CompletedOrderPolicyTests = Informedica.GenPRES.Client.Core.Tests.Policies.CompletedOrderPolicyTests
 
 
 /// Request ids counted from one, as the App's random ones would be distinct.
@@ -1590,6 +1591,47 @@ let slotPrescribeTests =
                 LanesEffect.Plan(OrderPlanEffect.OrderAdded None)
                 |> Lanes.route (fun () -> "r-2") prescribing
                 |> Expect.equal "the workbench" [ LanesMsg.Workbench(OrderContextMsg.Reset "r-2") ]
+            }
+
+            test "the completed slots are prescribed in one request, and the nutrition page stays" {
+                let solved = CompletedOrderPolicyTests.solved ""
+
+                let lanes =
+                    { prescribing with
+                        Slots =
+                            [
+                                "s-1", OrderContextState.evaluated patient solved
+                                "s-2", OrderContextState.evaluated patient (twoOrders "lipid")
+                                "s-3", OrderContextState.evaluated patient (CompletedOrderPolicyTests.unsolved "")
+                            ]
+                    }
+
+                let _, effects, steps = lanes |> Lanes.transition (counter ()) (LanesMsg.PrescribeCompleted "r-1")
+
+                steps
+                |> List.choose (
+                    function
+                    | LanesStep.Plan(OrderPlanMsg.Change(OrderPlanChange.AddMany contexts, _), _, _) ->
+                        Some(contexts |> Array.map (fun (ctx, linked) -> ctx.Id, linked.Length))
+                    | _ -> None
+                )
+                |> Expect.equal "only the slot s-1, without linked orders" [ [| "s-1", 0 |] ]
+
+                effects
+                |> List.contains LanesEffect.GoToPlanPage
+                |> Expect.isFalse "no page switch"
+
+                lanes
+                |> Lanes.completedSlots
+                |> List.map (fst >> _.Id)
+                |> Expect.equal "the completed slot" [ "s-1" ]
+            }
+
+            test "nothing is sent when no slot is completed" {
+                prescribing
+                |> Lanes.transition (counter ()) (LanesMsg.PrescribeCompleted "r-1")
+                |> fun (_, effects, steps) -> effects, steps
+                |> Expect.equal "nothing" ([], [])
             }
 
             test "an order added from a flush slot removes the slot" {

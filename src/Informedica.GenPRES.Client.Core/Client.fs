@@ -281,9 +281,19 @@ module Client =
                 Context = view
                 Offers = slot |> OrderContextState.linkedOffers
                 PrescribeOrderId = prescribes
-                Prescribing = adding = Some id
+                Prescribing = adding |> List.contains id
             }
         )
+
+
+    /// Returns the ids of the completed nutrition slots that are not being prescribed.
+    let completedSlotIds (state: ClientState) =
+        let adding = state.Lanes.OrderPlan |> OrderPlanState.adding
+
+        state.Lanes
+        |> Lanes.completedSlots
+        |> List.map (fst >> _.Id)
+        |> List.filter (fun id -> adding |> List.contains id |> not)
 
 
     /// Returns each nutrition slot that is settled on a parenteral nutrition order context with a single scenario and

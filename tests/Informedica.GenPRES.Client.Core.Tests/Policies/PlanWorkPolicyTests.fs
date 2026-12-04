@@ -40,7 +40,7 @@ module PlanWorkPolicyTests =
             ),
             true
             "AddOrderContext", add, true
-            "AddOrderContexts", OrderPlanCommand.AddOrderContexts(plan, [| context |]), true
+            "AddOrderContexts", OrderPlanCommand.AddOrderContexts(plan, [| context, [||] |]), true
             "RemoveOrderContexts", remove, true
         ]
 
