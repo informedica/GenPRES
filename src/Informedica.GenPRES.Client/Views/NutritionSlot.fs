@@ -602,8 +602,8 @@ module NutritionSlot =
         |}
 
 
-    // the label of a section summary takes the same width in every section, so the administration
-    // summaries after it start at the same place; a longer label is cut off
+    // the label of a section summary takes the same width in every section, so the totals after it start at the
+    // same place; a longer label is cut off
     let summaryLabelSx =
         {|
             width = "12rem"
@@ -614,41 +614,83 @@ module NutritionSlot =
         |}
 
 
-    /// Shows an order as pills: the order variables that variablesOf takes from the order, each with the
-    /// severity of its value. A value the order does not have shows no pill. A single value is written with
-    /// the Dutch decimal comma, as in the administration text of the server.
-    let summaryOf (variablesOf: Order -> OrderVariable[]) (ord: Order) =
-        let render ovar =
-            match
-                ovar
-                |> ViewHelpers.ovarVals (Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 3)
-            with
-            | [| _, s |] -> s
-            | _ -> ovar.Variable |> OrderDisplay.Variable.renderValue 3
+    // The cells of the totals share the width of the summary after its label equally, so the same total lines up in
+    // a column across the summaries above each other.
+    let private totalCellSx =
+        {|
+            display = "inline-flex"
+            flex = "1 1 0"
+            minWidth = "9rem"
+        |}
 
-        let part (ovar: OrderVariable) =
+
+    /// Shows the daily volume, energy, carbohydrate, protein and fat of the totals as chips, without the norm or its
+    /// severity. On a phone only the volume shows. A total that is not calculated keeps an empty cell; nothing shows
+    /// while the totals are not known.
+    [<JSX.Component>]
+    let TotalsChips
+        (props:
             {|
-                text = ovar |> render
-                severity = ovar.Level |> Severity.ofLevel
-            |}
+                totals: Totals option
+                localizationTerms: Deferred<string[][]>
+            |})
+        =
+        let context: Global.Context = React.useContext Global.context
+        let getTerm = Global.getLocalizedTerm props.localizationTerms context.Localization
+        let isMobile = Mui.Hooks.useIsMobile ()
 
-        Components.AdministrationSummary.View
-            {|
-                name = ord.Orderable.Name
-                parts = ord |> variablesOf |> Array.map part
-            |}
-
-
-    /// Shows an order as pills: the frequency, the dose quantity and the adjusted dose per time.
-    let adminSummary (ord: Order) =
-        ord
-        |> summaryOf (fun ord ->
+        // Each total as the substance name of its row in the totals, with its label.
+        let substances =
             [|
-                ord.Schedule.Frequency
-                ord.Orderable.Dose.Quantity
-                ord.Orderable.Dose.PerTimeAdjust
+                "volume", Terms.``Totals Volume`` |> getTerm "VOL"
+                "energie", Terms.``Totals Energy`` |> getTerm "ENG"
+                "koolhydraat", Terms.``Totals Carbohydrate`` |> getTerm "CARB"
+                "eiwit", Terms.``Totals Protein`` |> getTerm "PROT"
+                "vet", Terms.``Totals Fat`` |> getTerm "FAT"
             |]
-        )
+
+        // On a phone only the volume shows, so the summary stays one line high.
+        let shown =
+            if isMobile then
+                substances |> Array.truncate 1
+            else
+                substances
+
+        let cellOf totals (name, label) =
+            let chip =
+                match TotalsDisplay.substanceValue totals name with
+                | [||] -> null
+                | items ->
+                    Components.ValueChip.View
+                        {|
+                            value = items |> Array.map ViewHelpers.textItemText |> String.concat " "
+                            // A norm applies to the totals of all the orders, not to the totals of a part.
+                            severity = Severity.Normal
+                            label = Some label
+                        |}
+
+            JSX.jsx
+                $"""
+            import Box from '@mui/material/Box';
+
+            <Box key={name} sx={totalCellSx}>
+                {chip}
+            </Box>
+            """
+
+        let cells =
+            match props.totals with
+            | None -> [||]
+            | Some totals -> shown |> Array.map (cellOf totals)
+
+        JSX.jsx
+            $"""
+        import React from 'react';
+
+        <React.Fragment>
+            {cells |> unbox<seq<ReactElement>> |> React.Fragment}
+        </React.Fragment>
+        """
 
 
     /// The controls of one slot, built from its order context and ready to be laid out.

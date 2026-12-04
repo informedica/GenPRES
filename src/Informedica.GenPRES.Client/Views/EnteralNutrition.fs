@@ -236,8 +236,8 @@ module EnteralNutrition =
 
 
     /// Shows the enteral section: a heading that sticks to the top, then one collapsible panel with the feeding
-    /// slots, the administration of each in its summary, and the button that starts a feeding slot. A supplement is
-    /// offered inside a feeding slot and is not started on its own.
+    /// slots, the daily totals of the enteral orders in its summary, and the button that starts a feeding slot. A
+    /// supplement is offered inside a feeding slot and is not started on its own.
     [<JSX.Component>]
     let Section
         (props:
@@ -345,15 +345,12 @@ module EnteralNutrition =
                 |}
 
         let summary =
-            let adminSummaries =
-                slotsShown
-                |> List.choose (fun (slot, nc) ->
-                    match nc.Scenarios with
-                    | [| sc |] -> (slot.Id, adminSummary sc.Order) |> Some
-                    | _ -> None
-                )
-                |> List.toArray
-                |> withKey
+            let totals =
+                TotalsChips
+                    {|
+                        totals = props.nutrition.PartTotals NutritionPartPolicy.NutritionPart.Enteral
+                        localizationTerms = props.localizationTerms
+                    |}
 
             JSX.jsx
                 $"""
@@ -362,7 +359,7 @@ module EnteralNutrition =
 
             <Box sx={flexOverflowSx}>
                 <Typography sx={summaryLabelSx}>{Terms.``Nutrition Enteral Feeding`` |> getTerm "Enteral feeding"}</Typography>
-                {adminSummaries |> unbox<seq<ReactElement>> |> React.Fragment}
+                {totals}
             </Box>
             """
 

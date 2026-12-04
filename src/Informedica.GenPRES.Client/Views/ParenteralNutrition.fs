@@ -253,8 +253,8 @@ module ParenteralNutrition =
         """
 
 
-    /// Shows one part of the parenteral section as a collapsible panel: the summary shows the label and the
-    /// administration of each slot of the category; the panel shows the slots and the button that starts a slot.
+    /// Shows one part of the parenteral section as a collapsible panel: the summary shows the label and the daily
+    /// totals of the part; the panel shows the slots and the button that starts a slot.
     [<JSX.Component>]
     let private Part
         (props:
@@ -309,15 +309,12 @@ module ParenteralNutrition =
                 |}
 
         let summary =
-            let adminSummaries =
-                slotsShown
-                |> List.choose (fun (slot, nc) ->
-                    match nc.Scenarios with
-                    | [| sc |] -> (slot.Id, adminSummary sc.Order) |> Some
-                    | _ -> None
-                )
-                |> List.toArray
-                |> withKey
+            let totals =
+                TotalsChips
+                    {|
+                        totals = props.category |> NutritionPartPolicy.ofCategory |> props.nutrition.PartTotals
+                        localizationTerms = props.localizationTerms
+                    |}
 
             JSX.jsx
                 $"""
@@ -326,7 +323,7 @@ module ParenteralNutrition =
 
             <Box sx={flexOverflowSx}>
                 <Typography sx={summaryLabelSx}>{props.label}</Typography>
-                {adminSummaries |> unbox<seq<ReactElement>> |> React.Fragment}
+                {totals}
             </Box>
             """
 
