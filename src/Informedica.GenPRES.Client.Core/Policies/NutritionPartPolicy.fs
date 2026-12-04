@@ -1,8 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
 
-/// Decides the parts of the nutrition page, each with a summary bar of its own, and the nutrition categories each
-/// part shows.
+/// Decides the parts of the nutrition page, each with a summary bar of its own, the nutrition categories each part
+/// shows, and whether a parenteral slot shows the total volume of its order.
 module NutritionPartPolicy =
 
     open Informedica.GenPRES.Shared.Types
@@ -53,3 +53,12 @@ module NutritionPartPolicy =
         |> OrderContext.nutritionCategory
         |> Option.map ofCategory
         |> Option.contains part
+
+
+    /// Returns whether a parenteral slot shows the total volume of its order. An order with a single component shows
+    /// no total volume, because the total repeats the quantity of that component. A TPN keeps the total volume for
+    /// its intake slider, and a slot without an order shows it.
+    let showsTotalVolume (order: Order option) ctx =
+        ctx |> holds NutritionPart.TPN
+        || order
+           |> Option.forall (fun ord -> ord.Orderable.Components |> Array.length <> 1)

@@ -136,16 +136,27 @@ module ParenteralNutrition =
         // sets the top margin and the divider line is drawn at the bottom of its box.
         let dividerSx = {| paddingTop = 1 |}
 
+        let totalVolumeSection =
+            if props.nutritionContext |> NutritionPartPolicy.showsTotalVolume slot.Order then
+                JSX.jsx
+                    $"""
+                import Divider from '@mui/material/Divider';
+                <>
+                    <Divider sx={dividerSx} />
+                    {totalVolumeRow}
+                </>
+                """
+            else
+                null
+
         let preparationSection =
             JSX.jsx
                 $"""
-            import Divider from '@mui/material/Divider';
             <>
                 {slot.ComponentHeader}
                 {slot.ComponentRows |> unbox<seq<ReactElement>> |> React.Fragment}
                 {slot.CompositionNotice}
-                <Divider sx={dividerSx} />
-                {totalVolumeRow}
+                {totalVolumeSection}
             </>
             """
 
