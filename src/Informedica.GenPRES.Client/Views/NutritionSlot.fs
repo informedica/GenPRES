@@ -73,12 +73,23 @@ module NutritionSlot =
         Components.ActionBar.View {| actions = [| resetAction; prescribe |] |}
 
 
+    /// The width in pixels of the last column of a field row, which holds an icon button.
+    let actionWidth = 40
+
+
     /// Lays out the fields of a feeding, a supplement or a flush on one row: the first item, the frequency
-    /// or the rate, the dose quantity and the dose per time, so these orders share the same columns.
+    /// or the rate, the dose quantity, the dose per time and an action such as the remove button, so these
+    /// orders share the same columns. An action that is null leaves its column empty.
     /// When the row is narrower than the items need, all items stack in one column; they never wrap
     /// part of the way and never scroll sideways. A container query on the row width decides this, not
     /// the window width. A field that has no buttons here drops the room for them.
-    let fieldRow (first: JSX.Element) (frequency: JSX.Element) (doseQuantity: JSX.Element) (dosePerTime: JSX.Element) =
+    let fieldRow
+        (first: JSX.Element)
+        (frequency: JSX.Element)
+        (doseQuantity: JSX.Element)
+        (dosePerTime: JSX.Element)
+        (action: JSX.Element)
+        =
         let containerSx =
             {| Components.QuantityField.dropUnusedSlotsSx with
                 containerType = "inline-size"
@@ -86,14 +97,16 @@ module NutritionSlot =
             |}
 
         // The least row width: the first item with the room for a severity mark, the frequency with its
-        // inner buttons, the dose with all its buttons, the dose per time without buttons, and the gaps.
+        // inner buttons, the dose with all its buttons, the dose per time without buttons, the column of
+        // the action, and the gaps.
         let rowWidth =
             200
             + Components.QuantityField.markWidth
             + Components.QuantityField.fieldWidthInnerSlots
             + Components.QuantityField.fieldWidth
             + Components.QuantityField.fieldWidthWithoutSlots
-            + 3 * 16
+            + actionWidth
+            + 4 * 16
 
         let flexSx =
             createObj
@@ -134,6 +147,17 @@ module NutritionSlot =
         let doseQuantityItemSx = columnSx Components.QuantityField.fieldWidth
         let dosePerTimeItemSx = columnSx Components.QuantityField.fieldWidthWithoutSlots
 
+        // The last column has the same width in every row, also when it is empty, so the columns of a
+        // feeding and its supplements stay in line.
+        let actionItemSx =
+            {|
+                flex = $"0 0 %i{actionWidth}px"
+                display = "flex"
+                justifyContent = "flex-end"
+                alignItems = "center"
+                minHeight = 40
+            |}
+
         JSX.jsx
             $"""
         import Box from '@mui/material/Box';
@@ -150,6 +174,9 @@ module NutritionSlot =
                 </Box>
                 <Box sx={dosePerTimeItemSx}>
                     {dosePerTime}
+                </Box>
+                <Box sx={actionItemSx}>
+                    {action}
                 </Box>
             </Box>
         </Box>
@@ -1512,11 +1539,36 @@ module NutritionSlot =
         }
 
 
+    /// The gap under the heading of a slot equals the gap under the headings inside a slot, which stand in a
+    /// Stack with spacing 1.
+    let slotHeadingSx = {| paddingBottom = 1 |}
+
+
+    /// Shows the heading of a nutrition slot with the label and an optional action, and the same gap below it as
+    /// the headings inside the slot have.
+    let slotHeading label action =
+        let heading =
+            Components.SectionHeading.View
+                {|
+                    label = label
+                    action = action
+                |}
+
+        JSX.jsx
+            $"""
+        import Box from '@mui/material/Box';
+        <Box sx={slotHeadingSx}>
+            {heading}
+        </Box>
+        """
+
+
     /// Lays out a slot that shows its fields on one row: the heading with the chosen composition, or the label of
-    /// the slot before one is chosen, then the filters, then the details once there is an order. The heading has a
+    /// the slot before one is chosen, then the filters, then the details once there is an order. The slot has a
     /// remove button when onRemove is given; the button waits while waiting is true, because the plan takes one
-    /// change at a time. Once there is an order, the composition filter is part of the details, so the filters
-    /// leave it out.
+    /// change at a time. Before there is an order the remove button is on the heading. Once there is an order,
+    /// details receives the remove button to show it in the field row, and the composition filter is part of the
+    /// details, so the filters leave it out.
     let slotFrame
         getTerm
         waiting
@@ -1537,11 +1589,8 @@ module NutritionSlot =
             | None -> null
 
         let heading =
-            Components.SectionHeading.View
-                {|
-                    label = nutritionContext.Filter.Generic |> Option.defaultValue slot.Label
-                    action = Some removeButton
-                |}
+            (if slot.Order.IsSome then None else Some removeButton)
+            |> slotHeading (nutritionContext.Filter.Generic |> Option.defaultValue slot.Label)
 
         let filterSx = {| marginBottom = 2 |}
 
@@ -1557,7 +1606,7 @@ module NutritionSlot =
             </Stack>
             """
 
-        let orderDetails = if slot.Order.IsSome then details else null
+        let orderDetails = if slot.Order.IsSome then details removeButton else null
 
         JSX.jsx
             $"""
