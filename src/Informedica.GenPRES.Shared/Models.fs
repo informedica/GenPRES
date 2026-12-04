@@ -58,6 +58,7 @@ module Models =
                         Estimated = None
                         EstimatedP97 = None
                         Measured = None
+                        OutsideRange = None
                     }
                 Height =
                     {
@@ -65,6 +66,7 @@ module Models =
                         Estimated = None
                         EstimatedP97 = None
                         Measured = None
+                        OutsideRange = None
                     }
                 Gender = UnknownGender
                 Access = []
@@ -231,6 +233,7 @@ module Models =
                         Estimated = None
                         EstimatedP97 = None
                         Measured = weight |> Option.map Measures.toGram
+                        OutsideRange = None
                     }
                 Height =
                     {
@@ -238,6 +241,7 @@ module Models =
                         Estimated = None
                         EstimatedP97 = None
                         Measured = height |> Option.map Measures.toCm
+                        OutsideRange = None
                     }
                 Gender = gend
                 Access = cvl

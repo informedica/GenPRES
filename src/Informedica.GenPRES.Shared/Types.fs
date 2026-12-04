@@ -77,6 +77,15 @@ module Types =
     type AdultMark = PatientData.AdultMark
     type GestationalAge = PatientData.GestationalAge
 
+    /// Where a measured weight or height lies outside the estimated range from P3 to P97, as the server decides.
+    [<RequireQualifiedAccess>]
+    type OutsideRange =
+        /// The measured value is below P3.
+        | BelowP3
+        /// The measured value is above P97.
+        | AboveP97
+
+
     /// The estimated weights and the measured weight of a patient, in gram.
     type Weight =
         {
@@ -84,6 +93,8 @@ module Types =
             Estimated: int<gram> option
             EstimatedP97: int<gram> option
             Measured: int<gram> option
+            /// Where the measured weight lies outside P3 to P97; None when it is inside, estimated or has no range.
+            OutsideRange: OutsideRange option
         }
 
 
@@ -94,6 +105,8 @@ module Types =
             Estimated: int<cm> option
             EstimatedP97: int<cm> option
             Measured: int<cm> option
+            /// Where the measured height lies outside P3 to P97; None when it is inside, estimated or has no range.
+            OutsideRange: OutsideRange option
         }
 
 
