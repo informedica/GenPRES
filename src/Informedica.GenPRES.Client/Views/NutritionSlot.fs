@@ -797,7 +797,8 @@ module NutritionSlot =
             GenericFilter: JSX.Element
             /// The indication filter, when there is more than one indication.
             IndicationFilter: JSX.Element
-            /// The dose type filter, when there is more than one dose type.
+            /// The dose type filter, once a composition and an indication are chosen: always for a TPN or lipid slot,
+            /// otherwise when there is more than one dose type.
             DoseTypeFilter: JSX.Element
             /// The frequency field, for an order given in doses.
             FrequencyControl: JSX.Element
@@ -901,6 +902,19 @@ module NutritionSlot =
 
         let doseTypeChange s =
             let dt = s |> Option.map DoseTypeText.doseTypeFromString
+            pickFilter OrderContext.DoseType ctx.Filter.DoseTypes dt
+
+        // Picks the dose type by its description. A description that matches no dose type on offer becomes
+        // NoDoseType, which the filter does not offer and so does not send.
+        let doseTypeDescriptionChange s =
+            let dt =
+                s
+                |> Option.map (fun s ->
+                    ctx.Filter.DoseTypes
+                    |> Array.tryFind (DoseTypeText.doseTypeToDescription >> (=) s)
+                    |> Option.defaultValue NoDoseType
+                )
+
             pickFilter OrderContext.DoseType ctx.Filter.DoseTypes dt
 
         // Sends a selected value as its index in the values of the order variable. A value the order
@@ -1529,21 +1543,27 @@ module NutritionSlot =
         if ctx.Filter.DoseTypes |> Array.length > 1 then
             doseTypeChoice.current <- (ctx.Filter.Generic, ctx.Filter.Indication), true
 
-        let doseTypeFilter =
-            if
-                ctx.Filter.Generic.IsNone
-                || ctx.Filter.Indication.IsNone
-                || not (snd doseTypeChoice.current)
-            then
-                null
-            else
-                let sel = ctx.Filter.DoseType |> Option.map DoseTypeText.doseTypeToString
-                let items = ctx.Filter.DoseTypes
-                let lbl = Terms.``Dose Type`` |> getTerm "Dose type"
+        let lbl = Terms.``Dose Type`` |> getTerm "Dose type"
 
-                items
+        // Once a composition and an indication are chosen, a TPN or lipid slot always shows the dose type field, with
+        // the same control as the composition. The other slots show the field only while there is a dose type choice.
+        let doseTypeFilter =
+            if ctx.Filter.Generic.IsNone || ctx.Filter.Indication.IsNone then
+                null
+            elif ctx |> isOneOf [ NutritionCategory.TPN; NutritionCategory.Lipid ] then
+                let sel = ctx.Filter.DoseType |> Option.map DoseTypeText.doseTypeToDescription
+
+                ctx.Filter.DoseTypes
+                |> Array.map DoseTypeText.doseTypeToDescription
+                |> responsiveFilter lbl sel doseTypeDescriptionChange
+            elif snd doseTypeChoice.current then
+                let sel = ctx.Filter.DoseType |> Option.map DoseTypeText.doseTypeToString
+
+                ctx.Filter.DoseTypes
                 |> Array.map (fun s -> s |> DoseTypeText.doseTypeToString, s |> DoseTypeText.doseTypeToDescription)
                 |> filterSelect lbl sel doseTypeChange
+            else
+                null
 
         {
             Label = label
