@@ -603,10 +603,15 @@ module NutritionSlot =
 
 
     // the label of a section summary takes the same width in every section, so the totals after it start at the
-    // same place; a longer label is cut off
+    // same place; a longer label is cut off. On a phone, below the large breakpoint of 1200 pixels where only the
+    // volume shows, the label is narrower, so the label and the volume fit on one line.
     let summaryLabelSx =
         {|
-            width = "12rem"
+            width =
+                {|
+                    xs = "8rem"
+                    lg = "12rem"
+                |}
             flexShrink = 0
             overflow = "hidden"
             textOverflow = "ellipsis"
@@ -615,12 +620,17 @@ module NutritionSlot =
 
 
     // The cells of the totals share the width of the summary after its label equally, so the same total lines up in
-    // a column across the summaries above each other.
+    // a column across the summaries above each other. On a phone the single volume cell has no least width, so it does
+    // not wrap below the label.
     let private totalCellSx =
         {|
             display = "inline-flex"
             flex = "1 1 0"
-            minWidth = "9rem"
+            minWidth =
+                {|
+                    xs = "0"
+                    lg = "9rem"
+                |}
         |}
 
 
