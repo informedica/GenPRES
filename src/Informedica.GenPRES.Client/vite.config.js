@@ -22,7 +22,9 @@ export default defineConfig({
   },
   build: {
     outDir: "../../deploy/public",
-    chunkSizeWarningLimit: 1000
+    chunkSizeWarningLimit: 1000,
+    // every asset is served as a file of its own: the content security policy refuses a font as a data: URL
+    assetsInlineLimit: 0
   },
   server: {
     // outside production the browser opens on the stub launch page, which starts a session

@@ -63,8 +63,9 @@ taken at the demo level versus deferred to a non-demo deployment.
      Kestrel loopback hop on the public demo). Spoofed `X-Forwarded-
      For` from clients outside the allow-list is ignored, which also
      bounds the rate-limiter's partition cardinality.
-   - **D2** SRI `sha384` integrity attribute on the external font-awesome
-     stylesheet in `index.html`.
+   - **D2** `index.html` loads no external stylesheet or font: Roboto is
+     bundled with the app, and the CSP allows styles and fonts from the
+     own origin only.
 
 3. **A5** (clinical RPCs unauthenticated) is **intentionally not
    remediated** on the public demo. The decision is recorded inline in
