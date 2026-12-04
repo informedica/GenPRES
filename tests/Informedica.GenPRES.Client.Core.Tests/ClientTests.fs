@@ -1292,18 +1292,8 @@ let totalsQueryTests =
         ]
 
 
-/// The feeding slot of TotalsQueryFixtures, BMF with two orders, and a TPN slot.
+/// The feeding slot of TotalsQueryFixtures and a TPN slot.
 module SlotViewFixtures =
-
-    /// BMF with two orders, the powder in two strengths, not yet narrowed.
-    let twoBmf =
-        { bmf with
-            Scenarios =
-                [|
-                    scenario "o-bmf-1" "Nutrilon Nenatal BMF pdr"
-                    scenario "o-bmf-2" "Nutrilon Nenatal BMF pdr"
-                |]
-        }
 
     let tpn =
         { context "" "TPN" with
@@ -1335,26 +1325,11 @@ let slotViewTests =
     testList
         "the slots as the nutrition page shows them"
         [
-            test "a feeding narrowed to one order prescribes that order, with BMF turned off" {
+            test "a feeding narrowed to one order shows its offer, with BMF turned off" {
                 withSlots [ "s-1", narrowed feeding [| bmf |] ]
                 |> Client.slots
-                |> List.map (fun s -> s.Id, s.PrescribeOrderId, s.Offers.Length, s.Prescribing)
-                |> Expect.equal "the feeding, one offer" [ "s-1", Some "o-feeding", 1, false ]
-            }
-
-            test "a feeding with two orders prescribes nothing" {
-                withSlots [ "s-1", answeredWith OrderViewCommand.ClearAllFilterProperty twoFeedings [||] ]
-                |> Client.slots
-                |> List.map _.PrescribeOrderId
-                |> Expect.equal "nothing" [ None ]
-            }
-
-            test "BMF turned on with two orders keeps the feeding from being prescribed" {
-                withSlots [ "s-1", narrowed feeding [| twoBmf |] ]
-                |> after (ClientMsg.Lanes(LanesMsg.Slot("s-1", OrderContextMsg.TurnOfferOn 0)))
-                |> Client.slots
-                |> List.map _.PrescribeOrderId
-                |> Expect.equal "nothing" [ None ]
+                |> List.map (fun s -> s.Id, s.Offers.Length, s.Prescribing)
+                |> Expect.equal "the feeding, one offer" [ "s-1", 1, false ]
             }
 
             test "the slot prescribed waits for the add, the other slot does not" {

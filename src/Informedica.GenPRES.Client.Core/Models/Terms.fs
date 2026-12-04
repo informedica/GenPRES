@@ -402,6 +402,8 @@ type Terms =
     | ``Nutrition Discontinuous Flush``
     // the heading of the Lines section of the nutrition page
     | ``Nutrition Lines Section``
+    // the notice above the nutrition totals, with {0} the number of completed orders
+    | ``Nutrition Completed Orders``
     // the progress text while the resources reload
     | ``Settings Reloading Resources``
     // the labels of the daily totals in the summary bars of the nutrition page

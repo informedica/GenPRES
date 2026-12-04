@@ -1,7 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Tests.Policies
 
 
-/// Which nutrition orders are completed.
+/// Which nutrition orders are completed and when the notice of the completed orders shows.
 module CompletedOrderPolicyTests =
 
     open Informedica.GenPRES.Client.Core.Policies
@@ -80,6 +80,18 @@ module CompletedOrderPolicyTests =
                         test "a main order that is not solved is not completed" {
                             CompletedOrderPolicy.isCompleted (unsolved "s-1") [||]
                             |> Expect.isFalse "no dose"
+                        }
+                    ]
+
+                testList
+                    "shows"
+                    [
+                        test "the notice shows for a single completed slot" {
+                            [ "s-1" ] |> CompletedOrderPolicy.shows |> Expect.isTrue "one slot"
+                        }
+
+                        test "the notice does not show without completed slots" {
+                            [] |> CompletedOrderPolicy.shows |> Expect.isFalse "no slots"
                         }
                     ]
             ]

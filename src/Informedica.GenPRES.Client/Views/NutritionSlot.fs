@@ -54,25 +54,6 @@ module NutritionSlot =
     let contextOf (slot: Client.SlotView) = slot.Context |> OrderContextMachine.OrderContextView.context
 
 
-    /// Returns the prescribe action of a nutrition slot, or None. The action exists only when the slot
-    /// names the order it adds, no change to the plan is under way and the page is not busy, because the
-    /// plan takes one change at a time.
-    let prescribeOf (nutrition: AppEnv.INutrition) planChanging held (slot: Client.SlotView) =
-        match slot.PrescribeOrderId with
-        | Some orderId when not planChanging && not held -> Some(fun () -> nutrition.Prescribe(slot.Id, orderId))
-        | Some _
-        | None -> None
-
-
-    /// Shows the bar that ends a slot, with the prescribe button on the right. The prescribe button is disabled
-    /// while the slot cannot be prescribed.
-    let prescribeBar getTerm (onPrescribe: (unit -> unit) option) =
-        let prescribe =
-            Components.ActionBar.prescribe getTerm (onPrescribe |> Option.defaultValue ignore) onPrescribe.IsNone
-
-        Components.ActionBar.View {| actions = [| prescribe |] |}
-
-
     /// The width in pixels of the last column of a field row, which holds two icon buttons.
     let actionWidth = 80
 

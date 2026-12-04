@@ -161,7 +161,7 @@ module EnteralNutrition =
 
 
     /// Shows one feeding: its name, the filters, the frequency, the dose, the dose per time and the reset and
-    /// remove buttons on one row, the supplements its link rules offer, and the bar with the prescribe button.
+    /// remove buttons on one row, and the supplements its link rules offer.
     [<JSX.Component>]
     let private SlotView
         (props:
@@ -173,8 +173,6 @@ module EnteralNutrition =
                 planRestore: unit -> unit
                 localizationTerms: Deferred<string[][]>
                 onRemove: (unit -> unit) option
-                // Adds the order to the plan; None while the slot cannot be prescribed.
-                onPrescribe: (unit -> unit) option
                 // The offers of the feeding that are switched on.
                 offers: JSX.Element[]
                 // The button with the menu of the offers that are switched off; None when every offer is on.
@@ -225,7 +223,6 @@ module EnteralNutrition =
                 {offersHeading}
                 {props.offers |> unbox<seq<ReactElement>> |> React.Fragment}
                 {props.addOffer |> Option.defaultValue null}
-                {prescribeBar getTerm props.onPrescribe}
             </Stack>
             """
 
@@ -247,8 +244,6 @@ module EnteralNutrition =
                 plan: OrderPlan
                 slots: Client.SlotView list
                 nutrition: AppEnv.INutrition
-                // True while a change to the plan is under way; no slot can be prescribed then.
-                planChanging: bool
                 localizationTerms: Deferred<string[][]>
                 busy: bool
             |})
@@ -330,7 +325,6 @@ module EnteralNutrition =
                     planRestore = fun () -> props.nutrition.SlotRestore slot.Id
                     localizationTerms = props.localizationTerms
                     onRemove = Some(fun () -> props.nutrition.RemoveSlot slot.Id)
-                    onPrescribe = slot |> prescribeOf props.nutrition props.planChanging waiting
                     offers = offers
                     addOffer = addOffer
                     busy = busy

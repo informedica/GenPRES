@@ -175,6 +175,22 @@ let tests =
                     out |> BusyPolicy.page p |> Expect.equal $"%A{p}" (p <> Page.Page.Nutrition)
             }
 
+            test "the prescribe of the completed orders waits for a slot, a plan request or a count" {
+                for request in [ Request.Slots; Request.Plan; Request.Counting; Request.Patient ] do
+                    [ request ]
+                    |> BusyPolicy.prescribeCompletedWaits
+                    |> Expect.isTrue $"%A{request}"
+            }
+
+            test "the prescribe of the completed orders does not wait for the totals or a list" {
+                for load in [ Load.Totals; Load.PartTotals; Load.EmergencyList; Load.Formulary ] do
+                    [ Request.Load load ]
+                    |> BusyPolicy.prescribeCompletedWaits
+                    |> Expect.isFalse $"%A{load}"
+
+                [] |> BusyPolicy.prescribeCompletedWaits |> Expect.isFalse "nothing out"
+            }
+
             test "every load out is a request" {
                 for load in allLoads do
                     idle [ load ] |> Expect.equal $"%A{load}" [ Request.Load load ]
