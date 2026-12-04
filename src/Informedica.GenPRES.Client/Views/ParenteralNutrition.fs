@@ -29,8 +29,8 @@ module ParenteralNutrition =
     open NutritionSlot
 
 
-    /// Shows one parenteral order: a heading line with the name of the order and a remove button, then the
-    /// composition and dose type, the components and the administration fields.
+    /// Shows one parenteral order: a heading line with the name of the order, then the composition, the dose type
+    /// and the remove button on one row, the components and the administration fields.
     [<JSX.Component>]
     let private SlotView
         (props:
@@ -188,39 +188,24 @@ module ParenteralNutrition =
                     ==> {| paddingRight = $"%i{Components.QuantityField.markWidth}px" |}
                 ]
 
-        // the composition and the dose type side by side, once there is a dose type to choose
-        let compositionRow =
-            if isNull doseTypeFilter then
-                null
-            else
-                JSX.jsx
-                    $"""
-                import Box from '@mui/material/Box';
-                <Box sx={compositionRowSx}>
-                    <Box sx={compositionSx}>
-                        {genericFilter}
-                    </Box>
-                    <Box>
-                        {doseTypeFilter}
-                    </Box>
-                </Box>
-                """
+        // The range column shows the dose type on the left, once there is one to choose, and the remove button
+        // at the right edge, where the remove buttons of the other nutrition orders stand.
+        let doseTypeSx =
+            {|
+                display = "flex"
+                alignItems = "flex-start"
+                justifyContent = "space-between"
+                gap = 2
+            |}
 
-        let filterControls =
-            JSX.jsx
-                $"""
-            import Stack from '@mui/material/Stack';
-            <Stack direction="column" spacing={2} sx={filterSx}>
-                {if isNull compositionRow then
-                     genericFilter
-                 else
-                     compositionRow}
-                {slot.IndicationFilter}
-                {slot.ScenarioNotice}
-            </Stack>
-            """
-
-        let orderDetails = if slot.Order.IsSome then details else null
+        // The remove button is centred on the height of the outlined composition field, 56 pixels.
+        let removeSx =
+            {|
+                display = "flex"
+                alignItems = "center"
+                minHeight = 56
+                marginLeft = "auto"
+            |}
 
         let removeButton =
             match props.onRemove with
@@ -234,12 +219,38 @@ module ParenteralNutrition =
                     |}
             | None -> null
 
-        let heading =
-            Components.SectionHeading.View
-                {|
-                    label = props.nutritionContext.Filter.Generic |> Option.defaultValue slot.Label
-                    action = Some removeButton
-                |}
+        // The composition and the dose type side by side, with the remove button at the end of the row.
+        let compositionRow =
+            JSX.jsx
+                $"""
+            import Box from '@mui/material/Box';
+            <Box sx={compositionRowSx}>
+                <Box sx={compositionSx}>
+                    {genericFilter}
+                </Box>
+                <Box sx={doseTypeSx}>
+                    {doseTypeFilter}
+                    <Box sx={removeSx}>
+                        {removeButton}
+                    </Box>
+                </Box>
+            </Box>
+            """
+
+        let filterControls =
+            JSX.jsx
+                $"""
+            import Stack from '@mui/material/Stack';
+            <Stack direction="column" spacing={2} sx={filterSx}>
+                {compositionRow}
+                {slot.IndicationFilter}
+                {slot.ScenarioNotice}
+            </Stack>
+            """
+
+        let orderDetails = if slot.Order.IsSome then details else null
+
+        let heading = slotHeading (props.nutritionContext.Filter.Generic |> Option.defaultValue slot.Label) None
 
         JSX.jsx
             $"""

@@ -28,8 +28,8 @@ module EnteralNutrition =
     open NutritionSlot
 
 
-    /// Shows one supplement offer that is switched on: its name with a remove button that switches it
-    /// off, then the frequency, the dose and the dose per time in the columns of the feeding. It has no
+    /// Shows one supplement offer that is switched on: its name, then the frequency, the dose and the dose
+    /// per time in the columns of the feeding, and a remove button that switches it off. It has no
     /// filters, because the link rule sets the composition, indication and dose type, and a nutrition
     /// order has no form to select.
     [<JSX.Component>]
@@ -80,7 +80,7 @@ module EnteralNutrition =
                 minHeight = 40
             |}
 
-        let nameWithBin =
+        let name =
             JSX.jsx
                 $"""
             import Box from '@mui/material/Box';
@@ -88,7 +88,6 @@ module EnteralNutrition =
 
             <Box sx={nameSx}>
                 <Typography>{OrderContextText.offerName props.offer.Context}</Typography>
-                {bin}
             </Box>
             """
 
@@ -97,7 +96,7 @@ module EnteralNutrition =
         import Stack from '@mui/material/Stack';
         <Stack direction="column" spacing={1}>
             {slot.ScenarioNotice}
-            {fieldRow nameWithBin slot.FrequencyControl slot.DoseQuantityControl slot.DosePerTimeAdjustDisplay}
+            {fieldRow name slot.FrequencyControl slot.DoseQuantityControl slot.DosePerTimeAdjustDisplay bin}
         </Stack>
         """
 
@@ -159,8 +158,8 @@ module EnteralNutrition =
         """
 
 
-    /// Shows one feeding: its name with a remove button, the filters, the frequency, the dose and the dose
-    /// per time on one row, the supplements its link rules offer, and the bar with the prescribe button.
+    /// Shows one feeding: its name, the filters, the frequency, the dose, the dose per time and the remove
+    /// button on one row, the supplements its link rules offer, and the bar with the prescribe button.
     [<JSX.Component>]
     let private SlotView
         (props:
@@ -198,8 +197,6 @@ module EnteralNutrition =
         let doseQtyControl = slot.DoseQuantityControl
         let dosePerTimeAdjDisplay = slot.DosePerTimeAdjustDisplay
 
-        let frequencyDoseRow = fieldRow genericFilter frequencyControl doseQtyControl dosePerTimeAdjDisplay
-
         let context: Global.Context = React.useContext Global.context
         let getTerm = Global.getLocalizedTerm props.localizationTerms context.Localization
 
@@ -213,7 +210,10 @@ module EnteralNutrition =
                         action = None
                     |}
 
-        let details =
+        let details removeButton =
+            let frequencyDoseRow =
+                fieldRow genericFilter frequencyControl doseQtyControl dosePerTimeAdjDisplay removeButton
+
             JSX.jsx
                 $"""
             import Stack from '@mui/material/Stack';
