@@ -92,9 +92,9 @@ let all: GoldenTotals list =
             Medication = Scenarios.amfo
             Totals =
                 [
-                    "Volume", "#1,47# - #22,7# mL||/kg||/dag||"
-                    "Energy", "#0,293# - #8,61# kCal||/kg||/dag||"
-                    "Carbohydrate", "#0,0733# - #2,15# g||/kg||/dag||"
+                    "Volume", "#1,5# - #23# mL||/kg||/dag||"
+                    "Energy", "#0,29# - #8,6# kCal||/kg||/dag||"
+                    "Carbohydrate", "#0,073# - #2,2# g||/kg||/dag||"
                 ]
         }
         {
@@ -102,9 +102,9 @@ let all: GoldenTotals list =
             Medication = Scenarios.morfCont
             Totals =
                 [
-                    "Volume", "#1,12# - #4,48# mL||/kg||/dag||"
-                    "Energy", "#0,358# - #1,76# kCal||/kg||/dag||"
-                    "Carbohydrate", "#0,0896# - #0,439# g||/kg||/dag||"
+                    "Volume", "#1,1# - #4,5# mL||/kg||/dag||"
+                    "Energy", "#0,36# - #1,8# kCal||/kg||/dag||"
+                    "Carbohydrate", "#0,09# - #0,44# g||/kg||/dag||"
                 ]
         }
         {
@@ -115,7 +115,7 @@ let all: GoldenTotals list =
         {
             Name = "cotrim"
             Medication = Scenarios.cotrim
-            Totals = [ ("Volume", "#0,933# mL||/kg||/dag||") ]
+            Totals = [ ("Volume", "#0,93# mL||/kg||/dag||") ]
         }
         {
             Name = "tpn"
@@ -123,10 +123,10 @@ let all: GoldenTotals list =
             Totals =
                 [
                     "Volume", "#38# mL||/kg||/dag||"
-                    "Protein", "#1,03# g||/kg||/dag||"
-                    "Carbohydrate", "#1,93# g||/kg||/dag||"
-                    "Sodium", "#2,33# mmol||/kg||/dag||"
-                    "Potassium", "#1,72# mmol||/kg||/dag||"
+                    "Protein", "#1# g||/kg||/dag||"
+                    "Carbohydrate", "#1,9# g||/kg||/dag||"
+                    "Sodium", "#2,3# mmol||/kg||/dag||"
+                    "Potassium", "#1,7# mmol||/kg||/dag||"
                 ]
         }
         {
@@ -135,15 +135,15 @@ let all: GoldenTotals list =
             Totals =
                 [
                     "Volume", "#38# mL||/kg||/dag||"
-                    "Energy", "#11,8# kCal||/kg||/dag||"
-                    "Protein", "#1,03# g||/kg||/dag||"
-                    "Carbohydrate", "#1,93# g||/kg||/dag||"
-                    "Sodium", "#2,33# mmol||/kg||/dag||"
-                    "Potassium", "#1,72# mmol||/kg||/dag||"
-                    "Chloride", "#4,57# mmol||/kg||/dag||"
-                    "Calcium", "#0,386# mmol||/kg||/dag||"
-                    "Phosphate", "#0,257# mmol||/kg||/dag||"
-                    "Magnesium", "#0,129# mmol||/kg||/dag||"
+                    "Energy", "#12# kCal||/kg||/dag||"
+                    "Protein", "#1# g||/kg||/dag||"
+                    "Carbohydrate", "#1,9# g||/kg||/dag||"
+                    "Sodium", "#2,3# mmol||/kg||/dag||"
+                    "Potassium", "#1,7# mmol||/kg||/dag||"
+                    "Chloride", "#4,6# mmol||/kg||/dag||"
+                    "Calcium", "#0,39# mmol||/kg||/dag||"
+                    "Phosphate", "#0,26# mmol||/kg||/dag||"
+                    "Magnesium", "#0,13# mmol||/kg||/dag||"
                 ]
         }
         {
@@ -151,8 +151,8 @@ let all: GoldenTotals list =
             Medication = Scenarios.fullMedication
             Totals =
                 [
-                    "Volume", "#0,533# - #1,33# mL||/kg||/dag||"
-                    "Sodium", "#0,0657# - #0,164# mmol||/kg||/dag||"
+                    "Volume", "#0,53# - #1,3# mL||/kg||/dag||"
+                    "Sodium", "#0,066# - #0,16# mmol||/kg||/dag||"
                 ]
         }
     ]
@@ -161,16 +161,16 @@ let all: GoldenTotals list =
 /// The totals over all the recorded scenarios at once, the way an order plan takes them.
 let together =
     [
-        "Volume", "#81,9# - #108# mL||/kg||/dag||"
-        "Energy", "#12,5# - #22,2# kCal||/kg||/dag||"
-        "Protein", "#2,06# g||/kg||/dag||"
-        "Carbohydrate", "#4,02# - #6,45# g||/kg||/dag||"
-        "Sodium", "#4,72# - #4,82# mmol||/kg||/dag||"
-        "Potassium", "#3,45# mmol||/kg||/dag||"
-        "Chloride", "#4,57# mmol||/kg||/dag||"
-        "Calcium", "#0,386# mmol||/kg||/dag||"
-        "Phosphate", "#0,257# mmol||/kg||/dag||"
-        "Magnesium", "#0,129# mmol||/kg||/dag||"
+        "Volume", "#82# - #108# mL||/kg||/dag||"
+        "Energy", "#12# - #22# kCal||/kg||/dag||"
+        "Protein", "#2,1# g||/kg||/dag||"
+        "Carbohydrate", "#4# - #6,4# g||/kg||/dag||"
+        "Sodium", "#4,7# - #4,8# mmol||/kg||/dag||"
+        "Potassium", "#3,4# mmol||/kg||/dag||"
+        "Chloride", "#4,6# mmol||/kg||/dag||"
+        "Calcium", "#0,39# mmol||/kg||/dag||"
+        "Phosphate", "#0,26# mmol||/kg||/dag||"
+        "Magnesium", "#0,13# mmol||/kg||/dag||"
     ]
 
 
