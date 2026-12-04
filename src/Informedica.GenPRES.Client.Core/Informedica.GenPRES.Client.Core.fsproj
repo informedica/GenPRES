@@ -59,6 +59,7 @@
     <Compile Include="Policies/PlanWorkPolicy.fs" />
     <Compile Include="Policies/PlanDifferencePolicy.fs" />
     <Compile Include="Policies/PatientDataSummaryPolicy.fs" />
+    <Compile Include="Policies/NutritionPartPolicy.fs" />
     <Compile Include="Policies/ServerErrorPolicy.fs" />
     <Compile Include="Policies/BusyPolicy.fs" />
     <Compile Include="Policies/UrlPolicy.fs" />

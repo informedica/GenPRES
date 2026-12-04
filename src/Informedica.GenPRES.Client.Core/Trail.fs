@@ -744,6 +744,7 @@ module Trail =
             | Load.DrugNames -> "DrugNames"
             | Load.Totals -> "Totals"
             | Load.WorkbenchTotals -> "WorkbenchTotals"
+            | Load.PartTotals -> "PartTotals"
             | Load.LogFiles -> "LogFiles"
             | Load.LogAnalysis -> "LogAnalysis"
             | Load.Reload -> "Reload"
@@ -758,6 +759,7 @@ module Trail =
             | ServerErrorPolicy.ErrorSource.Interactions -> "Interactions"
             | ServerErrorPolicy.ErrorSource.Totals -> "Totals"
             | ServerErrorPolicy.ErrorSource.WorkbenchTotals -> "WorkbenchTotals"
+            | ServerErrorPolicy.ErrorSource.PartTotals part -> $"PartTotals %A{part}"
             | ServerErrorPolicy.ErrorSource.EmergencyList -> "EmergencyList"
             | ServerErrorPolicy.ErrorSource.ContinuousList -> "ContinuousList"
             | ServerErrorPolicy.ErrorSource.Login -> "Login"
@@ -817,6 +819,8 @@ module Trail =
                     $"Totals %i{number} %s{Part.token from}", r |> Part.result (named "totals")
                 | Landing.WorkbenchTotals(number, from, r) ->
                     $"WorkbenchTotals %i{number} %s{Part.token from}", r |> Part.result (named "totals")
+                | Landing.PartTotals(part, number, from, r) ->
+                    $"PartTotals %A{part} %i{number} %s{Part.token from}", r |> Part.result (named "totals")
                 | Landing.EmergencyList(number, from, r) ->
                     $"EmergencyList %i{number} %s{Part.token from}",
                     r |> Part.result (fun reply -> $"%i{reply.Response.Length} rows")
@@ -850,6 +854,8 @@ module Trail =
             | LoaderMsg.QueryTotals query -> $"QueryTotals %s{query |> Part.orNone TotalsQuery.toString}"
             | LoaderMsg.QueryWorkbenchTotals query ->
                 $"QueryWorkbenchTotals %s{query |> Part.orNone ContextTotalsQuery.toString}"
+            | LoaderMsg.QueryPartTotals(part, query) ->
+                $"QueryPartTotals %A{part} %s{query |> Part.orNone TotalsQuery.toString}"
             | LoaderMsg.QueryEmergencyList p -> $"QueryEmergencyList %s{Part.patientOption p}"
             | LoaderMsg.CheckEmergencyListRows numbers -> $"CheckEmergencyListRows %i{numbers.Length}"
             | LoaderMsg.QueryContinuousList p -> $"QueryContinuousList %s{Part.patientOption p}"
@@ -869,6 +875,8 @@ module Trail =
             | LoaderEffect.FetchTotals(number, query) -> $"FetchTotals %i{number} %s{TotalsQuery.toString query}"
             | LoaderEffect.FetchWorkbenchTotals(number, query) ->
                 $"FetchWorkbenchTotals %i{number} %s{ContextTotalsQuery.toString query}"
+            | LoaderEffect.FetchPartTotals(part, number, query) ->
+                $"FetchPartTotals %A{part} %i{number} %s{TotalsQuery.toString query}"
             | LoaderEffect.FetchEmergencyList(number, p) -> $"FetchEmergencyList %i{number} %s{Part.patient p}"
             | LoaderEffect.FetchContinuousList(number, p) -> $"FetchContinuousList %i{number} %s{Part.patient p}"
             | LoaderEffect.SeedWorkbench seed ->

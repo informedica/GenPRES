@@ -1,10 +1,11 @@
 namespace Informedica.GenPRES.Client.Core.StateMachines
 
 /// Loads the data the client needs: the server settings, the localization, the medication names, the emergency and
-/// continuous medication lists, the formulary and parenteralia pages, the interactions, the nutrition totals and the
-/// totals of the order in the prescribing workbench. A start of a load that is in progress does nothing. A failed load
-/// returns to not started, and a failed required load is added to the failed loads. The server is checked again until
-/// it answers, and the medication names are requested again after a failure, up to three failures.
+/// continuous medication lists, the formulary and parenteralia pages, the interactions, the nutrition totals, the
+/// totals of each part of the nutrition page and the totals of the order in the prescribing workbench. A start of a
+/// load that is in progress does nothing. A failed load returns to not started, and a failed required load is added to
+/// the failed loads. The server is checked again until it answers, and the medication names are requested again after
+/// a failure, up to three failures.
 ///
 /// The formulary and parenteralia pages follow the filter of the prescribing workbench and the patient, and while there
 /// is a patient, a choice on either page seeds the workbench filter. Interaction checks, totals queries and the queries
@@ -20,6 +21,7 @@ module LoaderMachine =
     open Loads
     open Page
     open FilterSeed
+    open NutritionPartPolicy
 
 
     /// The state of each load and the required loads that failed.
@@ -45,6 +47,11 @@ module LoaderMachine =
             WorkbenchTotals: Deferred<Totals>
             /// The number of the latest workbench totals query. An answer to an earlier query is ignored.
             WorkbenchTotalsQueryNumber: int
+            /// The totals of each part of the nutrition page for the orders last queried; a part that was never
+            /// queried has none.
+            PartTotals: Map<NutritionPart, Deferred<Totals>>
+            /// The number of the latest totals query of each part. An answer to an earlier query is ignored.
+            PartTotalsQueryNumbers: Map<NutritionPart, int>
             /// The rows of the emergency list for the patient data of the latest emergency list query.
             EmergencyList: Deferred<Intervention[]>
             /// The patient data of the latest emergency list query; None when the rows are not asked for.
@@ -100,6 +107,8 @@ module LoaderMachine =
         | Totals of number: int * from: OpenedToken option * Result<Reply<TotalsAnswer>, string[]>
         /// The workbench totals of a numbered query, with the token the request was sent with.
         | WorkbenchTotals of number: int * from: OpenedToken option * Result<Reply<Totals>, string[]>
+        /// The totals of a part of a numbered query of the part, with the token the request was sent with.
+        | PartTotals of NutritionPart * number: int * from: OpenedToken option * Result<Reply<TotalsAnswer>, string[]>
         /// The rows of the emergency list of a numbered query, with the token the request was sent with.
         | EmergencyList of number: int * from: OpenedToken option * Result<Reply<Intervention[]>, string[]>
         /// The rows of the continuous medication list of a numbered query, with the token the request was sent with.
@@ -141,6 +150,8 @@ module LoaderMachine =
         | QueryTotals of TotalsQuery option
         /// Queries the totals of the workbench context in the query; None clears the totals.
         | QueryWorkbenchTotals of ContextTotalsQuery option
+        /// Queries the totals of a part of the nutrition page; None clears the totals of the part.
+        | QueryPartTotals of NutritionPart * TotalsQuery option
         /// Queries the rows of the emergency list for the patient data; None clears the rows.
         | QueryEmergencyList of PatientData option
         /// The rows of the emergency list with these numbers, from 1, are checked.
@@ -166,6 +177,8 @@ module LoaderMachine =
         | FetchTotals of number: int * TotalsQuery
         /// Requests the totals of the workbench context in the query, with the query number.
         | FetchWorkbenchTotals of number: int * ContextTotalsQuery
+        /// Requests the totals of a part of the nutrition page, with the query number of the part.
+        | FetchPartTotals of NutritionPart * number: int * TotalsQuery
         /// Requests the rows of the emergency list for the patient data, with the query number.
         | FetchEmergencyList of number: int * PatientData
         /// Requests the rows of the continuous medication list for the patient data, with the query number.
@@ -207,6 +220,8 @@ module LoaderMachine =
                 TotalsQueryNumber = 0
                 WorkbenchTotals = HasNotStartedYet
                 WorkbenchTotalsQueryNumber = 0
+                PartTotals = Map.empty
+                PartTotalsQueryNumbers = Map.empty
                 EmergencyList = HasNotStartedYet
                 EmergencyListQuery = None
                 EmergencyListQueryNumber = 0
@@ -227,6 +242,28 @@ module LoaderMachine =
             }
 
 
+        /// Returns the totals of a part; HasNotStartedYet for a part that was never queried.
+        let partTotals part state =
+            state.PartTotals |> Map.tryFind part |> Option.defaultValue HasNotStartedYet
+
+
+        /// The load state of the totals of the parts: in progress while the totals of any part are asked,
+        /// resolved when no part is asked and a part has totals, and not started otherwise.
+        let partTotalsReading state =
+            let readings = state.PartTotals |> Map.toList |> List.map snd
+
+            let isAsked =
+                function
+                | InProgress
+                | Refreshing _ -> true
+                | HasNotStartedYet
+                | Resolved _ -> false
+
+            if readings |> List.exists isAsked then InProgress
+            elif readings |> List.isEmpty then HasNotStartedYet
+            else Resolved()
+
+
         /// Lists each load with its load state, without the loaded value.
         let readings (state: LoaderState) =
             let reading deferred = deferred |> Deferred.map ignore
@@ -240,6 +277,7 @@ module LoaderMachine =
                 Load.Interactions, reading state.Interactions
                 Load.Totals, reading state.Totals
                 Load.WorkbenchTotals, reading state.WorkbenchTotals
+                Load.PartTotals, partTotalsReading state
                 Load.EmergencyList, reading state.EmergencyList
                 Load.ContinuousList, reading state.ContinuousList
             ]
@@ -550,6 +588,21 @@ module LoaderMachine =
                 LoaderEffect.RequestFailed(ServerErrorPolicy.ErrorSource.WorkbenchTotals, errs)
             ]
 
+        // An answer to an earlier query of the part is ignored. A failed request clears the totals of the part only.
+        | LoaderMsg.Landed(Landing.PartTotals(part, number, _, _)) when
+            Some number <> (state.PartTotalsQueryNumbers |> Map.tryFind part)
+            ->
+            state, []
+        | LoaderMsg.Landed(Landing.PartTotals(part, _, from, Ok reply)) ->
+            { state with PartTotals = state.PartTotals |> Map.add part (Resolved reply.Response.Totals) },
+            LoaderEffect.RequestSucceeded(ServerErrorPolicy.ErrorSource.PartTotals part)
+            :: told from reply
+        | LoaderMsg.Landed(Landing.PartTotals(part, _, _, Error errs)) ->
+            { state with PartTotals = state.PartTotals |> Map.remove part },
+            [
+                LoaderEffect.RequestFailed(ServerErrorPolicy.ErrorSource.PartTotals part, errs)
+            ]
+
         // An answer to an earlier query is ignored.
         | LoaderMsg.Landed(Landing.EmergencyList(number, _, _)) when number <> state.EmergencyListQueryNumber ->
             state, []
@@ -781,6 +834,28 @@ module LoaderMachine =
                     WorkbenchTotalsQueryNumber = number
                 },
                 [ LoaderEffect.FetchWorkbenchTotals(number, query) ]
+        // Every query gets a new number for its part, so earlier answers are ignored. No query clears the totals of
+        // the part; otherwise the totals shown stay until the answer.
+        | LoaderMsg.QueryPartTotals(part, query) ->
+            let number = (state.PartTotalsQueryNumbers |> Map.tryFind part |> Option.defaultValue 0) + 1
+
+            let numbers = state.PartTotalsQueryNumbers |> Map.add part number
+
+            match query with
+            | None ->
+                { state with
+                    PartTotals = state.PartTotals |> Map.remove part
+                    PartTotalsQueryNumbers = numbers
+                },
+                []
+            | Some query ->
+                { state with
+                    PartTotals =
+                        state.PartTotals
+                        |> Map.add part (state |> LoaderState.partTotals part |> Deferred.refresh)
+                    PartTotalsQueryNumbers = numbers
+                },
+                [ LoaderEffect.FetchPartTotals(part, number, query) ]
         | LoaderMsg.QueryEmergencyList query -> state |> queryEmergencyList query
         | LoaderMsg.CheckEmergencyListRows numbers -> { state with EmergencyListChecked = numbers }, []
         | LoaderMsg.QueryContinuousList query -> state |> queryContinuousList query

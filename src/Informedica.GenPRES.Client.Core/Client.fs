@@ -136,35 +136,73 @@ module Client =
     let patient (state: ClientState) = state.Lanes.Patient |> PatientState.patient
 
 
+    /// Returns the order contexts of each nutrition slot that counts in the totals: the slot narrowed to a single
+    /// order, followed by its linked orders that are turned on. A slot uses the context of its last response, not
+    /// the context shown during a request.
+    let slotTotalsContexts (state: ClientState) =
+        state.Lanes.Slots
+        |> List.map snd
+        |> List.choose (fun slot ->
+            match slot |> OrderContextState.workbenchContext with
+            | Some ctx when ctx |> Models.OrderContext.contribution |> Option.isSome ->
+                Some(Array.append [| ctx |] (slot |> OrderContextState.linkedTurnedOn))
+            | _ -> None
+        )
+
+
     /// Builds the combined totals query of the nutrition page: the patient data, the filtered orders of the
     /// plan, and each nutrition slot narrowed to a single order with its linked orders turned on. The query is
     /// also built without such a slot, because its answer has the volume that is left within the volume norm.
-    /// None without an order plan. A slot uses the context of its last response, not the context shown during a
-    /// request.
+    /// None without an order plan.
     let totalsQuery (state: ClientState) =
-        let slotOrders =
-            state.Lanes.Slots
-            |> Seq.map snd
-            |> Seq.collect (fun slot ->
-                match slot |> OrderContextState.workbenchContext with
-                | Some ctx when ctx |> Models.OrderContext.contribution |> Option.isSome ->
-                    Array.append [| ctx |] (slot |> OrderContextState.linkedTurnedOn)
-                | _ -> [||]
-            )
-            |> Seq.toArray
-
         state.Lanes.OrderPlan
         |> OrderPlanState.plan
         |> Option.map (fun plan ->
             // The annotation selects the TotalsQuery record, which has the same field names as the plan.
-            let query: Informedica.GenPRES.Shared.Api.TotalsQuery =
+            let query: TotalsQuery =
                 {
                     PatientData = plan.PatientData
-                    OrderContexts = Array.append (plan |> Models.OrderPlan.filtered) slotOrders
+                    OrderContexts =
+                        state
+                        |> slotTotalsContexts
+                        |> Array.concat
+                        |> Array.append (plan |> Models.OrderPlan.filtered)
                     Norms = plan.Norms
                 }
 
             query
+        )
+
+
+    /// Builds the totals query of a part of the nutrition page: the query of totalsQuery with only the filtered
+    /// orders of the plan and the slots that the part shows. A slot brings its linked orders turned on. None
+    /// without an order plan or without an order of the part.
+    let partTotalsQuery part (state: ClientState) =
+        state.Lanes.OrderPlan
+        |> OrderPlanState.plan
+        |> Option.bind (fun plan ->
+            let planOrders =
+                plan
+                |> Models.OrderPlan.filtered
+                |> Array.filter (NutritionPartPolicy.holds part)
+
+            let slotOrders =
+                state
+                |> slotTotalsContexts
+                |> List.filter (Array.head >> NutritionPartPolicy.holds part)
+                |> Array.concat
+
+            match Array.append planOrders slotOrders with
+            | [||] -> None
+            | contexts ->
+                let query: TotalsQuery =
+                    {
+                        PatientData = plan.PatientData
+                        OrderContexts = contexts
+                        Norms = plan.Norms
+                    }
+
+                Some query
         )
 
 
@@ -273,6 +311,16 @@ module Client =
         | Refreshing answer -> Some answer.Totals
         | HasNotStartedYet
         | InProgress -> state.Lanes.OrderPlan |> OrderPlanState.plan |> Option.map _.Totals
+
+
+    /// Returns the totals of a part of the nutrition page when loaded, also while they are asked again; None before
+    /// the first answer and after a failed request.
+    let partTotals part (state: ClientState) =
+        match state.Loader |> LoaderState.partTotals part with
+        | Resolved totals
+        | Refreshing totals -> Some totals
+        | HasNotStartedYet
+        | InProgress -> None
 
 
     /// Returns the volume that is left within the volume norm for the totals of the nutrition page; None while the
@@ -638,6 +686,20 @@ module Client =
         ]
 
 
+    /// Returns the messages that query the totals of each part of the nutrition page whose totals query differs between
+    /// the state before a step and the state after it.
+    let partTotalsFollow before after =
+        NutritionPartPolicy.all
+        |> List.choose (fun part ->
+            let query = after |> partTotalsQuery part
+
+            if query <> (before |> partTotalsQuery part) then
+                Some(ClientMsg.Loader(LoaderMsg.QueryPartTotals(part, query)))
+            else
+                None
+        )
+
+
     /// Runs one message: a step of a part, or follow-up messages for the parts. A client message without
     /// follow-up messages is recorded as dropped.
     let step newId msg (state: ClientState) =
@@ -662,7 +724,8 @@ module Client =
             }
 
         match msg with
-        // Queries the totals again when a lanes step changed the totals query or the workbench totals query.
+        // Queries the totals again when a lanes step changed the totals query, the totals query of a part or the
+        // workbench totals query.
         | ClientMsg.Lanes m ->
             let lanes, effects, taken = Lanes.transition newId m state.Lanes
             let next = { state with Lanes = lanes }
@@ -677,6 +740,7 @@ module Client =
                         if query <> totalsQuery state then
                             ClientMsg.Loader(LoaderMsg.QueryTotals query)
 
+                        yield! partTotalsFollow state next
                         yield! workbenchTotalsFollow state next
                     ]
             }

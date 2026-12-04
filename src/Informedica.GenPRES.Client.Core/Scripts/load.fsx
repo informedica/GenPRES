@@ -47,6 +47,7 @@
 #load "../Policies/PlanWorkPolicy.fs"
 #load "../Policies/PlanDifferencePolicy.fs"
 #load "../Policies/PatientDataSummaryPolicy.fs"
+#load "../Policies/NutritionPartPolicy.fs"
 #load "../Policies/ServerErrorPolicy.fs"
 #load "../Policies/BusyPolicy.fs"
 #load "../Policies/UrlPolicy.fs"
