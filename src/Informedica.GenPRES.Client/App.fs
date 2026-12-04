@@ -645,9 +645,10 @@ type private Projection(state: State, dispatch: Msg -> unit) =
 
         member _.SlotRestore id = Messages.slot id OrderContextMsg.RestoreField |> dispatch
 
-        member _.Prescribe(id, orderId) =
-            Msg.Lanes(LanesMsg.Prescribe(Some id, orderId, Elmish.newRequest ()))
-            |> dispatch
+        member _.CompletedSlotIds = Client.completedSlotIds state
+
+        member _.PrescribeCompleted() =
+            Msg.Lanes(LanesMsg.PrescribeCompleted(Elmish.newRequest ())) |> dispatch
 
         member _.TurnOffer(id, index, switch) =
             match switch with

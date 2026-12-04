@@ -306,6 +306,35 @@ module GenPres =
                     | OrderPlanView.NoPatientData -> false
             |}
 
+        // Puts the notice of the completed orders above the nutrition totals, so it is always in view. Returns None
+        // when there are no totals and no completed orders.
+        let withCompletedNotice (nutrition: AppEnv.INutrition) totals =
+            if
+                totals |> Option.isNone
+                && not (CompletedOrderPolicy.shows nutrition.CompletedSlotIds)
+            then
+                None
+            else
+                let notice =
+                    Views.Nutrition.CompletedNotice
+                        {|
+                            nutrition = nutrition
+                            busy = orderPlan.IsChanging
+                            getTerm = getTerm
+                        |}
+
+                let totals = totals |> Option.defaultValue null
+
+                JSX.jsx
+                    $"""
+                import Box from '@mui/material/Box';
+                <Box>
+                    {notice}
+                    {totals}
+                </Box>
+                """
+                |> Some
+
         let totalsContent =
             match props.page with
             // The Prescribe page shows the totals of the workbench order, checked against the norms of the plan.
@@ -365,6 +394,7 @@ module GenPres =
                             getTerm = getTerm
                         |}
                 )
+                |> withCompletedNotice nutrition
             | Global.Pages.OrderPlan ->
                 match orderPlan with
                 | OrderPlanView.Settled(tp, _)

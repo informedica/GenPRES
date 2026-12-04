@@ -1,7 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
 
-/// Decides whether a nutrition order is completed, so that it can be prescribed with the other completed orders.
+/// Decides whether a nutrition order is completed, so that it can be prescribed with the other completed orders, and
+/// when the notice that counts the completed orders shows.
 module CompletedOrderPolicy =
 
     open Informedica.GenPRES.Shared.Types
@@ -19,3 +20,7 @@ module CompletedOrderPolicy =
 
     /// Whether a main order and its linked orders turned on are completed: every one of them is solved.
     let isCompleted (main: OrderContext) (linked: OrderContext[]) = main |> isSolved && linked |> Array.forall isSolved
+
+
+    /// Whether the notice of the completed orders shows: at least one slot is completed.
+    let shows (completed: string list) = completed |> List.isEmpty |> not

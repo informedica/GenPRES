@@ -42,8 +42,6 @@ module ParenteralNutrition =
                 planRestore: unit -> unit
                 localizationTerms: Deferred<string[][]>
                 onRemove: (unit -> unit) option
-                // Adds the order to the plan; None while the slot cannot be prescribed.
-                onPrescribe: (unit -> unit) option
                 busy: bool
             |})
         =
@@ -129,9 +127,6 @@ module ParenteralNutrition =
             </Box>
             """
 
-        // Every slot ends in a bar with the prescribe button on the right.
-        let actionBar = prescribeBar getTerm props.onPrescribe
-
         // Adds room above the divider under the components. It uses padding, because the parent Stack
         // sets the top margin and the divider line is drawn at the bottom of its box.
         let dividerSx = {| paddingTop = 1 |}
@@ -160,21 +155,14 @@ module ParenteralNutrition =
             </>
             """
 
-        // Padding, not margin, because the parent Stack sets the top margin of its children.
-        let actionBarSx = {| paddingTop = 1 |}
-
         let details =
             JSX.jsx
                 $"""
             import Stack from '@mui/material/Stack';
-            import Box from '@mui/material/Box';
             <Stack direction={"column"} spacing={1} sx={columnsContainerSx}>
                 {preparationSection}
                 {slot.AdministrationHeading}
                 {administrationRow}
-                <Box sx={actionBarSx}>
-                    {actionBar}
-                </Box>
             </Stack>
             """
 
@@ -286,8 +274,6 @@ module ParenteralNutrition =
                 plan: OrderPlan
                 slots: Client.SlotView list
                 nutrition: AppEnv.INutrition
-                // True while a change to the plan is under way; no slot can be prescribed then.
-                planChanging: bool
                 localizationTerms: Deferred<string[][]>
                 busy: bool
                 category: NutritionCategory
@@ -318,7 +304,6 @@ module ParenteralNutrition =
                     planRestore = fun () -> props.nutrition.SlotRestore slot.Id
                     localizationTerms = props.localizationTerms
                     onRemove = Some(fun () -> props.nutrition.RemoveSlot slot.Id)
-                    onPrescribe = slot |> prescribeOf props.nutrition props.planChanging held
                     busy = props.busy || slot.Prescribing
                 |}
 
@@ -387,8 +372,6 @@ module ParenteralNutrition =
                 plan: OrderPlan
                 slots: Client.SlotView list
                 nutrition: AppEnv.INutrition
-                // True while a change to the plan is under way; no slot can be prescribed then.
-                planChanging: bool
                 localizationTerms: Deferred<string[][]>
                 busy: bool
             |})
@@ -448,7 +431,6 @@ module ParenteralNutrition =
                     plan = plan
                     slots = props.slots
                     nutrition = props.nutrition
-                    planChanging = props.planChanging
                     localizationTerms = props.localizationTerms
                     busy = props.busy
                     category = category

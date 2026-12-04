@@ -130,9 +130,10 @@ type INutrition =
     /// Restores the slot with this id as it was before the recalculation, when the recalculation list
     /// closes without a selection.
     abstract SlotRestore: slotId: string -> unit
-    /// Adds the order with this id from the slot with this id to the plan, with the linked orders that
-    /// are turned on.
-    abstract Prescribe: slotId: string * orderId: string -> unit
+    /// The ids of the completed slots that are not being prescribed.
+    abstract CompletedSlotIds: string list
+    /// Adds the orders of every completed slot to the plan in one request.
+    abstract PrescribeCompleted: unit -> unit
     /// Turns the linked order at the index in the slot with this id on or off.
     abstract TurnOffer: slotId: string * index: int * OrderContextMachine.OfferSwitch -> unit
     /// Sends a command to the linked order at the index in the slot with this id.

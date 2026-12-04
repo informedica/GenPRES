@@ -7,6 +7,8 @@ namespace Views
 /// Shows no sections without patient data.
 module Nutrition =
 
+    open Informedica.GenPRES.Client.Core.Models
+    open Informedica.GenPRES.Client.Core.Helpers
     open Informedica.GenPRES.Client.Core.Policies
     open Informedica.GenPRES.Client.Core.StateMachines
 
@@ -30,6 +32,54 @@ module Nutrition =
             marginTop = 2
             marginBottom = 2
         |}
+
+
+    /// Centres the text of the completed orders notice on its prescribe button, with room above the notice.
+    let completedNoticeSx =
+        {|
+            marginTop = 1
+            alignItems = "center"
+        |}
+
+
+    /// Shows the notice that counts the completed orders, with the prescribe button that prescribes them all. The
+    /// notice cannot be closed; it shows while at least one order is completed.
+    [<JSX.Component>]
+    let CompletedNotice
+        (props:
+            {|
+                nutrition: AppEnv.INutrition
+                busy: bool
+                getTerm: string -> Terms -> string
+            |})
+        =
+        let completed = props.nutrition.CompletedSlotIds
+        // The prescribe also waits while a field counts its step clicks.
+        let counting = React.useContext Global.counting
+
+        if CompletedOrderPolicy.shows completed then
+            let message =
+                Terms.``Nutrition Completed Orders``
+                |> props.getTerm "{0} order(s) completed and ready to prescribe"
+                |> TermText.fill [ completed |> List.length |> string ]
+
+            let prescribeButton =
+                Components.ActionBar.prescribe
+                    props.getTerm
+                    props.nutrition.PrescribeCompleted
+                    (props.busy || counting.Counting)
+                |> Components.ActionBar.ActionButton
+
+            JSX.jsx
+                $"""
+            import Alert from '@mui/material/Alert';
+
+            <Alert severity="success" sx={completedNoticeSx} action={prescribeButton}>
+                {message}
+            </Alert>
+            """
+        else
+            null
 
 
     [<JSX.Component>]
@@ -75,7 +125,6 @@ module Nutrition =
                         plan = plan
                         slots = nutrition.Slots
                         nutrition = nutrition
-                        planChanging = orderPlan.IsChanging
                         localizationTerms = localizationTerms
                         busy = busy
                     |}

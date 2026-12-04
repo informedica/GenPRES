@@ -53,9 +53,6 @@ module Client =
             Context: OrderContextView
             /// The linked orders the link rules offer with the order of the slot, each turned on or off.
             Offers: LinkedOffer[]
-            /// The id of the order that prescribing adds. Set when the slot is settled and narrowed to one
-            /// scenario and every linked order turned on is narrowed to one scenario too; None otherwise.
-            PrescribeOrderId: string option
             /// Whether the order of this slot is being added to the plan; the slot accepts no input meanwhile.
             Prescribing: bool
         }
@@ -268,19 +265,10 @@ module Client =
 
         state.Lanes.Slots
         |> List.map (fun (id, slot) ->
-            let view = slot |> OrderContextState.view
-
-            let prescribes =
-                match view, slot |> OrderContextState.linkedToPrescribe with
-                | OrderContextView.Settled ctx, Some _ ->
-                    ctx |> Models.OrderContext.contribution |> Option.map _.Order.Id
-                | _ -> None
-
             {
                 Id = id
-                Context = view
+                Context = slot |> OrderContextState.view
                 Offers = slot |> OrderContextState.linkedOffers
-                PrescribeOrderId = prescribes
                 Prescribing = adding |> List.contains id
             }
         )

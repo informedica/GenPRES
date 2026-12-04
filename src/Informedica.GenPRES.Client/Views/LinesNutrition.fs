@@ -26,8 +26,7 @@ module LinesNutrition =
 
 
     /// Shows one flush slot: the filters until there is an order, then the name, the rate or the frequency, the
-    /// quantity of a discontinuous flush, the quantity per kg per day and the reset and remove buttons on one row,
-    /// and the bar with the prescribe button.
+    /// quantity of a discontinuous flush, the quantity per kg per day and the reset and remove buttons on one row.
     [<JSX.Component>]
     let private SlotView
         (props:
@@ -41,8 +40,6 @@ module LinesNutrition =
                 planRestore: unit -> unit
                 localizationTerms: Deferred<string[][]>
                 onRemove: unit -> unit
-                // Adds the order to the plan; None while the slot cannot be prescribed.
-                onPrescribe: (unit -> unit) option
                 busy: bool
             |})
         =
@@ -82,7 +79,6 @@ module LinesNutrition =
             import Stack from '@mui/material/Stack';
             <Stack direction={"column"} spacing={1} >
                 {row}
-                {prescribeBar getTerm props.onPrescribe}
             </Stack>
             """
 
@@ -104,8 +100,6 @@ module LinesNutrition =
                 plan: OrderPlan
                 slots: Client.SlotView list
                 nutrition: AppEnv.INutrition
-                // True while a change to the plan is under way; no slot can be prescribed then.
-                planChanging: bool
                 localizationTerms: Deferred<string[][]>
                 busy: bool
             |})
@@ -139,7 +133,6 @@ module LinesNutrition =
                     planRestore = fun () -> props.nutrition.SlotRestore slot.Id
                     localizationTerms = props.localizationTerms
                     onRemove = fun () -> props.nutrition.RemoveSlot slot.Id
-                    onPrescribe = slot |> prescribeOf props.nutrition props.planChanging waiting
                     busy = props.busy || slot.Prescribing
                 |}
 
