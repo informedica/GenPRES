@@ -297,8 +297,14 @@ module Lanes =
         | LanesEffect.Plan OrderPlanEffect.PatientDataNotFollowed -> [ LanesMsg.Patient PatientMsg.PlanNotFollowed ]
         // An order added to the plan empties the context it came from: the workbench or its slot.
         | LanesEffect.Plan(OrderPlanEffect.OrderAdded None) -> [ LanesMsg.Workbench(OrderContextMsg.Reset(newId ())) ]
+        // A flush slot is removed instead, because the Lines section starts a new slot for each flush. A reset
+        // would also show the prescribed flush again when each pick list of the flush has a single option, which
+        // comes back chosen.
         | LanesEffect.Plan(OrderPlanEffect.OrderAdded(Some slotId)) ->
-            [ LanesMsg.Slot(slotId, OrderContextMsg.Reset(newId ())) ]
+            match lanes |> slotOf slotId |> Option.map OrderContextState.category with
+            | Some(OrderCategory.Nutrition NutritionCategory.ContinuousFlush)
+            | Some(OrderCategory.Nutrition NutritionCategory.DiscontinuousFlush) -> [ LanesMsg.RemoveSlot slotId ]
+            | _ -> [ LanesMsg.Slot(slotId, OrderContextMsg.Reset(newId ())) ]
         | LanesEffect.Signing(SigningEffect.TellRefused(SigningRefusal.Blocked head)) ->
             [ LanesMsg.Session(SessionMsg.SignatureBlocked head) ]
         // The session patient data goes to the patient machine as whole patient data, as any patient data

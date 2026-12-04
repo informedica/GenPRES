@@ -1592,6 +1592,25 @@ let slotPrescribeTests =
                 |> Expect.equal "the workbench" [ LanesMsg.Workbench(OrderContextMsg.Reset "r-2") ]
             }
 
+            test "an order added from a flush slot removes the slot" {
+                let flushes =
+                    { prescribing with
+                        Slots =
+                            [
+                                "s-2", OrderContextState.slot NutritionCategory.ContinuousFlush
+                                "s-3", OrderContextState.slot NutritionCategory.DiscontinuousFlush
+                            ]
+                    }
+
+                LanesEffect.Plan(OrderPlanEffect.OrderAdded(Some "s-2"))
+                |> Lanes.route (fun () -> "r-2") flushes
+                |> Expect.equal "the continuous flush" [ LanesMsg.RemoveSlot "s-2" ]
+
+                LanesEffect.Plan(OrderPlanEffect.OrderAdded(Some "s-3"))
+                |> Lanes.route (fun () -> "r-2") flushes
+                |> Expect.equal "the discontinuous flush" [ LanesMsg.RemoveSlot "s-3" ]
+            }
+
             test "a slot narrowed to one order is work that leaving the page would lose" {
                 let narrowed = context "s-1" "TPN"
 
