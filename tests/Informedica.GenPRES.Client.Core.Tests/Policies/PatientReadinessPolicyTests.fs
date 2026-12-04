@@ -10,10 +10,6 @@ open Informedica.GenPRES.Shared.Types
 open PatientReadinessPolicy
 
 
-/// A translator that shows which term was asked for, so a test can assert terms, not prose.
-let named (term: Terms) = $"<{term}>"
-
-
 let empty = Models.PatientData.empty
 
 
@@ -79,6 +75,16 @@ let estimated (p: PatientData option) =
         { p with
             Weight = { p.Weight with Estimated = Some 18000<gram> }
             Height = { p.Height with Estimated = Some 110<cm> }
+        }
+    )
+
+
+/// The patient data with the server's marks for a weight and a height outside the estimated range.
+let outsideRange weight height =
+    changed (fun p ->
+        { p with
+            Weight = { p.Weight with OutsideRange = weight }
+            Height = { p.Height with OutsideRange = height }
         }
     )
 
@@ -320,7 +326,114 @@ let tests =
                 ]
 
             testList
-                "english and message"
+                "weight and height outside the range"
+                [
+                    test "the server's mark gives a sentence for the weight and one for the height" {
+                        [
+                            None, None
+                            Some OutsideRange.BelowP3, None
+                            Some OutsideRange.AboveP97, None
+                            None, Some OutsideRange.BelowP3
+                            None, Some OutsideRange.AboveP97
+                            Some OutsideRange.BelowP3, Some OutsideRange.AboveP97
+                        ]
+                        |> List.map (fun (w, h) -> aged |> outsideRange w h |> rangeSentences)
+                        |> Expect.equal
+                            "none, each case alone, and both"
+                            [
+                                []
+                                [ Terms.``Patient Weight below P3`` ]
+                                [ Terms.``Patient Weight above P97`` ]
+                                [ Terms.``Patient Height below P3`` ]
+                                [ Terms.``Patient Height above P97`` ]
+                                [ Terms.``Patient Weight below P3``; Terms.``Patient Height above P97`` ]
+                            ]
+                    }
+
+                    test "no patient data gives no sentence" { None |> rangeSentences |> Expect.isEmpty "empty" }
+
+                    test "a complete patient with a weight outside the range gets the warning on every page" {
+                        let draft =
+                            aged
+                            |> withWeight
+                            |> withHeight
+                            |> outsideRange (Some OutsideRange.AboveP97) None
+
+                        for n in needs do
+                            draft
+                            |> patientNotice n
+                            |> Expect.equal $"%A{n}" (Some [ Terms.``Patient Weight above P97`` ])
+                    }
+
+                    test "the warning follows the sentences of the data a patient lacks" {
+                        aged
+                        |> withWeight
+                        |> outsideRange (Some OutsideRange.BelowP3) None
+                        |> patientNotice Needs.Calculation
+                        |> Expect.equal
+                            "height unknown, then the weight"
+                            (Some [ Terms.``Prescribe Height unknown``; Terms.``Patient Weight below P3`` ])
+                    }
+
+                    test "a complete patient inside the range gets no notice" {
+                        for n in needs do
+                            aged |> withWeight |> withHeight |> patientNotice n |> Expect.isNone $"%A{n}"
+                    }
+
+                    test "the notice gives the measured weight and the crossed percentile" {
+                        let draft =
+                            aged
+                            |> withWeight
+                            |> withHeight
+                            |> changed (fun p ->
+                                { p with
+                                    Weight =
+                                        { p.Weight with
+                                            EstimatedP3 = Some 14000<gram>
+                                            EstimatedP97 = Some 17000<gram>
+                                            OutsideRange = Some OutsideRange.AboveP97
+                                        }
+                                }
+                            )
+
+                        draft
+                        |> patientMessage english Needs.Calculation
+                        |> Expect.equal
+                            "18 kg above 17 kg"
+                            (Some "Weight 18 kg above P97 (17 kg) for the age: check the weight")
+                    }
+
+                    test "a weight under 3 kg is given in gram" {
+                        aged
+                        |> changed (fun p ->
+                            { p with
+                                Weight =
+                                    { p.Weight with
+                                        Measured = Some 1950<gram>
+                                        EstimatedP3 = Some 1953<gram>
+                                        OutsideRange = Some OutsideRange.BelowP3
+                                    }
+                            }
+                        )
+                        |> rangeMessage english
+                        |> Expect.equal
+                            "1950 g below 1953 g"
+                            (Some "Weight 1950 g below P3 (1953 g) for the age: check the weight")
+                    }
+
+                    test "every range term has an English sentence" {
+                        [
+                            Terms.``Patient Weight below P3``
+                            Terms.``Patient Weight above P97``
+                            Terms.``Patient Height below P3``
+                            Terms.``Patient Height above P97``
+                        ]
+                        |> List.iter (fun term -> term |> english |> Expect.notEqual $"%A{term}" $"{term}")
+                    }
+                ]
+
+            testList
+                "english"
                 [
                     test "every term a notice can name has an English sentence" {
                         let allMissing = [ Missing.Age; Missing.Weight; Missing.Height; Missing.GestationalAge ]
@@ -339,15 +452,6 @@ let tests =
 
                         for term in terms do
                             term |> english |> Expect.notEqual $"%A{term}" $"{term}"
-                    }
-
-                    test "the message joins the translated sentences" {
-                        [
-                            Terms.``Patient enter patient data``
-                            Terms.``Patient Needed Plan Medication``
-                        ]
-                        |> message named
-                        |> Expect.equal "two sentences" "<Patient enter patient data> <Patient Needed Plan Medication>"
                     }
                 ]
         ]
