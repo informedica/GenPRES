@@ -57,6 +57,15 @@ module Nutrition =
         // page: only the slot being prescribed waits, and the other slots can still be composed.
         let busy = (AppEnv.asEnv<AppEnv.IBusy> props.appEnv).Page Global.Pages.Nutrition
 
+        // At most one section panel is open, so the page stays short; the page opens with the enteral panel.
+        let openPart, setOpenPart = React.useState (Some NutritionPartPolicy.NutritionPart.Enteral)
+
+        let panel =
+            {
+                Open = openPart
+                SetOpen = setOpenPart
+            }
+
         let content =
             match orderPlan with
             | OrderPlanView.Settled(plan, _)
@@ -85,6 +94,8 @@ module Nutrition =
                     {parenteral}
                 </Stack>
                 """
+                |> toReact
+                |> fun sections -> openPanel.Provider(panel, React.Fragment [ sections ])
             | OrderPlanView.NoPatientData -> null
 
         JSX.jsx

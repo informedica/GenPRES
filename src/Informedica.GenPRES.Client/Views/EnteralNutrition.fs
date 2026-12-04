@@ -256,7 +256,7 @@ module EnteralNutrition =
 
         let isMobile = Mui.Hooks.useIsMobile ()
 
-        let expanded, setExpanded = React.useState true
+        let expanded, toggle = usePanelOpen NutritionPartPolicy.NutritionPart.Enteral
 
         let plan = props.plan
 
@@ -380,7 +380,7 @@ module EnteralNutrition =
             Components.Disclosure.View
                 {|
                     isOpen = expanded
-                    onToggle = fun () -> setExpanded (not expanded)
+                    onToggle = toggle
                     summary = summary
                     children = children
                     summaryPlacement = Components.Disclosure.SummaryPlacement.Stacks

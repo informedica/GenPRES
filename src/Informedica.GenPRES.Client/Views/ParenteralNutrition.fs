@@ -272,7 +272,7 @@ module ParenteralNutrition =
         =
         let isMobile = Mui.Hooks.useIsMobile ()
 
-        let expanded, setExpanded = React.useState true
+        let expanded, toggle = props.category |> NutritionPartPolicy.ofCategory |> usePanelOpen
 
         // The controls that send a request also wait while a field counts its step clicks. The page
         // itself stays enabled then, because the counting field is on the page.
@@ -343,7 +343,7 @@ module ParenteralNutrition =
         Components.Disclosure.View
             {|
                 isOpen = expanded
-                onToggle = fun () -> setExpanded (not expanded)
+                onToggle = toggle
                 summary = summary
                 children = children
                 summaryPlacement = Components.Disclosure.SummaryPlacement.Stacks
