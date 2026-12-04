@@ -54,8 +54,11 @@ For where the totals of a part are asked from the server, see the open points.
 
 - A total carries the text of its value and the text of its norm apart, from GenORDER through the contract to the
   client, so a summary bar shows the value without taking the text apart. Chosen by the maintainer on 2026-12-04.
-- Each section heading has a print button and sticks to the top of the page, stacked with the summary bars below it.
-  The parenteral print also prints the flush orders, which now sit in the parenteral section.
+- Each section heading sticks to the top of the page, stacked with the summary bars below it, on every screen size.
+  Scrolled down, two headings and five summary bars can stack at the top; the maintainer accepted this on 2026-12-04.
+- The parenteral heading keeps its print button, and the parenteral print also prints the flush orders, which now sit
+  in the parenteral section. The enteral print is left out of this implementation plan and filed as #2250, because an
+  enteral feeding needs a print sheet of its own; chosen by the maintainer on 2026-12-04.
 - A slot of a parenteral part shows a heading line with its name and remove button, as a flush slot does, instead of
   a collapsible panel inside the panel of its part.
 
@@ -64,7 +67,7 @@ For where the totals of a part are asked from the server, see the open points.
 Medium. The prototype builds without warnings and the client compiles with Fable. The maintainer checked the layout,
 the sticky headings and the totals in the browser on 2026-12-04, with enteral, flush, TPN and lipid orders. The
 prototype has no tests: it asked the server from the view, which step 2 replaces with code that Expecto can test.
-The enteral print was not looked at in the browser.
+The prototype's enteral print, on the parenteral sheet, was not looked at in the browser; it is left to #2250.
 
 ## Open points for the maintainer
 
@@ -90,17 +93,11 @@ The enteral print was not looked at in the browser.
   Client.Core. Step 2 is written for a; b changes step 2 and adds a server step.
 - **How a part is named in Client.Core (step 2).** A part can be a union case with its categories, or the list of
   its categories. The steps write it as a union `NutritionPart` in a new policy; the maintainer decides.
-- **The enteral print (step 3b).** The prototype reuses the parenteral print sheet (`ParenteralPrint.View`), which
-  lists per order the components, the total volume, the rate and the time. An enteral feeding has a frequency and a
-  quantity per feed. Options: reuse the parenteral sheet; a print sheet of its own for enteral orders; leave the
-  enteral print out of this implementation plan and file it as an issue of its own.
 - **The labels of the totals (step 4).** No localized terms exist for energy, carbohydrate, protein and fat. The
   prototype uses the Dutch row names of the totals table (`TotalsDisplay.intakeRows`,
   `src/Informedica.GenPRES.Client.Core/Models/TotalsDisplay.fs:13`), so the labels are Dutch in every language.
   Options: five new Terms cases with their localization rows, which need no script; or the row names, as the totals
   table shows them.
-- **Up to seven stacked bars (step 3b).** Scrolled down, two headings and five summary bars stack at the top, which
-  takes much of a small screen. Accept, or let the headings stick only on a wide window.
 
 ## Steps
 
@@ -233,26 +230,26 @@ For #2245. Client UI code. The summary bars keep their order chips until step 4.
 
 About 175 changed source lines.
 
-### Step 3b: sticky section headings with a print button
+### Step 3b: sticky section headings and the flushes in the parenteral print
 
-For #2245, with the open points on the enteral print and the stacked bars.
+For #2245. Client UI code. Line numbers in this step are from `master` at `1a30a27e`, after step 3a.
 
 - `src/Informedica.GenPRES.Client/Components/StickyHeading.fs`, new, after `Disclosure.fs` in the client fsproj: a
   heading that sticks to the top, with the class of a stacked summary bar, so the bars after it count its height,
   and its own top set by `Disclosure.stack` when its container changes height.
 - `src/Informedica.GenPRES.Client/Components/Disclosure.fs`: `resizeObserver` (`Disclosure.fs:45`) is no longer
   private, so the sticky heading uses it.
-- `src/Informedica.GenPRES.Client/Views/ParenteralNutrition.fs` and `EnteralNutrition.fs`: the heading row with its
-  print button goes through `StickyHeading` (`ParenteralNutrition.fs:395`, `EnteralNutrition.fs:399`).
+- `src/Informedica.GenPRES.Client/Views/ParenteralNutrition.fs`: the heading row with its print button goes through
+  `StickyHeading` (`ParenteralNutrition.fs:456`).
+- `src/Informedica.GenPRES.Client/Views/EnteralNutrition.fs`: the heading goes through `StickyHeading`
+  (`EnteralNutrition.fs:402`), without a print button; the enteral print is #2250.
 - The parenteral print also prints the flush orders of the plan and of the Lines slots: the orders it takes
-  (`ParenteralNutrition.fs:322`) are those of `NutritionSlot.parenteral` and of the two flush categories. The print
-  sheet lists the components, the total volume, the rate and the time of each order; for a discontinuous flush the
-  rate and the time are those the order has.
-- The enteral print, as the maintainer decides; with the parenteral sheet reused, `ParenteralPrint.fs` moves before
-  `EnteralNutrition.fs` in the client fsproj (`Informedica.GenPRES.Client.fsproj:66`, `:68`), and the enteral
-  section prints the enteral orders of the plan and of its slots.
+  (`ParenteralNutrition.fs:384`) are those of `NutritionSlot.parenteral` (`NutritionSlot.fs:45`) and of the two flush
+  categories. The print sheet prints the orders it is given, without filtering them again by
+  `NutritionSlot.parenteral` (`src/Informedica.GenPRES.Client/Views/ParenteralPrint.fs:53`). The print sheet lists the components, the total volume, the rate and the time of each order; for a
+  discontinuous flush the rate and the time are those the order has.
 
-About 130 changed source lines with the parenteral sheet reused.
+About 110 changed source lines.
 
 ### Step 4: the daily totals in the summary bars
 

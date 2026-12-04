@@ -41,8 +41,9 @@ module Disclosure =
     let stackedClass = "disclosure-stacked"
 
 
+    /// Creates a browser ResizeObserver that calls the callback when an observed element changes size.
     [<Emit("new ResizeObserver($0)")>]
-    let private resizeObserver (callback: unit -> unit) : obj = jsNative
+    let resizeObserver (callback: unit -> unit) : obj = jsNative
 
 
     [<Emit("Array.from($0)")>]

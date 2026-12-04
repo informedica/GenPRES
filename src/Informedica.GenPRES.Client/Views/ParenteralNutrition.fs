@@ -357,8 +357,8 @@ module ParenteralNutrition =
             |}
 
 
-    /// Shows the parenteral section: a heading with the print button, then the lines and the parts for the TPN,
-    /// the lipids and the electrolytes and glucose.
+    /// Shows the parenteral section: a heading that sticks to the top, with the button that prints the parenteral
+    /// orders and the flushes, then the lines and the parts for the TPN, the lipids and the electrolytes and glucose.
     [<JSX.Component>]
     let Section
         (props:
@@ -379,14 +379,18 @@ module ParenteralNutrition =
 
         let plan = props.plan
 
-        // The print shows the parenteral orders of the plan, then the parenteral slots on the page, with
-        // the totals of the plan and the slots that show a single order.
+        // The print shows the parenteral orders of the plan, the flushes included, then the parenteral slots on
+        // the page, with the totals of the plan and the slots that show a single order.
+        let printedCategories =
+            parenteral
+            @ [ NutritionCategory.ContinuousFlush; NutritionCategory.DiscontinuousFlush ]
+
         let printed =
             Array.append
-                (plan.OrderContexts |> Array.filter (isOneOf parenteral))
+                (plan.OrderContexts |> Array.filter (isOneOf printedCategories))
                 (props.slots
                  |> List.choose contextOf
-                 |> List.filter (isOneOf parenteral)
+                 |> List.filter (isOneOf printedCategories)
                  |> List.toArray)
 
         let printDisabled = printed |> Array.isEmpty
@@ -442,23 +446,32 @@ module ParenteralNutrition =
             |> getTerm "Electrolytes/Glucose"
             |> partOf NutritionCategory.ElectrolyteGlucose
 
-        // The parts are not wrapped in an element of their own: a stacked summary stacks only below the summaries
-        // in the same container, so in a wrapper the summaries of the parts would slide over the enteral summary.
-        JSX.jsx
-            $"""
-        import React from 'react';
-        import Stack from '@mui/material/Stack';
-        import Typography from '@mui/material/Typography';
-        import Button from '@mui/material/Button';
-        import PrintIcon from '@mui/icons-material/Print';
+        let headingRow =
+            JSX.jsx
+                $"""
+            import Stack from '@mui/material/Stack';
+            import Typography from '@mui/material/Typography';
+            import Button from '@mui/material/Button';
+            import PrintIcon from '@mui/icons-material/Print';
 
-        <React.Fragment>
             <Stack direction="row" sx={alignCenterSx} spacing={1}>
                 <Typography variant="h6">{Terms.``Nutrition Parenteral Section`` |> getTerm "Parenteral"}</Typography>
                 <Button color="primary" size="small" disabled={printDisabled} onClick={fun _ -> setPrintOpen true} startIcon={{<PrintIcon />}}>
                     {Terms.Print |> getTerm "Print"}
                 </Button>
             </Stack>
+            """
+
+        let heading = Components.StickyHeading.View {| children = headingRow |}
+
+        // The parts are not wrapped in an element of their own: a stacked summary stacks only below the summaries
+        // in the same container, so in a wrapper the summaries of the parts would slide over the enteral summary.
+        JSX.jsx
+            $"""
+        import React from 'react';
+
+        <React.Fragment>
+            {heading}
             {lines}
             {tpn}
             {lipid}

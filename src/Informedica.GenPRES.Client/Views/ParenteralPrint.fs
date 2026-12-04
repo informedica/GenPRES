@@ -3,8 +3,8 @@ namespace Views
 
 #nowarn "1104"
 
-/// Shows the parenteral nutrition orders of the plan as a print sheet, with the components, volume, rate and time per
-/// order and the intake totals, with a line that names the totals checked against a custom norm.
+/// Shows the parenteral nutrition orders of the plan as a print sheet, with the components, volume and administration
+/// per order and the intake totals, with a line that names the totals checked against a custom norm.
 module ParenteralPrint =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -31,11 +31,20 @@ module ParenteralPrint =
     let private customNoticeSx = {| marginBottom = 1 |}
 
 
-    /// Shows the parenteral orders of the plan as a print sheet: per order the volume and the dose per kg
-    /// of each component, the total volume, the rate and the time, then the intake totals. An order
-    /// without a single scenario shows as not configured. The caller gives the title of the dialog, the
-    /// header of the section, the labels of the icons of the totals and the start of the line that names
-    /// the totals with a custom norm in the user's language.
+    let private administrationBoxSx =
+        {|
+            display = "flex"
+            gap = 3
+            marginTop = 2
+        |}
+
+
+    /// Shows the orders of the plan as a print sheet: per order the volume and the dose per kg of each
+    /// component, the total volume, the rate and the time or, for a discontinuous order, the frequency and the
+    /// quantity per dose, then the intake totals. The caller chooses the orders. An order without a single
+    /// scenario shows as not configured. The caller gives the title of the dialog, the header of the section, the
+    /// labels of the icons of the totals and the start of the line that names the totals with a custom norm in the
+    /// user's language.
     [<JSX.Component>]
     let View
         (props:
@@ -51,8 +60,6 @@ module ParenteralPrint =
         let printLabels = Global.printLabels ()
         let weightKg = ViewHelpers.PrintView.patientWeight printLabels.unknown (props.plan.PatientData |> Some)
 
-        let parenteralContexts = props.plan.OrderContexts |> Array.filter (isOneOf parenteral)
-
         let tableSx =
             {|
                 tableLayout = "fixed"
@@ -60,7 +67,7 @@ module ParenteralPrint =
             |}
 
         let contextSections =
-            parenteralContexts
+            props.plan.OrderContexts
             |> Array.map (fun nc ->
                 let scenario = nc.Scenarios |> Array.tryExactlyOne
                 let label = OrderContextText.label nc
@@ -117,30 +124,43 @@ module ParenteralPrint =
 
                     let totalVolume = ord.Orderable.OrderableQuantity |> OrderDisplay.OrderVariable.displayString
 
-                    let rateDisplay =
+                    // A continuous or timed order shows its pump rate and run time, a discontinuous order such as
+                    // a discontinuous flush its frequency and the quantity per dose.
+                    let administrationDisplay =
                         if ord.Schedule.IsContinuous || ord.Schedule.IsTimed then
                             let rate = ord.Orderable.Dose.Rate |> OrderDisplay.OrderVariable.displayString
                             let fixPrec2 = Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 2
                             let time = ord.Schedule.Time |> OrderDisplay.OrderVariable.displayStringFormatted fixPrec2
-
-                            let rateBoxSx =
-                                {|
-                                    display = "flex"
-                                    gap = 3
-                                    marginTop = 2
-                                |}
 
                             JSX.jsx
                                 $"""
                             import Typography from '@mui/material/Typography';
                             import Box from '@mui/material/Box';
 
-                            <Box sx={rateBoxSx}>
+                            <Box sx={administrationBoxSx}>
                                 <Typography variant="body2">
                                     Pompsnelheid: <strong>{rate}</strong>
                                 </Typography>
                                 <Typography variant="body2">
                                     Looptijd: <strong>{time}</strong>
+                                </Typography>
+                            </Box>
+                            """
+                        else if ord.Schedule.IsDiscontinuous then
+                            let frequency = ord.Schedule.Frequency |> OrderDisplay.OrderVariable.displayString
+                            let doseQuantity = ord.Orderable.Dose.Quantity |> OrderDisplay.OrderVariable.displayString
+
+                            JSX.jsx
+                                $"""
+                            import Typography from '@mui/material/Typography';
+                            import Box from '@mui/material/Box';
+
+                            <Box sx={administrationBoxSx}>
+                                <Typography variant="body2">
+                                    Frequentie: <strong>{frequency}</strong>
+                                </Typography>
+                                <Typography variant="body2">
+                                    Dosis: <strong>{doseQuantity}</strong>
                                 </Typography>
                             </Box>
                             """
@@ -182,7 +202,7 @@ module ParenteralPrint =
                                 </TableRow>
                             </TableBody>
                         </Table>
-                        {rateDisplay}
+                        {administrationDisplay}
                     </Box>
                     """
             )
