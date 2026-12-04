@@ -268,6 +268,16 @@ type Estimates =
     }
 
 
+/// Where a measured weight or height lies outside the estimated range from the 3rd to the 97th percentile. A
+/// value equal to the 3rd or the 97th percentile is inside the range.
+[<RequireQualifiedAccess>]
+type OutsideRange =
+    /// The value is below the 3rd percentile.
+    | BelowP3
+    /// The value is above the 97th percentile.
+    | AboveP97
+
+
 /// An error in the rows of a normal-value sheet. Row numbers count the header as row 1.
 [<RequireQualifiedAccess>]
 type NormalValueError =
@@ -2266,6 +2276,14 @@ module Estimates =
             Mean = pct.Mean |> toWhole |> nearestStep steps
             P97 = pct.P97 |> toWhole
         }
+
+
+    /// Compares a measured value with the 3rd and the 97th percentile of its estimate. Returns None when the value
+    /// is inside the range, the percentiles included.
+    let outsideRange value (pct: Percentiles<_>) =
+        if value < pct.P3 then Some OutsideRange.BelowP3
+        elif value > pct.P97 then Some OutsideRange.AboveP97
+        else None
 
 
     /// Estimates the weight and height from the tables for a gender, an age and a post-menstrual age, with the
