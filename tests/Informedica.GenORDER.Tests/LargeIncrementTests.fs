@@ -11,6 +11,7 @@ open Expecto.Flip
 
 
 module ValueRange = Variable.ValueRange
+module Minimum = ValueRange.Minimum
 module Increment = ValueRange.Increment
 module ValueSet = ValueRange.ValueSet
 module Constraints = OrderVariable.Constraints
@@ -39,6 +40,12 @@ let ovarWith u v calc def =
 /// The order variable without a value, a minimum and a maximum.
 let withoutBounds (ovar: OrderVariable) =
     { ovar with Variable = { ovar.Variable with Values = Unrestricted } }
+
+
+/// The order variable with only the exclusive minimum 0 in the unit u.
+let withMinZero u (ovar: OrderVariable) =
+    let min = 0N |> ValueUnit.singleWithUnit u |> Minimum.create false
+    { ovar with Variable = { ovar.Variable with Values = min |> Min } }
 
 
 let valueOf ovar =
@@ -119,14 +126,14 @@ let tests =
                         |> Expect.equal "9 mL/hour" (Some [| 9N |])
                     }
 
-                    test "a large step down from 0.5 mL/hour stops at the calculated increment, 0.1" {
+                    test "a large step down from 0.5 mL/hour stops at the defined increment, 0.1" {
                         ovarWith mLPerHour (1N / 2N) (Some(1N / 10N)) (Some(1N / 10N))
                         |> OrderVariable.decrease true 1
                         |> valueOf
                         |> Expect.equal "0.1 mL/hour" (Some [| 1N / 10N |])
                     }
 
-                    test "a large step down from 1 mL/hour stops at the calculated increment, 0.1" {
+                    test "a large step down from 1 mL/hour stops at the defined increment, 0.1" {
                         ovarWith mLPerHour 1N (Some(1N / 10N)) (Some(1N / 10N))
                         |> OrderVariable.decrease true 1
                         |> valueOf
@@ -171,6 +178,107 @@ let tests =
                         |> OrderVariable.decrease false 1
                         |> valueOf
                         |> Expect.equal "0.1 mL/hour" (Some [| 1N / 10N |])
+                    }
+
+                    test "a large step down from 5 mL by 5 mL gives the defined increment, 0.1" {
+                        ovarWith mL 5N (Some 5N) (Some(1N / 10N))
+                        |> OrderVariable.decrease true 1
+                        |> valueOf
+                        |> Expect.equal "0.1 mL" (Some [| 1N / 10N |])
+                    }
+
+                    test "a small step down from 0.1 mL stays at the defined increment, 0.1" {
+                        ovarWith mL (1N / 10N) (Some 5N) (Some(1N / 10N))
+                        |> OrderVariable.decrease false 1
+                        |> valueOf
+                        |> Expect.equal "0.1 mL" (Some [| 1N / 10N |])
+                    }
+
+                    test "a large step down without a defined increment stops at the calculated increment, 5" {
+                        ovarWith mL 7N (Some 5N) None
+                        |> OrderVariable.decrease true 1
+                        |> valueOf
+                        |> Expect.equal "5 mL" (Some [| 5N |])
+                    }
+
+                    test "a large step up from an exclusive minimum of 0 snaps to the large increment, 5" {
+                        ovarWith mL 5N (Some 5N) (Some(1N / 10N))
+                        |> withMinZero mL
+                        |> OrderVariable.increase true 1
+                        |> valueOf
+                        |> Expect.equal "5 mL" (Some [| 5N |])
+                    }
+
+                    test "two large steps up from an exclusive minimum of 0 give 10" {
+                        ovarWith mL 5N (Some 5N) (Some(1N / 10N))
+                        |> withMinZero mL
+                        |> OrderVariable.increase true 2
+                        |> valueOf
+                        |> Expect.equal "10 mL" (Some [| 10N |])
+                    }
+
+                    test "a small step up from an exclusive minimum of 0 gives the defined increment, 0.1" {
+                        ovarWith mL 5N (Some 5N) (Some(1N / 10N))
+                        |> withMinZero mL
+                        |> OrderVariable.increase false 1
+                        |> valueOf
+                        |> Expect.equal "0.1 mL" (Some [| 1N / 10N |])
+                    }
+
+                    test "a large step up from 0.1 mL by 5 mL snaps back to 5" {
+                        ovarWith mL (1N / 10N) (Some 5N) (Some(1N / 10N))
+                        |> OrderVariable.increase true 1
+                        |> valueOf
+                        |> Expect.equal "5 mL" (Some [| 5N |])
+                    }
+
+                    test "two large steps up from 0.1 mL by 5 mL give 10" {
+                        ovarWith mL (1N / 10N) (Some 5N) (Some(1N / 10N))
+                        |> OrderVariable.increase true 2
+                        |> valueOf
+                        |> Expect.equal "10 mL" (Some [| 10N |])
+                    }
+
+                    test "a large step down from 0.1 mL stays at the floor, 0.1" {
+                        ovarWith mL (1N / 10N) (Some 5N) (Some(1N / 10N))
+                        |> OrderVariable.decrease true 1
+                        |> valueOf
+                        |> Expect.equal "0.1 mL" (Some [| 1N / 10N |])
+                    }
+
+                    test "a large step up from 7.3 mL by 5 mL snaps to 10" {
+                        ovarWith mL (73N / 10N) (Some 5N) (Some(1N / 10N))
+                        |> OrderVariable.increase true 1
+                        |> valueOf
+                        |> Expect.equal "10 mL" (Some [| 10N |])
+                    }
+
+                    test "a large step down from 7.3 mL by 5 mL snaps to 5" {
+                        ovarWith mL (73N / 10N) (Some 5N) (Some(1N / 10N))
+                        |> OrderVariable.decrease true 1
+                        |> valueOf
+                        |> Expect.equal "5 mL" (Some [| 5N |])
+                    }
+
+                    test "a large step down from 10.3 mL/hour by 1 mL/hour snaps to 10" {
+                        ovarWith mLPerHour (103N / 10N) (Some(1N / 10N)) (Some(1N / 10N))
+                        |> OrderVariable.decrease true 1
+                        |> valueOf
+                        |> Expect.equal "10 mL/hour" (Some [| 10N |])
+                    }
+
+                    test "a small step up from 0.1 mL by 0.1 mL gives 0.2" {
+                        ovarWith mL (1N / 10N) (Some 5N) (Some(1N / 10N))
+                        |> OrderVariable.increase false 1
+                        |> valueOf
+                        |> Expect.equal "0.2 mL" (Some [| 2N / 10N |])
+                    }
+
+                    test "a small step without a defined increment leaves the order variable unchanged" {
+                        ovarWith mL 7N (Some 5N) None
+                        |> OrderVariable.decrease false 1
+                        |> valueOf
+                        |> Expect.equal "7 mL" (Some [| 7N |])
                     }
                 ]
 

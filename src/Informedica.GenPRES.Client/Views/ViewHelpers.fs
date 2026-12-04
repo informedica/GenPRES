@@ -374,7 +374,8 @@ module ViewHelpers =
     /// defined increment) and of the large step (LargeIncr), and returns the key and label of the predicted
     /// value. Like the server step, the prediction is not bounded by the defined range, which would make it
     /// lower than the server answer. Only the ceiling, which the solver enforces, and a floor of one
-    /// increment apply. Returns None without a current value or a positive defined increment.
+    /// increment apply. A large step moves to the next multiple of the large increment, as the server step
+    /// does. Returns None without a current value or a positive defined increment.
     let ovarStepTo
         (ceiling: decimal option)
         (format: decimal -> string)
@@ -398,12 +399,21 @@ module ViewHelpers =
                     let v = ceiling |> Option.map (min v) |> Option.defaultValue v
                     max v smallIncr
 
+                // Like the server step, a large step moves to the next multiple of the large increment in its
+                // direction, so that a value off those multiples, such as the floor, comes back onto them.
+                let snap largeDelta =
+                    let r = Math.Round(cur / largeIncr, 10)
+                    let k = if largeDelta > 0 then Math.Floor r else Math.Ceiling r
+                    (k + decimal largeDelta) * largeIncr
+
                 (fun (smallDelta, largeDelta) ->
+                    let start = if largeDelta = 0 then cur else snap largeDelta
+
                     // The server sends each value as a decimal converted from a float, so the value has about
                     // 15 significant digits. Adding the increments to the current value can then give noise,
                     // such as 0.2499999999999998 for 0.25. Rounding to 10 decimals removes the noise.
                     let next =
-                        cur + decimal smallDelta * smallIncr + decimal largeDelta * largeIncr
+                        start + decimal smallDelta * smallIncr
                         |> applyBounds
                         |> fun v -> Math.Round(v, 10)
 
