@@ -357,6 +357,10 @@ module OrderContextMachine =
             selected |> Option.filter (fun id -> ctx |> scenarioWith id |> Option.isSome)
 
 
+        /// The order category of the workbench or the slot.
+        let category state = state.Category
+
+
         /// The workbench narrowed to the scenario with the order with this id and its form, as it
         /// goes into the plan; None unless the workbench is settled and shows that scenario.
         let narrowedTo orderId state =
