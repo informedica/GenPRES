@@ -101,7 +101,7 @@ type IOrderPlan =
     abstract PlanDifferences: OrderPlan -> (OrderContext * PlanDifferencePolicy.Difference)[]
 
 
-/// The nutrition slots outside the plan, the combined totals, and their commands.
+/// The nutrition slots outside the plan, the combined totals, the totals of each part, and their commands.
 /// Mangled because one object implements this and the other interfaces, which share member names.
 [<Interface; Fable.Core.Mangle>]
 type INutrition =
@@ -118,6 +118,9 @@ type INutrition =
     /// The query of the combined totals: the orders of the order plan and of the slots, with the norms; None
     /// without an order plan.
     abstract TotalsQuery: Api.TotalsQuery option
+    /// The totals of a part of the nutrition page when loaded, also while they are asked again; None before the
+    /// first answer and after a failed request.
+    abstract PartTotals: NutritionPartPolicy.NutritionPart -> Totals option
     /// Starts a nutrition slot of the category.
     abstract StartSlot: NutritionCategory -> unit
     /// Removes the slot with this id.

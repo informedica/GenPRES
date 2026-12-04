@@ -167,6 +167,11 @@ module private Effects =
                 serverApi.processContextTotals
                 query
                 (fun result -> LoaderMachine.Landing.WorkbenchTotals(number, opened, result))
+        | LoaderMachine.LoaderEffect.FetchPartTotals(part, number, query) ->
+            call
+                serverApi.processTotals
+                query
+                (fun result -> LoaderMachine.Landing.PartTotals(part, number, opened, result))
         | LoaderMachine.LoaderEffect.FetchEmergencyList(number, pat) ->
             call
                 serverApi.getEmergencyList
@@ -626,6 +631,7 @@ type private Projection(state: State, dispatch: Msg -> unit) =
         member _.VolumeCorrectionWaits = Client.volumeCorrectionWaits state
         member _.ParenteralNutritionOrders = Client.parenteralNutritionOrders state
         member _.TotalsQuery = Client.totalsQuery state
+        member _.PartTotals part = Client.partTotals part state
 
         member _.StartSlot category =
             Msg.Lanes(LanesMsg.StartSlot(Elmish.newRequest (), category, Elmish.newRequest ()))

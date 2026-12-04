@@ -26,6 +26,8 @@ module ServerErrorPolicy =
         | Totals
         /// Counting the totals of the workbench on the Prescribe page.
         | WorkbenchTotals
+        /// Counting the totals of a part of the nutrition page.
+        | PartTotals
         /// Loading the rows of the emergency list.
         | EmergencyList
         /// Loading the rows of the continuous medication list.

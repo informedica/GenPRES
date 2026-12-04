@@ -10,6 +10,7 @@ open Informedica.GenPRES.Shared.Models
 open Informedica.GenPRES.Shared.Api
 open Loads
 open LoaderMachine
+open NutritionPartPolicy
 
 
 module OrderFixtures = Informedica.GenPRES.Client.Core.Tests.OrderFixtures
@@ -873,6 +874,139 @@ let totalsTests =
                 fst cleared
                 |> LoaderMachine.transition (landedTotals 1 (Ok someAnswer))
                 |> Expect.equal "the answer still out dropped" (fst cleared, [])
+            }
+        ]
+
+
+[<Tests>]
+let partTotalsTests =
+    let ask part state =
+        state
+        |> LoaderMachine.transition (LoaderMsg.QueryPartTotals(part, Some query))
+        |> fst
+
+    let land part number result state =
+        state
+        |> LoaderMachine.transition (
+            LoaderMsg.Landed(
+                Landing.PartTotals(
+                    part,
+                    number,
+                    None,
+                    result
+                    |> Result.map (fun t ->
+                        {
+                            Response = t
+                            Notice = None
+                        }
+                    )
+                )
+            )
+        )
+
+    let answer energy : TotalsAnswer =
+        { someAnswer with
+            Totals =
+                { someTotals with
+                    Energy =
+                        Some
+                            {
+                                Norm = OrderFixtures.noNorm
+                                Value = Valid [| TextItem.Normal energy |]
+                                NormText = Valid [||]
+                                State = TotalState.WithinNorm
+                                Source = NormSource.Standard
+                            }
+                }
+        }
+
+    let totalsOf part state = state |> LoaderState.partTotals part
+
+    testList
+        "the totals queries of the parts"
+        [
+            test "a query asks the totals of its part with the first number of the part" {
+                LoaderState.initial
+                |> LoaderMachine.transition (LoaderMsg.QueryPartTotals(NutritionPart.Enteral, Some query))
+                |> fun (state, effects) ->
+                    effects
+                    |> Expect.equal
+                        "fetched as query 1"
+                        [ LoaderEffect.FetchPartTotals(NutritionPart.Enteral, 1, query) ]
+
+                    state |> totalsOf NutritionPart.Enteral |> Expect.equal "in progress" InProgress
+            }
+
+            test "the answer resolves the totals of its part and clears the banner" {
+                LoaderState.initial
+                |> ask NutritionPart.Enteral
+                |> land NutritionPart.Enteral 1 (Ok(answer "80 kcal"))
+                |> fun (state, effects) ->
+                    state
+                    |> totalsOf NutritionPart.Enteral
+                    |> Expect.equal "resolved" (Resolved (answer "80 kcal").Totals)
+
+                    effects
+                    |> Expect.equal
+                        "the banner cleared"
+                        [ LoaderEffect.RequestSucceeded ServerErrorPolicy.ErrorSource.PartTotals ]
+            }
+
+            test "an answer to an earlier query of the part is ignored" {
+                let twice = LoaderState.initial |> ask NutritionPart.Enteral |> ask NutritionPart.Enteral
+
+                twice
+                |> land NutritionPart.Enteral 1 (Ok(answer "80 kcal"))
+                |> Expect.equal "query 1 dropped" (twice, [])
+            }
+
+            test "each part numbers its own queries" {
+                let state = LoaderState.initial |> ask NutritionPart.Enteral |> ask NutritionPart.TPN
+
+                (state.PartTotalsQueryNumbers[NutritionPart.Enteral], state.PartTotalsQueryNumbers[NutritionPart.TPN])
+                |> Expect.equal "one each" (1, 1)
+            }
+
+            test "a failed request clears the totals of its part only and names them on the banner" {
+                let state =
+                    LoaderState.initial
+                    |> ask NutritionPart.Enteral
+                    |> ask NutritionPart.TPN
+                    |> land NutritionPart.TPN 1 (Ok(answer "20 kcal"))
+                    |> fst
+
+                let failed, effects = state |> land NutritionPart.Enteral 1 (Error [| "down" |])
+
+                effects
+                |> Expect.equal
+                    "the banner"
+                    [
+                        LoaderEffect.RequestFailed(ServerErrorPolicy.ErrorSource.PartTotals, [| "down" |])
+                    ]
+
+                (failed |> totalsOf NutritionPart.Enteral, failed |> totalsOf NutritionPart.TPN)
+                |> Expect.equal "the TPN kept" (HasNotStartedYet, Resolved (answer "20 kcal").Totals)
+            }
+
+            test "the empty query clears the totals of its part and asks nothing" {
+                LoaderState.initial
+                |> ask NutritionPart.Enteral
+                |> land NutritionPart.Enteral 1 (Ok(answer "80 kcal"))
+                |> fst
+                |> LoaderMachine.transition (LoaderMsg.QueryPartTotals(NutritionPart.Enteral, None))
+                |> fun (state, effects) -> state |> totalsOf NutritionPart.Enteral, effects
+                |> Expect.equal "cleared, nothing asked" (HasNotStartedYet, [])
+            }
+
+            test "the load is out while a part is asked, and not once every part has its answer" {
+                let none = LoaderState.initial
+                let asked = none |> ask NutritionPart.Enteral |> ask NutritionPart.TPN
+                let half = asked |> land NutritionPart.Enteral 1 (Ok someAnswer) |> fst
+                let both = half |> land NutritionPart.TPN 1 (Ok someAnswer) |> fst
+
+                [ none; asked; half; both ]
+                |> List.map (LoaderMachine.out >> List.contains Load.PartTotals)
+                |> Expect.equal "not out, out, out, not out" [ false; true; true; false ]
             }
         ]
 

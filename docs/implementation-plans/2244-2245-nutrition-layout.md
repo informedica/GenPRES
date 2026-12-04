@@ -156,7 +156,9 @@ member in the client. Nothing changes on the page.
 - `src/Informedica.GenPRES.Client.Core/Policies/NutritionPartPolicy.fs`, new, with its entries in the Client.Core
   fsproj and in `Scripts/load.fsx` after `FlushPolicy.fs`:
   - `NutritionPart`, the five parts of the table above;
-  - `categories part`, the nutrition categories of a part;
+  - `ofCategory category`, the part of a nutrition category, a match without a wildcard so that every category has a
+    part;
+  - `holds part context`, whether the order context belongs to the part;
   - `all`, the parts in the order of the page.
 - `src/Informedica.GenPRES.Client.Core/Client.fs`:
   - `partTotalsQuery part state`, after `totalsQuery`: the query of `totalsQuery` with only the plan orders and the
@@ -189,8 +191,8 @@ member in the client. Nothing changes on the page.
 - `src/Informedica.GenPRES.Client/AppEnv.fs`: `abstract PartTotals: NutritionPart -> Totals option` on
   `INutrition` (`AppEnv.fs:107`).
 - Tests, moved from the script:
-  - `tests/Informedica.GenPRES.Client.Core.Tests/Policies/NutritionPartPolicyTests.fs`: every nutrition category
-    belongs to exactly one part.
+  - `tests/Informedica.GenPRES.Client.Core.Tests/Policies/NutritionPartPolicyTests.fs`: `all` lists every part once,
+    a medication belongs to no part, and the TPN belongs to the TPN part only.
   - `tests/Informedica.GenPRES.Client.Core.Tests/ClientTests.fs`: the query of a part holds only the plan orders
     and slots of its categories; None without orders in the part; a lanes step that changes the slots of one part
     queries only that part; `partTotals` returns the totals when loaded and while a newer request runs, and None

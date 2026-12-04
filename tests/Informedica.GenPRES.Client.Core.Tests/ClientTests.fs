@@ -21,6 +21,7 @@ open OrderContextMachine
 open LoaderMachine
 open AdminMachine
 open ShellMachine
+open NutritionPartPolicy
 open Informedica.GenPRES.Client.Core.Client
 open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 
@@ -1915,5 +1916,137 @@ let hospitalTests =
                 initial Url.none
                 |> route newId (ClientEffect.Shell(ShellEffect.HospitalShown "AMC"))
                 |> Expect.isEmpty "nothing"
+            }
+        ]
+
+
+/// The client with the plan of paracetamol and a TPN, and a feeding and a lipid that can be narrowed in a slot.
+module PartTotalsFixtures =
+
+    let planTpn = { context "c-tpn" "TPN" with Category = OrderCategory.Nutrition NutritionCategory.TPN }
+
+    let lipid =
+        { context "" "Intralipid" with
+            Category = OrderCategory.Nutrition NutritionCategory.Lipid
+            Scenarios = [| scenario "o-lipid" "Intralipid" |]
+        }
+
+    /// The client with the plan of paracetamol and the TPN, and the slots given.
+    let withTpnPlan slots =
+        { initial Url.none with
+            Lanes =
+                { Lanes.initial (Some draft) with
+                    OrderPlan = OrderPlanState.settled patient (plan [| context "c-1" "paracetamol"; planTpn |]) None
+                    Slots = slots
+                }
+        }
+
+    /// The feeding narrowed in slot s-1, with BMF offered and off.
+    let withFeeding = withTpnPlan [ "s-1", narrowed feeding [| bmf |] ]
+
+    let ids (query: TotalsQuery option) =
+        query
+        |> Option.map (fun q -> q.OrderContexts |> Array.map _.Scenarios[0].Order.Id)
+
+    /// The parts that a message queries the totals of, with the order ids of each query.
+    let partQueries msg state =
+        let _, _, steps = state |> transition (LanesTests.counter ()) msg
+
+        steps
+        |> List.choose (
+            function
+            | ClientStep.Loader(LoaderMsg.QueryPartTotals(part, query), _, _) -> Some(part, ids query)
+            | _ -> None
+        )
+
+
+open PartTotalsFixtures
+
+
+[<Tests>]
+let partTotalsTests =
+    testList
+        "the totals of the parts of the nutrition page"
+        [
+            test "the enteral part has the feeding of the slot, not the paracetamol and the TPN of the plan" {
+                withFeeding
+                |> Client.partTotalsQuery NutritionPart.Enteral
+                |> ids
+                |> Expect.equal "the feeding" (Some [| "o-feeding" |])
+            }
+
+            test "the TPN part has the TPN of the plan" {
+                withFeeding
+                |> Client.partTotalsQuery NutritionPart.TPN
+                |> ids
+                |> Expect.equal "the TPN" (Some [| "o-c-tpn" |])
+            }
+
+            test "a part without orders has no query" {
+                withFeeding
+                |> Client.partTotalsQuery NutritionPart.Lines
+                |> Expect.isNone "no query"
+            }
+
+            test "without an order plan no part has a query" {
+                { withFeeding with Lanes = { withFeeding.Lanes with OrderPlan = OrderPlanState.noPatientData } }
+                |> Client.partTotalsQuery NutritionPart.Enteral
+                |> Expect.isNone "no query"
+            }
+
+            test "the combined totals query has the plan and then each slot with its linked orders" {
+                withTpnPlan [ "s-1", narrowed feeding [||]; "s-2", narrowed lipid [||] ]
+                |> Client.totalsQuery
+                |> ids
+                |> Expect.equal
+                    "the plan, the feeding, the lipid"
+                    (Some [| "o-c-1"; "o-c-tpn"; "o-feeding"; "o-lipid" |])
+            }
+
+            test "turning BMF on queries the enteral part only, with BMF" {
+                withFeeding
+                |> partQueries (ClientMsg.Lanes(LanesMsg.Slot("s-1", OrderContextMsg.TurnOfferOn 0)))
+                |> Expect.equal "the enteral part" [ NutritionPart.Enteral, Some [| "o-feeding"; "o-bmf" |] ]
+            }
+
+            test "a step that changes no order of a part queries no part" {
+                withFeeding
+                |> partQueries (ClientMsg.Lanes(LanesMsg.Workbench(OrderContextMsg.SelectScenario None)))
+                |> Expect.isEmpty "no query"
+            }
+
+            test "the totals of a part once answered, still shown while asked again, none after a failure" {
+                let reply: Reply<TotalsAnswer> =
+                    {
+                        Response =
+                            {
+                                Totals = Totals.empty
+                                RemainingVolume = None
+                            }
+                        Notice = None
+                    }
+
+                let enteral = NutritionPart.Enteral
+                let ask state =
+                    state
+                    |> after (
+                        ClientMsg.Loader(LoaderMsg.QueryPartTotals(enteral, Client.partTotalsQuery enteral state))
+                    )
+
+                let land result state =
+                    let number = state.Loader.PartTotalsQueryNumbers[enteral]
+                    state
+                    |> after (ClientMsg.Loader(LoaderMsg.Landed(Landing.PartTotals(enteral, number, None, result))))
+
+                let asked = withFeeding |> ask
+                let landed = asked |> land (Ok reply)
+                let askedAgain = landed |> ask
+                let failed = askedAgain |> land (Error [| "down" |])
+
+                [ withFeeding; asked; landed; askedAgain; failed ]
+                |> List.map (Client.partTotals enteral)
+                |> Expect.equal
+                    "none, none, the totals, the totals, none"
+                    [ None; None; Some Totals.empty; Some Totals.empty; None ]
             }
         ]

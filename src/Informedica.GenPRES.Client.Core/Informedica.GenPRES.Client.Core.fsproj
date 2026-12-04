@@ -63,6 +63,7 @@
     <Compile Include="Policies/BusyPolicy.fs" />
     <Compile Include="Policies/UrlPolicy.fs" />
     <Compile Include="Policies/FlushPolicy.fs" />
+    <Compile Include="Policies/NutritionPartPolicy.fs" />
 
     <!-- the state machines -->
     <Compile Include="StateMachines/PatientMachine.fs" />

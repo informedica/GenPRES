@@ -29,6 +29,9 @@ module Loads =
         /// the workbench context or the norms they are checked against, so they never make the menu, the title bar
         /// or the panel busy.
         | WorkbenchTotals
+        /// The totals of the parts of the nutrition page. They also start without a click, when a step changed the
+        /// orders of a part, so they never make the menu, the title bar or the panel busy.
+        | PartTotals
         | LogFiles
         | LogAnalysis
         /// The resource reload, until the server has reloaded.

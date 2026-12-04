@@ -45,6 +45,7 @@ let allLoads =
         Load.DrugNames
         Load.Totals
         Load.WorkbenchTotals
+        Load.PartTotals
         Load.LogFiles
         Load.LogAnalysis
         Load.Reload
@@ -199,6 +200,7 @@ let tests =
                         (request <> Request.Load Load.DrugNames
                          && request <> Request.Load Load.Totals
                          && request <> Request.Load Load.WorkbenchTotals
+                         && request <> Request.Load Load.PartTotals
                          && request <> Request.Load Load.EmergencyList
                          && request <> Request.Load Load.ContinuousList)
             }
@@ -246,6 +248,7 @@ let tests =
                     Load.DrugNames, [ Page.Page.Interactions ]
                     Load.Totals, []
                     Load.WorkbenchTotals, []
+                    Load.PartTotals, []
                     Load.LogFiles, [ Page.Page.Settings ]
                     Load.LogAnalysis, [ Page.Page.Settings ]
                     Load.Reload, [ Page.Page.Settings ]
