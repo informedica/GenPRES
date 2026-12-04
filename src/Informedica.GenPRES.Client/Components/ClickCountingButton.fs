@@ -73,6 +73,7 @@ module ClickCountingButton =
             onMouseLeave={handleHoldEnd}
             onTouchStart={handleHoldStart}
             onTouchEnd={handleHoldEnd}
+            onTouchCancel={handleHoldEnd}
         >
             <Badge badgeContent={badgeContent} color="primary" max={999}>
                 {props.icon}
