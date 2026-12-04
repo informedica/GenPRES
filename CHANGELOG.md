@@ -1,5 +1,5 @@
 ---
-last_commit_released: 29001721f6da0518485ac7f3f87e3f4ec199384f
+last_commit_released: 7abe6738056bade8d010a33fed913a5b257ab845
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,43 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.68 - 2026-12-04
+
+### 🚀 Features
+
+* *(client)* Load the totals of each nutrition part ([dfa352f5](https://github.com/informedica/GenPRES/commit/dfa352f5206a188cf9541be1e02fb49453d43b11))
+* *(client)* Prescribe the completed nutrition orders ([5a3b5209](https://github.com/informedica/GenPRES/commit/5a3b52097420bc4c414d02799444a0110f8147e5))
+* *(genform)* Add Formulary routes to G-Standaard products ([7fd1934b](https://github.com/informedica/GenPRES/commit/7fd1934b2e39076633e6bf59132407a71030c1d4))
+* *(genform)* Keep a dose rule only when its dose is determined ([40c9d509](https://github.com/informedica/GenPRES/commit/40c9d50929931a0689b89fd116074879cca982b8))
+* *(genform)* Add the flush nutrition categories ([90263870](https://github.com/informedica/GenPRES/commit/902638707daa985bbc2c5a44a36239b40cabd11b))
+* *(genorder)* Show the totals in two significant digits ([65a6d326](https://github.com/informedica/GenPRES/commit/65a6d3267a4d590d52cfbe29768e50b69eae78be))
+* *(ui)* Add the Lines section with flush orders ([fb49898a](https://github.com/informedica/GenPRES/commit/fb49898a25a6eefe025ef6e32f6e18b9ccd335ae))
+* *(ui)* Show the nutrition page as enteral and parenteral ([a4c9c048](https://github.com/informedica/GenPRES/commit/a4c9c048e3ad934e811cb70800365cc13c9ad221))
+* *(ui)* Stick the nutrition headings to the top ([6fe62f08](https://github.com/informedica/GenPRES/commit/6fe62f08236ee6e2e82c9d17ad6defc71e34df8d))
+* *(ui)* Show the daily totals in the nutrition bars ([6ef45bbb](https://github.com/informedica/GenPRES/commit/6ef45bbb9facc74599f1f47094150a0b13b541ab))
+* *(ui)* Keep at most one nutrition section panel open ([a4cf3c8e](https://github.com/informedica/GenPRES/commit/a4cf3c8eca1d209810a84b2ecd6aa9cb24a12229))
+* *(ui)* Show the remove button of a nutrition slot in its row ([366f566f](https://github.com/informedica/GenPRES/commit/366f566fe72b7d5c3c4bf4a527310486bd8bb027))
+* *(ui)* Hide the total volume of a one-component order ([a75a35a3](https://github.com/informedica/GenPRES/commit/a75a35a39de5537955b402d57fcf98c9bedc7f2b))
+* *(ui)* One prescribe for the completed nutrition orders ([da01037f](https://github.com/informedica/GenPRES/commit/da01037f1ce62ab6e554e7d825613237471a5e5d))
+* *(ui)* Step the norm of a total while held down ([fee9c46d](https://github.com/informedica/GenPRES/commit/fee9c46d7a327a3349148409639c0f0c5be962c8))
+
+### 🐞 Bug Fixes
+
+* *(client)* Keep a part totals error until that part succeeds ([4e61a7be](https://github.com/informedica/GenPRES/commit/4e61a7be079cd1842349cf9c3595344e6d8e2917))
+* *(client)* Remove a flush slot after its prescribe ([55fdf36f](https://github.com/informedica/GenPRES/commit/55fdf36f67bb7adf383f5c9ce6481dc5255fcfc8))
+* *(genform)* Check reconstitution on the Formulary routes too ([d706b717](https://github.com/informedica/GenPRES/commit/d706b717ed1d8506c3190700566bc78ea49397d4))
+* *(genform)* Count a substance limit only for a held substance ([333b33cd](https://github.com/informedica/GenPRES/commit/333b33cda1880bc0c41033a8b317c1c81e3c8308))
+* *(genorder)* Snap a large step and floor it ([72342ea9](https://github.com/informedica/GenPRES/commit/72342ea9f18152a96b770b3aa824265d867233bf))
+* *(ui)* Print the frequency and dose of a flush ([ea05dc14](https://github.com/informedica/GenPRES/commit/ea05dc1428d42af4a0ccb8ddffae28a58cebfa99))
+* *(ui)* Keep a nutrition bar one line high on a phone ([d6f47a6a](https://github.com/informedica/GenPRES/commit/d6f47a6a7e284a47c2634c71200a531ed6582453))
+* *(ui)* Give each nutrition order a reset of its own ([295deeb9](https://github.com/informedica/GenPRES/commit/295deeb914adbb86de5c66185e824f8ea460613f))
+* *(ui)* Keep the dose type of a TPN or lipid slot ([b37c4dec](https://github.com/informedica/GenPRES/commit/b37c4dec93494966df0fdf49c0cd38b89dd75f41))
+* *(ui)* Hold the completed orders prescribe while busy ([7218edc0](https://github.com/informedica/GenPRES/commit/7218edc0c3e0b17031d8a6e93230a256b9a1b99f))
+* *(ui)* Count snapped large steps to the ceiling ([87399f16](https://github.com/informedica/GenPRES/commit/87399f16cf1fce0c91a337c919ef3fe201a9a591))
+* *(ui)* Stop a held step button on a canceled touch ([211873c1](https://github.com/informedica/GenPRES/commit/211873c1c13a4959215b7440329f3397077b28c1))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/29001721f6da0518485ac7f3f87e3f4ec199384f..7abe6738056bade8d010a33fed913a5b257ab845)</small></strong>
 
 ## 0.1.2-alpha.67 - 2026-12-02
 
