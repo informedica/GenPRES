@@ -5522,7 +5522,8 @@ module OrderPlanDtoTests =
                     Some
                         {
                             Norm = Totals.noNorm
-                            Text = Valid "100 ml"
+                            Value = Valid "100 ml"
+                            NormText = Valid ""
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
                         }
@@ -5530,7 +5531,8 @@ module OrderPlanDtoTests =
                     Some
                         {
                             Norm = Totals.noNorm
-                            Text = Warning "50 kcal"
+                            Value = Warning "50 kcal"
+                            NormText = Valid ""
                             State = TotalState.AboveNorm
                             Source = NormSource.Standard
                         }
@@ -5541,7 +5543,8 @@ module OrderPlanDtoTests =
                     Some
                         {
                             Norm = Totals.noNorm
-                            Text = Valid "3 mmol"
+                            Value = Valid "3 mmol"
+                            NormText = Valid ""
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
                         }

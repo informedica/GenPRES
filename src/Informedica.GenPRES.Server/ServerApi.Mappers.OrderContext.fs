@@ -296,11 +296,12 @@ module OrderContextMapper =
         }
 
 
-    /// Maps a total to its Dto: the norm, the text block, the state and the source of the norm.
+    /// Maps a total to its Dto: the value, the norm text, the state, the norm and the source of the norm.
     let total (t: IntakeTotal) : TotalsDto.TotalDto =
         {
             Norm = t.Norm |> norm
-            Text = t.Text |> textBlock
+            Value = t.Value |> textBlock
+            NormText = t.NormText |> textBlock
             State = t.State |> totalState |> TotalsDto.stateToString
             Custom = t.Source = NormSource.Custom
         }
@@ -311,7 +312,8 @@ module OrderContextMapper =
     let totalBack (dto: TotalsDto.TotalDto) : IntakeTotal =
         {
             Norm = dto.Norm |> normBack
-            Text = dto.Text |> textBlockBack
+            Value = dto.Value |> textBlockBack
+            NormText = dto.NormText |> textBlockBack
             State =
                 match dto.State |> TotalsDto.stateFromString with
                 | Ok state -> state |> totalStateBack

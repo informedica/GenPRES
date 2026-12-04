@@ -836,14 +836,16 @@ module Types =
         | Custom
 
 
-    /// A total as a text block with the total and its norm, the state of the total against the norm, the norm, and
-    /// where the norm comes from. The name Total is taken by the order variable of a dose total.
+    /// A total as the text block of its value and the text block of its norm, the state of the total against the
+    /// norm, the norm, and where the norm comes from. The name Total is taken by the order variable of a dose total.
     type IntakeTotal =
         {
             /// The norm per kg per time the total is checked against
             Norm: TotalNorm
-            /// The total and its norm; a Warning when the state is below, above or outside the norm
-            Text: TextBlock
+            /// The value of the total; a Warning when the state is below, above or outside the norm
+            Value: TextBlock
+            /// The norm of the total in brackets, always Valid; an empty text without a norm
+            NormText: TextBlock
             /// The state of the total against the norm
             State: TotalState
             /// Whether the norm is the standard norm of the Totals row or a custom norm

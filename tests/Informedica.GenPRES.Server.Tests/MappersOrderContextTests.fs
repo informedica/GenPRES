@@ -79,7 +79,8 @@ let context: OrderContext =
                     Some
                         {
                             Norm = noNorm
-                            Text = Valid [| Normal "100 ml" |]
+                            Value = Valid [| Normal "100 ml" |]
+                            NormText = Valid [||]
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
                         }
@@ -87,7 +88,8 @@ let context: OrderContext =
                     Some
                         {
                             Norm = noNorm
-                            Text = Valid [| Bold "50 kcal"; Normal "/dag" |]
+                            Value = Valid [| Bold "50 kcal"; Normal "/dag" |]
+                            NormText = Valid [||]
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
                         }
@@ -343,8 +345,9 @@ let tests =
                         (Some
                             {
                                 Norm = Totals.noNorm
-                                Text = Informedica.GenOrder.Lib.Types.Valid "#50 kcal#/dag"
-                                State = Informedica.GenOrder.Lib.Types.TotalState.WithinNorm
+                                Value = GenOrderTypes.Valid "#50 kcal#/dag"
+                                NormText = GenOrderTypes.Valid ""
+                                State = GenOrderTypes.TotalState.WithinNorm
                                 Source = GenOrderTypes.NormSource.Standard
                             })
                 | Error e -> failtest $"no plan context: %A{e}"
@@ -823,13 +826,14 @@ let totalsTests =
     testList
         "the totals mapper"
         [
-            test "a Warning block of GenORDER reaches the contract as a Warning block" {
+            test "a Warning block of GenORDER reaches the contract as a Warning block with the norm apart" {
                 { Totals.empty with
                     Volume =
                         Some
                             {
                                 Norm = Totals.noNorm
-                                Text = Types.Warning "#142# ml/kg/dag (120 - 150)"
+                                Value = Types.Warning "#142# ml/kg/dag"
+                                NormText = Types.Valid "(120 - 150)"
                                 State = Types.TotalState.OutsideNorm
                                 Source = Types.NormSource.Standard
                             }
@@ -842,7 +846,8 @@ let totalsTests =
                     (Some
                         {
                             Norm = noNorm
-                            Text = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
+                            Value = Warning [| Bold "142"; Normal " ml/kg/dag" |]
+                            NormText = Valid [| Normal "(120 - 150)" |]
                             State = TotalState.OutsideNorm
                             Source = NormSource.Standard
                         })
@@ -855,7 +860,8 @@ let totalsTests =
                             Some
                                 {
                                     Norm = noNorm
-                                    Text = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
+                                    Value = Warning [| Bold "142"; Normal " ml/kg/dag" |]
+                                    NormText = Valid [| Normal "(120 - 150)" |]
                                     State = TotalState.AboveNorm
                                     Source = NormSource.Standard
                                 }
@@ -863,7 +869,8 @@ let totalsTests =
                             Some
                                 {
                                     Norm = noNorm
-                                    Text = Valid [| Bold "80"; Normal " kCal/kg/dag" |]
+                                    Value = Valid [| Bold "80"; Normal " kCal/kg/dag" |]
+                                    NormText = Valid [||]
                                     State = TotalState.WithinNorm
                                     Source = NormSource.Standard
                                 }
@@ -950,7 +957,8 @@ let totalsTests =
                                 Min = Some 120m
                                 Max = Some 150.5m
                             }
-                        Text = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
+                        Value = Warning [| Bold "142"; Normal " ml/kg/dag" |]
+                        NormText = Valid [| Normal "(120 - 150)" |]
                         State = TotalState.BelowNorm
                         Source = NormSource.Standard
                     }
@@ -964,7 +972,8 @@ let totalsTests =
             test "the state of a Warning block is the state of the total, not one from the kind of the block" {
                 {
                     Norm = noNorm
-                    Text = Warning [| Bold "142"; Normal " ml/kg/dag (120 - 150)" |]
+                    Value = Warning [| Bold "142"; Normal " ml/kg/dag" |]
+                    NormText = Valid [| Normal "(120 - 150)" |]
                     State = TotalState.AboveNorm
                     Source = NormSource.Standard
                 }
@@ -977,7 +986,8 @@ let totalsTests =
                 let dto: Totals.Dto.TotalDto =
                     {
                         Norm = Totals.noNorm |> Totals.Dto.normToDto
-                        Text = Valid [| Normal "1" |] |> OrderContextMapper.textBlock
+                        Value = Valid [| Normal "1" |] |> OrderContextMapper.textBlock
+                        NormText = Valid [||] |> OrderContextMapper.textBlock
                         State = "loud"
                         Custom = false
                     }
@@ -1002,7 +1012,8 @@ let totalsTests =
                                 Min = Some 60.5m
                                 Max = Some 80m
                             }
-                        Text = Valid [| Normal "70 ml/kg/dag" |]
+                        Value = Valid [| Normal "70 ml/kg/dag" |]
+                        NormText = Valid [| Normal "(60,5 - 80)" |]
                         State = TotalState.WithinNorm
                         Source = NormSource.Custom
                     }
@@ -1017,7 +1028,8 @@ let totalsTests =
                 let dto: Totals.Dto.TotalDto =
                     {
                         Norm = Totals.noNorm |> Totals.Dto.normToDto
-                        Text = Valid [| Normal "2 ml/kg/dag" |] |> OrderContextMapper.textBlock
+                        Value = Valid [| Normal "2 ml/kg/dag" |] |> OrderContextMapper.textBlock
+                        NormText = Valid [||] |> OrderContextMapper.textBlock
                         State = GenOrderTypes.TotalState.WithinNorm |> Totals.Dto.stateToString
                         Custom = true
                     }

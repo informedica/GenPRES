@@ -1,8 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Models
 
-/// Holds the intake rows of the totals, one per substance, and returns the total, text items, severity and state for a
-/// substance name, whether the total of a substance was checked against a custom norm, and the substances of the rows
-/// whose total was checked against a custom norm.
+/// Holds the intake rows of the totals, one per substance, and returns the total, the text items of its value and its
+/// norm, the severity and the state for a substance name, whether the total of a substance was checked against a
+/// custom norm, and the substances of the rows whose total was checked against a custom norm.
 module TotalsDisplay =
 
     open Informedica.GenPRES.Shared
@@ -58,21 +58,30 @@ module TotalsDisplay =
         | _ -> None
 
 
-    /// Returns the text items of the total for the substance name of a row, or an empty array for an unknown
-    /// name or a total that is not calculated.
-    let substanceToField intake name =
+    /// Returns the text items of the value of the total for the substance name of a row, or an empty array for an
+    /// unknown name or a total that is not calculated.
+    let substanceValue intake name =
         name
         |> substanceToTotal intake
-        |> Option.map (_.Text >> Severity.items)
+        |> Option.map (_.Value >> Severity.items)
         |> Option.defaultValue [||]
 
 
-    /// Returns the severity of the total for the substance name of a row, or Normal for an unknown name or a
-    /// total that is not calculated.
+    /// Returns the text items of the norm of the total for the substance name of a row, or an empty array for an
+    /// unknown name, a total that is not calculated or a total without a norm.
+    let substanceNorm intake name =
+        name
+        |> substanceToTotal intake
+        |> Option.map (_.NormText >> Severity.items)
+        |> Option.defaultValue [||]
+
+
+    /// Returns the severity of the value of the total for the substance name of a row, or Normal for an unknown
+    /// name or a total that is not calculated.
     let substanceSeverity intake name =
         name
         |> substanceToTotal intake
-        |> Option.map (_.Text >> Severity.ofTextBlock)
+        |> Option.map (_.Value >> Severity.ofTextBlock)
         |> Option.defaultValue Severity.Normal
 
 

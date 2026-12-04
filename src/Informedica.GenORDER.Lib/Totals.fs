@@ -303,9 +303,9 @@ module Totals =
 
     /// Returns the total with its state against the bounds of its Totals row: the total per kg per time against
     /// MinPerTimeAdj and MaxPerTimeAdj in perKgUnit, and the total per time against MinPerTime and MaxPerTime in
-    /// perTimeUnit. The text is a Warning block when the total is below, above or outside the norm. The total
-    /// carries the norm per kg per time of the row and the source of that norm.
-    let toTotal source (row: TotalsData) perTimeUnit perKgUnit perTime perKg text =
+    /// perTimeUnit. The value is a Warning block when the total is below, above or outside the norm; the norm is a
+    /// Valid block. The total carries the norm per kg per time of the row and the source of that norm.
+    let toTotal source (row: TotalsData) perTimeUnit perKgUnit perTime perKg value norm =
         let state =
             combineStates
                 (perKg |> normState perKgUnit row.MinPerTimeAdj row.MaxPerTimeAdj)
@@ -318,13 +318,14 @@ module Totals =
                     Min = row.MinPerTimeAdj
                     Max = row.MaxPerTimeAdj
                 }
-            Text =
+            Value =
                 match state with
                 | TotalState.NoNorm
-                | TotalState.WithinNorm -> Valid text
+                | TotalState.WithinNorm -> Valid value
                 | TotalState.BelowNorm
                 | TotalState.AboveNorm
-                | TotalState.OutsideNorm -> Warning text
+                | TotalState.OutsideNorm -> Warning value
+            NormText = Valid norm
             State = state
             Source = source
         }
@@ -538,14 +539,10 @@ module Totals =
                 calculated
                 |> Array.tryFind (fst >> String.equalsCapInsens n)
                 |> Option.map (fun (_, (row, source, perTimeUnit, perKgUnit, perTime, perKg)) ->
-                    let s = perKg |> Variable.getValueRange |> ValueRange.toMarkdown 3
+                    let value = perKg |> Variable.getValueRange |> ValueRange.toMarkdown 3
+                    let norm = normText row.MinPerTimeAdj row.MaxPerTimeAdj |> Option.defaultValue ""
 
-                    let text =
-                        match normText row.MinPerTimeAdj row.MaxPerTimeAdj with
-                        | Some norm -> $"%s{s} %s{norm}"
-                        | None -> s
-
-                    text |> toTotal source row perTimeUnit perKgUnit perTime perKg
+                    toTotal source row perTimeUnit perKgUnit perTime perKg value norm
                 )
 
             {
@@ -569,8 +566,8 @@ module Totals =
             }
 
 
-    /// Holds the serializable shape of the totals, each total as a text block Dto, a state, a norm and whether the
-    /// norm is custom, and converts totals to and from the Dto.
+    /// Holds the serializable shape of the totals, each total as the text block Dtos of its value and its norm, a
+    /// state, a norm and whether the norm is custom, and converts totals to and from the Dto.
     module Dto =
 
         open FsToolkit.ErrorHandling
@@ -603,10 +600,14 @@ module Totals =
             }
 
 
-        /// A total as its text block Dto, its state as text, its norm, and whether the norm is custom.
+        /// A total as the text block Dtos of its value and its norm, its state as text, its norm, and whether the
+        /// norm is custom.
         type TotalDto =
             {
-                Text: TextBlock.Dto.Dto
+                /// The value of the total
+                Value: TextBlock.Dto.Dto
+                /// The norm of the total in brackets; an empty text without a norm
+                NormText: TextBlock.Dto.Dto
                 State: string
                 Norm: NormDto
                 /// True for a custom norm, false for the standard norm
@@ -638,7 +639,8 @@ module Totals =
         /// Maps a total to its Dto.
         let totalToDto (t: IntakeTotal) =
             {
-                Text = t.Text |> TextBlock.Dto.toDto
+                Value = t.Value |> TextBlock.Dto.toDto
+                NormText = t.NormText |> TextBlock.Dto.toDto
                 State = t.State |> stateToString
                 Norm = t.Norm |> normToDto
                 Custom = t.Source = NormSource.Custom
@@ -649,13 +651,15 @@ module Totals =
         /// unknown state.
         let totalFromDto (dto: TotalDto) =
             result {
-                let! text = dto.Text |> TextBlock.Dto.fromDto
+                let! value = dto.Value |> TextBlock.Dto.fromDto
+                let! normText = dto.NormText |> TextBlock.Dto.fromDto
                 let! state = dto.State |> stateFromString
 
                 let total: IntakeTotal =
                     {
                         Norm = dto.Norm |> normFromDto
-                        Text = text
+                        Value = value
+                        NormText = normText
                         State = state
                         Source =
                             if dto.Custom then

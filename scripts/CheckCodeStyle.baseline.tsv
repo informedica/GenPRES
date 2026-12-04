@@ -969,7 +969,6 @@ DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.NormDto.Name
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.TotalDto.Norm
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.TotalDto.State
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.TotalDto.Text
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	type Informedica.GenOrder.Lib.Totals.CoreNeed
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	type Informedica.GenOrder.Lib.Totals.Dto.Dto
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	type Informedica.GenOrder.Lib.Totals.FormRoute

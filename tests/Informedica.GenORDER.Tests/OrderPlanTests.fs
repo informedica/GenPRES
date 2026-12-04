@@ -247,7 +247,7 @@ let tests =
                 |> OrderPlan.recalculate [||] formRoutes [| volume |]
                 |> _.Totals
                 |> _.Volume
-                |> Option.map _.Text
+                |> Option.map _.Value
                 |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
 
                 { p with PatientData = PatientData.unknown }
@@ -324,7 +324,8 @@ let tests =
                                     Some
                                         {
                                             Norm = Totals.noNorm
-                                            Text = Valid "10 kcal"
+                                            Value = Valid "10 kcal"
+                                            NormText = Valid ""
                                             State = TotalState.WithinNorm
                                             Source = NormSource.Standard
                                         }
@@ -345,7 +346,8 @@ let tests =
                         (Some
                             {
                                 Norm = Totals.noNorm
-                                Text = Valid "10 kcal"
+                                Value = Valid "10 kcal"
+                                NormText = Valid ""
                                 State = TotalState.WithinNorm
                                 Source = NormSource.Standard
                             })
@@ -467,7 +469,8 @@ let tests =
                                     Some
                                         {
                                             Norm = Totals.noNorm
-                                            Text = Valid "5 ml"
+                                            Value = Valid "5 ml"
+                                            NormText = Valid ""
                                             State = TotalState.WithinNorm
                                             Source = NormSource.Standard
                                         }
@@ -492,7 +495,8 @@ let tests =
                     (Some
                         {
                             Norm = Totals.noNorm
-                            Text = Valid "5 ml"
+                            Value = Valid "5 ml"
+                            NormText = Valid ""
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
                         })
@@ -2945,7 +2949,8 @@ let linkTests =
                                             Some
                                                 {
                                                     Norm = Totals.noNorm
-                                                    Text = Warning "5 ml"
+                                                    Value = Warning "5 ml"
+                                                    NormText = Valid ""
                                                     State = TotalState.AboveNorm
                                                     Source = NormSource.Standard
                                                 }
@@ -2962,7 +2967,8 @@ let linkTests =
                                 Some
                                     {
                                         Norm = Totals.noNorm
-                                        Text = Warning "5 ml"
+                                        Value = Warning "5 ml"
+                                        NormText = Valid ""
                                         State = TotalState.AboveNorm
                                         Source = NormSource.Standard
                                     }
@@ -3723,7 +3729,7 @@ let totalsOverTests =
                 [| suppository; wide |]
                 |> OrderPlan.totalsOver [||] formRoutes [| volume |] [||] child
                 |> _.Volume
-                |> Option.map _.Text
+                |> Option.map _.Value
                 |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
             }
 
@@ -3731,7 +3737,7 @@ let totalsOverTests =
                 [||]
                 |> OrderPlan.totalsOver [||] formRoutes [| volume |] [||] child
                 |> _.Volume
-                |> Option.map _.Text
+                |> Option.map _.Value
                 |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
             }
 
@@ -3774,7 +3780,7 @@ let totalsOverTests =
                 |> OrderPlan.recalculate [||] formRoutes [| volume |]
                 |> _.Totals
                 |> _.Volume
-                |> Option.map _.Text
+                |> Option.map _.Value
                 |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
             }
 

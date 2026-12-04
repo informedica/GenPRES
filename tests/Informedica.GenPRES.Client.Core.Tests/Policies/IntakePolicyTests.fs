@@ -241,7 +241,8 @@ module IntakePolicyTests =
                                         Min = None
                                         Max = None
                                     }
-                                Text = Valid [||]
+                                Value = Valid [||]
+                                NormText = Valid [||]
                                 State = state
                                 Source = NormSource.Standard
                             }

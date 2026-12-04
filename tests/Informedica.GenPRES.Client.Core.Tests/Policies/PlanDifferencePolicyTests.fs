@@ -95,7 +95,8 @@ module PlanDifferencePolicyTests =
                                         Some
                                             {
                                                 Norm = noNorm
-                                                Text = Valid [| TextItem.Normal "10 mL" |]
+                                                Value = Valid [| TextItem.Normal "10 mL" |]
+                                                NormText = Valid [||]
                                                 State = TotalState.WithinNorm
                                                 Source = NormSource.Standard
                                             }

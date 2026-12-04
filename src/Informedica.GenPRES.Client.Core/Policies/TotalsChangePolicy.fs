@@ -21,15 +21,15 @@ module TotalsChangePolicy =
         }
 
 
-    /// The names of the shown items whose value differs between two totals. An item with fewer
-    /// than two text items is not shown, so an item that disappeared is not listed.
+    /// The names of the shown items whose value differs between two totals. An item without a value is not
+    /// shown, so an item that disappeared is not listed.
     let changedItems previous current =
         TotalsDisplay.intakeRows
         |> Array.map Array.head
         |> Array.filter (fun name ->
-            let now = TotalsDisplay.substanceToField current name
+            let now = TotalsDisplay.substanceValue current name
 
-            Array.length now >= 2 && now <> TotalsDisplay.substanceToField previous name
+            not (Array.isEmpty now) && now <> TotalsDisplay.substanceValue previous name
         )
 
 
