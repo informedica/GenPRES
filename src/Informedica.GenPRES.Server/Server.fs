@@ -486,8 +486,8 @@ module Http =
 
     /// Sets the security headers and Cache-Control on every response, static files and errors included,
     /// through Response.OnStarting. Cache-Control is set here because Saturn's use_static offers no hook for it.
-    /// The content security policy allows styles and fonts from maxcdn and Google Fonts and the Sheet fetches
-    /// from docs.google.com. Inline styles are allowed because MUI injects style tags at run time; scripts
+    /// The content security policy allows styles and fonts from the own origin only, and the Sheet fetches from
+    /// docs.google.com. Inline styles are allowed because MUI injects style tags at run time; scripts
     /// stay limited to the own origin, so an injection cannot run code. X-Powered-By is removed.
     let securityHeadersMiddleware (ctx: HttpContext) (next: System.Func<Task>) : Task =
         ctx.Response.OnStarting(fun () ->
@@ -502,8 +502,8 @@ module Http =
             h["Content-Security-Policy"] <-
                 "default-src 'self'; \
                  script-src 'self'; \
-                 style-src 'self' 'unsafe-inline' https://maxcdn.bootstrapcdn.com https://fonts.googleapis.com; \
-                 font-src 'self' https://fonts.gstatic.com https://maxcdn.bootstrapcdn.com; \
+                 style-src 'self' 'unsafe-inline'; \
+                 font-src 'self'; \
                  img-src 'self' data:; \
                  connect-src 'self' https://docs.google.com; \
                  frame-ancestors 'none'"
