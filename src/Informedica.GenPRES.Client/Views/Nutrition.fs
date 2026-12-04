@@ -49,13 +49,10 @@ module Nutrition =
         (props:
             {|
                 nutrition: AppEnv.INutrition
-                busy: bool
                 getTerm: string -> Terms -> string
             |})
         =
         let completed = props.nutrition.CompletedSlotIds
-        // The prescribe also waits while a field counts its step clicks.
-        let counting = React.useContext Global.counting
 
         if CompletedOrderPolicy.shows completed then
             let message =
@@ -67,7 +64,7 @@ module Nutrition =
                 Components.ActionBar.prescribe
                     props.getTerm
                     props.nutrition.PrescribeCompleted
-                    (props.busy || counting.Counting)
+                    props.nutrition.PrescribeCompletedWaits
                 |> Components.ActionBar.ActionButton
 
             JSX.jsx

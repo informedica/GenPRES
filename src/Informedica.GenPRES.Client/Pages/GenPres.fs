@@ -319,7 +319,6 @@ module GenPres =
                     Views.Nutrition.CompletedNotice
                         {|
                             nutrition = nutrition
-                            busy = orderPlan.IsChanging
                             getTerm = getTerm
                         |}
 

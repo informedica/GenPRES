@@ -134,6 +134,8 @@ type INutrition =
     abstract CompletedSlotIds: string list
     /// Adds the orders of every completed slot to the plan in one request.
     abstract PrescribeCompleted: unit -> unit
+    /// Whether the prescribe of the completed orders waits for a pending request.
+    abstract PrescribeCompletedWaits: bool
     /// Turns the linked order at the index in the slot with this id on or off.
     abstract TurnOffer: slotId: string * index: int * OrderContextMachine.OfferSwitch -> unit
     /// Sends a command to the linked order at the index in the slot with this id.

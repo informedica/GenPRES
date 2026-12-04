@@ -402,6 +402,10 @@ module Client =
     let busyPage page (state: ClientState) = state |> busy |> BusyPolicy.page page
 
 
+    /// Whether the prescribe of the completed nutrition orders waits for a pending request.
+    let prescribeCompletedWaits (state: ClientState) = state |> busy |> BusyPolicy.prescribeCompletedWaits
+
+
     /// Whether a volume correction waits: while the totals of the nutrition page are being asked, because the
     /// direction comes from the totals shown, and while any request runs, because the correction carries the order
     /// contexts of the last answers.

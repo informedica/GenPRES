@@ -650,6 +650,8 @@ type private Projection(state: State, dispatch: Msg -> unit) =
         member _.PrescribeCompleted() =
             Msg.Lanes(LanesMsg.PrescribeCompleted(Elmish.newRequest ())) |> dispatch
 
+        member _.PrescribeCompletedWaits = Client.prescribeCompletedWaits state
+
         member _.TurnOffer(id, index, switch) =
             match switch with
             | OrderContextMachine.OfferSwitch.On -> Messages.slot id (OrderContextMsg.TurnOfferOn index) |> dispatch
