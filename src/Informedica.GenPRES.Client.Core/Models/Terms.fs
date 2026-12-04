@@ -404,3 +404,9 @@ type Terms =
     | ``Nutrition Lines Section``
     // the progress text while the resources reload
     | ``Settings Reloading Resources``
+    // the labels of the daily totals in the summary bars of the nutrition page
+    | ``Totals Volume``
+    | ``Totals Energy``
+    | ``Totals Carbohydrate``
+    | ``Totals Protein``
+    | ``Totals Fat``

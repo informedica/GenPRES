@@ -87,7 +87,7 @@ module LinesNutrition =
         |> slotFrame getTerm waiting (Some props.onRemove) details props.nutritionContext
 
 
-    /// Shows the lines section: one collapsible panel with the flush slots, the administration of each in its
+    /// Shows the lines section: one collapsible panel with the flush slots, the daily totals of the flushes in its
     /// summary, and a button for each kind of flush. A patient can have more than one flush of each kind, one for
     /// each line, so each button starts a new slot.
     [<JSX.Component>]
@@ -161,15 +161,12 @@ module LinesNutrition =
             |> addButton NutritionCategory.DiscontinuousFlush
 
         let summary =
-            let adminSummaries =
-                slotsShown
-                |> List.choose (fun (slot, nc, kind) ->
-                    match nc.Scenarios with
-                    | [| sc |] -> (slot.Id, sc.Order |> summaryOf (FlushPolicy.summaryVariables kind)) |> Some
-                    | _ -> None
-                )
-                |> List.toArray
-                |> withKey
+            let totals =
+                TotalsChips
+                    {|
+                        totals = props.nutrition.PartTotals NutritionPartPolicy.NutritionPart.Lines
+                        localizationTerms = props.localizationTerms
+                    |}
 
             JSX.jsx
                 $"""
@@ -178,7 +175,7 @@ module LinesNutrition =
 
             <Box sx={flexOverflowSx}>
                 <Typography sx={summaryLabelSx}>{Terms.``Nutrition Lines Section`` |> getTerm "Lines"}</Typography>
-                {adminSummaries |> unbox<seq<ReactElement>> |> React.Fragment}
+                {totals}
             </Box>
             """
 

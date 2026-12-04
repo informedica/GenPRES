@@ -61,6 +61,11 @@ For where the totals of a part are asked from the server, see the open points.
   enteral feeding needs a print sheet of its own; chosen by the maintainer on 2026-12-04.
 - A slot of a parenteral part shows a heading line with its name and remove button, as a flush slot does, instead of
   a collapsible panel inside the panel of its part.
+- The totals chips in a summary bar are labelled with five new localized terms, one each for volume, energy,
+  carbohydrate, protein and fat, so the labels follow the language of the user. A chip shows no norm and no severity,
+  because a norm applies to the totals of all the orders, not to the totals of a part. On a phone a summary bar shows
+  its label and the volume chip only, so a stacked summary bar stays one line high. Chosen by the maintainer on
+  2026-12-04.
 
 ## Confidence
 
@@ -93,11 +98,6 @@ The prototype's enteral print, on the parenteral sheet, was not looked at in the
   Client.Core. Step 2 is written for a; b changes step 2 and adds a server step.
 - **How a part is named in Client.Core (step 2).** A part can be a union case with its categories, or the list of
   its categories. The steps write it as a union `NutritionPart` in a new policy; the maintainer decides.
-- **The labels of the totals (step 4).** No localized terms exist for energy, carbohydrate, protein and fat. The
-  prototype uses the Dutch row names of the totals table (`TotalsDisplay.intakeRows`,
-  `src/Informedica.GenPRES.Client.Core/Models/TotalsDisplay.fs:13`), so the labels are Dutch in every language.
-  Options: five new Terms cases with their localization rows, which need no script; or the row names, as the totals
-  table shows them.
 
 ## Steps
 
@@ -253,19 +253,21 @@ About 110 changed source lines.
 
 ### Step 4: the daily totals in the summary bars
 
-For #2244 and #2245, with the open point on the labels.
+For #2244 and #2245.
 
-- `src/Informedica.GenPRES.Client/Views/NutritionSlot.fs`: a component that shows the totals of a part as chips,
-  volume, energy, carbohydrate, protein and fat, each with the value of the total from `TotalsDisplay` (step 1),
-  without the norm. The cells of the totals share the width of the summary bar after its label equally, also for a
-  total that is not calculated, so the same total lines up in a column across the summary bars.
+- `src/Informedica.GenPRES.Client/Views/NutritionSlot.fs`: a component that shows the totals of a part as chips, volume,
+  energy, carbohydrate, protein and fat, each with the value of the total from `TotalsDisplay` (step 1), without the
+  norm or its severity. The cells of the totals share the width of the summary bar after its label equally, also for a
+  total that is not calculated, so the same total lines up in a column across the summary bars. On a phone the component
+  shows the volume only.
 - The summary bars of the enteral panel (`EnteralNutrition.fs:347`), the Lines panel (`LinesNutrition.fs:162`) and
   the parenteral parts show the label and the totals of their part (`INutrition.PartTotals`, step 2), in place of
   the order chips.
-- Deleted, now without callers: `summaryOf` and `adminSummary` (`NutritionSlot.fs:620`, `:643`), and
-  `FlushPolicy.summaryVariables` (`src/Informedica.GenPRES.Client.Core/Policies/FlushPolicy.fs:31`) with its tests
-  (`tests/Informedica.GenPRES.Client.Core.Tests/Policies/FlushPolicyTests.fs:74`).
-- With new Terms for the labels: the cases in `src/Informedica.GenPRES.Client.Core/Models/Terms.fs` and their rows in
+- Deleted, now without callers: `summaryOf` and `adminSummary` (`NutritionSlot.fs:620`, `:643`), the component
+  `AdministrationSummary` (`src/Informedica.GenPRES.Client/Components/AdministrationSummary.fs`) that only `summaryOf`
+  used, and `FlushPolicy.summaryVariables` (`src/Informedica.GenPRES.Client.Core/Policies/FlushPolicy.fs:31`) with its
+  tests (`tests/Informedica.GenPRES.Client.Core.Tests/Policies/FlushPolicyTests.fs:74`).
+- The labels: five new Terms cases in `src/Informedica.GenPRES.Client.Core/Models/Terms.fs`, with their rows in
   `data/localization/localization.tsv`.
 
 About 130 changed source lines, of which about 60 are deleted.
