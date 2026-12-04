@@ -5,8 +5,8 @@ module Client = Informedica.GenPRES.Client.Core.Client
 
 #nowarn "1104"
 
-/// Shows the parenteral part of the nutrition page: a collapsible slot per parenteral order with its components, and a
-/// button that prints the orders.
+/// Shows the parenteral section of the nutrition page: the heading with a button that prints the orders, then the
+/// lines and a collapsible part each for the TPN, the lipids and the electrolytes and glucose.
 module ParenteralNutrition =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -29,12 +29,8 @@ module ParenteralNutrition =
     open NutritionSlot
 
 
-    let private autoMarginSx = {| marginLeft = "auto" |}
-
-
-    /// Shows one parenteral order in a collapsible panel. The summary shows the administration and a
-    /// remove button; the details show the composition and dose type, the components and the
-    /// administration fields.
+    /// Shows one parenteral order: a heading line with the name of the order and a remove button, then the
+    /// composition and dose type, the components and the administration fields.
     [<JSX.Component>]
     let private SlotView
         (props:
@@ -226,8 +222,6 @@ module ParenteralNutrition =
 
         let orderDetails = if slot.Order.IsSome then details else null
 
-        let expanded, setExpanded = React.useState true
-
         let removeButton =
             match props.onRemove with
             | Some onRemove ->
@@ -240,11 +234,90 @@ module ParenteralNutrition =
                     |}
             | None -> null
 
+        let heading =
+            Components.SectionHeading.View
+                {|
+                    label = props.nutritionContext.Filter.Generic |> Option.defaultValue slot.Label
+                    action = Some removeButton
+                |}
+
+        JSX.jsx
+            $"""
+        import Box from '@mui/material/Box';
+
+        <Box>
+            {heading}
+            {filterControls}
+            {orderDetails}
+        </Box>
+        """
+
+
+    /// Shows one part of the parenteral section as a collapsible panel: the summary shows the label and the
+    /// administration of each slot of the category; the panel shows the slots and the button that starts a slot.
+    [<JSX.Component>]
+    let private Part
+        (props:
+            {|
+                plan: OrderPlan
+                slots: Client.SlotView list
+                nutrition: AppEnv.INutrition
+                // True while a change to the plan is under way; no slot can be prescribed then.
+                planChanging: bool
+                localizationTerms: Deferred<string[][]>
+                busy: bool
+                category: NutritionCategory
+                label: string
+            |})
+        =
+        let isMobile = Mui.Hooks.useIsMobile ()
+
+        let expanded, setExpanded = React.useState true
+
+        // The controls that send a request also wait while a field counts its step clicks. The page
+        // itself stays enabled then, because the counting field is on the page.
+        let counting = React.useContext Global.counting
+        let held = props.busy || counting.Counting
+
+        let slotsShown =
+            props.slots
+            |> List.choose (fun slot -> contextOf slot |> Option.map (fun ctx -> slot, ctx))
+            |> List.filter (snd >> isOneOf [ props.category ])
+
+        // A slot that is being prescribed takes no input, its remove button included.
+        let slotOf (slot: Client.SlotView, nc: OrderContext) =
+            SlotView
+                {|
+                    nutritionContext = nc
+                    plan = props.plan
+                    evaluateContext = fun (_, cmd) -> props.nutrition.SlotCommand(slot.Id, cmd)
+                    planRestore = fun () -> props.nutrition.SlotRestore slot.Id
+                    localizationTerms = props.localizationTerms
+                    onRemove = Some(fun () -> props.nutrition.RemoveSlot slot.Id)
+                    onPrescribe = slot |> prescribeOf props.nutrition props.planChanging held
+                    busy = props.busy || slot.Prescribing
+                |}
+
+        let slots = slotsShown |> List.map slotOf |> List.toArray
+
+        let addButton =
+            Components.AddButton.View
+                {|
+                    label = props.label
+                    onClick = fun () -> props.nutrition.StartSlot props.category
+                    disabled = held
+                |}
+
         let summary =
-            let adminSummary =
-                match props.nutritionContext.Scenarios with
-                | [| sc |] -> adminSummary sc.Order
-                | _ -> null
+            let adminSummaries =
+                slotsShown
+                |> List.choose (fun (slot, nc) ->
+                    match nc.Scenarios with
+                    | [| sc |] -> (slot.Id, adminSummary sc.Order) |> Some
+                    | _ -> None
+                )
+                |> List.toArray
+                |> withKey
 
             JSX.jsx
                 $"""
@@ -252,23 +325,22 @@ module ParenteralNutrition =
             import Box from '@mui/material/Box';
 
             <Box sx={flexOverflowSx}>
-                <Typography sx={summaryLabelSx}>{slot.Label}</Typography>
-                {adminSummary}
-                <Box sx={autoMarginSx}>
-                    {removeButton}
-                </Box>
+                <Typography sx={summaryLabelSx}>{props.label}</Typography>
+                {adminSummaries |> unbox<seq<ReactElement>> |> React.Fragment}
             </Box>
             """
 
         let children =
             JSX.jsx
                 $"""
-            import React from 'react';
-
-            <React.Fragment>
-                {filterControls}
-                {orderDetails}
-            </React.Fragment>
+            import Stack from '@mui/material/Stack';
+            import Box from '@mui/material/Box';
+            <Stack direction="column" spacing={{2}}>
+                {slots |> unbox<seq<ReactElement>> |> React.Fragment}
+                <Box>
+                    {addButton}
+                </Box>
+            </Stack>
             """
 
         Components.Disclosure.View
@@ -278,15 +350,15 @@ module ParenteralNutrition =
                 summary = summary
                 children = children
                 summaryPlacement = Components.Disclosure.SummaryPlacement.Stacks
-                isMobile = slot.IsMobile
-                detailsPaddingTop = if slot.IsMobile then None else Some 4
+                isMobile = isMobile
+                detailsPaddingTop = Some 1
                 ariaControls = None
                 summaryId = None
             |}
 
 
-    /// Shows the parenteral section: a heading with the print button, a collapsible panel per slot, and
-    /// the buttons that start a new slot.
+    /// Shows the parenteral section: a heading with the print button, then the lines and the parts for the TPN,
+    /// the lipids and the electrolytes and glucose.
     [<JSX.Component>]
     let Section
         (props:
@@ -303,58 +375,19 @@ module ParenteralNutrition =
         let context: Global.Context = React.useContext Global.context
         let getTerm = Global.getLocalizedTerm props.localizationTerms context.Localization
 
-        // The controls that send a request also wait while a field counts its step clicks. The page
-        // itself stays enabled then, because the counting field is on the page.
-        let counting = React.useContext Global.counting
-        let held = props.busy || counting.Counting
-
         let printOpen, setPrintOpen = React.useState false
 
         let plan = props.plan
-
-        let slotsShown =
-            props.slots
-            |> List.choose (fun slot -> contextOf slot |> Option.map (fun ctx -> slot, ctx))
-            |> List.filter (snd >> isOneOf parenteral)
 
         // The print shows the parenteral orders of the plan, then the parenteral slots on the page, with
         // the totals of the plan and the slots that show a single order.
         let printed =
             Array.append
                 (plan.OrderContexts |> Array.filter (isOneOf parenteral))
-                (slotsShown |> List.map snd |> List.toArray)
-
-        // A slot that is being prescribed takes no input, its remove button included.
-        let slotOf (slot: Client.SlotView, nc: OrderContext) =
-            SlotView
-                {|
-                    nutritionContext = nc
-                    plan = plan
-                    evaluateContext = fun (_, cmd) -> props.nutrition.SlotCommand(slot.Id, cmd)
-                    planRestore = fun () -> props.nutrition.SlotRestore slot.Id
-                    localizationTerms = props.localizationTerms
-                    onRemove = Some(fun () -> props.nutrition.RemoveSlot slot.Id)
-                    onPrescribe = slot |> prescribeOf props.nutrition props.planChanging held
-                    busy = props.busy || slot.Prescribing
-                |}
-
-        let slots = slotsShown |> List.map slotOf |> List.toArray
-
-        let addButtons =
-            [|
-                NutritionCategory.TPN, Terms.``Nutrition TPN`` |> getTerm "Total Parenteral Nutrition"
-                NutritionCategory.Lipid, Terms.``Nutrition Lipids`` |> getTerm "Lipids"
-                NutritionCategory.ElectrolyteGlucose,
-                Terms.``Nutrition Electrolytes Glucose`` |> getTerm "Electrolytes/Glucose"
-            |]
-            |> Array.map (fun (category, label) ->
-                Components.AddButton.View
-                    {|
-                        label = label
-                        onClick = fun () -> props.nutrition.StartSlot category
-                        disabled = held
-                    |}
-            )
+                (props.slots
+                 |> List.choose contextOf
+                 |> List.filter (isOneOf parenteral)
+                 |> List.toArray)
 
         let printDisabled = printed |> Array.isEmpty
 
@@ -382,6 +415,35 @@ module ParenteralNutrition =
             else
                 null
 
+        let lines = LinesNutrition.Section props
+
+        let partOf category label =
+            Part
+                {|
+                    plan = plan
+                    slots = props.slots
+                    nutrition = props.nutrition
+                    planChanging = props.planChanging
+                    localizationTerms = props.localizationTerms
+                    busy = props.busy
+                    category = category
+                    label = label
+                |}
+
+        let tpn =
+            Terms.``Nutrition TPN``
+            |> getTerm "Total Parenteral Nutrition"
+            |> partOf NutritionCategory.TPN
+
+        let lipid = Terms.``Nutrition Lipids`` |> getTerm "Lipids" |> partOf NutritionCategory.Lipid
+
+        let electrolyteGlucose =
+            Terms.``Nutrition Electrolytes Glucose``
+            |> getTerm "Electrolytes/Glucose"
+            |> partOf NutritionCategory.ElectrolyteGlucose
+
+        // The parts are not wrapped in an element of their own: a stacked summary stacks only below the summaries
+        // in the same container, so in a wrapper the summaries of the parts would slide over the enteral summary.
         JSX.jsx
             $"""
         import React from 'react';
@@ -397,10 +459,10 @@ module ParenteralNutrition =
                     {Terms.Print |> getTerm "Print"}
                 </Button>
             </Stack>
-            {slots |> unbox<seq<ReactElement>> |> React.Fragment}
-            <Stack direction="row" spacing={1}>
-                {addButtons |> unbox<seq<ReactElement>> |> React.Fragment}
-            </Stack>
+            {lines}
+            {tpn}
+            {lipid}
+            {electrolyteGlucose}
             {printDialog}
         </React.Fragment>
         """

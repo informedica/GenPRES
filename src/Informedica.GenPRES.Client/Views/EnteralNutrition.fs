@@ -370,9 +370,12 @@ module EnteralNutrition =
             JSX.jsx
                 $"""
             import Stack from '@mui/material/Stack';
+            import Box from '@mui/material/Box';
             <Stack direction="column" spacing={{2}}>
                 {slots |> unbox<seq<ReactElement>> |> React.Fragment}
-                {feedingAddButton}
+                <Box>
+                    {feedingAddButton}
+                </Box>
             </Stack>
             """
 
@@ -385,7 +388,7 @@ module EnteralNutrition =
                     children = children
                     summaryPlacement = Components.Disclosure.SummaryPlacement.Stacks
                     isMobile = isMobile
-                    detailsPaddingTop = if isMobile then None else Some 4
+                    detailsPaddingTop = Some 1
                     ariaControls = None
                     summaryId = None
                 |}

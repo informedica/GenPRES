@@ -5,9 +5,10 @@ module Client = Informedica.GenPRES.Client.Core.Client
 
 #nowarn "1104"
 
-/// Shows the lines part of the nutrition page: one collapsible section with the flush orders of the lines, a
+/// Shows the lines part of the parenteral section: one collapsible panel with the flush orders of the lines, a
 /// continuous flush for an arterial line or a central venous line and a discontinuous flush for a peripheral
-/// venous line. Each flush shows its fields on one row, in the columns of the enteral section.
+/// venous line. Each flush shows its fields on one row, in the columns of the enteral section. The parenteral
+/// section shows the heading above the panel.
 module LinesNutrition =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -211,18 +212,9 @@ module LinesNutrition =
                     children = children
                     summaryPlacement = Components.Disclosure.SummaryPlacement.Stacks
                     isMobile = isMobile
-                    detailsPaddingTop = if isMobile then None else Some 4
+                    detailsPaddingTop = Some 1
                     ariaControls = None
                     summaryId = None
                 |}
 
-        JSX.jsx
-            $"""
-        import React from 'react';
-        import Typography from '@mui/material/Typography';
-
-        <React.Fragment>
-            <Typography variant="h6">{Terms.``Nutrition Lines Section`` |> getTerm "Lines"}</Typography>
-            {disclosure}
-        </React.Fragment>
-        """
+        disclosure
