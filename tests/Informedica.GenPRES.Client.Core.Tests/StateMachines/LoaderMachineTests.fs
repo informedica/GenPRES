@@ -949,7 +949,11 @@ let partTotalsTests =
                     effects
                     |> Expect.equal
                         "the banner cleared"
-                        [ LoaderEffect.RequestSucceeded ServerErrorPolicy.ErrorSource.PartTotals ]
+                        [
+                            LoaderEffect.RequestSucceeded(
+                                ServerErrorPolicy.ErrorSource.PartTotals NutritionPart.Enteral
+                            )
+                        ]
             }
 
             test "an answer to an earlier query of the part is ignored" {
@@ -981,7 +985,10 @@ let partTotalsTests =
                 |> Expect.equal
                     "the banner"
                     [
-                        LoaderEffect.RequestFailed(ServerErrorPolicy.ErrorSource.PartTotals, [| "down" |])
+                        LoaderEffect.RequestFailed(
+                            ServerErrorPolicy.ErrorSource.PartTotals NutritionPart.Enteral,
+                            [| "down" |]
+                        )
                     ]
 
                 (failed |> totalsOf NutritionPart.Enteral, failed |> totalsOf NutritionPart.TPN)

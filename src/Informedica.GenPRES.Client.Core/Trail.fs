@@ -759,7 +759,7 @@ module Trail =
             | ServerErrorPolicy.ErrorSource.Interactions -> "Interactions"
             | ServerErrorPolicy.ErrorSource.Totals -> "Totals"
             | ServerErrorPolicy.ErrorSource.WorkbenchTotals -> "WorkbenchTotals"
-            | ServerErrorPolicy.ErrorSource.PartTotals -> "PartTotals"
+            | ServerErrorPolicy.ErrorSource.PartTotals part -> $"PartTotals %A{part}"
             | ServerErrorPolicy.ErrorSource.EmergencyList -> "EmergencyList"
             | ServerErrorPolicy.ErrorSource.ContinuousList -> "ContinuousList"
             | ServerErrorPolicy.ErrorSource.Login -> "Login"

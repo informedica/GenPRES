@@ -10,6 +10,8 @@ module ServerErrorPolicy =
     open Informedica.GenPRES.Client.Core.Models
     open Informedica.GenPRES.Client.Core.Helpers
 
+    type NutritionPart = NutritionPartPolicy.NutritionPart
+
 
     /// The kind of request an error answered.
     [<RequireQualifiedAccess>]
@@ -26,8 +28,8 @@ module ServerErrorPolicy =
         | Totals
         /// Counting the totals of the workbench on the Prescribe page.
         | WorkbenchTotals
-        /// Counting the totals of a part of the nutrition page.
-        | PartTotals
+        /// Counting the totals of this part of the nutrition page.
+        | PartTotals of NutritionPart
         /// Loading the rows of the emergency list.
         | EmergencyList
         /// Loading the rows of the continuous medication list.

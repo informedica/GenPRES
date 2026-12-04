@@ -595,11 +595,13 @@ module LoaderMachine =
             state, []
         | LoaderMsg.Landed(Landing.PartTotals(part, _, from, Ok reply)) ->
             { state with PartTotals = state.PartTotals |> Map.add part (Resolved reply.Response.Totals) },
-            LoaderEffect.RequestSucceeded ServerErrorPolicy.ErrorSource.PartTotals
+            LoaderEffect.RequestSucceeded(ServerErrorPolicy.ErrorSource.PartTotals part)
             :: told from reply
         | LoaderMsg.Landed(Landing.PartTotals(part, _, _, Error errs)) ->
             { state with PartTotals = state.PartTotals |> Map.remove part },
-            [ LoaderEffect.RequestFailed(ServerErrorPolicy.ErrorSource.PartTotals, errs) ]
+            [
+                LoaderEffect.RequestFailed(ServerErrorPolicy.ErrorSource.PartTotals part, errs)
+            ]
 
         // An answer to an earlier query is ignored.
         | LoaderMsg.Landed(Landing.EmergencyList(number, _, _)) when number <> state.EmergencyListQueryNumber ->

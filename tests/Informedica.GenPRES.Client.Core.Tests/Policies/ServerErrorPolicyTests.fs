@@ -21,6 +21,8 @@ module ServerErrorPolicyTests =
             ErrorSource.Interactions
             ErrorSource.Totals
             ErrorSource.WorkbenchTotals
+            ErrorSource.PartTotals NutritionPart.Enteral
+            ErrorSource.PartTotals NutritionPart.TPN
             ErrorSource.Login
             ErrorSource.LogFiles
             ErrorSource.LogAnalysis
