@@ -30,7 +30,7 @@ module ParenteralNutrition =
 
 
     /// Shows one parenteral order: a heading line with the name of the order, then the composition, the dose type
-    /// and the remove button on one row, the components and the administration fields.
+    /// and the reset and remove buttons on one row, the components and the administration fields.
     [<JSX.Component>]
     let private SlotView
         (props:
@@ -129,8 +129,8 @@ module ParenteralNutrition =
             </Box>
             """
 
-        // every slot ends in one bar: reset on the left, prescribe on the right
-        let actionBar = prescribeBar getTerm slot.ResetAction props.onPrescribe
+        // Every slot ends in a bar with the prescribe button on the right.
+        let actionBar = prescribeBar getTerm props.onPrescribe
 
         // Adds room above the divider under the components. It uses padding, because the parent Stack
         // sets the top margin and the divider line is drawn at the bottom of its box.
@@ -188,8 +188,8 @@ module ParenteralNutrition =
                     ==> {| paddingRight = $"%i{Components.QuantityField.markWidth}px" |}
                 ]
 
-        // The range column shows the dose type on the left, once there is one to choose, and the remove button
-        // at the right edge, where the remove buttons of the other nutrition orders stand.
+        // The range column shows the dose type on the left, once there is one to choose, and the reset and remove
+        // buttons at the right edge, where the remove buttons of the other nutrition orders stand.
         let doseTypeSx =
             {|
                 display = "flex"
@@ -198,8 +198,8 @@ module ParenteralNutrition =
                 gap = 2
             |}
 
-        // The remove button is centred on the height of the outlined composition field, 56 pixels.
-        let removeSx =
+        // The reset and remove buttons are centred on the height of the outlined composition field, 56 pixels.
+        let actionsSx =
             {|
                 display = "flex"
                 alignItems = "center"
@@ -219,7 +219,9 @@ module ParenteralNutrition =
                     |}
             | None -> null
 
-        // The composition and the dose type side by side, with the remove button at the end of the row.
+        let actions = rowActions slot.ResetButton removeButton
+
+        // The composition and the dose type side by side, with the reset and remove buttons at the end of the row.
         let compositionRow =
             JSX.jsx
                 $"""
@@ -230,8 +232,8 @@ module ParenteralNutrition =
                 </Box>
                 <Box sx={doseTypeSx}>
                     {doseTypeFilter}
-                    <Box sx={removeSx}>
-                        {removeButton}
+                    <Box sx={actionsSx}>
+                        {actions}
                     </Box>
                 </Box>
             </Box>

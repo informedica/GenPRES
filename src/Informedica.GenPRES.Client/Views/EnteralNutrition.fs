@@ -29,7 +29,7 @@ module EnteralNutrition =
 
 
     /// Shows one supplement offer that is switched on: its name, then the frequency, the dose and the dose
-    /// per time in the columns of the feeding, and a remove button that switches it off. It has no
+    /// per time in the columns of the feeding, a reset button and a remove button that switches it off. It has no
     /// filters, because the link rule sets the composition, indication and dose type, and a nutrition
     /// order has no form to select.
     [<JSX.Component>]
@@ -91,12 +91,14 @@ module EnteralNutrition =
             </Box>
             """
 
+        let actions = rowActions slot.ResetButton bin
+
         JSX.jsx
             $"""
         import Stack from '@mui/material/Stack';
         <Stack direction="column" spacing={1}>
             {slot.ScenarioNotice}
-            {fieldRow name slot.FrequencyControl slot.DoseQuantityControl slot.DosePerTimeAdjustDisplay bin}
+            {fieldRow name slot.FrequencyControl slot.DoseQuantityControl slot.DosePerTimeAdjustDisplay actions}
         </Stack>
         """
 
@@ -158,8 +160,8 @@ module EnteralNutrition =
         """
 
 
-    /// Shows one feeding: its name, the filters, the frequency, the dose, the dose per time and the remove
-    /// button on one row, the supplements its link rules offer, and the bar with the prescribe button.
+    /// Shows one feeding: its name, the filters, the frequency, the dose, the dose per time and the reset and
+    /// remove buttons on one row, the supplements its link rules offer, and the bar with the prescribe button.
     [<JSX.Component>]
     let private SlotView
         (props:
@@ -210,9 +212,9 @@ module EnteralNutrition =
                         action = None
                     |}
 
-        let details removeButton =
+        let details actions =
             let frequencyDoseRow =
-                fieldRow genericFilter frequencyControl doseQtyControl dosePerTimeAdjDisplay removeButton
+                fieldRow genericFilter frequencyControl doseQtyControl dosePerTimeAdjDisplay actions
 
             JSX.jsx
                 $"""
@@ -223,7 +225,7 @@ module EnteralNutrition =
                 {offersHeading}
                 {props.offers |> unbox<seq<ReactElement>> |> React.Fragment}
                 {props.addOffer |> Option.defaultValue null}
-                {prescribeBar getTerm slot.ResetAction props.onPrescribe}
+                {prescribeBar getTerm props.onPrescribe}
             </Stack>
             """
 

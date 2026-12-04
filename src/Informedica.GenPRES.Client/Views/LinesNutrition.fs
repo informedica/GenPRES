@@ -26,8 +26,8 @@ module LinesNutrition =
 
 
     /// Shows one flush slot: the filters until there is an order, then the name, the rate or the frequency, the
-    /// quantity of a discontinuous flush, the quantity per kg per day and the remove button on one row, and the
-    /// bar with the prescribe button.
+    /// quantity of a discontinuous flush, the quantity per kg per day and the reset and remove buttons on one row,
+    /// and the bar with the prescribe button.
     [<JSX.Component>]
     let private SlotView
         (props:
@@ -62,27 +62,27 @@ module LinesNutrition =
         let getTerm = Global.getLocalizedTerm props.localizationTerms context.Localization
 
         // A continuous flush runs at a rate and has no quantity per dose, so its third column stays empty.
-        let fieldsRow removeButton =
+        let fieldsRow actions =
             match props.kind with
             | FlushPolicy.FlushKind.Continuous ->
-                fieldRow slot.GenericFilter slot.RateField null slot.DosePerTimeAdjustDisplay removeButton
+                fieldRow slot.GenericFilter slot.RateField null slot.DosePerTimeAdjustDisplay actions
             | FlushPolicy.FlushKind.Discontinuous ->
                 fieldRow
                     slot.GenericFilter
                     slot.FrequencyControl
                     slot.DoseQuantityControl
                     slot.DosePerTimeAdjustDisplay
-                    removeButton
+                    actions
 
-        let details removeButton =
-            let row = fieldsRow removeButton
+        let details actions =
+            let row = fieldsRow actions
 
             JSX.jsx
                 $"""
             import Stack from '@mui/material/Stack';
             <Stack direction={"column"} spacing={1} >
                 {row}
-                {prescribeBar getTerm slot.ResetAction props.onPrescribe}
+                {prescribeBar getTerm props.onPrescribe}
             </Stack>
             """
 

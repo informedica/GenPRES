@@ -64,17 +64,38 @@ module NutritionSlot =
         | None -> None
 
 
-    /// Shows the bar that ends a slot: reset on the left, prescribe on the right. The prescribe button is
-    /// disabled while the slot cannot be prescribed.
-    let prescribeBar getTerm (resetAction: Components.ActionBar.Action) (onPrescribe: (unit -> unit) option) =
+    /// Shows the bar that ends a slot, with the prescribe button on the right. The prescribe button is disabled
+    /// while the slot cannot be prescribed.
+    let prescribeBar getTerm (onPrescribe: (unit -> unit) option) =
         let prescribe =
             Components.ActionBar.prescribe getTerm (onPrescribe |> Option.defaultValue ignore) onPrescribe.IsNone
 
-        Components.ActionBar.View {| actions = [| resetAction; prescribe |] |}
+        Components.ActionBar.View {| actions = [| prescribe |] |}
 
 
-    /// The width in pixels of the last column of a field row, which holds an icon button.
-    let actionWidth = 40
+    /// The width in pixels of the last column of a field row, which holds two icon buttons.
+    let actionWidth = 80
+
+
+    /// Lays out the reset button and the remove button of an order side by side.
+    let rowActionsSx =
+        {|
+            display = "flex"
+            alignItems = "center"
+            gap = 1
+        |}
+
+
+    /// Shows the reset button and the remove button of an order side by side, for the end of its row.
+    let rowActions (resetButton: JSX.Element) (removeButton: JSX.Element) =
+        JSX.jsx
+            $"""
+        import Box from '@mui/material/Box';
+        <Box sx={rowActionsSx}>
+            {resetButton}
+            {removeButton}
+        </Box>
+        """
 
 
     /// Lays out the fields of a feeding, a supplement or a flush on one row: the first item, the frequency
@@ -800,10 +821,8 @@ module NutritionSlot =
             ComponentRows: JSX.Element[]
             /// The heading above the administration fields.
             AdministrationHeading: JSX.Element
-            /// The action that discards the changes to the order, for a bar of its own.
-            ResetAction: Components.ActionBar.Action
-            /// The button that discards the changes to the order.
-            ResetBar: JSX.Element
+            /// The icon button that discards the changes to the order; null while there is no order.
+            ResetButton: JSX.Element
             /// Sets the dose quantity to a percentage of the total.
             SetDoseQuantityPerc: int -> unit
             /// Whether the intake slider can set the dose: the TPN is composed and its dose count has
@@ -1394,18 +1413,32 @@ module NutritionSlot =
             </Box>
             """
 
-        // The reset discards the changes to the order. The action bar shows it narrow and on the left,
-        // so it is not as wide as the panel and not where the user clicks by default.
-        let resetAction =
-            {|
-                label = Terms.Reset |> getTerm "Reset"
-                kind = Components.ActionBar.Kind.Secondary
-                onClick = onClickReset
-                disabled = held
-                icon = Some Mui.Icons.RefreshIcon
-            |}
+        // The reset discards the changes to the order. It stands beside the remove button at the end of the row
+        // of the order, so each order, a supplement included, has a reset of its own.
+        let resetButton =
+            match displayOrder with
+            | Some _ ->
+                let resetLabel = Terms.Reset |> getTerm "Reset"
 
-        let resetBar = Components.ActionBar.View {| actions = [| resetAction |] |}
+                // A mouse press does not move the focus, so a field being edited does not blur and start a
+                // request before the click arrives.
+                let keepFocus (e: Browser.Types.MouseEvent) = e.preventDefault ()
+
+                JSX.jsx
+                    $"""
+                import IconButton from '@mui/material/IconButton';
+                import RefreshIcon from '@mui/icons-material/Refresh';
+                <IconButton
+                    size="small"
+                    aria-label={resetLabel}
+                    disabled={held}
+                    onClick={onClickReset}
+                    onMouseDown={keepFocus}
+                >
+                    <RefreshIcon fontSize="small" />
+                </IconButton>
+                """
+            | None -> null
 
         let compositionLockedText =
             Terms.``Nutrition Composition Locked``
@@ -1529,8 +1562,7 @@ module NutritionSlot =
             ComponentHeader = headerRow
             ComponentRows = componentRows
             AdministrationHeading = administrationDivider
-            ResetAction = resetAction
-            ResetBar = resetBar
+            ResetButton = resetButton
             SetDoseQuantityPerc = SetDoseQuantityPercProperty >> dispatch
             CanSetDoseShare = canSetDoseShare
             DoseQuantityShare = shownOrder |> Option.bind IntakePolicy.doseShare
@@ -1567,8 +1599,8 @@ module NutritionSlot =
     /// the slot before one is chosen, then the filters, then the details once there is an order. The slot has a
     /// remove button when onRemove is given; the button waits while waiting is true, because the plan takes one
     /// change at a time. Before there is an order the remove button is on the heading. Once there is an order,
-    /// details receives the remove button to show it in the field row, and the composition filter is part of the
-    /// details, so the filters leave it out.
+    /// details receives the reset and remove buttons to show them in the field row, and the composition filter
+    /// is part of the details, so the filters leave it out.
     let slotFrame
         getTerm
         waiting
@@ -1606,7 +1638,11 @@ module NutritionSlot =
             </Stack>
             """
 
-        let orderDetails = if slot.Order.IsSome then details removeButton else null
+        let orderDetails =
+            if slot.Order.IsSome then
+                rowActions slot.ResetButton removeButton |> details
+            else
+                null
 
         JSX.jsx
             $"""
