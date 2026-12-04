@@ -31,11 +31,11 @@ module ParenteralPrint =
     let private customNoticeSx = {| marginBottom = 1 |}
 
 
-    /// Shows the parenteral orders of the plan as a print sheet: per order the volume and the dose per kg
-    /// of each component, the total volume, the rate and the time, then the intake totals. An order
-    /// without a single scenario shows as not configured. The caller gives the title of the dialog, the
-    /// header of the section, the labels of the icons of the totals and the start of the line that names
-    /// the totals with a custom norm in the user's language.
+    /// Shows the orders of the plan as a print sheet: per order the volume and the dose per kg of each
+    /// component, the total volume, the rate and the time, then the intake totals. The caller chooses the
+    /// orders. An order without a single scenario shows as not configured. The caller gives the title of the
+    /// dialog, the header of the section, the labels of the icons of the totals and the start of the line that
+    /// names the totals with a custom norm in the user's language.
     [<JSX.Component>]
     let View
         (props:
@@ -51,8 +51,6 @@ module ParenteralPrint =
         let printLabels = Global.printLabels ()
         let weightKg = ViewHelpers.PrintView.patientWeight printLabels.unknown (props.plan.PatientData |> Some)
 
-        let parenteralContexts = props.plan.OrderContexts |> Array.filter (isOneOf parenteral)
-
         let tableSx =
             {|
                 tableLayout = "fixed"
@@ -60,7 +58,7 @@ module ParenteralPrint =
             |}
 
         let contextSections =
-            parenteralContexts
+            props.plan.OrderContexts
             |> Array.map (fun nc ->
                 let scenario = nc.Scenarios |> Array.tryExactlyOne
                 let label = OrderContextText.label nc

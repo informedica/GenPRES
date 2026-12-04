@@ -235,9 +235,9 @@ module EnteralNutrition =
         slot |> slotFrame getTerm waiting props.onRemove details props.nutritionContext
 
 
-    /// Shows the enteral section: one collapsible panel with the feeding slots, the administration of
-    /// each in its summary, and the button that starts a feeding slot. A supplement is offered inside a
-    /// feeding slot and is not started on its own.
+    /// Shows the enteral section: a heading that sticks to the top, then one collapsible panel with the feeding
+    /// slots, the administration of each in its summary, and the button that starts a feeding slot. A supplement is
+    /// offered inside a feeding slot and is not started on its own.
     [<JSX.Component>]
     let Section
         (props:
@@ -393,13 +393,22 @@ module EnteralNutrition =
                     summaryId = None
                 |}
 
+        let headingText =
+            JSX.jsx
+                $"""
+            import Typography from '@mui/material/Typography';
+
+            <Typography variant="h6">{Terms.``Nutrition Enteral Section`` |> getTerm "Enteral"}</Typography>
+            """
+
+        let heading = Components.StickyHeading.View {| children = headingText |}
+
         JSX.jsx
             $"""
         import React from 'react';
-        import Typography from '@mui/material/Typography';
 
         <React.Fragment>
-            <Typography variant="h6">{Terms.``Nutrition Enteral Section`` |> getTerm "Enteral"}</Typography>
+            {heading}
             {disclosure}
         </React.Fragment>
         """
