@@ -164,15 +164,15 @@ module OrderPlanCommand =
     let recalculate (env: AppEnv) (plan: OrderPlan) = plan |> overPlan env env.orderPlan.recalculate
 
 
-    /// Adds the order contexts to the plan one after the other with add, each without linked orders. Returns the
+    /// Adds the order contexts to the plan one after the other with add, each with its linked orders. Returns the
     /// first refusal, so that none of the contexts enters the plan.
     let addEach add plan contexts =
         contexts
         |> Array.fold
-            (fun added ctx ->
+            (fun added (ctx, linked) ->
                 async {
                     match! added with
-                    | Ok plan -> return! add plan ctx [||]
+                    | Ok plan -> return! add plan ctx linked
                     | Error errs -> return Error errs
                 }
             )
@@ -251,12 +251,19 @@ module OrderPlanCommand =
                         (fun (p, (pc, pcs)) -> env.orderPlan.addOrderContexts p pc pcs)
                 )
         | OrderPlanCommand.AddOrderContexts(plan, contexts) ->
+            let parseGroup (ctx, linked) =
+                both (OrderContextService.parse today ctx) (parseContexts today linked)
+
             Patient.overAll
-                (Patient.ofPlan plan @ (contexts |> Array.toList |> List.map _.PatientData))
+                (Patient.ofPlan plan
+                 @ (contexts
+                    |> Array.toList
+                    |> List.collect (fun (ctx, linked) -> ctx :: Array.toList linked)
+                    |> List.map _.PatientData))
                 (fun () ->
                     answer
                         env
-                        (both (parsePlan today plan) (parseContexts today contexts))
+                        (both (parsePlan today plan) (contexts |> Array.traverseResultM parseGroup))
                         (fun (p, pcs) -> pcs |> addEach env.orderPlan.addOrderContexts p)
                 )
         | OrderPlanCommand.RemoveOrderContexts(plan, ids) ->

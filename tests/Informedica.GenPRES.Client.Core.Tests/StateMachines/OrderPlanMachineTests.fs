@@ -325,6 +325,42 @@ let tests =
                             (settled one None, [ OrderPlanEffect.TellError [| "down" |] ])
                     }
 
+                    test "orders prescribed together: each slot told added, a context from a list not" {
+                        let sent =
+                            OrderPlanCommand.AddOrderContexts(
+                                one,
+                                [|
+                                    (context "s-1" "TPN", [||])
+                                    (context "" "ibuprofen", [||])
+                                    (context "s-2" "lipid", [||])
+                                |]
+                            )
+
+                        let busy = recalculating one None "r-1" sent
+
+                        busy
+                        |> OrderPlanState.adding
+                        |> Expect.equal "the ids of the contexts sent" [ "s-1"; ""; "s-2" ]
+
+                        transition (OrderPlanMsg.Answered("r-1", Ok two)) busy
+                        |> snd
+                        |> List.filter (
+                            function
+                            | OrderPlanEffect.OrderAdded _ -> true
+                            | _ -> false
+                        )
+                        |> Expect.equal
+                            "the slots s-1 and s-2"
+                            [
+                                OrderPlanEffect.OrderAdded(Some "s-1")
+                                OrderPlanEffect.OrderAdded(Some "s-2")
+                            ]
+                    }
+
+                    test "no add in progress: no context ids" {
+                        settled one None |> OrderPlanState.adding |> Expect.isEmpty "nothing added"
+                    }
+
                     test "an answer to an earlier prescription: no order added" {
                         let workbench = context "" "ibuprofen"
 
@@ -1193,7 +1229,7 @@ let changeTests =
 
                 [
                     OrderPlanChange.Add(ctx, [||]), OrderPlanCommand.AddOrderContext(two, ctx, [||])
-                    OrderPlanChange.AddMany [| ctx |], OrderPlanCommand.AddOrderContexts(two, [| ctx |])
+                    OrderPlanChange.AddMany [| ctx, [||] |], OrderPlanCommand.AddOrderContexts(two, [| ctx, [||] |])
                     OrderPlanChange.Remove [| "c-2" |], OrderPlanCommand.RemoveOrderContexts(two, [| "c-2" |])
                     OrderPlanChange.FilterRows [| "c-1" |], OrderPlanCommand.FilterRows([| "c-1" |], two)
                     OrderPlanChange.OrderDialogCommand("c-1", step),

@@ -517,9 +517,10 @@ module Api =
         // orders. The server links each linked order to the context. When one of them is refused,
         // none of them enters the plan.
         | AddOrderContext of OrderPlan * OrderContext * linked: OrderContext[]
-        // Adds order contexts evaluated outside the plan, each narrowed to one scenario, without linked orders, one
-        // after the other. When one of them is refused, none of them enters the plan.
-        | AddOrderContexts of OrderPlan * OrderContext[]
+        // Adds order contexts evaluated outside the plan, each narrowed to one scenario and each with its linked
+        // orders, one after the other. The server links each linked order to its main order. When one of them is
+        // refused, none of them enters the plan.
+        | AddOrderContexts of OrderPlan * (OrderContext * OrderContext[])[]
         // Removes the contexts with these ids, of every category, each with the contexts linked to it.
         | RemoveOrderContexts of OrderPlan * ids: string[]
         // Opens a signed version as it was, without evaluation: the contexts as given, with their

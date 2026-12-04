@@ -17,6 +17,8 @@ module Lanes =
     open OrderPlanMachine
     open OrderContextMachine
 
+    module SharedOrderContext = Informedica.GenPRES.Shared.Models.OrderContext
+
 
     /// The states of all state machines of the client.
     type LanesState =
@@ -62,6 +64,9 @@ module Lanes =
         | Prescribe of slotId: string option * orderId: string * request: string
         /// Adds the order contexts from a list to the plan, each without linked orders.
         | PrescribeContexts of OrderContext[] * request: string
+        /// Adds the order of every completed nutrition slot to the plan in one request, each with its linked
+        /// orders turned on. Each slot is emptied when the plan has added the orders.
+        | PrescribeCompleted of request: string
         /// A url brought a patient, a medication or a launch. Sets the patient, the workbench, the slots, the
         /// plan and the signing back to their state at page load with this patient data, and closes the
         /// session. A launch is not part of this message: the App passes it to the session after the browser
@@ -110,6 +115,23 @@ module Lanes =
     /// Replaces the nutrition slot with the id, keeping its position.
     let withSlot id next (lanes: LanesState) =
         { lanes with Slots = lanes.Slots |> List.map (fun (i, s) -> i, (if i = id then next else s)) }
+
+
+    /// Returns each completed nutrition slot as its order context, narrowed to the single scenario and carrying the
+    /// slot id as its id, with its linked orders turned on. A slot is completed when it is settled on a single
+    /// scenario, every linked order turned on has a single scenario, and every one of those orders is solved.
+    let completedSlots (lanes: LanesState) =
+        lanes.Slots
+        |> List.choose (fun (id, slot) ->
+            match slot |> OrderContextState.view, slot |> OrderContextState.linkedToPrescribe with
+            | OrderContextView.Settled ctx, Some linked ->
+                ctx
+                |> SharedOrderContext.contribution
+                |> Option.bind (fun sc -> slot |> OrderContextState.narrowedTo sc.Order.Id)
+                |> Option.filter (fun main -> CompletedOrderPolicy.isCompleted main linked)
+                |> Option.map (fun main -> { main with Id = id }, linked)
+            | _ -> None
+        )
 
 
     /// The lanes without the nutrition slot with the id.
@@ -272,7 +294,17 @@ module Lanes =
             | None -> lanes, [], []
         // As for the workbench, the plan page opens at once, but only when the plan request was sent.
         | LanesMsg.PrescribeContexts(contexts, request) ->
-            lanes |> addToPlan None (OrderPlanChange.AddMany contexts) request
+            lanes
+            |> addToPlan None (OrderPlanChange.AddMany(contexts |> Array.map (fun ctx -> ctx, [||]))) request
+        // The slots stay on the nutrition page, as for the prescribe of a single slot, so the plan page does not
+        // open. The server links each linked order to its main order.
+        | LanesMsg.PrescribeCompleted request ->
+            match lanes |> completedSlots with
+            | [] -> lanes, [], []
+            | (first, _) :: _ as completed ->
+                // A slot id keeps the order plan page closed; which slot does not matter.
+                lanes
+                |> addToPlan (Some first.Id) (OrderPlanChange.AddMany(completed |> List.toArray)) request
         // an answer to a request of a lane set back finds no request and is dropped
         | LanesMsg.StartOver draft ->
             let reset = { initial draft with Session = lanes.Session }

@@ -1,0 +1,85 @@
+namespace Informedica.GenPRES.Client.Core.Tests.Policies
+
+
+/// Which nutrition orders are completed.
+module CompletedOrderPolicyTests =
+
+    open Informedica.GenPRES.Client.Core.Policies
+
+    open Expecto
+    open Expecto.Flip
+
+    module OrderFixtures = Informedica.GenPRES.Client.Core.Tests.OrderFixtures
+
+
+    /// A context with a single scenario whose orderable quantity and dose quantity each have a single value; the
+    /// default schedule asks for no rate and no frequency.
+    let solved id =
+        let ctx = OrderFixtures.context id "TPN"
+        let value = OrderFixtures.valueIn "ml" 10m
+
+        { ctx with
+            Scenarios =
+                ctx.Scenarios
+                |> Array.map (fun sc ->
+                    { sc with
+                        Order.Orderable.OrderableQuantity.Variable.Vals = value
+                        Order.Orderable.Dose.Quantity.Variable.Vals = value
+                    }
+                )
+        }
+
+
+    /// A context with a single scenario whose dose has no value.
+    let unsolved id = OrderFixtures.context id "TPN"
+
+
+    [<Tests>]
+    let tests =
+        testList
+            "CompletedOrderPolicy"
+            [
+                testList
+                    "isSolved"
+                    [
+                        test "a single scenario with every value set is solved" {
+                            solved "s-1" |> CompletedOrderPolicy.isSolved |> Expect.isTrue "solved"
+                        }
+
+                        test "a single scenario without a dose is not solved" {
+                            unsolved "s-1" |> CompletedOrderPolicy.isSolved |> Expect.isFalse "not solved"
+                        }
+
+                        test "two scenarios are not solved, even when each is" {
+                            let ctx = solved "s-1"
+
+                            { ctx with Scenarios = Array.append ctx.Scenarios ctx.Scenarios }
+                            |> CompletedOrderPolicy.isSolved
+                            |> Expect.isFalse "two scenarios"
+                        }
+                    ]
+
+                testList
+                    "isCompleted"
+                    [
+                        test "a solved order without linked orders is completed" {
+                            CompletedOrderPolicy.isCompleted (solved "s-1") [||]
+                            |> Expect.isTrue "completed"
+                        }
+
+                        test "a solved order with a solved linked order is completed" {
+                            CompletedOrderPolicy.isCompleted (solved "s-1") [| solved "l-1" |]
+                            |> Expect.isTrue "completed"
+                        }
+
+                        test "a linked order that is not solved leaves the order not completed" {
+                            CompletedOrderPolicy.isCompleted (solved "s-1") [| unsolved "l-1" |]
+                            |> Expect.isFalse "a linked order without a dose"
+                        }
+
+                        test "a main order that is not solved is not completed" {
+                            CompletedOrderPolicy.isCompleted (unsolved "s-1") [||]
+                            |> Expect.isFalse "no dose"
+                        }
+                    ]
+            ]
