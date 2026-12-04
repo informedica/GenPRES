@@ -3215,6 +3215,21 @@ module Tests =
                         ]
                         |> Expect.equal "none" [ Estimates.none; Estimates.none; Estimates.none ]
                     }
+
+                    test "a value below P3 or above P97 is outside the range, a value at P3 or P97 is inside" {
+                        let pct =
+                            {
+                                P3 = 10
+                                Mean = 12
+                                P97 = 14
+                            }
+
+                        [ 9; 10; 12; 14; 15 ]
+                        |> List.map (fun v -> pct |> Estimates.outsideRange v)
+                        |> Expect.equal
+                            "below, at P3, inside, at P97, above"
+                            [ Some OutsideRange.BelowP3; None; None; None; Some OutsideRange.AboveP97 ]
+                    }
                 ]
 
 
