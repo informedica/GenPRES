@@ -992,10 +992,55 @@ let estimatesTests =
                         Estimated = Some(Informedica.GenPRES.Shared.Measures.toGram 12000)
                         EstimatedP97 = Some(Informedica.GenPRES.Shared.Measures.toGram 14000)
                         Measured = Some(Informedica.GenPRES.Shared.Measures.toGram 12500)
+                        OutsideRange = None
                     }
 
                 (boyOfTwo |> completed).Weight
                 |> Expect.equal "without the resources, the weight as measured" boyOfTwo.Weight
+            }
+
+            test "a measured weight or height outside P3 to P97 of the age is marked below or above" {
+                let boyOfTwo weight height =
+                    { ContractPatientData.empty with
+                        Age = Some(ServerApi.Age.ofDays (2 * 365))
+                        Gender = Male
+                        Weight =
+                            { ContractPatientData.empty.Weight with Measured = weight |> Option.map Measures.toGram }
+                        Height = { ContractPatientData.empty.Height with Measured = height |> Option.map Measures.toCm }
+                    }
+                    |> completedWith (Some resources)
+
+                [
+                    boyOfTwo (Some 9000) (Some 79)
+                    boyOfTwo (Some 10000) (Some 80)
+                    boyOfTwo (Some 12000) (Some 87)
+                    boyOfTwo (Some 14000) (Some 94)
+                    boyOfTwo (Some 15000) (Some 95)
+                    boyOfTwo None None
+                ]
+                |> List.map (fun p -> p.Weight.OutsideRange, p.Height.OutsideRange)
+                |> Expect.equal
+                    "below P3, at P3, inside, at P97, above P97, and an estimate is not compared"
+                    [
+                        Some OutsideRange.BelowP3, Some OutsideRange.BelowP3
+                        None, None
+                        None, None
+                        None, None
+                        Some OutsideRange.AboveP97, Some OutsideRange.AboveP97
+                        None, None
+                    ]
+            }
+
+            test "a measured weight and height without an age have no range and are not marked" {
+                let model =
+                    { ContractPatientData.empty with
+                        Weight = { ContractPatientData.empty.Weight with Measured = Some(Measures.toGram 15000) }
+                        Height = { ContractPatientData.empty.Height with Measured = Some(Measures.toCm 95) }
+                    }
+                    |> completedWith (Some resources)
+
+                (model.Weight.OutsideRange, model.Height.OutsideRange)
+                |> Expect.equal "not marked" (None, None)
             }
 
             test "a value GenCORE refuses is answered with its message" {
@@ -1026,6 +1071,7 @@ let noWeight: Weight =
         Estimated = None
         EstimatedP97 = None
         Measured = None
+        OutsideRange = None
     }
 
 /// A height with nothing given.
@@ -1035,6 +1081,7 @@ let noHeight: Height =
         Estimated = None
         EstimatedP97 = None
         Measured = None
+        OutsideRange = None
     }
 
 [<Tests>]

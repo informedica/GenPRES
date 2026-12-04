@@ -4261,6 +4261,7 @@ let weightInUseTests =
                         Estimated = grams 11000
                         EstimatedP97 = grams 12000
                         Measured = None
+                        OutsideRange = None
                     }
 
                 let height: Height =
@@ -4269,6 +4270,7 @@ let weightInUseTests =
                         Estimated = centimeters 78
                         EstimatedP97 = centimeters 83
                         Measured = None
+                        OutsideRange = None
                     }
 
                 let text = patientWith weight height |> PatientText.toString estimatedTerm Dutch false

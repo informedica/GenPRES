@@ -125,6 +125,7 @@ module Patient =
     module CoreWeightValue = Informedica.GenCore.Lib.Patients.WeightValue
     module CoreHeightValue = Informedica.GenCore.Lib.Patients.HeightValue
     module CoreEdit = Informedica.GenCore.Lib.Patients.PatientDataEdit
+    module CoreEstimates = Informedica.GenCore.Lib.Patients.Estimates
     module Measures = Informedica.GenPRES.Shared.Measures
 
     type CoreAccess = Informedica.GenCore.Lib.Patients.Access
@@ -133,6 +134,7 @@ module Patient =
     type CorePercentiles<'v> = Informedica.GenCore.Lib.Patients.Percentiles<'v>
     type CorePatientDataOptions = Informedica.GenCore.Lib.Patients.PatientDataOptions
     type CoreError = Informedica.GenCore.Lib.Patients.PatientDataError
+    type CoreOutsideRange = Informedica.GenCore.Lib.Patients.OutsideRange
     type CoreEdit = Informedica.GenCore.Lib.Patients.PatientDataEdit
     type ContractEdit = Informedica.GenPRES.Shared.Api.PatientDataEdit
 
@@ -342,6 +344,27 @@ module Patient =
             dto.Estimates.Height
             |> percentiles (int >> Measures.toCm) cms dto.Height.CalculationEstimated
 
+        // GenCORE compares a measured value with the percentiles of its estimate; an estimated value is never
+        // compared.
+        let outsideRange toUnit value isEstimated (est: CorePercentiles<_> option) =
+            match value |> measured isEstimated, est with
+            | Some v, Some e ->
+                let pct: CorePercentiles<_> =
+                    {
+                        P3 = toUnit e.P3
+                        Mean = toUnit e.Mean
+                        P97 = toUnit e.P97
+                    }
+
+                pct
+                |> CoreEstimates.outsideRange v
+                |> Option.map (
+                    function
+                    | CoreOutsideRange.BelowP3 -> OutsideRange.BelowP3
+                    | CoreOutsideRange.AboveP97 -> OutsideRange.AboveP97
+                )
+            | _ -> None
+
         {
             Age = age
             GestationalAge =
@@ -356,6 +379,9 @@ module Patient =
                     Estimated = weightMean
                     EstimatedP97 = weightP97
                     Measured = grams |> measured dto.Weight.CalculationEstimated
+                    OutsideRange =
+                        dto.Estimates.Weight
+                        |> outsideRange (int >> Measures.toGram) grams dto.Weight.CalculationEstimated
                 }
             Height =
                 {
@@ -363,6 +389,9 @@ module Patient =
                     Estimated = heightMean
                     EstimatedP97 = heightP97
                     Measured = cms |> measured dto.Height.CalculationEstimated
+                    OutsideRange =
+                        dto.Estimates.Height
+                        |> outsideRange (int >> Measures.toCm) cms dto.Height.CalculationEstimated
                 }
             Gender =
                 dto.Gender
