@@ -2,8 +2,9 @@
 
 One trunk, two surfaces. The production server exposes only the MDR-accredited parts of GenPRES;
 development, test and acceptance servers expose the full suite. The difference is a runtime
-setting enforced by the server, so the code base keeps evolving on `master` and no release
-branch has to be maintained and back-ported separately.
+setting enforced by the server, so no release branch is needed to keep the unaccredited features
+out of production. A certified release still gets a maintenance line for its code baseline, as
+[ADR-0006](../adr/0006-accredited-scope-and-maintenance-lines.md) decides.
 
 ## Problem description
 
@@ -21,8 +22,8 @@ that distinction:
 - The command dispatcher in `ServerApi.Command.fs` has one gate, `requireLoaded`, which only
   checks that resources are loaded.
 
-Without a switch, the only way to keep unaccredited work out of production is a separate release
-branch, which is exactly the split this plan avoids.
+Without a switch, the only way to keep unaccredited work out of production is a release branch that
+leaves those features out, which is the split this plan avoids.
 
 ## Approaches considered
 
@@ -30,8 +31,10 @@ branch, which is exactly the split this plan avoids.
    force acceptance onto demo data. Acceptance must run the real formulary with the full suite.
 2. **Hide the unaccredited parts client-side only.** Rejected: the API stays reachable from any
    browser, so nothing is actually withheld.
-3. **Separate builds or branches for production and the rest.** Rejected: that is the split of
-   the release line this plan exists to prevent.
+3. **Separate builds or branches for production and the rest.** Rejected: a branch that leaves
+   features out is the split this plan exists to prevent. The maintenance line of ADR-0006 is a
+   different branch: it holds the code baseline of a certified release, not a different set of
+   features.
 4. **A runtime scope switch, enforced in the server's command dispatcher and mirrored in the
    client from a server-provided setting.** Chosen.
 
