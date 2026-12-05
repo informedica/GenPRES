@@ -10,6 +10,8 @@
 | Methodology | Source code reading, grep/glob pattern matching, dependency manifest review |
 | Document type | Security review (not a formal MDR risk analysis, not a pentest report) |
 
+> The public demo probed in this review is no longer referred to. The addresses below are kept as the record of what was probed.
+
 ---
 
 ## Executive summary

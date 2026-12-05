@@ -1,6 +1,9 @@
 # Security Baseline for the Demo Deployment
 
 > Formerly ADR-0015 (accepted 2026-04-11). Moved out of `docs/adr/` under issue #411 because it records the security posture in force and its remediation status, not a hard-to-reverse decision; see [ADR-0000](../adr/0000-documentation-rules.md).
+>
+> The public demo probed here is no longer referred to. The addresses below
+> are kept as the record of what was probed.
 
 **Date**: 2026-04-11
 

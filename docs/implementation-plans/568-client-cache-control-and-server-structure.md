@@ -70,8 +70,8 @@ Deployment caveats, recorded in `DEVELOPMENT.md` and in the PR 1 description:
 
 - A browser that already holds a heuristically fresh `index.html` needs one hard reload after this
   ships. From then on a plain reload picks up new deploys.
-- On genpres.nl the Plesk nginx front serves `index.html` straight from disk when "Serve static
-  files directly by nginx" includes `html` (see `docs/security/2026-04-10-security-review.md`,
+- On a deployment behind Plesk, the nginx front serves `index.html` straight from disk when "Serve
+  static files directly by nginx" includes `html` (see `docs/security/2026-04-10-security-review.md`,
   investigation step 1 and 3). In that mode Kestrel's header never reaches the browser. Either take
   `html`/`htm` out of that list, or add to the per-site nginx directives:
 
@@ -80,7 +80,7 @@ Deployment caveats, recorded in `DEVELOPMENT.md` and in the PR 1 description:
   location = /index.html { add_header Cache-Control "no-cache"; }
   ```
 
-  Verify with `curl -sI https://genpres.nl/ | grep -i cache-control`.
+  Verify with `curl -sI https://<host>/ | grep -i cache-control`.
 
 ## Confidence
 
