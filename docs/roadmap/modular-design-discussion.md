@@ -10,8 +10,8 @@
 ADR-0001 decides "a client-server web application". Several separately deployed module servers
 changes that sentence, and brings decisions of its own: one database per module and a shared
 credential store (storage), module-to-module reads over contracts and a platform for publication
-(integration), and a shared hosting component. That is a decision in its own right, ADR-0006 when
-it is taken, with a one-line amendment to ADR-0001 saying that "the system" is since then each
+(integration), and a shared hosting component. That is a decision in its own right, for a new ADR
+when it is taken, with a one-line amendment to ADR-0001 saying that "the system" is since then each
 GenPRES module and that the dependency rule and its ring map apply per module executable.
 Folding it into ADR-0001 would make that ADR carry three decisions.
 
@@ -53,9 +53,10 @@ Where the draft and the ADR use different words for the same thing, the ADR and
    on master: [ADR-0004](../adr/0004-fhir-r4-integration.md) is superseded (2026-08-28) and the
    prototype was deleted.
 
-## Open before ADR-0006 can be written
+## Open before the ADR on modular design can be written
 
-- The draft itself, so that ADR-0006 can state what was decided and what else was considered.
+- The draft itself, so that the ADR on modular design can state what was decided and what
+  else was considered.
 - One prefix or one per executable (point 4).
 - Whether the modular decision lands as `Proposed` and what condition makes it `Accepted`.
 
