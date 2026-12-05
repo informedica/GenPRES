@@ -27,8 +27,6 @@ In order to achieve a safe and efficient medication workflow the following human
 
 With the assumption that software will not err in basic lookup and calculation activities, given the correct implementation, it can be assumed that such CDSS can achieve a significant reduction in medical errors and increase efficiency of workflow.
 
-The current solution runs at: <http://genpres.nl>.
-
 Some more background information can be found at:
 
 - <https://medicatieveiligensnel.nl> (website in Dutch, with a language banner!)

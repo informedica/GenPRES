@@ -19,8 +19,6 @@ GenPRES helps clinical staff:
 - Perform safe medication calculations
 - Verify the correct application of clinical rules
 
-The system currently runs at <http://genpres.nl>.
-
 Additional background (in Dutch, with a language banner) is available at <https://medicatieveiligensnel.nl>.
 
 ---

@@ -23,8 +23,6 @@ Versions are derived by EasyBuild.ShipIt from the commit history; see [DEVELOPME
 
 1. **Report privately** via one of these methods:
    - GitHub Security Advisories (preferred): Use the "Report a vulnerability" button in the Security tab
-   - Email: [info@genpres.nl](mailto:info@genpres.nl)
-   - Subject line: `[SECURITY] Brief description of issue`
 
 2. **Include in your report:**
    - Description of the vulnerability

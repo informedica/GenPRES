@@ -34,7 +34,7 @@ As the saying goes, the only secure system is one that does not exist. The next 
 
 No practicable working system is secure. The purpose of threat modelling is not to make a system "secure", since that is impossible. The purpose is to identify threats and make informed decisions about them.
 
-GenPRES states its own trade-off in the integration model: clinical decision support for anyone, order management only through a launch from the hospital's EHR (uc-07). The public demo at `https://genpres.nl/` exists for visibility, and gating it would defeat its purpose; that decision is recorded at finding A5 of the security review and in the baseline.
+GenPRES states its own trade-off in the integration model: clinical decision support for anyone, order management only through a launch from the hospital's EHR (uc-07). The public demo exists for visibility, and gating it would defeat its purpose; that decision is recorded at finding A5 of the security review and in the baseline.
 
 ## How to read the tables
 

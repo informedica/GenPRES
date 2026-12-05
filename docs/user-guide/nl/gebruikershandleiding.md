@@ -30,8 +30,6 @@ GenPRES (Generic Prescribing System) is een open-source Clinical Decision Suppor
 
 GenPRES ondersteunt kinderen (inclusief neonaten) en volwassenen. Het is ontwikkeld op een intensivecareafdeling, maar kan worden toegepast in elke medische omgeving.
 
-Het live systeem draait op <http://genpres.nl>.
-
 Aanvullende achtergrondinformatie is beschikbaar op <https://medicatieveiligensnel.nl>.
 
 ---
@@ -43,7 +41,7 @@ Aanvullende achtergrondinformatie is beschikbaar op <https://medicatieveiligensn
 In een klinische omgeving wordt GenPRES doorgaans gestart vanuit een Elektronisch Patiënten Dossier (EPD) waarbij patiëntparameters vooraf zijn ingevuld in de URL, bijvoorbeeld:
 
 ```url
-https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&yrs=2&wgt=12000&hgt=87
+http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&yrs=2&wgt=12000&hgt=87
 ```
 
 De URL gebruikt hash-based routing (`/#patient?...`). Ondersteunde queryparameters:
@@ -93,28 +91,28 @@ Voorbeeldpatiënten via queryparameters:
 
 | Leeftijd (jaren) | Leeftijd (dagen) | ZD (weken) | Gewicht (kg) | Lengte (cm) | Medicatie | Toedieningsweg | Indicatie | Link |
 |---|---|---|---|---|---|---|---|---|
-| 1 | | | 10 | | paracetamol | oraal | Milde tot matige pijn; koorts | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=paracetamol&rte=oraal&ind=Milde%20tot%20matige%20pijn%3B%20koorts) |
-| | 2 | 35 | 1.2 | 45 | paracetamol | oraal | Pijn, acuut/post-operatief | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&dys=2&gaw=35&wgt=1200&hgt=45&med=paracetamol&rte=oraal&ind=Pijn%2C%20acuut%2Fpost-operatief) |
-| 1 | | | 10 | | gentamicine | intraveneus | Ernstige infectie, gram negatieve microorganismen | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=gentamicine&rte=intraveneus&ind=Ernstige%20infectie%2C%20gram%20negatieve%20microorganismen) |
-| | 2 | 35 | 1.2 | 45 | gentamicine | intraveneus | Ernstige infectie, gram negatieve microorganismen | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&dys=2&gaw=35&wgt=1200&hgt=45&med=gentamicine&rte=intraveneus&ind=Ernstige%20infectie%2C%20gram%20negatieve%20microorganismen) |
-| 1 | | | 10 | | adrenaline | intraveneus | Circulatoire insufficientie | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=adrenaline&rte=intraveneus&ind=Circulatoire%20insufficientie) |
-| | 2 | 35 | 1.2 | 45 | adrenaline | intraveneus | Circulatoire insufficientie | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&dys=2&gaw=35&wgt=1200&hgt=45&med=adrenaline&rte=intraveneus&ind=Circulatoire%20insufficientie) |
-| 1 | | | 10 | | trimethoprim/sulfametrol | intraveneus | Bacteriele infecties | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=trimethoprim%2Fsulfametrol&rte=intraveneus&ind=Bacteriele%20infecties) |
-| 1 | | | 10 | | trimethoprim/sulfametrol | intraveneus | Behandeling Pneumocystis Jiroveci Pneumonie (PCP) | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=trimethoprim%2Fsulfametrol&rte=intraveneus&ind=Behandeling%20Pneumocystis%20Jiroveci%20Pneumonie%20%28PCP%29) |
-| 16 | | | 60 | | trimethoprim/sulfamethoxazol | intraveneus | Behandeling Pneumocystis Jiroveci Pneumonie | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&yrs=16&wgt=60000&med=trimethoprim%2Fsulfamethoxazol&rte=intraveneus&ind=Behandeling%20Pneumocystis%20Jiroveci%20Pneumonie) |
-| | 2 | 35 | 1.2 | 45 | coffeine 0-water | intraveneus | Neonatale apneu | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&dys=2&gaw=35&wgt=1200&hgt=45&med=coffeine%200-water&rte=intraveneus&ind=Neonatale%20apneu) |
-| | 2 | 35 | 1.2 | 45 | coffeine citraat | intraveneus | Neonatale apneu | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&dys=2&gaw=35&wgt=1200&hgt=45&med=coffeine%20citraat&rte=intraveneus&ind=Neonatale%20apneu) |
-| 1 | | | 10 | | tramadol | oraal | Pijn | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=tramadol&rte=oraal&ind=Pijn) |
-| | 21 | | 3.8 | 50 | benzylpenicilline | intraveneus | Infecties, sepsis | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&dys=21&wgt=3800&hgt=50&med=benzylpenicilline&rte=intraveneus&ind=Infecties%2C%20sepsis) |
-| 1 | | | 10 | | benzylpenicilline | intraveneus | Infecties, sepsis | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=benzylpenicilline&rte=intraveneus&ind=Infecties%2C%20sepsis) |
-| | 2 | 35 | 1.2 | 45 | benzylpenicilline | intraveneus | Infecties, sepsis | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&dys=2&gaw=35&wgt=1200&hgt=45&med=benzylpenicilline&rte=intraveneus&ind=Infecties%2C%20sepsis) |
-| 5 | | | 20 | 100 | midazolam | intraveneus | Status epilepticus | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&yrs=5&wgt=20000&hgt=100&med=midazolam&rte=intraveneus&ind=Status%20epilepticus) |
-| | | | | | aciclovir | intraveneus | | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&dys=0&med=aciclovir&rte=intraveneus&ind=) |
-| | 3 | 29 | 1.05 | 45 | amoxicilline | intraveneus | (Ernstige) waarschijnlijke bacteriële infecties bij pasgeborenen | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&dys=3&gaw=29&wgt=1050&hgt=45&med=amoxicilline&rte=intraveneus&ind=%28Ernstige%29%20waarschijnlijke%20bacteri%C3%ABle%20infecties%20bij%20pasgeborenen) |
-| 13 | | | | | rituximab | intraveneus | Granulomatose met polyangiitis (GPA/ziekte van Wegener), microscopische polyangiitis (MPA) | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&yrs=13&med=rituximab&rte=intraveneus&ind=Granulomatose%20met%20polyangiitis%20%28GPA%2Fziekte%20van%20Wegener%29%2C%20microscopische%20polyangiitis%20%28MPA%29) |
-| 5 | | | 20 | 109 | ceftazidim/avibactam | intraveneus | Gecompliceerde intra-abdominale of urineweg infecties, nosocomiale pneumonie, andere ernstige infecties door gevoelige verwekkers wanneer andere behandelopties beperkt zijn. | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&yrs=5&wgt=20000&hgt=109&med=ceftazidim%2Favibactam&rte=intraveneus&ind=Gecompliceerde%20intra-abdominale%20of%20urineweg%20infecties%2C%20nosocomiale%20pneumonie%2C%20andere%20ernstige%20infecties%20door%20gevoelige%20verwekkers%20wanneer%20andere%20behandelopties%20beperkt%20zijn.) |
-| | 30 | | 2.77 | | piperacilline/tazobactam | intraveneus | | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&dys=30&wgt=2770&med=piperacilline%2Ftazobactam&rte=intraveneus&ind=) |
-| 10 | | | | | dantroleen | oraal | | [GenPRES](https://genpres.nl/#patient?pag=pr&dsc=n&lan=nl&yrs=10&med=dantroleen&rte=oraal) |
+| 1 | | | 10 | | paracetamol | oraal | Milde tot matige pijn; koorts | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=paracetamol&rte=oraal&ind=Milde%20tot%20matige%20pijn%3B%20koorts) |
+| | 2 | 35 | 1.2 | 45 | paracetamol | oraal | Pijn, acuut/post-operatief | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&dys=2&gaw=35&wgt=1200&hgt=45&med=paracetamol&rte=oraal&ind=Pijn%2C%20acuut%2Fpost-operatief) |
+| 1 | | | 10 | | gentamicine | intraveneus | Ernstige infectie, gram negatieve microorganismen | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=gentamicine&rte=intraveneus&ind=Ernstige%20infectie%2C%20gram%20negatieve%20microorganismen) |
+| | 2 | 35 | 1.2 | 45 | gentamicine | intraveneus | Ernstige infectie, gram negatieve microorganismen | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&dys=2&gaw=35&wgt=1200&hgt=45&med=gentamicine&rte=intraveneus&ind=Ernstige%20infectie%2C%20gram%20negatieve%20microorganismen) |
+| 1 | | | 10 | | adrenaline | intraveneus | Circulatoire insufficientie | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=adrenaline&rte=intraveneus&ind=Circulatoire%20insufficientie) |
+| | 2 | 35 | 1.2 | 45 | adrenaline | intraveneus | Circulatoire insufficientie | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&dys=2&gaw=35&wgt=1200&hgt=45&med=adrenaline&rte=intraveneus&ind=Circulatoire%20insufficientie) |
+| 1 | | | 10 | | trimethoprim/sulfametrol | intraveneus | Bacteriele infecties | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=trimethoprim%2Fsulfametrol&rte=intraveneus&ind=Bacteriele%20infecties) |
+| 1 | | | 10 | | trimethoprim/sulfametrol | intraveneus | Behandeling Pneumocystis Jiroveci Pneumonie (PCP) | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=trimethoprim%2Fsulfametrol&rte=intraveneus&ind=Behandeling%20Pneumocystis%20Jiroveci%20Pneumonie%20%28PCP%29) |
+| 16 | | | 60 | | trimethoprim/sulfamethoxazol | intraveneus | Behandeling Pneumocystis Jiroveci Pneumonie | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&yrs=16&wgt=60000&med=trimethoprim%2Fsulfamethoxazol&rte=intraveneus&ind=Behandeling%20Pneumocystis%20Jiroveci%20Pneumonie) |
+| | 2 | 35 | 1.2 | 45 | coffeine 0-water | intraveneus | Neonatale apneu | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&dys=2&gaw=35&wgt=1200&hgt=45&med=coffeine%200-water&rte=intraveneus&ind=Neonatale%20apneu) |
+| | 2 | 35 | 1.2 | 45 | coffeine citraat | intraveneus | Neonatale apneu | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&dys=2&gaw=35&wgt=1200&hgt=45&med=coffeine%20citraat&rte=intraveneus&ind=Neonatale%20apneu) |
+| 1 | | | 10 | | tramadol | oraal | Pijn | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=tramadol&rte=oraal&ind=Pijn) |
+| | 21 | | 3.8 | 50 | benzylpenicilline | intraveneus | Infecties, sepsis | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&dys=21&wgt=3800&hgt=50&med=benzylpenicilline&rte=intraveneus&ind=Infecties%2C%20sepsis) |
+| 1 | | | 10 | | benzylpenicilline | intraveneus | Infecties, sepsis | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&yrs=1&wgt=10000&med=benzylpenicilline&rte=intraveneus&ind=Infecties%2C%20sepsis) |
+| | 2 | 35 | 1.2 | 45 | benzylpenicilline | intraveneus | Infecties, sepsis | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&dys=2&gaw=35&wgt=1200&hgt=45&med=benzylpenicilline&rte=intraveneus&ind=Infecties%2C%20sepsis) |
+| 5 | | | 20 | 100 | midazolam | intraveneus | Status epilepticus | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&yrs=5&wgt=20000&hgt=100&med=midazolam&rte=intraveneus&ind=Status%20epilepticus) |
+| | | | | | aciclovir | intraveneus | | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&dys=0&med=aciclovir&rte=intraveneus&ind=) |
+| | 3 | 29 | 1.05 | 45 | amoxicilline | intraveneus | (Ernstige) waarschijnlijke bacteriële infecties bij pasgeborenen | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&dys=3&gaw=29&wgt=1050&hgt=45&med=amoxicilline&rte=intraveneus&ind=%28Ernstige%29%20waarschijnlijke%20bacteri%C3%ABle%20infecties%20bij%20pasgeborenen) |
+| 13 | | | | | rituximab | intraveneus | Granulomatose met polyangiitis (GPA/ziekte van Wegener), microscopische polyangiitis (MPA) | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&yrs=13&med=rituximab&rte=intraveneus&ind=Granulomatose%20met%20polyangiitis%20%28GPA%2Fziekte%20van%20Wegener%29%2C%20microscopische%20polyangiitis%20%28MPA%29) |
+| 5 | | | 20 | 109 | ceftazidim/avibactam | intraveneus | Gecompliceerde intra-abdominale of urineweg infecties, nosocomiale pneumonie, andere ernstige infecties door gevoelige verwekkers wanneer andere behandelopties beperkt zijn. | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&yrs=5&wgt=20000&hgt=109&med=ceftazidim%2Favibactam&rte=intraveneus&ind=Gecompliceerde%20intra-abdominale%20of%20urineweg%20infecties%2C%20nosocomiale%20pneumonie%2C%20andere%20ernstige%20infecties%20door%20gevoelige%20verwekkers%20wanneer%20andere%20behandelopties%20beperkt%20zijn.) |
+| | 30 | | 2.77 | | piperacilline/tazobactam | intraveneus | | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&dys=30&wgt=2770&med=piperacilline%2Ftazobactam&rte=intraveneus&ind=) |
+| 10 | | | | | dantroleen | oraal | | [GenPRES](http://localhost:5173/#patient?pag=pr&dsc=n&lan=nl&yrs=10&med=dantroleen&rte=oraal) |
 
 ### Zonder patiëntgegevens (demo / testen)
 
@@ -122,12 +120,6 @@ De applicatie kan worden gebruikt **zonder patiëntgegevens** in de querystring.
 
 ```url
 http://localhost:5173
-```
-
-of op de productieserver:
-
-```url
-http://genpres.nl
 ```
 
 Wanneer er geen patiëntcontext is opgegeven, start de applicatie in demomodus. U kunt de patiëntgegevens dan handmatig invoeren in de interface voordat u een medicatie selecteert.
