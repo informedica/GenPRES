@@ -35,9 +35,10 @@ ENV HUSKY=0
 COPY Build.fsproj .
 COPY build/ build/
 COPY src/ src/
-# The Bundle target copies the curated runtime data (the cache) from the
-# repo-root data/ folder into deploy/data.
+# The Bundle target copies the curated runtime data (the cache and the demo help
+# settings) from the repo-root data/ folder into deploy/data.
 COPY data/cache data/cache
+COPY data/config data/config
 RUN dotnet run bundle
 
 

@@ -580,6 +580,9 @@ environment settings: the server reads them at start-up from `data/config/help.j
 of settings per location. The page shows the settings of the hospital in use, which starts as
 `GENPRES_LOCATION`, and names that hospital in the introduction.
 
+The repository holds a `data/config/help.json` with demo values for `UMCU`, the default location of
+the demo. An installation replaces the file with its own settings.
+
 ```json
 {
   "UMCU": {

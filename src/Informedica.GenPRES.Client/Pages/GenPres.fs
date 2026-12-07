@@ -52,6 +52,7 @@ module GenPres =
                 Global.Pages.Formulary
                 Global.Pages.Parenteralia
                 Global.Pages.Settings
+                Global.Pages.Help
             ]
 
 
@@ -75,6 +76,7 @@ module GenPres =
                             | s when p = Global.Pages.Formulary -> Mui.Icons.LocalPharmacy |> Some, s, b, None, false
                             | s when p = Global.Pages.Parenteralia -> Mui.Icons.Bloodtype |> Some, s, b, None, false
                             | s when p = Global.Pages.Settings -> Mui.Icons.Settings |> Some, s, b, None, false
+                            | s when p = Global.Pages.Help -> Mui.Icons.HelpOutline |> Some, s, b, None, false
                             | s -> None, s, b, None, false
                         )
 
@@ -178,7 +180,8 @@ module GenPres =
 
         let patientBox =
             match props.page with
-            | Global.Pages.Settings -> Unchecked.defaultof<JSX.Element>
+            | Global.Pages.Settings
+            | Global.Pages.Help -> Unchecked.defaultof<JSX.Element>
             | _ ->
                 let patView = Views.Patient.View appEnvProps
 
@@ -195,7 +198,13 @@ module GenPres =
         let demoText = Terms.``Demo Version`` |> getTerm "DEMO VERSION!"
 
         let title =
-            let s = $"GenPRES {props.page |> Global.pageToString localizationTerms lang}"
+            // the help page has a short title, so the title bar reads GenPRES FAQ
+            let pageText =
+                match props.page with
+                | Global.Pages.Help -> Terms.``Help FAQ`` |> getTerm "FAQ"
+                | _ -> props.page |> Global.pageToString localizationTerms lang
+
+            let s = $"GenPRES {pageText}"
 
             if props.isDemo then $"%s{s} - %s{demoText}" else s
 
@@ -212,6 +221,7 @@ module GenPres =
                     isAuthenticated = auth.IsAuthenticated
                     onLogin = auth.Login
                     onLogout = auth.Logout
+                    openHelp = fun () -> guardedUpdatePage Global.Pages.Help
                     appEnv = props.appEnv
                 |}
 
@@ -272,6 +282,7 @@ module GenPres =
             | Global.Pages.Formulary -> Views.Formulary.View appEnvProps
             | Global.Pages.Parenteralia -> Views.Parenteralia.View appEnvProps
             | Global.Pages.Settings -> Views.Settings.View appEnvProps
+            | Global.Pages.Help -> Views.Help.View appEnvProps
 
         // The whole page is disabled while a pending request can change it.
         let pageDisabled = busy.Page props.page

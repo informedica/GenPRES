@@ -16,3 +16,4 @@ module Page =
         | Parenteralia
         | Interactions
         | Settings
+        | Help

@@ -30,6 +30,7 @@ let allPages =
         Page.Page.Parenteralia
         Page.Page.Interactions
         Page.Page.Settings
+        Page.Page.Help
     ]
 
 

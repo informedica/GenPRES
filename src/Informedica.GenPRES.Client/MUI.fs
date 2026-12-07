@@ -65,6 +65,14 @@ module Icons =
     """
 
     [<JSX.Component>]
+    let HelpOutline =
+        JSX.jsx
+            $"""
+        import HelpOutline from '@mui/icons-material/HelpOutlineOutlined';
+        <HelpOutline />
+    """
+
+    [<JSX.Component>]
     let Restore =
         JSX.jsx
             $"""

@@ -83,6 +83,18 @@ let tests =
                         state.Page |> Expect.equal "shown" Page.Page.Settings
                     }
 
+                    test "the help page shows to a user not logged in" {
+                        let state, effects = run [ ShellMsg.PageChosen(Page.Page.Help, false) ]
+
+                        state.Page |> Expect.equal "shown" Page.Page.Help
+                        effects |> Expect.equal "told" [ ShellEffect.PageShown Page.Page.Help ]
+                    }
+
+                    test "a logout leaves the user on the help page" {
+                        let state, _ = run [ ShellMsg.PageChosen(Page.Page.Help, false); ShellMsg.LoggedOut ]
+                        state.Page |> Expect.equal "kept" Page.Page.Help
+                    }
+
                     test "a page set by another part shows and is told to no one" {
                         let state, effects = run [ ShellMsg.MovedToPage Page.Page.OrderPlan ]
 

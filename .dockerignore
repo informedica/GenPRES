@@ -42,7 +42,8 @@
 !/build/
 
 # Add data folders
-# Only the demo cache belongs in the image. The proprietary *.cache files are
+# Only the demo cache and the demo help settings in data/config belong in the
+# image; !/data/ carries data/config in. The proprietary *.cache files are
 # licence-restricted and are bind-mounted onto /app/data/cache at run time.
 # The G-Standaard under data/zindex is not copied by the Dockerfile at all.
 #

@@ -74,6 +74,7 @@
     <Compile Include="./Views/Parenteralia.fs" />
     <Compile Include="./Views/Interactions.fs" />
     <Compile Include="./Views/Settings.fs" />
+    <Compile Include="./Views/Help.fs" />
     <Compile Include="./Pages/GenPres.fs" />
     <Compile Include="Tracing.fs" />
     <Compile Include="App.fs" />

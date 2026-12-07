@@ -1,0 +1,20 @@
+{
+  "UMCU": {
+    "_comment": "Demo help settings for the location UMCU, the default location of the demo. An installation replaces this file with its own settings, one object per location. The server reads only the fields below and ignores every key that ends in _comment. An absent or blank field shows a placeholder on the help page.",
+    "pharmacy_comment": "The name of the pharmacy in the introduction.",
+    "pharmacy": "Demo pharmacy",
+    "ehr_comment": "The name of the EHR in the introduction.",
+    "ehr": "Demo EHR",
+    "malfunction_comment": "Whom to contact for a malfunction or an error message.",
+    "malfunction": "Demo service desk",
+    "prescribing_comment": "Whom to contact with a question about prescribing.",
+    "prescribing": "Demo pharmacy",
+    "feedback_comment": "Whom to contact with feedback or an improvement.",
+    "feedback": "Demo GenPRES team",
+    "unavailable_comment": "The fallback, and whom to call, when GenPRES is not available.",
+    "unavailable": "Demo paper prescribing procedure",
+    "feedbackUrl_comment": "The link of the give feedback card, such as a mailto: link or a form. Not set in the demo.",
+    "problemUrl_comment": "The link of the report a problem card. Not set in the demo.",
+    "tourUrl_comment": "The link of the guided tour. Not set in the demo."
+  }
+}

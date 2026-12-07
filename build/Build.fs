@@ -62,8 +62,8 @@ Target.create
         let deployDataPath = Path.combine deployPath "data"
         printfn $"Copying data to {deployDataPath} ..."
 
-        // Copy only the curated subset needed at runtime (the cache).
-        [ "cache" ]
+        // Copy only the curated subset needed at runtime: the cache and the help settings.
+        [ "cache"; "config" ]
         |> List.iter (fun sub ->
             Shell.copyDir (Path.combine deployDataPath sub) (Path.combine dataPath sub) (fun _ -> true)
         )

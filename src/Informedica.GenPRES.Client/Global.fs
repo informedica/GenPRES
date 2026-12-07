@@ -35,6 +35,7 @@ let pageToString terms locale page =
     | Pages.Parenteralia -> Terms.``Parenteralia`` |> getTerm
     | Pages.Interactions -> Terms.``Interactions`` |> getTerm
     | Pages.Settings -> Terms.Settings |> getTerm
+    | Pages.Help -> Terms.``Help and FAQ`` |> getTerm
 
 
 type Context =
