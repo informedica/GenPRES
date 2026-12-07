@@ -69,7 +69,7 @@ baseline. A step is compared with the row above it, which is the step merged bef
 | 4 | 26.6 | 9.3 | 5.9 | 44.2 | 30 error texts, stack frames only |
 | 5, dropped | | | | | |
 | 6 | 22.5 | 7.7 | 4.5 | 37.2 | 30 error texts, stack frames only |
-| 7 | | | | | |
+| 7, dropped | | | | | |
 
 ## Steps
 
@@ -303,7 +303,18 @@ About 40 changed source lines. Steps 3, 4 and 5 together with steps 1 and 2 took
 
 About 50 changed source lines. Saves about 5.4 s.
 
-### Step 7: do not build the increment of a value set that is not used
+### Step 7: do not build the increment of a value set that is not used (dropped)
+
+Dropped by the maintainer on 2026-12-07, because the gain was about 2.6%, below the 5% a step must give. On the
+sample fixture, with step 6 merged, three alternating runs of each build gave these mean wall times:
+
+- master: 37.4 s
+- the increment of a value set not built when it is not used: 36.5 s
+
+The min-max calculation was 1% to 3% faster, the value calculation 2% to 4% and the order solve 5% to 6%; no stage
+gave a different result. The new tests did pass.
+
+The step as it was planned:
 
 `src/Informedica.GenSOLVER.Lib/Variable.fs`, in `ValueRange.calc` (`Variable.fs:2914`), the case of a value set with
 an increment, the last branch (`Variable.fs:3009`). `Increment.calcOpt` (`Variable.fs:216`) returns no increment for
