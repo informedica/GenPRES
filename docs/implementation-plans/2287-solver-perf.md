@@ -68,7 +68,7 @@ baseline. A step is compared with the row above it, which is the step merged bef
 | 3, dropped | | | | | |
 | 4 | 26.6 | 9.3 | 5.9 | 44.2 | 30 error texts, stack frames only |
 | 5, dropped | | | | | |
-| 6 | | | | | |
+| 6 | 22.5 | 7.7 | 4.5 | 37.2 | 30 error texts, stack frames only |
 | 7 | | | | | |
 
 ## Steps
@@ -274,10 +274,14 @@ About 40 changed source lines. Steps 3, 4 and 5 together with steps 1 and 2 took
 
 `src/Informedica.GenSOLVER.Lib/Variable.fs`, in `ValueRange`, before `applyExpr` (`Variable.fs:3200`):
 
-- `sortedSubset xs ys`: true when every value of the sorted array xs is in the sorted array ys, in one pass over both.
+- `sortedSubset xs ys`: true when the values of the sorted array xs are distinct and every one of them is in the
+  sorted array ys, in one pass over both. `ValueSet.create` sorts the values but keeps a duplicate, and an
+  intersection removes it, so a value set with a duplicate value changes when a value set is applied to it.
 - `cannotRestrict y expr`: true when expr cannot restrict y, false when that is not known:
   - an unrestricted expr cannot restrict;
   - a value set cannot restrict a value set with the same unit whose values are all in it;
+  - false when y has an increment and a maximum of 0: `create` makes such a range when the maximum is below the
+    increment, and applying any maximum to it raises `ValueRangeMaxShouldHaveOneValue`;
   - otherwise, when neither is a value set: the increment of expr is absent or equal to that of y, the minimum of
     expr is absent or not above that of y, and the maximum of expr is absent or not below that of y, each limit in
     the same unit, since a limit in another unit is converted by applying it, which is a change;

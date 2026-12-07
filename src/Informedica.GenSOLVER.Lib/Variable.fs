@@ -3175,9 +3175,67 @@ module Variable =
         let diffWith vr1 vr2 = vr1 |> toProperties |> Set.difference (vr2 |> toProperties)
 
 
+        /// Returns true when the values of the sorted array xs are distinct and each of them is in the sorted array
+        /// ys, in one pass over both. A value set with a duplicate value changes when it is intersected.
+        let sortedSubset (xs: BigRational[]) (ys: BigRational[]) =
+            let mutable i = 0
+            let mutable j = 0
+
+            while i < xs.Length && j < ys.Length do
+                if i > 0 && xs[i] = xs[i - 1] then
+                    j <- ys.Length
+                elif xs[i] = ys[j] then
+                    i <- i + 1
+                    j <- j + 1
+                elif ys[j] < xs[i] then
+                    j <- j + 1
+                else
+                    j <- ys.Length
+
+            i = xs.Length
+
+
+        /// Returns true when the value range expr cannot restrict the value range y, and false when that is not known.
+        let cannotRestrict y expr =
+            match y, expr with
+            | _, Unrestricted -> true
+            | ValSet(ValueSet vuY), ValSet(ValueSet vuE) ->
+                ValueUnit.getUnit vuY = ValueUnit.getUnit vuE
+                && sortedSubset (vuY |> ValueUnit.getValue) (vuE |> ValueUnit.getValue)
+            | ValSet _, _
+            | _, ValSet _ -> false
+            // a maximum of 0 below the increment cannot be applied again, which raises an error
+            | IncrMax(_, max), _ when max |> Maximum.toValueUnit |> ValueUnit.getValue |> Array.forall ((=) 0N) -> false
+            | _ ->
+                // a limit in another unit is converted when it is applied, which is a change
+                let sameUnit vu1 vu2 = ValueUnit.getUnit vu1 = ValueUnit.getUnit vu2
+
+                let check get cmp =
+                    match expr |> get, y |> get with
+                    | None, _ -> true
+                    | Some e, Some o -> cmp e o
+                    | Some _, None -> false
+
+                check getIncr (=)
+                && check
+                    getMin
+                    (fun e o ->
+                        sameUnit (e |> Minimum.toValueUnit) (o |> Minimum.toValueUnit)
+                        && o |> Minimum.minGTEmin e
+                    )
+                && check
+                    getMax
+                    (fun e o ->
+                        sameUnit (e |> Maximum.toValueUnit) (o |> Maximum.toValueUnit)
+                        && o |> Maximum.maxSTEmax e
+                    )
+
+
         /// <summary>
         /// Set a <c>ValueRange</c> expr to a <c>ValueRange</c> y.
         /// So, the result is equal to or more restrictive than the original <c>y</c>.
+        /// When expr cannot restrict y, y is returned; for an expr that is not a value set, after the overflow
+        /// checks of its minimum and maximum.
         /// </summary>
         /// <param name="y">The <c>ValueRange</c> to apply to</param>
         /// <param name="expr">The <c>ValueRange</c> to apply</param>
@@ -3205,8 +3263,11 @@ module Variable =
                 | None -> vr
 
             match expr with
-            | Unrestricted -> y
-            | ValSet vs -> y |> setValueSet vs
+            | ValSet vs -> if cannotRestrict y expr then y else y |> setValueSet vs
+            | _ when cannotRestrict y expr ->
+                expr |> getMin |> Option.iter Minimum.checkOverflow
+                expr |> getMax |> Option.iter Maximum.checkOverflow
+                y
             | _ -> y |> apply getIncr setIncr |> apply getMin setMin |> apply getMax setMax
 
 
