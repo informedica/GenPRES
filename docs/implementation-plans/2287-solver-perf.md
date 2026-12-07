@@ -57,8 +57,6 @@ High for the results, medium for the size of the gain per step.
   mutable dictionary inside `Solver.solve`, local to one solve, keyed by the kind of the equation and the names of
   its variables. The alternative is to carry the changed names with each equation on the queue. The step follows the
   prototype.
-- **Step 3 is worth about 0.1 s.** Replacing the changed variables in one pass, without the duplicate check, saves
-  little. It can be dropped.
 
 ## Benchmark results
 
@@ -70,7 +68,7 @@ baseline. A step is compared with the row above it, which is the step merged bef
 | 0, baseline | 33.4 | 11.5 | 7.1 | 54.7 | |
 | 1, dropped | | | | | |
 | 2 | 29.4 | 9.9 | 5.8 | 47.5 | 30 error texts, stack frames only |
-| 3 | | | | | |
+| 3, dropped | | | | | |
 | 4 | | | | | |
 | 5 | | | | | |
 | 6 | | | | | |
@@ -195,7 +193,18 @@ Measured on 2026-12-07, three runs of `master` and of the branch in turn: wall t
 of an exception only: `loop` takes two more parameters, which changes its frame. With the stack trace lines left
 out, the text of all 719 stages that end in an error or an exception is the same on both.
 
-### Step 3: replace the changed variables in one pass
+### Step 3: replace the changed variables in one pass (dropped)
+
+Dropped by the maintainer on 2026-12-07, because replacing the changed variables in one pass gave no gain. On the
+sample fixture, with step 2 merged, three alternating runs of each build gave these mean wall times:
+
+- master: 47.6 s
+- the changed variables replaced in one pass with replaceAll: 47.8 s
+
+No stage differed by more than 2% in any run, which is within the noise between two runs of the same build. The
+differing results were the same 30 error texts as in step 2, whose stack frames change with the call path.
+
+The step as it was planned:
 
 - `src/Informedica.GenSOLVER.Lib/Equation.fs`: after `replace` (`Equation.fs:260`), `replaceAll vars eq`: each
   variable of the equation is replaced by the variable with the same name in vars, without building the equation
@@ -207,7 +216,7 @@ out, the text of all 719 stages that end in an error or an exception is the same
 - Benchmark: compared with the step merged before it; no differing result, and the summary in row 3 under
   Benchmark results.
 
-About 10 changed source lines. Saves about 0.1 s; see the open point.
+About 10 changed source lines. Saves about 0.1 s.
 
 ### Step 4: skip the calculation of a variable from unchanged variables, in an equation
 
