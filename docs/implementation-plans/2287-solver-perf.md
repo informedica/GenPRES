@@ -63,14 +63,6 @@ High for the results, medium for the size of the gain per step.
   prototype.
 - **Step 3 is worth about 0.1 s.** Replacing the changed variables in one pass, without the duplicate check, saves
   little. It can be dropped.
-- **What the fixture holds and in which form (step 0).** The fixture can hold the medications the orders are built
-  from, in the medication text of `MedicationText.toString` (`src/Informedica.GenORDER.Lib/MedicationText.fs:30`),
-  which reads back with `MedicationText.fromString`; or the order Dtos; or something else. Which orders make it
-  representative, and how many, is open as well: the prototype ran 25,257 orders, which took about 6 minutes per
-  run.
-- **Product data in the fixture (step 0).** Orders built from the production rules carry product names and
-  concentrations that come from the medication cache files, which are proprietary and not in the repository. Whether
-  the fixture may hold them, or holds anonymised products, is open.
 
 ## Benchmark results
 
@@ -79,7 +71,7 @@ baseline. A step is compared with the row above it, which is the step merged bef
 
 | Step | Min-max calculation (s) | Value calculation (s) | Order solve (s) | Wall time (s) | Differing results |
 |---|---|---|---|---|---|
-| 0, baseline | | | | | |
+| 0, baseline | 33.4 | 11.5 | 7.1 | 54.7 | |
 | 1 | | | | | |
 | 2 | | | | | |
 | 3 | | | | | |
@@ -111,29 +103,49 @@ A new benchmark project, `benchmark/RuleBench/`, after the prototype's, with the
 as the model for the project file. It references GenORDER and compiles
 `tests/Informedica.GenORDER.Tests/SamplePatients.fs`, as `ScenarioBench` compiles `Scenarios.fs`.
 
-- **Data fixture**: the benchmark runs on a representative data fixture in the repository, so that anyone can run
-  it and get the same orders without the production cache files. Chosen by the maintainer on 2026-12-07. A fixture
-  command builds the fixture once from a rule set: for each sample patient, the orders of every prescribable rule
-  (`FilterHelpers.getPrescribableRules`, `Medication.fromRule`), as the prototype enumerates them. See the open
-  points on what the fixture holds, in which form, and on the product data in it.
+- **Data fixture**: the benchmark runs on a representative data fixture in the repository,
+  `benchmark/RuleBench/demo-orders.yaml.gz`, so that anyone can run it without the production cache files. It holds
+  the medications of the orders as medication text (`MedicationText.toString`), gzipped. Chosen by the maintainer on
+  2026-12-07, apart from the gzip.
+- **Fixture command**: builds the full set once: for each sample patient, the medications of every prescribable rule
+  (`FilterHelpers.getPrescribableRules`, `Medication.fromRule`), as the prototype enumerates them. The products come
+  from the demo cache files; the command refuses to run when `GENPRES_PROD` is 1. The rules come from the
+  spreadsheet that `GENPRES_URL_ID` names, read from the environment and then from the `.env` file, as the maintainer
+  chose on 2026-12-07: the demo spreadsheet has no `calc_weight` and `calc_height` sheets, without which the
+  resources do not load. Without `GENPRES_URL_ID` the command stops. A medication whose text does not read back is
+  left out and counted. The key of an entry is the patient, the id of the dose rule, the number of the medication
+  for that rule and the generic. The full set, 25,111 medications, is not kept in the repository.
+- **Sample command**: the fixture is a sample of the full set, as the maintainer chose on 2026-12-07. Within each
+  patient and order type, the orders are sorted by their time in a run of the full set, and every sixth is taken:
+  4,182 orders. Against the full set, the sample has the same share of each patient (within 0.1%) and of each stage
+  outcome (within 0.2%), the same share of the time per stage (64, 22 and 14%, within 1%), and a time per order of
+  11.8 ms against 12.5 ms on average. A run takes under a minute instead of 5 to 6 minutes.
 - **Run**: every order of the fixture (`Medication.toOrder`) runs through the min-max calculation, the value
   calculation and the order solve (`OrderProcessor.processPipeline` with `CalcMinMax`, `CalcValues`, `SolveOrder`).
   A stage that fails ends the order. Reading the fixture and building the orders is not timed.
-- **Result file**: per order and stage, the outcome (a result, an error or an exception), a hash of the values of
-  every variable, and the time. The hash leaves out what differs between two runs of the same solver: the order id
-  and the line numbers in an exception text. The run prints the wall time and the time per stage.
+- **Result file**: per order and stage, the outcome (a result, an error or an exception), a hash of every value of
+  every variable, and the time. The hash is taken over its own text of each value range, with every value: the
+  display text of a value range leaves out the middle values of a value set with more than 10 values. The hash
+  leaves out what differs between two runs of the same solver: the order id and the line numbers in an exception
+  text. The run prints the wall time and the time per stage.
 - **Compare**: a second command takes two result files and prints the orders and stages whose outcome or hash
   differs, and the time per stage and the wall time of both, with the ratio. The prototype has no compare command;
   it compared the files by hand.
 - The prototype's references to the instrumentation (`Perf.reset`, `Perf.report`) are left out.
-- **Baseline**: the benchmark runs on `master` before step 1; its summary is the first row under Benchmark results,
-  and its result file is the one step 1 is compared with.
+- **Baseline**: the benchmark runs on `master` before step 1; its summary is the first row under Benchmark results.
+  The result files are not kept in the repository: a step runs the benchmark on `master` and on its branch, on the
+  same machine, and compares the two. On the full set, two runs of the same build gave no differing results and
+  times within 2%.
 - **Numbers**: every step writes its summary into its row of the table under Benchmark results in this plan. Chosen
   by the maintainer on 2026-12-07.
 - **No script**: the benchmark is a tool in `benchmark/`, outside `src/`, like the existing benchmarks, and is added
   without a script. Chosen by the maintainer on 2026-12-07.
 
-No shipped source lines. The benchmark is about 250 lines with the fixture command, besides the fixture.
+- `SamplePatients.fs` opens `Expecto.Flip`, so the benchmark references Expecto from the Test group.
+- `build/Build.fs`: the benchmark is added to the `BenchmarkBuild` target, which the `benchmark` job of
+  `.github/workflows/build.yml` runs. That job only builds the benchmarks; it never runs them.
+
+No shipped source lines. The benchmark is about 370 lines, besides the fixture.
 
 ### Step 1: detect the operator once
 
