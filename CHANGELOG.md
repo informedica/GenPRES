@@ -1,5 +1,5 @@
 ---
-last_commit_released: b7717a2bbfe93127f8b32e8c204e5388acb46317
+last_commit_released: c173d19fc0f005c778fb3dc0636da675800ce9e6
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,35 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.70 - 2026-12-07
+
+### 🚀 Features
+
+* *(client)* Add the help page with its introduction ([36b39ca4](https://github.com/informedica/GenPRES/commit/36b39ca43a23805200cd279a6d5f7b3b5a284594))
+* *(client)* Show the symbols and contacts on the help page ([06d54692](https://github.com/informedica/GenPRES/commit/06d5469242421b8a68bea2af19eba0a19cf1dea2))
+* *(client)* Add the question search to the help page ([20522e74](https://github.com/informedica/GenPRES/commit/20522e74fe43524ca8e7756f5ee2e472e46e3fdf))
+* *(client)* Add the question categories to the help page ([e8a78c25](https://github.com/informedica/GenPRES/commit/e8a78c254f77fef22d00bd3e70d793172a242258))
+* *(client)* Add the need help cards to the help page ([15a88c91](https://github.com/informedica/GenPRES/commit/15a88c914122cec6e452cd9ee713a0db9c349ce9))
+* *(server)* Send the help settings per location ([a4f8ac32](https://github.com/informedica/GenPRES/commit/a4f8ac3255200e801eb535b33ed7f8a9b5f60da1))
+* *(ui)* Show icons for the volume, energy and macronutrient totals ([33e8ee4a](https://github.com/informedica/GenPRES/commit/33e8ee4a42140b0d388a3cdd798f1fefe1b24c6b))
+
+### 🐞 Bug Fixes
+
+* *(client)* Swap the warning and caution help texts ([83be9b41](https://github.com/informedica/GenPRES/commit/83be9b4180c01db31e3b85b0672d524bcb992ca5))
+* *(client)* Show a visible busy layer over a loading page ([7d6b8e1d](https://github.com/informedica/GenPRES/commit/7d6b8e1db8b64ac2b86d0f311e77f7cca7e12aad))
+* *(client)* Show the busy layer on a closed section ([c04efcb8](https://github.com/informedica/GenPRES/commit/c04efcb807e2c142584adb0703a78e009a01e544))
+* *(client)* Keep section summaries at full width ([44f16db3](https://github.com/informedica/GenPRES/commit/44f16db3feec2612ee5382675bf238865d446bf2))
+* *(gensolver)* Skip overflow checks for a value set ([cca32d2a](https://github.com/informedica/GenPRES/commit/cca32d2ad960b94eb6735a1d24ea7af87423aa50))
+* *(server)* Keep starting when the help file cannot be read ([fbe20431](https://github.com/informedica/GenPRES/commit/fbe20431ff48fcf80e911f7fcd36fc1d65f13b84))
+
+### ⚡ Performance Improvements
+
+* *(gensolver)* Sort the solver queue only when needed ([4f1dcecb](https://github.com/informedica/GenPRES/commit/4f1dcecb0c4b2283083b33c3d9bca5b0952dcca9))
+* *(gensolver)* Skip recalculating a changed variable ([78ea234d](https://github.com/informedica/GenPRES/commit/78ea234d263734c8050d6573a339b21b3855e340))
+* *(gensolver)* Skip applying a range that cannot restrict ([a43d46cb](https://github.com/informedica/GenPRES/commit/a43d46cb5db5ac38eccf235ae40f987f16c0f791))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/b7717a2bbfe93127f8b32e8c204e5388acb46317..c173d19fc0f005c778fb3dc0636da675800ce9e6)</small></strong>
 
 ## 0.1.2-alpha.69 - 2026-12-04
 
