@@ -69,7 +69,7 @@ baseline. A step is compared with the row above it, which is the step merged bef
 | 1, dropped | | | | | |
 | 2 | 29.4 | 9.9 | 5.8 | 47.5 | 30 error texts, stack frames only |
 | 3, dropped | | | | | |
-| 4 | | | | | |
+| 4 | 26.6 | 9.3 | 5.9 | 44.2 | 30 error texts, stack frames only |
 | 5 | | | | | |
 | 6 | | | | | |
 | 7 | | | | | |
@@ -234,6 +234,12 @@ About 10 changed source lines. Saves about 0.1 s.
   Benchmark results.
 
 About 25 changed source lines. Measured together with step 5.
+
+Measured on 2026-12-07, three runs of `master` and of the branch in turn: wall time 47.7 s on `master` against
+44.2 s, 7.2% less; the min-max calculation is 10% faster and the value calculation 6%, the order solve is the same.
+`solve_` and `solve` do not take the name to skip yet: no caller passes one before step 5, which adds the parameter
+with its caller. The same 30 stages as in step 2 differ, in the stack trace of an exception only; with the stack
+trace lines left out, the text of all 719 stages that end in an error or an exception is the same on both.
 
 ### Step 5: skip the calculation of a variable from unchanged variables, across equations
 
