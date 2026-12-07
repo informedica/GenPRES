@@ -55,6 +55,8 @@ module Client =
             Offers: LinkedOffer[]
             /// Whether the order of this slot is being added to the plan; the slot accepts no input meanwhile.
             Prescribing: bool
+            /// Whether a request of the slot is out, for its context or for one of its offers.
+            Loading: bool
         }
 
 
@@ -270,6 +272,7 @@ module Client =
                 Context = slot |> OrderContextState.view
                 Offers = slot |> OrderContextState.linkedOffers
                 Prescribing = adding |> List.contains id
+                Loading = (OrderContextState.inFlightRequest slot).IsSome
             }
         )
 
@@ -400,6 +403,10 @@ module Client =
 
     /// Whether a request that changes this page is in progress.
     let busyPage page (state: ClientState) = state |> busy |> BusyPolicy.page page
+
+
+    /// Whether the page shows the busy layer for a request in progress.
+    let busyLayerPage page (state: ClientState) = state |> busy |> BusyPolicy.busyLayer page
 
 
     /// Whether the prescribe of the completed nutrition orders waits for a pending request.

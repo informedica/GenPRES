@@ -1,7 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides whether the pending requests disable a page, whether the pending requests disable the menu, the title
-/// bar and the patient panel, and whether the prescribe of the completed nutrition orders waits.
+/// Decides whether the pending requests disable a page, whether a disabled page shows the busy layer, whether the
+/// pending requests disable the menu, the title bar and the patient panel, and whether the prescribe of the completed
+/// nutrition orders waits.
 module BusyPolicy =
 
     open Informedica.GenPRES.Client.Core.Helpers
@@ -60,6 +61,18 @@ module BusyPolicy =
 
     /// Whether the page is disabled because a pending request can change it.
     let page p out = out |> List.exists (fun request -> changes request p)
+
+
+    /// Whether the page shows the busy layer: while a request other than a slot request disables the page.
+    /// A slot request shows the busy layer over its own slot.
+    let busyLayer p out =
+        out
+        |> List.exists (fun request -> request <> Request.Slots && changes request p)
+
+
+    /// Whether the summary of a section shows the busy layer: while the section is closed and one of its slots
+    /// loads. A slot in a closed section cannot show its own busy layer.
+    let summaryBusyLayer isOpen slotsLoading = not isOpen && slotsLoading |> List.contains true
 
 
     /// Whether the prescribe of the completed nutrition orders waits: while a request that disables the Nutrition page,

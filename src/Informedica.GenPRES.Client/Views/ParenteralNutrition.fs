@@ -306,6 +306,7 @@ module ParenteralNutrition =
                     onRemove = Some(fun () -> props.nutrition.RemoveSlot slot.Id)
                     busy = props.busy || slot.Prescribing
                 |}
+            |> busySlot slot.Loading
 
         let slots = slotsShown |> List.map slotOf |> List.toArray
 
@@ -353,7 +354,13 @@ module ParenteralNutrition =
             {|
                 isOpen = expanded
                 onToggle = toggle
-                summary = summary
+                summary =
+                    summary
+                    |> busySlot (
+                        slotsShown
+                        |> List.map (fun (slot, _) -> slot.Loading)
+                        |> BusyPolicy.summaryBusyLayer expanded
+                    )
                 children = children
                 summaryPlacement = Components.Disclosure.SummaryPlacement.Stacks
                 isMobile = isMobile

@@ -1293,8 +1293,18 @@ let totalsQueryTests =
         ]
 
 
-/// The feeding slot of TotalsQueryFixtures and a TPN slot.
+/// The feeding slot of TotalsQueryFixtures, a TPN slot and the ataluren slot with its evening dose offer.
 module SlotViewFixtures =
+
+    module LinkedOffers = OrderContextMachineTests.LinkedOfferFixtures
+    module OfferCommands = OrderContextMachineTests.OfferCommandFixtures
+
+
+    /// The ataluren slot with its evening dose offer turned on and no request out.
+    let eveningSlot = LinkedOffers.eveningOn
+
+    /// The ataluren slot with a dose step on its evening dose offer out as r-2.
+    let eveningOfferOut = OfferCommands.eveningStepped |> fst
 
     /// The context with every scenario solved, so that a slot with it is completed.
     let solve = CompletedOrderPolicyTests.solve
@@ -1364,6 +1374,43 @@ let slotViewTests =
                 )
                 |> Client.busyPage Page.Page.Nutrition
                 |> Expect.isTrue "the page waits"
+            }
+
+            test "a slot without a request out is not loading" {
+                withSlots [ "s-1", eveningSlot ]
+                |> Client.slots
+                |> List.map (fun s -> s.Id, s.Loading)
+                |> Expect.equal "s-1 is not loading" [ "s-1", false ]
+            }
+
+            test "a slot with a request for its context out is loading" {
+                withSlots [ "s-1", eveningSlot ]
+                |> after (slotCommand "s-1")
+                |> Client.slots
+                |> List.map (fun s -> s.Id, s.Loading)
+                |> Expect.equal "s-1 is loading" [ "s-1", true ]
+            }
+
+            test "a slot with a request for an offer out is loading, and the Nutrition page shows no busy layer" {
+                let state = withSlots [ "s-1", eveningOfferOut ]
+
+                // the view does not show the offer request as a change of the context
+                match eveningOfferOut |> OrderContextState.view with
+                | OrderContextView.Changing _ -> failtest "the view shows a change of the context"
+                | _ -> ()
+
+                state
+                |> Client.slots
+                |> List.map (fun s -> s.Id, s.Loading)
+                |> Expect.equal "s-1 is loading" [ "s-1", true ]
+
+                state
+                |> Client.busyPage Page.Page.Nutrition
+                |> Expect.isTrue "the Nutrition page is disabled"
+
+                state
+                |> Client.busyLayerPage Page.Page.Nutrition
+                |> Expect.isFalse "the Nutrition page leaves the busy layer to the slot"
             }
 
             test "the totals query sends the plan, the feeding and BMF turned on" {
