@@ -53,10 +53,7 @@ High for the results, medium for the size of the gain per step.
 
 ## Open points for the maintainer
 
-- **How the solver knows which variables changed since an equation was last solved (step 5).** The prototype keeps a
-  mutable dictionary inside `Solver.solve`, local to one solve, keyed by the kind of the equation and the names of
-  its variables. The alternative is to carry the changed names with each equation on the queue. The step follows the
-  prototype.
+None.
 
 ## Benchmark results
 
@@ -70,7 +67,7 @@ baseline. A step is compared with the row above it, which is the step merged bef
 | 2 | 29.4 | 9.9 | 5.8 | 47.5 | 30 error texts, stack frames only |
 | 3, dropped | | | | | |
 | 4 | 26.6 | 9.3 | 5.9 | 44.2 | 30 error texts, stack frames only |
-| 5 | | | | | |
+| 5, dropped | | | | | |
 | 6 | | | | | |
 | 7 | | | | | |
 
@@ -237,11 +234,23 @@ About 25 changed source lines. Measured together with step 5.
 
 Measured on 2026-12-07, three runs of `master` and of the branch in turn: wall time 47.7 s on `master` against
 44.2 s, 7.2% less; the min-max calculation is 10% faster and the value calculation 6%, the order solve is the same.
-`solve_` and `solve` do not take the name to skip yet: no caller passes one before step 5, which adds the parameter
-with its caller. The same 30 stages as in step 2 differ, in the stack trace of an exception only; with the stack
+`solve_` and `solve` do not take the name to skip: step 5, which was to add the parameter with its caller, was
+dropped. The same 30 stages as in step 2 differ, in the stack trace of an exception only; with the stack
 trace lines left out, the text of all 719 stages that end in an error or an exception is the same on both.
 
-### Step 5: skip the calculation of a variable from unchanged variables, across equations
+### Step 5: skip the calculation of a variable from unchanged variables, across equations (dropped)
+
+Dropped by the maintainer on 2026-12-07, because the gain was about 2%, below the 5% a step must give. On the sample
+fixture, with step 4 merged, three alternating runs of each build gave these mean wall times:
+
+- master: 45.3 s
+- the variable that changed alone since the last solve skipped in the first pass: 44.4 s
+
+The min-max and value calculations were 1% to 7% faster, the order solve 0% to 3% slower; one of the three runs
+alone gave 4%. The new tests did pass. The changed names were kept in a dictionary inside `Solver.solve`, local to
+one solve, keyed by the kind of the equation and the names of its variables.
+
+The step as it was planned:
 
 `src/Informedica.GenSOLVER.Lib/Solver.fs`, `solve` (`Solver.fs:92`):
 
@@ -251,7 +260,8 @@ trace lines left out, the text of all 719 stages that end in an error or an exce
 - When exactly one variable of an equation changed since it was last solved, the equation is solved with that
   variable skipped in the first pass (step 4). The equation was solved before, and only that variable changed since,
   so it cannot change by a calculation from the others.
-- See the open point on how the changed names are kept.
+- The changed names are kept in a mutable dictionary inside `Solver.solve`, local to one solve, keyed by the kind of
+  the equation and the names of its variables.
 - Tests: for the equations of the existing solver tests, the result equals that of the original solve; a solve with
   a variable that changes twice in a row gives the same result as the original.
 - Benchmark: compared with the step merged before it; no differing result, and the summary in row 5 under
