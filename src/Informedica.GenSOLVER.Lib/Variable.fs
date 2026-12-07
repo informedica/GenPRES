@@ -3234,7 +3234,8 @@ module Variable =
         /// <summary>
         /// Set a <c>ValueRange</c> expr to a <c>ValueRange</c> y.
         /// So, the result is equal to or more restrictive than the original <c>y</c>.
-        /// When expr cannot restrict y, y is returned after the overflow checks of the minimum and the maximum of expr.
+        /// When expr cannot restrict y, y is returned; for an expr that is not a value set, after the overflow
+        /// checks of its minimum and maximum.
         /// </summary>
         /// <param name="y">The <c>ValueRange</c> to apply to</param>
         /// <param name="expr">The <c>ValueRange</c> to apply</param>
@@ -3261,14 +3262,13 @@ module Variable =
                 | Some m -> vr |> set m
                 | None -> vr
 
-            if cannotRestrict y expr then
+            match expr with
+            | ValSet vs -> if cannotRestrict y expr then y else y |> setValueSet vs
+            | _ when cannotRestrict y expr ->
                 expr |> getMin |> Option.iter Minimum.checkOverflow
                 expr |> getMax |> Option.iter Maximum.checkOverflow
                 y
-            else
-                match expr with
-                | ValSet vs -> y |> setValueSet vs
-                | _ -> y |> apply getIncr setIncr |> apply getMin setMin |> apply getMax setMax
+            | _ -> y |> apply getIncr setIncr |> apply getMin setMin |> apply getMax setMax
 
 
         /// Holds the operators to calculate with two value ranges, on all values or on minimum, increment and maximum

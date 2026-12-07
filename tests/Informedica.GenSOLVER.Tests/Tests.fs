@@ -1920,6 +1920,10 @@ module Tests =
                         (Gen.elements [ 1; 2; 3; 4; 10 ])
 
 
+                /// Generates a value of a value set: now and then the value above the overflow limit.
+                let setValueGen = Gen.frequency [ (9, brGen); (1, Gen.constant huge) ]
+
+
                 /// Generates value ranges of every kind in milligram or gram.
                 let valueRangeGen =
                     gen {
@@ -1930,7 +1934,7 @@ module Tests =
                         let! i = brGen
                         let! incl1 = Gen.elements [ true; false ]
                         let! incl2 = Gen.elements [ true; false ]
-                        let! vs = Gen.listOfLength 4 brGen
+                        let! vs = Gen.listOfLength 4 setValueGen
                         let lo, hi = if a < b then a, b else b, a + 1N
 
                         let make () =
@@ -1970,12 +1974,13 @@ module Tests =
                         let! other = valueRangeGen
                         let! derived = Gen.elements [ true; false ]
                         let! withMax = Gen.elements [ true; false ]
+                        let! extra = setValueGen
 
                         let expr =
                             match derived, y with
                             | false, _ -> other
                             | true, ValSet(ValueSet v) ->
-                                valSet (ValueUnit.getUnit v) ((ValueUnit.getValue v |> Array.toList) @ [ 99N ])
+                                valSet (ValueUnit.getUnit v) ((ValueUnit.getValue v |> Array.toList) @ [ extra ])
                             | true, _ ->
                                 ValueRange.create
                                     (y |> ValueRange.getMin)
@@ -2099,6 +2104,21 @@ module Tests =
                                 |> Expect.isFalse "can restrict"
                             }
 
+                            test "a value set with a value above the overflow limit that cannot restrict returns y" {
+                                let y = valSet mg [ 1N ]
+                                let expr = valSet mg [ huge; 1N ]
+
+                                tryApply ValueRange.applyExpr y expr |> Expect.equal "returns y" (Ok y)
+                            }
+
+                            test "a value set with a value above the overflow limit gives the result of the parts" {
+                                let y = valSet mg [ 1N ]
+                                let expr = valSet mg [ huge; 1N ]
+
+                                tryApply ValueRange.applyExpr y expr
+                                |> Expect.equal "same result" (tryApply applyParts y expr)
+                            }
+
                             test "an increment with a maximum of 0 can restrict" {
                                 let y = ValueRange.create None (Some(incr mg [ 9N ])) (Some(max mg true 5N)) None
 
@@ -2146,6 +2166,16 @@ module Tests =
                                     not (ValueRange.cannotRestrict y expr)
                                     || tryApply applyParts y expr |> Result.forall ((=) y)
                                 )
+
+                            test "the generated value sets reach the value above the overflow limit" {
+                                Gen.sample 10 2000 pairGen
+                                |> List.exists (fun (_, expr) ->
+                                    match expr with
+                                    | ValSet(ValueSet v) -> ValueUnit.getValue v |> Array.contains huge
+                                    | _ -> false
+                                )
+                                |> Expect.isTrue "some value set holds the value"
+                            }
 
                             test "the generated pairs reach both outcomes of cannotRestrict" {
                                 let hits =
