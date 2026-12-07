@@ -354,7 +354,13 @@ module ParenteralNutrition =
             {|
                 isOpen = expanded
                 onToggle = toggle
-                summary = summary
+                summary =
+                    summary
+                    |> busySlot (
+                        slotsShown
+                        |> List.map (fun (slot, _) -> slot.Loading)
+                        |> BusyPolicy.summaryBusyLayer expanded
+                    )
                 children = children
                 summaryPlacement = Components.Disclosure.SummaryPlacement.Stacks
                 isMobile = isMobile

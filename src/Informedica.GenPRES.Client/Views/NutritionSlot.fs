@@ -57,7 +57,8 @@ module NutritionSlot =
     let busySlotSx = {| position = "relative" |}
 
 
-    /// Shows the content of a nutrition slot with the busy layer over it while loading is true.
+    /// Shows the content of a nutrition slot, or the summary of a section, with the busy layer over it while loading
+    /// is true.
     let busySlot loading content =
         let busy = Components.Disabled.busyLayer loading
 

@@ -341,5 +341,29 @@ let tests =
                                 |> BusyPolicy.busyLayer p
                                 |> Expect.equal $"%A{request} on %A{p}" ([ request ] |> BusyPolicy.page p)
                     }
+
+                    test "a closed section with a slot loading shows the busy layer over its summary" {
+                        [ false; true ]
+                        |> BusyPolicy.summaryBusyLayer false
+                        |> Expect.isTrue "the summary shows the busy layer"
+                    }
+
+                    test "a closed section without a slot loading shows no busy layer over its summary" {
+                        [ false; false ]
+                        |> BusyPolicy.summaryBusyLayer false
+                        |> Expect.isFalse "the summary shows no busy layer"
+                    }
+
+                    test "an open section with a slot loading leaves the busy layer to the slot" {
+                        [ true ]
+                        |> BusyPolicy.summaryBusyLayer true
+                        |> Expect.isFalse "the summary shows no busy layer"
+                    }
+
+                    test "a closed section without slots shows no busy layer over its summary" {
+                        []
+                        |> BusyPolicy.summaryBusyLayer false
+                        |> Expect.isFalse "the summary shows no busy layer"
+                    }
                 ]
         ]

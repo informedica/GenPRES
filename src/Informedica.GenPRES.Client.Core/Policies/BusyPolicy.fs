@@ -70,6 +70,11 @@ module BusyPolicy =
         |> List.exists (fun request -> request <> Request.Slots && changes request p)
 
 
+    /// Whether the summary of a section shows the busy layer: while the section is closed and one of its slots
+    /// loads. A slot in a closed section cannot show its own busy layer.
+    let summaryBusyLayer isOpen slotsLoading = not isOpen && slotsLoading |> List.contains true
+
+
     /// Whether the prescribe of the completed nutrition orders waits: while a request that disables the Nutrition page,
     /// a plan request or a count of step clicks is pending. The prescribe sits outside the disabled page, and a
     /// pending slot request would leave the slot with the values from before that request.
