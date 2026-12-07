@@ -19,6 +19,7 @@ module Totals =
 
     module ClickCountingButton = Components.ClickCountingButton
     module QuantityField = Components.QuantityField
+    module TotalIcon = Components.TotalIcon
 
 
     /// Sets and resets the norm of a total for the patient.
@@ -514,6 +515,47 @@ module Totals =
         """
 
 
+    let nameLabelSx =
+        {|
+            display = "inline-flex"
+            alignItems = "center"
+            gap = 0.75
+        |}
+
+
+    // keeps the names of the rows in line when a row has no icon
+    let iconSpaceSx =
+        {|
+            display = "inline-block"
+            width = TotalIcon.size
+            flexShrink = 0
+        |}
+
+
+    /// Shows the name of a total after its icon; a total without an icon keeps the room of one.
+    let nameLabel name =
+        let icon =
+            match TotalIcon.ofName name with
+            | Some icon -> icon
+            | None ->
+                JSX.jsx
+                    $"""
+                import Box from '@mui/material/Box';
+                <Box component="span" sx={iconSpaceSx} />
+                """
+
+        let text = [| Normal name |] |> typoGraphy None
+
+        JSX.jsx
+            $"""
+        import Box from '@mui/material/Box';
+        <Box sx={nameLabelSx}>
+            {icon}
+            {text}
+        </Box>
+        """
+
+
     [<JSX.Component>]
     let View
         (props:
@@ -610,7 +652,7 @@ module Totals =
                     key = if isChanged then $"%s{name}-%i{flash.revision}" else name
                     cells =
                         [|
-                            [| Normal name |] |> typoGraphy None |> cell noFlashSx
+                            nameLabel name |> cell noFlashSx
                             TotalsDisplay.substanceValue totals name
                             |> typoGraphy color
                             |> cell (if isChanged then flashSx else box noFlashSx)

@@ -12,12 +12,17 @@ module ValueChip =
     open Informedica.GenPRES.Shared
 
 
-    /// The value as text, its severity, and an optional label before it.
+    /// The value as text, its severity, and an optional label. The icon of the label shows in the chip and its text
+    /// in a tooltip; a screen reader reads the text with the value.
     type Props =
         {|
             value: string
             severity: Severity
-            label: string option
+            label:
+                {|
+                    icon: JSX.Element
+                    text: string
+                |} option
         |}
 
 
@@ -38,10 +43,16 @@ module ValueChip =
         |}
 
 
-    let private labelSx = {| color = Mui.Styles.mutedTextColor |}
-
-
     let private chipSx = {| fontWeight = "bold" |}
+
+
+    // The chip draws its icon in its own colour, so the colour of the label icon is set here again.
+    let iconChipSx =
+        {|
+            fontWeight = "bold"
+            backgroundColor = "common.white"
+            ``& .MuiChip-icon`` = {| color = "primary.light" |}
+        |}
 
 
     [<JSX.Component>]
@@ -49,25 +60,32 @@ module ValueChip =
         let color = colorOf props.severity
 
         // a raised severity also shows an icon, for users who cannot tell the colours apart
-        let icon = SeverityMark.icon props.severity
+        let severityIcon = SeverityMark.icon props.severity
 
-        let label =
+        let chip icon sx ariaLabel =
+            JSX.jsx
+                $"""
+            import Chip from '@mui/material/Chip';
+            <Chip label={props.value} color={color} variant="outlined" size="small" icon={icon} sx={sx} aria-label={ariaLabel} />
+            """
+
+        let content =
             match props.label with
-            | None -> null
+            | None -> chip severityIcon chipSx null
             | Some label ->
+                let chip = chip label.icon iconChipSx $"%s{label.text}: %s{props.value}"
+
                 JSX.jsx
                     $"""
-                import Typography from '@mui/material/Typography';
-                <Typography variant="body2" sx={labelSx}>{label}</Typography>
+                import Tooltip from '@mui/material/Tooltip';
+                <Tooltip title={label.text}>{chip}</Tooltip>
                 """
 
         JSX.jsx
             $"""
         import Box from '@mui/material/Box';
-        import Chip from '@mui/material/Chip';
 
         <Box sx={rowSx}>
-            {label}
-            <Chip label={props.value} color={color} variant="outlined" size="small" icon={icon} sx={chipSx} />
+            {content}
         </Box>
         """

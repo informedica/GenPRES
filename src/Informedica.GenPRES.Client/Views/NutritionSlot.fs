@@ -760,7 +760,14 @@ module NutritionSlot =
                             value = items |> Array.map ViewHelpers.textItemText |> String.concat " "
                             // A norm applies to the totals of all the orders, not to the totals of a part.
                             severity = Severity.Normal
-                            label = Some label
+                            label =
+                                Components.TotalIcon.ofName name
+                                |> Option.map (fun icon ->
+                                    {|
+                                        icon = icon
+                                        text = label
+                                    |}
+                                )
                         |}
 
             JSX.jsx
