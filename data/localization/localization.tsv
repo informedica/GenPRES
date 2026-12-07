@@ -353,6 +353,12 @@ Help Category Errors	Errors and malfunctions	Fouten en storingen	Erreurs et pann
 Help Category Errors Text	Something does not work or is not right	Iets werkt niet of klopt niet	Quelque chose ne fonctionne pas ou n'est pas correct	Etwas funktioniert nicht oder stimmt nicht	Algo no funciona o no es correcto	Qualcosa non funziona o non è corretto
 Help Category Other	Other questions	Overige vragen	Autres questions	Sonstige Fragen	Otras preguntas	Altre domande
 Help Category Other Text	Is your question not listed? Look here.	Staat je vraag er niet tussen? Kijk dan hier.	Votre question n'y figure pas ? Regardez ici.	Ist Ihre Frage nicht dabei? Schauen Sie hier.	¿No encuentra su pregunta? Mire aquí.	La tua domanda non c'è? Guarda qui.
+Help Need Help	Need help?	Hulp nodig?	Besoin d'aide ?	Brauchen Sie Hilfe?	¿Necesita ayuda?	Hai bisogno di aiuto?
+Help Need Help Text	Can you not find your answer in the frequently asked questions? We are happy to help.	Kom je er met de veelgestelde vragen niet uit? We helpen je graag.	Vous ne trouvez pas de réponse dans les questions fréquentes ? Nous vous aidons volontiers.	Finden Sie in den häufig gestellten Fragen keine Antwort? Wir helfen Ihnen gern.	¿No encuentra la respuesta en las preguntas frecuentes? Le ayudamos con gusto.	Non trovi la risposta nelle domande frequenti? Ti aiutiamo volentieri.
+Help Feedback	Give feedback	Feedback geven	Donner un avis	Feedback geben	Enviar comentarios	Lascia un feedback
+Help Feedback Text	Do you have an idea, remark or complaint about GenPRES? Let us know.	Heb je een idee, opmerking of klacht over GenPRES? Laat het ons weten.	Vous avez une idée, une remarque ou une plainte sur GenPRES ? Faites-le-nous savoir.	Haben Sie eine Idee, eine Anmerkung oder eine Beschwerde zu GenPRES? Lassen Sie es uns wissen.	¿Tiene una idea, un comentario o una queja sobre GenPRES? Háganoslo saber.	Hai un'idea, un'osservazione o un reclamo su GenPRES? Faccelo sapere.
+Help Problem	Report a problem	Meld een probleem	Signaler un problème	Ein Problem melden	Notificar un problema	Segnala un problema
+Help Problem Text	Report an error or a malfunction.	Meld een fout of storing.	Signalez une erreur ou une panne.	Melden Sie einen Fehler oder eine Störung.	Notifique un error o una avería.	Segnala un errore o un guasto.
 Help Placeholder Hospital	[hospital]	[ziekenhuis]	[hôpital]	[Krankenhaus]	[hospital]	[ospedale]
 Help Placeholder Pharmacy	[pharmacy]	[apotheek]	[pharmacie]	[Apotheke]	[farmacia]	[farmacia]
 Help Placeholder Ehr	[EHR]	[EPD]	[DPI]	[ePA]	[HCE]	[CCE]
