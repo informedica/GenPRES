@@ -650,6 +650,18 @@ let helpTests =
                 |> Expect.equal "empty" (Ok Map.empty)
             }
 
+            test "readHelp returns an error for a file that cannot be read" {
+                let path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())
+                File.WriteAllText(path, "{}")
+
+                try
+                    // a second reader is refused while the file is open without sharing
+                    use _ = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None)
+                    path |> Config.readHelp |> Expect.isError "the file is locked"
+                finally
+                    File.Delete path
+            }
+
             test "the help settings reach the server settings" {
                 let help = json |> Config.parseHelp |> Result.defaultWith failtest
 

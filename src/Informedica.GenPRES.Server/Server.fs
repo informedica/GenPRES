@@ -358,11 +358,15 @@ module Config =
         | :? InvalidOperationException as e -> Error e.Message
 
 
-    /// Reads the help settings file at path. A missing file gives no help settings; a file that cannot be parsed
-    /// gives an error.
+    /// Reads the help settings file at path. A missing file gives no help settings; a file that cannot be read or
+    /// parsed gives an error.
     let readHelp path =
         if File.Exists path then
-            path |> File.ReadAllText |> parseHelp
+            try
+                path |> File.ReadAllText |> parseHelp
+            with
+            | :? IOException as e -> Error e.Message
+            | :? UnauthorizedAccessException as e -> Error e.Message
         else
             Ok Map.empty
 
