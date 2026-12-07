@@ -445,6 +445,12 @@ type Terms =
     | ``Help Category Errors Text``
     | ``Help Category Other``
     | ``Help Category Other Text``
+    | ``Help Need Help``
+    | ``Help Need Help Text``
+    | ``Help Feedback``
+    | ``Help Feedback Text``
+    | ``Help Problem``
+    | ``Help Problem Text``
     // the placeholders the help page shows for a help setting that is not set
     | ``Help Placeholder Hospital``
     | ``Help Placeholder Pharmacy``

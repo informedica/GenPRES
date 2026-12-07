@@ -1,9 +1,9 @@
 namespace Views
 
 
-/// Shows the help page: what GenPRES is, what the severity symbols mean, whom to contact and the frequently asked
-/// questions by category with a search field, with the names, contacts and links of the help settings of the
-/// hospital in use.
+/// Shows the help page: what GenPRES is, what the severity symbols mean, whom to contact, the frequently asked
+/// questions by category with a search field, and the cards to give feedback or report a problem, with the names,
+/// contacts and links of the help settings of the hospital in use.
 module Help =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -87,6 +87,13 @@ module Help =
         {|
             color = Mui.Styles.accentColor
             display = "flex"
+        |}
+
+    let actionRowSx =
+        {|
+            display = "flex"
+            gap = 2
+            alignItems = "flex-start"
         |}
 
 
@@ -376,6 +383,78 @@ module Help =
                     <Box>{items}</Box>
                     """
 
+        // an action card that opens its link in a new tab when the link is set, else shows the link placeholder
+        let actionCard icon title text url =
+            let content body =
+                JSX.jsx
+                    $"""
+                import Box from '@mui/material/Box';
+                import Typography from '@mui/material/Typography';
+                <Box sx={actionRowSx}>
+                    <Box sx={accentIconSx}>{icon}</Box>
+                    <Box>
+                        <Typography variant="subtitle1" sx={sectionTitleSx}>{title}</Typography>
+                        <Typography variant="body2" color="text.secondary">{body}</Typography>
+                    </Box>
+                </Box>
+                """
+
+            match url with
+            | Some href ->
+                JSX.jsx
+                    $"""
+                import CardActionArea from '@mui/material/CardActionArea';
+                import Paper from '@mui/material/Paper';
+                <Paper variant="outlined">
+                    <CardActionArea href={href} target="_blank" rel="noopener" sx={cardSx}>
+                        {content text}
+                    </CardActionArea>
+                </Paper>
+                """
+            | None ->
+                let body = $"%s{text} %s{linkPlaceholder}"
+
+                JSX.jsx
+                    $"""
+                import Paper from '@mui/material/Paper';
+                <Paper variant="outlined" sx={cardSx}>{content body}</Paper>
+                """
+
+        let mailIcon =
+            JSX.jsx
+                $"""
+            import MailOutline from '@mui/icons-material/MailOutlineOutlined';
+            <MailOutline />
+            """
+
+        let supportIcon =
+            JSX.jsx
+                $"""
+            import Support from '@mui/icons-material/Support';
+            <Support />
+            """
+
+        let feedbackCard =
+            actionCard
+                mailIcon
+                (Terms.``Help Feedback`` |> getTerm "Give feedback")
+                (Terms.``Help Feedback Text``
+                 |> getTerm "Do you have an idea, remark or complaint about GenPRES? Let us know.")
+                (help |> Option.bind _.FeedbackUrl)
+
+        let problemCard =
+            actionCard
+                supportIcon
+                (Terms.``Help Problem`` |> getTerm "Report a problem")
+                (Terms.``Help Problem Text`` |> getTerm "Report an error or a malfunction.")
+                (help |> Option.bind _.ProblemUrl)
+
+        let needHelpHeading = Terms.``Help Need Help`` |> getTerm "Need help?"
+
+        let needHelpText =
+            Terms.``Help Need Help Text``
+            |> getTerm "Can you not find your answer in the frequently asked questions? We are happy to help."
+
         JSX.jsx
             $"""
         import Box from '@mui/material/Box';
@@ -418,5 +497,13 @@ module Help =
                 </Box>
             </Box>
             {questionList}
+            <Box>
+                <Typography variant="h6" sx={titleSx}>{needHelpHeading}</Typography>
+                <Typography variant="body2" color="text.secondary" sx={paragraphSx}>{needHelpText}</Typography>
+                <Box sx={twoColumnSx}>
+                    {feedbackCard}
+                    {problemCard}
+                </Box>
+            </Box>
         </Box>
         """
