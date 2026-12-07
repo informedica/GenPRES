@@ -69,7 +69,7 @@ baseline. A step is compared with the row above it, which is the step merged bef
 |---|---|---|---|---|---|
 | 0, baseline | 33.4 | 11.5 | 7.1 | 54.7 | |
 | 1, dropped | | | | | |
-| 2 | | | | | |
+| 2 | 29.4 | 9.9 | 5.8 | 47.5 | 30 error texts, stack frames only |
 | 3 | | | | | |
 | 4 | | | | | |
 | 5 | | | | | |
@@ -189,6 +189,11 @@ About 15 changed source lines. Saves about 2.3 s on the test suite.
   Benchmark results.
 
 About 15 changed source lines. Saves about 3.2 s on the test suite.
+
+Measured on 2026-12-07, three runs of `master` and of the branch in turn: wall time 50.8 s on `master` against
+47.5 s, 6.6% less, with each stage between 5% and 12% faster. In 30 stages the error text differs, in the stack trace
+of an exception only: `loop` takes two more parameters, which changes its frame. With the stack trace lines left
+out, the text of all 719 stages that end in an error or an exception is the same on both.
 
 ### Step 3: replace the changed variables in one pass
 
