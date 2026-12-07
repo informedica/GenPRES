@@ -3049,8 +3049,16 @@ module Tests =
                 ]
 
 
-    /// The solver sorts its queue only when equations were put back on it.
+    /// The solver sorts its queue only when equations were put back on it, and an equation does not calculate a variable
+    /// again in the pass right after it changed.
     module SolverTests =
+
+        open Informedica.Logging.Lib
+
+        module Events = Types.Events
+
+        type SolverMessage = Types.Logging.SolverMessage
+
 
         let mg = Units.Mass.milliGram
         let kg = Units.Weight.kiloGram
@@ -3087,6 +3095,42 @@ module Tests =
             |> function
                 | Ok _ -> queues |> List.ofSeq
                 | Error(_, errs) -> failtest $"%A{errs}"
+
+
+        /// A logger that collects the solver events.
+        let eventLogger () =
+            let events = ResizeArray()
+
+            let logger =
+                {
+                    Log =
+                        fun e ->
+                            match e.Message with
+                            | :? SolverMessage as m ->
+                                match m with
+                                | SolverMessage.SolverEventMessage evt -> events.Add evt
+                                | SolverMessage.ExceptionMessage _ -> ()
+                            | _ -> ()
+                    Enabled = fun _ -> true
+                }
+
+            logger, events
+
+
+        /// The names of the variables that are calculated in the pass right after the pass in which they changed.
+        let recalculated events =
+            events
+            |> Seq.fold
+                (fun (changed, acc) evt ->
+                    match evt with
+                    | Events.EquationStartedSolving _ -> None, acc
+                    | Events.EquationFinishedCalculation([ y ], true) -> Some y.Name, acc
+                    | Events.EquationStartCalculation(_, _, y, _) ->
+                        changed, (if changed = Some y.Name then y.Name :: acc else acc)
+                    | _ -> changed, acc
+                )
+                (None, [])
+            |> snd
 
 
         let tests =
@@ -3128,6 +3172,24 @@ module Tests =
                         solveWith (fun _ eqs -> eqs |> List.mapi (fun i eq -> i, eq))
                         |> Expect.equal "the same equations" (solveWith Solver.sortQue)
                     }
+
+                    for onlyMinIncrMax in [ true; false ] do
+                        test
+                            $"with onlyMinIncrMax %b{onlyMinIncrMax} no variable is calculated again right after it changed" {
+                            let logger, events = eventLogger ()
+
+                            chain () |> Solver.solve onlyMinIncrMax logger Solver.sortQue None |> ignore
+
+                            events
+                            |> Seq.exists (
+                                function
+                                | Events.EquationFinishedCalculation(_, true) -> true
+                                | _ -> false
+                            )
+                            |> Expect.isTrue "variables changed"
+
+                            events |> recalculated |> Expect.isEmpty "no variable calculated again"
+                        }
                 ]
 
 

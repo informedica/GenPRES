@@ -347,8 +347,9 @@ module Equation =
         $"""{y |> varToStr} = {x1 |> varToStr}{op2 |> opToStr}{xs |> List.map varToStr |> String.concat (op1 |> opToStr)} (cost: {cost})"""
 
 
-    /// perform the calculations on the vars
-    let private calcVars log op1 op2 vars =
+    /// Performs the calculations on the vars, except for the variable named skip, and returns the first variable that
+    /// changes.
+    let private calcVars log op1 op2 skip vars =
         // perform a calculation with op1 for list reduction and
         // op1 for the first var and the reduced list
         // i.e., a = b + c + d -> b = a - (c + d)
@@ -374,8 +375,9 @@ module Equation =
                     | _, []
                     | _, [ _ ] -> n, acc
                     | i, y :: xs ->
-                        // skip the calculation if the variable is already solved
-                        if y |> Variable.isSolved then
+                        // skip the calculation if the variable is already solved, or if the variable
+                        // changed in the pass before: the other variables did not change since then
+                        if y |> Variable.isSolved || skip = Some y.Name then
                             None
                         else
                             let op2 = if i = 0 then op1 else op2
@@ -416,7 +418,7 @@ module Equation =
     // loop until no changes are detected, i.e.
     // calcVars returns None
     [<TailCall>]
-    let rec private loop log onlyMinIncrMax op1 op2 acc vars =
+    let rec private loop log onlyMinIncrMax op1 op2 skip acc vars =
         let vars =
             if onlyMinIncrMax then
                 vars
@@ -424,7 +426,7 @@ module Equation =
                 vars
                 |> List.sortBy (fun (_, xs) -> xs |> List.tail |> List.sumBy Variable.count)
 
-        match calcVars log op1 op2 vars with
+        match calcVars log op1 op2 skip vars with
         | None -> acc, vars
         | Some var ->
             // No re-sort here: the top of the next loop iteration re-sorts by
@@ -439,7 +441,8 @@ module Equation =
 
             let acc = acc |> List.replaceOrAdd (Variable.eqName var) var
 
-            loop log onlyMinIncrMax op1 op2 acc vars
+            // the pass ends at the first variable that changes, so the next pass skips that variable
+            loop log onlyMinIncrMax op1 op2 (Some var.Name) acc vars
 
 
     /// The actual solving function
@@ -489,7 +492,7 @@ module Equation =
             // loop until no changes are detected, i.e.
             // calcVars returns None
             vars
-            |> loop log onlyMinIncrMax op1 op2 []
+            |> loop log onlyMinIncrMax op1 op2 None []
             |> fun (changed, vars) ->
                 if changed |> List.isEmpty then
                     eq, Unchanged
