@@ -1860,6 +1860,305 @@ module Tests =
                         ]
 
 
+            module CannotRestrictTests =
+
+                open FsCheck
+
+                module ValueRange = Variable.ValueRange
+                module ValueSet = ValueRange.ValueSet
+
+
+                let mg = Units.Mass.milliGram
+                let g = Units.Mass.gram
+
+                let vu u brs = brs |> List.toArray |> ValueUnit.withUnit u
+
+                let min u incl br = vu u [ br ] |> Minimum.create incl
+                let max u incl br = vu u [ br ] |> Maximum.create incl
+                let incr u brs = vu u brs |> Increment.create
+                let valSet u brs = vu u brs |> ValueSet.create |> ValSet
+
+                let minMax u lo hi =
+                    ValueRange.create (Some(min u true lo)) None (Some(max u true hi)) None
+
+                let minIncrMax u lo i hi =
+                    ValueRange.create (Some(min u true lo)) (Some(incr u [ i ])) (Some(max u true hi)) None
+
+                /// A BigRational with a denominator above the overflow limit.
+                let huge = 1N / (BigRational.FromBigInt(Constants.MAX_BIGINT + 1I))
+
+
+                /// Applies expr to y without the shortcut: the value set of expr, or its increment, minimum and
+                /// maximum one by one.
+                let applyParts y expr =
+                    let apply get set vr =
+                        match expr |> get with
+                        | Some m -> vr |> set m
+                        | None -> vr
+
+                    match expr with
+                    | ValSet vs -> y |> ValueRange.setValueSet vs
+                    | _ ->
+                        y
+                        |> apply ValueRange.getIncr ValueRange.setIncr
+                        |> apply ValueRange.getMin ValueRange.setMin
+                        |> apply ValueRange.getMax ValueRange.setMax
+
+
+                /// The result of applying, or the type and message of the exception it raises.
+                let tryApply f y expr =
+                    try
+                        f y expr |> Ok
+                    with e ->
+                        Error $"%s{e.GetType().Name} %s{Exceptions.toString e}"
+
+
+                let brGen =
+                    Gen.map2
+                        (fun n d -> Generators.bigRGen (n, d))
+                        (Gen.choose (0, 30))
+                        (Gen.elements [ 1; 2; 3; 4; 10 ])
+
+
+                /// Generates value ranges of every kind in milligram or gram.
+                let valueRangeGen =
+                    gen {
+                        let! u = Gen.elements [ mg; mg; mg; g ]
+                        let! kind = Gen.choose (0, 9)
+                        let! a = brGen
+                        let! b = brGen
+                        let! i = brGen
+                        let! incl1 = Gen.elements [ true; false ]
+                        let! incl2 = Gen.elements [ true; false ]
+                        let! vs = Gen.listOfLength 4 brGen
+                        let lo, hi = if a < b then a, b else b, a + 1N
+
+                        let make () =
+                            match kind with
+                            | 0 -> ValueRange.create None None None None
+                            | 1 -> ValueRange.create (Some(min u incl1 lo)) None None None
+                            | 2 -> ValueRange.create None None (Some(max u incl2 hi)) None
+                            | 3 -> ValueRange.create (Some(min u incl1 lo)) None (Some(max u incl2 hi)) None
+                            | 4 -> ValueRange.create None (Some(incr u [ i ])) None None
+                            | 5 -> ValueRange.create (Some(min u incl1 lo)) (Some(incr u [ i ])) None None
+                            | 6 -> ValueRange.create None (Some(incr u [ i ])) (Some(max u incl2 hi)) None
+                            | 7 ->
+                                ValueRange.create
+                                    (Some(min u incl1 lo))
+                                    (Some(incr u [ i ]))
+                                    (Some(max u incl2 hi))
+                                    None
+                            | 8 -> ValueRange.create None None None (Some(vu u vs |> ValueSet.create))
+                            | _ -> ValueRange.create None None None (Some(vu u (lo :: hi :: vs) |> ValueSet.create))
+
+                        // parts that make no value range, such as an increment of 0, are generated again
+                        return
+                            try
+                                make () |> Some
+                            with _ ->
+                                None
+                    }
+                    |> Gen.filter Option.isSome
+                    |> Gen.map Option.get
+
+
+                /// Generates a value range y with a value range expr that is either independent or derived from y, so
+                /// that a share of the pairs cannot restrict y.
+                let pairGen =
+                    gen {
+                        let! y = valueRangeGen
+                        let! other = valueRangeGen
+                        let! derived = Gen.elements [ true; false ]
+                        let! withMax = Gen.elements [ true; false ]
+
+                        let expr =
+                            match derived, y with
+                            | false, _ -> other
+                            | true, ValSet(ValueSet v) ->
+                                valSet (ValueUnit.getUnit v) ((ValueUnit.getValue v |> Array.toList) @ [ 99N ])
+                            | true, _ ->
+                                ValueRange.create
+                                    (y |> ValueRange.getMin)
+                                    (y |> ValueRange.getIncr)
+                                    (y |> ValueRange.getMax |> Option.filter (fun _ -> withMax))
+                                    None
+
+                        return y, expr
+                    }
+
+
+                let config = { FsCheckConfig.defaultConfig with maxTest = 5000 }
+
+
+                let tests =
+                    testList
+                        "cannotRestrict"
+                        [
+                            test "sortedSubset finds a subset" {
+                                ValueRange.sortedSubset [| 1N; 3N |] [| 1N; 2N; 3N |]
+                                |> Expect.isTrue "is a subset"
+                            }
+
+                            test "sortedSubset finds a value that is missing" {
+                                ValueRange.sortedSubset [| 1N; 4N |] [| 1N; 2N; 3N |]
+                                |> Expect.isFalse "is not a subset"
+                            }
+
+                            test "sortedSubset refuses a duplicate value in xs" {
+                                ValueRange.sortedSubset [| 1N; 1N |] [| 1N; 1N; 2N |]
+                                |> Expect.isFalse "has a duplicate"
+                            }
+
+                            test "sortedSubset takes an empty array as a subset" {
+                                ValueRange.sortedSubset [||] [| 1N |] |> Expect.isTrue "is a subset"
+                            }
+
+                            test "an unrestricted expr cannot restrict" {
+                                ValueRange.cannotRestrict (minMax mg 1N 5N) Unrestricted
+                                |> Expect.isTrue "cannot restrict"
+                            }
+
+                            test "a value set that holds every value of y cannot restrict" {
+                                ValueRange.cannotRestrict (valSet mg [ 1N; 3N ]) (valSet mg [ 1N; 2N; 3N ])
+                                |> Expect.isTrue "cannot restrict"
+                            }
+
+                            test "a value set that misses a value of y can restrict" {
+                                ValueRange.cannotRestrict (valSet mg [ 1N; 4N ]) (valSet mg [ 1N; 2N; 3N ])
+                                |> Expect.isFalse "can restrict"
+                            }
+
+                            test "a value set in another unit can restrict" {
+                                ValueRange.cannotRestrict (valSet mg [ 1N ]) (valSet g [ 1N; 2N ])
+                                |> Expect.isFalse "can restrict"
+                            }
+
+                            test "a value set against a range can restrict" {
+                                ValueRange.cannotRestrict (minMax mg 1N 5N) (valSet mg [ 1N; 2N ])
+                                |> Expect.isFalse "can restrict"
+                            }
+
+                            test "a range against a value set can restrict" {
+                                ValueRange.cannotRestrict (valSet mg [ 1N; 2N ]) (minMax mg 0N 5N)
+                                |> Expect.isFalse "can restrict"
+                            }
+
+                            test "a wider range in the same unit cannot restrict" {
+                                ValueRange.cannotRestrict (minMax mg 2N 5N) (minMax mg 1N 6N)
+                                |> Expect.isTrue "cannot restrict"
+                            }
+
+                            test "an equal range cannot restrict" {
+                                ValueRange.cannotRestrict (minIncrMax mg 2N 1N 5N) (minIncrMax mg 2N 1N 5N)
+                                |> Expect.isTrue "cannot restrict"
+                            }
+
+                            test "a higher minimum can restrict" {
+                                ValueRange.cannotRestrict (minMax mg 2N 5N) (minMax mg 3N 6N)
+                                |> Expect.isFalse "can restrict"
+                            }
+
+                            test "a lower maximum can restrict" {
+                                ValueRange.cannotRestrict (minMax mg 2N 5N) (minMax mg 1N 4N)
+                                |> Expect.isFalse "can restrict"
+                            }
+
+                            test "an exclusive minimum at the same value can restrict" {
+                                let y = ValueRange.create (Some(min mg true 2N)) None None None
+                                let expr = ValueRange.create (Some(min mg false 2N)) None None None
+
+                                ValueRange.cannotRestrict y expr |> Expect.isFalse "can restrict"
+                            }
+
+                            test "a wider range in another unit can restrict" {
+                                ValueRange.cannotRestrict (minMax mg 2N 5N) (minMax g (1N / 1000N) 1N)
+                                |> Expect.isFalse "can restrict"
+                            }
+
+                            test "another increment can restrict" {
+                                ValueRange.cannotRestrict (minIncrMax mg 2N 1N 6N) (minIncrMax mg 2N 2N 6N)
+                                |> Expect.isFalse "can restrict"
+                            }
+
+                            test "a minimum where y has none can restrict" {
+                                let y = ValueRange.create None None (Some(max mg true 5N)) None
+
+                                ValueRange.cannotRestrict y (minMax mg 1N 6N) |> Expect.isFalse "can restrict"
+                            }
+
+                            test "a maximum where y has none can restrict" {
+                                let y = ValueRange.create (Some(min mg true 1N)) None None None
+
+                                ValueRange.cannotRestrict y (minMax mg 1N 6N) |> Expect.isFalse "can restrict"
+                            }
+
+                            test "an increment where y has none can restrict" {
+                                let expr = ValueRange.create None (Some(incr mg [ 1N ])) None None
+
+                                ValueRange.cannotRestrict (minMax mg 1N 6N) expr
+                                |> Expect.isFalse "can restrict"
+                            }
+
+                            test "an increment with a maximum of 0 can restrict" {
+                                let y = ValueRange.create None (Some(incr mg [ 9N ])) (Some(max mg true 5N)) None
+
+                                ValueRange.cannotRestrict y y |> Expect.isFalse "can restrict"
+
+                                tryApply ValueRange.applyExpr y y
+                                |> Expect.equal "same error" (tryApply applyParts y y)
+                            }
+
+                            test "a minimum that does not restrict but overflows raises the overflow error" {
+                                let y = ValueRange.create (Some(min mg true 1N)) None None None
+                                let expr = ValueRange.create (Some(min mg true huge)) None None None
+
+                                ValueRange.cannotRestrict y expr |> Expect.isTrue "cannot restrict"
+
+                                tryApply ValueRange.applyExpr y expr
+                                |> Expect.equal "same error" (tryApply applyParts y expr)
+
+                                tryApply ValueRange.applyExpr y expr |> Expect.isError "raises"
+                            }
+
+                            test "a maximum that does not restrict but overflows raises the overflow error" {
+                                let y = ValueRange.create None None (Some(max mg true 1N)) None
+                                let expr = ValueRange.create None None (Some(max mg true (1N + huge))) None
+
+                                ValueRange.cannotRestrict y expr |> Expect.isTrue "cannot restrict"
+
+                                tryApply ValueRange.applyExpr y expr
+                                |> Expect.equal "same error" (tryApply applyParts y expr)
+
+                                tryApply ValueRange.applyExpr y expr |> Expect.isError "raises"
+                            }
+
+                            testPropertyWithConfig
+                                config
+                                "applyExpr gives the result or the error of applying the parts"
+                            <| Prop.forAll
+                                (Arb.fromGen pairGen)
+                                (fun (y, expr) -> tryApply ValueRange.applyExpr y expr = tryApply applyParts y expr)
+
+                            testPropertyWithConfig config "applying the parts returns y when expr cannot restrict y"
+                            <| Prop.forAll
+                                (Arb.fromGen pairGen)
+                                (fun (y, expr) ->
+                                    not (ValueRange.cannotRestrict y expr)
+                                    || tryApply applyParts y expr |> Result.forall ((=) y)
+                                )
+
+                            test "the generated pairs reach both outcomes of cannotRestrict" {
+                                let hits =
+                                    Gen.sample 10 2000 pairGen
+                                    |> List.filter (fun (y, expr) -> ValueRange.cannotRestrict y expr)
+                                    |> List.length
+
+                                hits > 100 |> Expect.isTrue "some cannot restrict"
+                                hits < 1900 |> Expect.isTrue "some can restrict"
+                            }
+                        ]
+
+
             module ValueRange = Variable.ValueRange
 
 
@@ -3410,6 +3709,7 @@ module Tests =
             VariableTests.ValueRangeTests.MaximumTests.tests
             VariableTests.ValueRangeTests.MinMaxCalculatorTests.tests
             VariableTests.ValueRangeTests.tests
+            VariableTests.ValueRangeTests.CannotRestrictTests.tests
             EquationTests.tests
             IncrementEquationTests.tests
             SolvedEquationTests.tests
