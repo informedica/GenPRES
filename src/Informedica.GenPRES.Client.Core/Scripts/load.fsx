@@ -53,6 +53,7 @@
 #load "../Policies/BusyPolicy.fs"
 #load "../Policies/UrlPolicy.fs"
 #load "../Policies/FlushPolicy.fs"
+#load "../Policies/CompletedOrderPolicy.fs"
 #load "../StateMachines/PatientMachine.fs"
 #load "../StateMachines/SessionMachine.fs"
 #load "../StateMachines/SigningMachine.fs"

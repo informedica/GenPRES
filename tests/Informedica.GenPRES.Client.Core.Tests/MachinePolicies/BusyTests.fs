@@ -281,4 +281,65 @@ let tests =
                 for p in allPages do
                     out |> BusyPolicy.page p |> Expect.equal $"%A{p}" (p = Page.Page.Interactions)
             }
+
+            testList
+                "busy layer"
+                [
+                    test "nothing out: no page shows the busy layer" {
+                        for p in allPages do
+                            [] |> BusyPolicy.busyLayer p |> Expect.isFalse $"%A{p} shows no busy layer"
+                    }
+
+                    test "a slot request disables the Nutrition page without its busy layer" {
+                        let out = [ Request.Slots ]
+
+                        out
+                        |> BusyPolicy.page Page.Page.Nutrition
+                        |> Expect.isTrue "the Nutrition page is disabled"
+
+                        out
+                        |> BusyPolicy.busyLayer Page.Page.Nutrition
+                        |> Expect.isFalse "the Nutrition page shows no busy layer"
+                    }
+
+                    test "a slot request and a patient request: the Nutrition page shows the busy layer" {
+                        [ Request.Slots; Request.Patient ]
+                        |> BusyPolicy.busyLayer Page.Page.Nutrition
+                        |> Expect.isTrue "the patient request shows the busy layer"
+                    }
+
+                    test "a workbench request: the Prescribe page shows the busy layer" {
+                        [ Request.Workbench ]
+                        |> BusyPolicy.busyLayer Page.Page.Prescribe
+                        |> Expect.isTrue "the Prescribe page shows the busy layer"
+                    }
+
+                    test "a request that does not disable a page shows no busy layer on that page" {
+                        [ Request.Workbench ]
+                        |> BusyPolicy.busyLayer Page.Page.Nutrition
+                        |> Expect.isFalse "the Nutrition page shows no busy layer"
+                    }
+
+                    test "without a slot request the busy layer shows exactly when the page is disabled" {
+                        let requests =
+                            [
+                                Request.Counting
+                                Request.Patient
+                                Request.Workbench
+                                Request.Plan
+                                Request.PlanBehind
+                                Request.Session
+                                Request.Signature
+                                Request.Load Load.Settings
+                                Request.Load Load.Formulary
+                                Request.Load Load.Totals
+                            ]
+
+                        for request in requests do
+                            for p in allPages do
+                                [ request ]
+                                |> BusyPolicy.busyLayer p
+                                |> Expect.equal $"%A{request} on %A{p}" ([ request ] |> BusyPolicy.page p)
+                    }
+                ]
         ]

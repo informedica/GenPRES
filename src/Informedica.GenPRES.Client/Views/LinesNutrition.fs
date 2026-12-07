@@ -135,6 +135,7 @@ module LinesNutrition =
                     onRemove = fun () -> props.nutrition.RemoveSlot slot.Id
                     busy = props.busy || slot.Prescribing
                 |}
+            |> busySlot slot.Loading
 
         let slots =
             slotsShown

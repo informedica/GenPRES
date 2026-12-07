@@ -39,6 +39,8 @@ type IBusy =
     abstract Any: bool
     /// Whether a pending request can change the page.
     abstract Page: Page.Page -> bool
+    /// Whether the page shows the busy layer for a pending request.
+    abstract BusyLayer: Page.Page -> bool
 
 
 /// The workbench order context and its commands.

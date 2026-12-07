@@ -54,6 +54,23 @@ module NutritionSlot =
     let contextOf (slot: Client.SlotView) = slot.Context |> OrderContextMachine.OrderContextView.context
 
 
+    let busySlotSx = {| position = "relative" |}
+
+
+    /// Shows the content of a nutrition slot with the busy layer over it while loading is true.
+    let busySlot loading content =
+        let busy = Components.Disabled.busyLayer loading
+
+        JSX.jsx
+            $"""
+        import Box from '@mui/material/Box';
+        <Box sx={busySlotSx}>
+            {content}
+            {busy}
+        </Box>
+        """
+
+
     /// The width in pixels of the last column of a field row, which holds two icon buttons.
     let actionWidth = 80
 

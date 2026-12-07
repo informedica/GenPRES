@@ -329,6 +329,7 @@ module EnteralNutrition =
                     addOffer = addOffer
                     busy = busy
                 |}
+            |> busySlot slot.Loading
 
         let slots = slotsShown |> List.map slotOf |> List.toArray
 

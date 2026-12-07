@@ -559,6 +559,7 @@ type private Projection(state: State, dispatch: Msg -> unit) =
     interface AppEnv.IBusy with
         member _.Any = Client.busyAny state
         member _.Page page = Client.busyPage page state
+        member _.BusyLayer page = Client.busyLayerPage page state
 
     interface AppEnv.IOrderContext with
         member _.OrderContext = Client.orderContext state

@@ -292,6 +292,7 @@ module GenPres =
             Components.Disabled.View
                 {|
                     isDisabled = pageDisabled
+                    showBusy = busy.BusyLayer props.page
                     children =
                         JSX.jsx
                             $"""
