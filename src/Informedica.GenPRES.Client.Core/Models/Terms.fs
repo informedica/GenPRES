@@ -422,8 +422,21 @@ type Terms =
     | ``Help What Is GenPRES``
     | ``Help What Is GenPRES Text``
     | ``Help Tour``
+    | ``Help Symbols``
+    | ``Help Symbols Text``
+    | ``Help Symbol Alert``
+    | ``Help Symbol Warning``
+    | ``Help Symbol Caution``
+    | ``Help Report``
+    | ``Help Report Malfunction``
+    | ``Help Report Prescribing``
+    | ``Help Report Feedback``
+    | ``Help Report Unavailable``
     // the placeholders the help page shows for a help setting that is not set
     | ``Help Placeholder Hospital``
     | ``Help Placeholder Pharmacy``
     | ``Help Placeholder Ehr``
     | ``Help Placeholder Link``
+    | ``Help Placeholder Contact``
+    | ``Help Placeholder Feedback Contact``
+    | ``Help Placeholder Unavailable``

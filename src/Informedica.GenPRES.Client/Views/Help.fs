@@ -1,7 +1,8 @@
 namespace Views
 
 
-/// Shows the help page: what GenPRES is, with the names and links of the help settings of the hospital in use.
+/// Shows the help page: what GenPRES is, what the severity symbols mean and whom to contact, with the names, contacts
+/// and links of the help settings of the hospital in use.
 module Help =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -15,6 +16,14 @@ module Help =
         {|
             padding = 2
             height = "100%"
+        |}
+
+    let reportCardSx =
+        {|
+            padding = 2
+            height = "100%"
+            bgcolor = Mui.Styles.headerBgColor
+            borderColor = "primary.light"
         |}
 
     let titleSx =
@@ -33,7 +42,61 @@ module Help =
             gap = 4
         |}
 
+    let twoColumnSx =
+        {|
+            display = "grid"
+            gridTemplateColumns =
+                {|
+                    xs = "1fr"
+                    md = "1fr 1fr"
+                |}
+            gap = 2
+        |}
+
+    let symbolRowSx =
+        {|
+            display = "flex"
+            alignItems = "center"
+            gap = 1.5
+            marginTop = 1.5
+        |}
+
     let paragraphSx = {| marginBottom = 1.5 |}
+    let contactSx = {| marginTop = 1.5 |}
+
+
+    /// Shows a severity symbol in the colour of its severity, with the text that explains it.
+    let symbolRow severity text =
+        let iconSx =
+            {|
+                color =
+                    Mui.Styles.severityColor severity
+                    |> Option.defaultValue Mui.Styles.mutedTextColor
+                display = "flex"
+            |}
+
+        JSX.jsx
+            $"""
+        import Box from '@mui/material/Box';
+        import Typography from '@mui/material/Typography';
+        <Box sx={symbolRowSx}>
+            <Box sx={iconSx}>{Components.SeverityMark.icon severity}</Box>
+            <Typography variant="body2">{text}</Typography>
+        </Box>
+        """
+
+
+    /// Shows a contact with its title and its details.
+    let contactRow title details =
+        JSX.jsx
+            $"""
+        import Box from '@mui/material/Box';
+        import Typography from '@mui/material/Typography';
+        <Box sx={contactSx}>
+            <Typography variant="subtitle2" component="div">{title}</Typography>
+            <Typography variant="caption">{details}</Typography>
+        </Box>
+        """
 
 
     [<JSX.Component>]
@@ -96,6 +159,58 @@ module Help =
                 <Typography variant="body2" fontWeight="500">{text}</Typography>
                 """
 
+        let symbolsTitle = Terms.``Help Symbols`` |> getTerm "What do the symbols mean?"
+
+        let symbolsText =
+            Terms.``Help Symbols Text``
+            |> getTerm "A coloured line with an icon under your prescription means there is something to note:"
+
+        let alertRow =
+            Terms.``Help Symbol Alert``
+            |> getTerm "This is not right."
+            |> symbolRow Severity.Alert
+
+        let warningRow =
+            Terms.``Help Symbol Warning``
+            |> getTerm "This differs from what is normal."
+            |> symbolRow Severity.Warning
+
+        let cautionRow =
+            Terms.``Help Symbol Caution``
+            |> getTerm "Note. GenPRES cannot check this."
+            |> symbolRow Severity.Caution
+
+        let contactPlaceholder = Terms.``Help Placeholder Contact`` |> getTerm "[department] · [phone/e-mail]"
+
+        let feedbackContactPlaceholder =
+            Terms.``Help Placeholder Feedback Contact``
+            |> getTerm "[contact person] · [phone/e-mail]"
+
+        let unavailablePlaceholder =
+            Terms.``Help Placeholder Unavailable`` |> getTerm "[fallback option] · [phone]"
+
+        let malfunctionRow =
+            contactPlaceholder
+            |> setting _.MalfunctionContact
+            |> contactRow (Terms.``Help Report Malfunction`` |> getTerm "Malfunction or error message")
+
+        let prescribingRow =
+            contactPlaceholder
+            |> setting _.PrescribingContact
+            |> contactRow (Terms.``Help Report Prescribing`` |> getTerm "Question about prescribing")
+
+        let feedbackRow =
+            feedbackContactPlaceholder
+            |> setting _.FeedbackContact
+            |> contactRow (Terms.``Help Report Feedback`` |> getTerm "Feedback or improvement")
+
+        let unavailableRow =
+            unavailablePlaceholder
+            |> setting _.UnavailableContact
+            |> contactRow (Terms.``Help Report Unavailable`` |> getTerm "GenPRES not available")
+
+        let reportTitle = Terms.``Help Report`` |> getTerm "Reporting and help"
+
         JSX.jsx
             $"""
         import Box from '@mui/material/Box';
@@ -107,5 +222,21 @@ module Help =
                 <Typography variant="body2" sx={paragraphSx}>{whatIsText}</Typography>
                 {tourLine}
             </Paper>
+            <Box sx={twoColumnSx}>
+                <Paper variant="outlined" sx={cardSx}>
+                    <Typography variant="h6" sx={titleSx}>{symbolsTitle}</Typography>
+                    <Typography variant="body2">{symbolsText}</Typography>
+                    {alertRow}
+                    {warningRow}
+                    {cautionRow}
+                </Paper>
+                <Paper variant="outlined" sx={reportCardSx}>
+                    <Typography variant="h6" sx={titleSx}>{reportTitle}</Typography>
+                    {malfunctionRow}
+                    {prescribingRow}
+                    {feedbackRow}
+                    {unavailableRow}
+                </Paper>
+            </Box>
         </Box>
         """
