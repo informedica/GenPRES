@@ -54,7 +54,11 @@ module NutritionSlot =
     let contextOf (slot: Client.SlotView) = slot.Context |> OrderContextMachine.OrderContextView.context
 
 
-    let busySlotSx = {| position = "relative" |}
+    let busySlotSx =
+        {|
+            position = "relative"
+            width = "100%"
+        |}
 
 
     /// Shows the content of a nutrition slot, or the summary of a section, with the busy layer over it while loading
