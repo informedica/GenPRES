@@ -3049,6 +3049,88 @@ module Tests =
                 ]
 
 
+    /// The solver sorts its queue only when equations were put back on it.
+    module SolverTests =
+
+        let mg = Units.Mass.milliGram
+        let kg = Units.Weight.kiloGram
+        let times = Units.Count.times
+        let mgPerDay = mg |> ValueUnit.per Units.Time.day
+        let mgPerKgPerDay = mgPerDay |> ValueUnit.per kg
+        let freqPerDay = times |> ValueUnit.per Units.Time.day
+
+
+        /// A chain of equations in which a changed variable puts equations back on the queue.
+        let chain () =
+            [ "ptm = qty * frq"; "qty = cnt * cmp"; "ptm = adj * wt"; "tot = ptm + rest" ]
+            |> TestSolver.init
+            |> TestSolver.setValues freqPerDay "frq" [ 2N; 3N; 4N ]
+            |> TestSolver.setValues mg "cmp" [ 250N; 500N ]
+            |> TestSolver.setMinIncl times "cnt" (1N / 2N)
+            |> TestSolver.setIncr times "cnt" (1N / 2N)
+            |> TestSolver.setMaxIncl times "cnt" 4N
+            |> TestSolver.setMaxIncl mgPerKgPerDay "adj" 60N
+            |> TestSolver.setValues kg "wt" [ 10N; 11N; 12N ]
+            |> TestSolver.setMaxIncl mgPerDay "rest" 1000N
+
+
+        /// Solves all equations eqs with the default sort and returns the queues the sort was given.
+        let sortedQueues eqs =
+            let queues = ResizeArray()
+
+            let sortQue onlyMinIncrMax que =
+                queues.Add que
+                que |> Solver.sortQue onlyMinIncrMax
+
+            eqs
+            |> Solver.solve false TestSolver.logger sortQue None
+            |> function
+                | Ok _ -> queues |> List.ofSeq
+                | Error(_, errs) -> failtest $"%A{errs}"
+
+
+        let tests =
+            testList
+                "solver queue"
+                [
+                    test "a solve in which no equation changes sorts the queue once" {
+                        SolvedEquationTests.possibleProduct ()
+                        |> sortedQueues
+                        |> List.length
+                        |> Expect.equal "one sort" 1
+                    }
+
+                    test "the queue is not sorted again when only the tail of a sorted queue is left" {
+                        let queues = chain () |> sortedQueues
+
+                        queues |> List.length > 1 |> Expect.isTrue "equations were put back"
+
+                        queues
+                        |> List.pairwise
+                        |> List.iter (fun (prev, next) ->
+                            let sorted = prev |> Solver.sortQue false |> List.map snd
+                            let n = sorted.Length - next.Length
+
+                            let isTail = n > 0 && sorted |> List.skip n = next
+
+                            isTail |> Expect.isFalse "the next queue is not the tail of the sorted queue"
+                        )
+                    }
+
+                    test "the chain solves to the same equations with the queue order kept" {
+                        let solveWith sortQue =
+                            chain ()
+                            |> Solver.solve false TestSolver.logger sortQue None
+                            |> function
+                                | Ok eqs -> eqs |> List.map (Equation.toString true) |> List.sort
+                                | Error(_, errs) -> failtest $"%A{errs}"
+
+                        solveWith (fun _ eqs -> eqs |> List.mapi (fun i eq -> i, eq))
+                        |> Expect.equal "the same equations" (solveWith Solver.sortQue)
+                    }
+                ]
+
+
     module OperatorMatchTests =
 
         open Informedica.GenSolver.Lib.Utils.ValueUnit.Operators
@@ -3270,6 +3352,7 @@ module Tests =
             IncrementEquationTests.tests
             SolvedEquationTests.tests
             SumUnitMismatchTests.tests
+            SolverTests.tests
             OperatorMatchTests.tests
         ]
         |> testList "GenSolver"

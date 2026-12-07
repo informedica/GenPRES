@@ -84,7 +84,8 @@ module Solver =
     /// </summary>
     /// <param name="onlyMinIncrMax">Whether to only use min, incr and max</param>
     /// <param name="log">The log function</param>
-    /// <param name="sortQue">The sort function for the que</param>
+    /// <param name="sortQue">The sort function for the que. Called only when equations were put back on the queue
+    /// or changed in it; it must keep the order of the tail of a sorted queue.</param>
     /// <param name="var">An option variable to solve for</param>
     /// <param name="eqs">The equations to solve</param>
     /// <typeparam name="'a"></typeparam>
@@ -104,29 +105,38 @@ module Solver =
 
                 reraise ()
 
-        let rec loop n que acc =
+        // The queue and the accumulated equations together always hold all the equations, so the loop limit is
+        // computed once
+        let maxLoops = (eqs |> List.length) * Constants.MAX_LOOP_COUNT
+
+        // The queue is sorted only when equations were put back on it or changed in it; the tail of a sorted queue
+        // is still sorted
+        let rec loop isSorted n que acc =
             match acc with
             | Error _ -> acc
             | Ok acc ->
                 let n = n + 1
 
-                if n > (que @ acc |> List.length) * Constants.MAX_LOOP_COUNT then
+                if n > maxLoops then
                     (n, que @ acc)
                     |> Exceptions.SolverTooManyLoops
                     |> Exceptions.raiseExc (Some log) []
 
                 let que =
-                    let sorted = que |> sortQue onlyMinIncrMax
+                    if isSorted then
+                        que
+                    else
+                        let sorted = que |> sortQue onlyMinIncrMax
 
-                    Logger.logDebugLazy log (fun () -> (n, sorted) |> Events.SolverLoopedQue)
+                        Logger.logDebugLazy log (fun () -> (n, sorted) |> Events.SolverLoopedQue)
 
-                    sorted |> List.map snd
+                        sorted |> List.map snd
 
                 match que with
                 | [] -> acc |> Ok
                 | eq :: tail ->
                     // need to calculate a result first to enable tail call optimization
-                    let q, r =
+                    let q, r, isSorted =
                         // An equation that cannot change is put on the accumulated equations,
                         // unless its variables are all solved: then it is evaluated. A sum with
                         // mismatched units always goes to the solve, which returns the unit mismatch error
@@ -135,7 +145,7 @@ module Solver =
                             && eq |> Equation.isSolved |> not
                             && eq |> Equation.hasSumUnitMismatch |> not
                         then
-                            tail, [ eq ] |> List.append acc |> Ok
+                            tail, [ eq ] |> List.append acc |> Ok, true
                         // Else go solve the equation
                         else
                             match eq |> solveE n (acc @ que) with
@@ -145,31 +155,28 @@ module Solver =
                             | eq, Changed cs ->
                                 let vars = cs |> List.map fst
                                 // find all eqs with vars in acc and put these back on que
-                                acc
-                                |> replace vars
-                                |> function
-                                    | rpl, rst ->
-                                        // replace vars in the que tail
-                                        let que =
-                                            tail
-                                            |> replace vars
-                                            |> function
-                                                | es1, es2 -> es1 |> List.append es2 |> List.append rpl
+                                let rpl, rst = acc |> replace vars
+                                // replace vars in the que tail
+                                let es1, es2 = tail |> replace vars
+                                let que = es1 |> List.append es2 |> List.append rpl
+                                // the tail stays sorted when no equation was put back or changed in it
+                                let isSorted = rpl |> List.isEmpty && es1 |> List.isEmpty
 
-                                        que, rst |> List.append [ eq ] |> Ok
+                                que, rst |> List.append [ eq ] |> Ok, isSorted
 
                             // Equation did not in fact change, so put it to
                             // the accumulated equations and go on with the rest
-                            | eq, Unchanged -> tail, [ eq ] |> List.append acc |> Ok
+                            | eq, Unchanged -> tail, [ eq ] |> List.append acc |> Ok, true
 
                             | eq, Errored m ->
-                                [],
-                                [ eq ] // TODO: check if this is right
-                                |> List.append acc
-                                |> List.append que
-                                |> fun eqs -> Error(eqs, m)
+                                let eqs =
+                                    [ eq ] // TODO: check if this is right
+                                    |> List.append acc
+                                    |> List.append que
 
-                    loop n q r
+                                [], Error(eqs, m), true
+
+                    loop isSorted n q r
 
         match var with
         | None -> eqs, []
@@ -182,7 +189,7 @@ module Solver =
                     | _ ->
                         Logger.logDebugLazy log (fun () -> (onlyMinIncrMax, rpl) |> Events.SolverStartSolving)
 
-                        loop 0 rpl (Ok rst)
+                        loop false 0 rpl (Ok rst)
                 with
                 | Exceptions.SolverException errs -> Error(rpl @ rst, errs)
                 | e ->
