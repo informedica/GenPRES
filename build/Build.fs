@@ -125,6 +125,7 @@ Target.create
         [
             "benchmark/benchmark.fsproj"
             "benchmark/RationalXBench/RationalXBench.fsproj"
+            "benchmark/RuleBench/RuleBench.fsproj"
             "benchmark/ScenarioBench/ScenarioBench.fsproj"
             "benchmark/ValueUnitBench/ValueUnitBench.fsproj"
         ]

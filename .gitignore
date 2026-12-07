@@ -370,6 +370,9 @@
 !/benchmark/RationalXBench/BenchmarkDotNet.Artifacts/
 !/benchmark/RationalXBench/BenchmarkDotNet.Artifacts/results/
 !/benchmark/RationalXBench/BenchmarkDotNet.Artifacts/results/*.md
+!/benchmark/RuleBench/
+!/benchmark/RuleBench/paket.references
+!/benchmark/RuleBench/demo-orders.yaml.gz
 !/benchmark/ScenarioBench/
 !/benchmark/ScenarioBench/BenchmarkDotNet.Artifacts/
 !/benchmark/ScenarioBench/BenchmarkDotNet.Artifacts/results/
