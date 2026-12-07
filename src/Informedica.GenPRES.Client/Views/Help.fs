@@ -204,12 +204,12 @@ module Help =
 
         let warningRow =
             Terms.``Help Symbol Warning``
-            |> getTerm "This differs from what is normal."
+            |> getTerm "Note. GenPRES cannot check this."
             |> symbolRow Severity.Warning
 
         let cautionRow =
             Terms.``Help Symbol Caution``
-            |> getTerm "Note. GenPRES cannot check this."
+            |> getTerm "This differs from what is normal."
             |> symbolRow Severity.Caution
 
         let contactPlaceholder = Terms.``Help Placeholder Contact`` |> getTerm "[department] · [phone/e-mail]"
