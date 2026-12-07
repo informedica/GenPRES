@@ -1,8 +1,8 @@
 namespace Views
 
 
-/// Shows the help page: what GenPRES is, what the severity symbols mean and whom to contact, with the names, contacts
-/// and links of the help settings of the hospital in use.
+/// Shows the help page: what GenPRES is, what the severity symbols mean, whom to contact and the frequently asked
+/// questions with a search field, with the names, contacts and links of the help settings of the hospital in use.
 module Help =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -63,6 +63,12 @@ module Help =
 
     let paragraphSx = {| marginBottom = 1.5 |}
     let contactSx = {| marginTop = 1.5 |}
+
+    let sectionTitleSx =
+        {|
+            color = Mui.Styles.accentColor
+            fontWeight = 500
+        |}
 
 
     /// Shows a severity symbol in the colour of its severity, with the text that explains it.
@@ -211,6 +217,72 @@ module Help =
 
         let reportTitle = Terms.``Help Report`` |> getTerm "Reporting and help"
 
+        // The questions and their answers will be localization terms; the questions are still to be provided.
+        let questions: HelpQuestion list = []
+
+        let search, setSearch = React.useState ""
+
+        // the chosen category; None, every category, until the page has the category cards
+        let category = None
+
+        let faqHeading = Terms.``Help FAQ Heading`` |> getTerm "Frequently asked questions"
+        let faqText =
+            Terms.``Help FAQ Text``
+            |> getTerm "Answers to questions about the use of GenPRES."
+
+        let searchPlaceholder = Terms.``Help FAQ Search`` |> getTerm "Search the frequently asked questions..."
+
+        let searchField =
+            Components.SearchField.View
+                {|
+                    label = searchPlaceholder
+                    value = search
+                    onChange = setSearch
+                    disabled = false
+                |}
+
+        // the questions show when the user searches or chooses a category
+        let questionList =
+            if search.Trim() = "" && category.IsNone then
+                null
+            else
+                match questions |> HelpQuestion.filter search category with
+                | [] ->
+                    let noQuestionsText = Terms.``Help No Questions`` |> getTerm "No questions found."
+
+                    JSX.jsx
+                        $"""
+                    import Typography from '@mui/material/Typography';
+                    <Typography variant="body2" color="text.secondary">{noQuestionsText}</Typography>
+                    """
+                | qs ->
+                    let items =
+                        qs
+                        |> List.toArray
+                        |> Array.mapi (fun i q ->
+                            JSX.jsx
+                                $"""
+                            import Accordion from '@mui/material/Accordion';
+                            import AccordionSummary from '@mui/material/AccordionSummary';
+                            import AccordionDetails from '@mui/material/AccordionDetails';
+                            import Typography from '@mui/material/Typography';
+                            <Accordion key={i} variant="outlined">
+                                <AccordionSummary expandIcon={Mui.Icons.ExpandMoreIcon}>
+                                    <Typography variant="subtitle2">{q.Question}</Typography>
+                                </AccordionSummary>
+                                <AccordionDetails>
+                                    <Typography variant="body2">{q.Answer}</Typography>
+                                </AccordionDetails>
+                            </Accordion>
+                            """
+                        )
+
+                    JSX.jsx
+                        $"""
+                    import Box from '@mui/material/Box';
+                    <Box>{items}</Box>
+                    """
+
         JSX.jsx
             $"""
         import Box from '@mui/material/Box';
@@ -238,5 +310,11 @@ module Help =
                     {unavailableRow}
                 </Paper>
             </Box>
+            <Box>
+                <Typography variant="h5" sx={sectionTitleSx}>{faqHeading}</Typography>
+                <Typography variant="body2" color="text.secondary" sx={paragraphSx}>{faqText}</Typography>
+                {searchField}
+            </Box>
+            {questionList}
         </Box>
         """

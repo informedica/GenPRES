@@ -23,6 +23,7 @@
     <Compile Include="Models/TotalNorm.fs" />
     <Compile Include="Models/DoseTypeText.fs" />
     <Compile Include="Models/OrderContextText.fs" />
+    <Compile Include="Models/HelpQuestion.fs" />
 
     <!-- helpers: no decisions, used by every kind below -->
     <Compile Include="Helpers/Deferred.fs" />
