@@ -344,6 +344,15 @@ Help FAQ Heading	Frequently asked questions	Veelgestelde vragen	Questions fréqu
 Help FAQ Text	Answers to questions about the use of GenPRES.	Antwoorden op vragen over het gebruik van GenPRES.	Réponses aux questions sur l'utilisation de GenPRES.	Antworten auf Fragen zur Nutzung von GenPRES.	Respuestas a preguntas sobre el uso de GenPRES.	Risposte alle domande sull'uso di GenPRES.
 Help FAQ Search	Search the frequently asked questions...	Zoek in de veelgestelde vragen...	Rechercher dans les questions fréquentes...	In den häufig gestellten Fragen suchen...	Buscar en las preguntas frecuentes...	Cerca nelle domande frequenti...
 Help No Questions	No questions found.	Geen vragen gevonden.	Aucune question trouvée.	Keine Fragen gefunden.	No se encontraron preguntas.	Nessuna domanda trovata.
+Help Categories	What is your question about?	Waar gaat je vraag over?	Sur quoi porte votre question ?	Worum geht es bei Ihrer Frage?	¿De qué trata su pregunta?	Di che cosa tratta la tua domanda?
+Help Category Account	Account	Account	Compte	Konto	Cuenta	Account
+Help Category Account Text	PIN code and privacy	Pincode en privacy	Code PIN et confidentialité	PIN und Datenschutz	PIN y privacidad	PIN e privacy
+Help Category Working	Working with GenPRES	Werken met GenPRES	Travailler avec GenPRES	Arbeiten mit GenPRES	Trabajar con GenPRES	Lavorare con GenPRES
+Help Category Working Text	Questions about prescribing and the software	Vragen over voorschrijven en de software	Questions sur la prescription et le logiciel	Fragen zur Verordnung und zur Software	Preguntas sobre la prescripción y el software	Domande sulla prescrizione e sul software
+Help Category Errors	Errors and malfunctions	Fouten en storingen	Erreurs et pannes	Fehler und Störungen	Errores y averías	Errori e guasti
+Help Category Errors Text	Something does not work or is not right	Iets werkt niet of klopt niet	Quelque chose ne fonctionne pas ou n'est pas correct	Etwas funktioniert nicht oder stimmt nicht	Algo no funciona o no es correcto	Qualcosa non funziona o non è corretto
+Help Category Other	Other questions	Overige vragen	Autres questions	Sonstige Fragen	Otras preguntas	Altre domande
+Help Category Other Text	Is your question not listed? Look here.	Staat je vraag er niet tussen? Kijk dan hier.	Votre question n'y figure pas ? Regardez ici.	Ist Ihre Frage nicht dabei? Schauen Sie hier.	¿No encuentra su pregunta? Mire aquí.	La tua domanda non c'è? Guarda qui.
 Help Placeholder Hospital	[hospital]	[ziekenhuis]	[hôpital]	[Krankenhaus]	[hospital]	[ospedale]
 Help Placeholder Pharmacy	[pharmacy]	[apotheek]	[pharmacie]	[Apotheke]	[farmacia]	[farmacia]
 Help Placeholder Ehr	[EHR]	[EPD]	[DPI]	[ePA]	[HCE]	[CCE]
