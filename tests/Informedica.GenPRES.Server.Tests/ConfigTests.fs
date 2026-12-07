@@ -2,6 +2,7 @@ module Informedica.GenPRES.Server.Tests.ConfigTests
 
 open Expecto
 open Expecto.Flip
+open System.IO
 open Server
 
 
@@ -356,6 +357,7 @@ let languageTests =
                         Departments = [| None |]
                         Locations = [| "AMC"; "UMCU" |]
                         DefaultLocation = Some "UMCU"
+                        Help = Map.empty
                     }
 
                 Config.toServerSettings (Map [ "GENPRES_PROD", "1" ] |> settings) [||] [||]
@@ -368,6 +370,7 @@ let languageTests =
                         Departments = [| None |]
                         Locations = [||]
                         DefaultLocation = None
+                        Help = Map.empty
                     }
             }
 
@@ -602,6 +605,72 @@ let productionDebugTests =
         ]
 
 
+let helpTests =
+    let settings (m: Map<string, string>) = Config.fromEnv (fun key -> m |> Map.tryFind key)
+
+    let json =
+        """{
+            "UMCU": {
+                "pharmacy": "Apotheek UMCU",
+                "malfunction": "Servicedesk · 1234",
+                "tourUrl": "https://example.org/tour",
+                "prescribing": "  ",
+                "ehr": 42
+            },
+            "AMC": {}
+        }"""
+
+    testList
+        "help settings"
+        [
+            test "parseHelp reads the help settings per location" {
+                let help = json |> Config.parseHelp |> Result.defaultWith failtest
+                let umcu = help |> Map.find "UMCU"
+
+                help |> Map.keys |> List.ofSeq |> Expect.equal "two locations" [ "AMC"; "UMCU" ]
+                umcu.Pharmacy |> Expect.equal "the pharmacy" (Some "Apotheek UMCU")
+                umcu.MalfunctionContact
+                |> Expect.equal "the malfunction contact" (Some "Servicedesk · 1234")
+                umcu.TourUrl |> Expect.equal "the tour link" (Some "https://example.org/tour")
+                umcu.PrescribingContact |> Expect.isNone "a blank field is None"
+                umcu.Ehr |> Expect.isNone "a field that is not a string is None"
+                umcu.FeedbackUrl |> Expect.isNone "an absent field is None"
+                (help |> Map.find "AMC").Pharmacy
+                |> Expect.isNone "an empty location has no settings"
+            }
+
+            test "parseHelp returns an error for text that is not an object of objects" {
+                [ "not json"; "[]"; """{ "UMCU": "Apotheek" }""" ]
+                |> List.iter (fun text -> text |> Config.parseHelp |> Expect.isError $"error for %s{text}")
+            }
+
+            test "readHelp gives no help settings for a missing file" {
+                Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())
+                |> Config.readHelp
+                |> Expect.equal "empty" (Ok Map.empty)
+            }
+
+            test "the help settings reach the server settings" {
+                let help = json |> Config.parseHelp |> Result.defaultWith failtest
+
+                Config.toServerSettings { settings Map.empty with Help = help } [||] [||]
+                |> _.Help
+                |> Expect.equal "the same help settings" help
+            }
+
+            test "the banner names the locations with help settings, or none" {
+                json
+                |> Config.parseHelp
+                |> Result.map Config.helpSettingsText
+                |> Expect.equal "two locations" (Ok "AMC, UMCU")
+
+                Map.empty
+                |> Config.helpSettingsText
+                |> Expect.equal "none" "none (the help page shows placeholders)"
+            }
+        ]
+
+
 [<Tests>]
 let tests =
     testList
@@ -617,4 +686,5 @@ let tests =
             timeZoneTests
             locationTests
             productionDebugTests
+            helpTests
         ]

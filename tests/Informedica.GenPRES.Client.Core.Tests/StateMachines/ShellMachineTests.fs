@@ -54,6 +54,7 @@ let settings language =
         Departments = [||]
         Locations = [||]
         DefaultLocation = None
+        Help = Map.empty
     }
 
 

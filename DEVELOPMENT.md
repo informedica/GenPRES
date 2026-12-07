@@ -573,6 +573,40 @@ location, before it completes the patient data. The rules with a location then a
 Unset means `UMCU` outside production; in production unset means no default, so a patient without a
 location gets only the rules without a location.
 
+#### Help page
+
+The help page shows the contact details, links and names of the installation. They are not
+environment settings: the server reads them at start-up from `data/config/help.json`, with an object
+of settings per location. The page shows the settings of the hospital in use, which starts as
+`GENPRES_LOCATION`, and names that hospital in the introduction.
+
+```json
+{
+  "UMCU": {
+    "pharmacy": "Apotheek UMCU",
+    "malfunction": "Servicedesk · 088 000 0000",
+    "feedbackUrl": "mailto:genpres@example.org"
+  }
+}
+```
+
+Each field is one line of text. An absent or blank field, a location without settings and a missing
+file show the placeholder of the design, such as `[afdeling] · [telefoon/e-mail]`. A file that
+cannot be parsed gives a warning at start-up and the placeholders. In Docker, mount the folder:
+`-v "$PWD/data/config:/app/data/config"`.
+
+| Field | What the help page shows |
+|---|---|
+| `pharmacy` | The name of the pharmacy in the introduction |
+| `ehr` | The name of the EHR in the introduction |
+| `malfunction` | Whom to contact for a malfunction or an error message |
+| `prescribing` | Whom to contact with a question about prescribing |
+| `feedback` | Whom to contact with feedback or an improvement |
+| `unavailable` | The fallback, and whom to call, when GenPRES is not available |
+| `feedbackUrl` | The link of the give feedback card, such as a `mailto:` or a form |
+| `problemUrl` | The link of the report a problem card |
+| `tourUrl` | The link of the guided tour |
+
 #### Password policy
 
 `GENPRES_PASSWORD` gates all admin operations (settings page, log analysis, resource reload).
