@@ -340,6 +340,10 @@ Help Report Malfunction	Malfunction or error message	Storing of foutmelding	Pann
 Help Report Prescribing	Question about prescribing	Vraag over het voorschrijven	Question sur la prescription	Frage zur Verordnung	Pregunta sobre la prescripción	Domanda sulla prescrizione
 Help Report Feedback	Feedback or improvement	Feedback of verbeterpunt	Retour ou amélioration	Feedback oder Verbesserung	Comentarios o mejora	Feedback o miglioramento
 Help Report Unavailable	GenPRES not available	GenPRES niet beschikbaar	GenPRES indisponible	GenPRES nicht verfügbar	GenPRES no disponible	GenPRES non disponibile
+Help FAQ Heading	Frequently asked questions	Veelgestelde vragen	Questions fréquentes	Häufig gestellte Fragen	Preguntas frecuentes	Domande frequenti
+Help FAQ Text	Answers to questions about the use of GenPRES.	Antwoorden op vragen over het gebruik van GenPRES.	Réponses aux questions sur l'utilisation de GenPRES.	Antworten auf Fragen zur Nutzung von GenPRES.	Respuestas a preguntas sobre el uso de GenPRES.	Risposte alle domande sull'uso di GenPRES.
+Help FAQ Search	Search the frequently asked questions...	Zoek in de veelgestelde vragen...	Rechercher dans les questions fréquentes...	In den häufig gestellten Fragen suchen...	Buscar en las preguntas frecuentes...	Cerca nelle domande frequenti...
+Help No Questions	No questions found.	Geen vragen gevonden.	Aucune question trouvée.	Keine Fragen gefunden.	No se encontraron preguntas.	Nessuna domanda trovata.
 Help Placeholder Hospital	[hospital]	[ziekenhuis]	[hôpital]	[Krankenhaus]	[hospital]	[ospedale]
 Help Placeholder Pharmacy	[pharmacy]	[apotheek]	[pharmacie]	[Apotheke]	[farmacia]	[farmacia]
 Help Placeholder Ehr	[EHR]	[EPD]	[DPI]	[ePA]	[HCE]	[CCE]

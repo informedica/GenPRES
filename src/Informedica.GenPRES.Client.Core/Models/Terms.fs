@@ -432,6 +432,10 @@ type Terms =
     | ``Help Report Prescribing``
     | ``Help Report Feedback``
     | ``Help Report Unavailable``
+    | ``Help FAQ Heading``
+    | ``Help FAQ Text``
+    | ``Help FAQ Search``
+    | ``Help No Questions``
     // the placeholders the help page shows for a help setting that is not set
     | ``Help Placeholder Hospital``
     | ``Help Placeholder Pharmacy``

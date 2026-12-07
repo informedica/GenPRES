@@ -15,6 +15,7 @@
 #load "../Models/TotalNorm.fs"
 #load "../Models/DoseTypeText.fs"
 #load "../Models/OrderContextText.fs"
+#load "../Models/HelpQuestion.fs"
 #load "../Helpers/Deferred.fs"
 #load "../Helpers/TermText.fs"
 #load "../Helpers/TextFormat.fs"
