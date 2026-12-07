@@ -20,6 +20,7 @@ open System.Text
 open System.Text.RegularExpressions
 
 open Informedica.Utils.Lib
+open Informedica.GenUnits.Lib
 open Informedica.GenSolver.Lib
 open Informedica.ZIndex.Lib
 open Informedica.GenOrder.Lib
@@ -27,6 +28,11 @@ open Informedica.GenOrder.Lib.Types
 
 module FormApi = Informedica.GenForm.Lib.Api
 module HashId = Informedica.GenForm.Lib.HashId
+module ValueRange = Variable.ValueRange
+module Minimum = ValueRange.Minimum
+module Maximum = ValueRange.Maximum
+module Increment = ValueRange.Increment
+module ValueSet = ValueRange.ValueSet
 
 
 /// A logger that writes nothing, so that logging does not count in the times.
@@ -153,11 +159,38 @@ module Run =
         s |> Encoding.UTF8.GetBytes |> SHA1.HashData |> Convert.ToHexStringLower
 
 
-    /// Every variable of the order with its exact values.
+    /// The value range with every value exact. The display text of a value range leaves out the middle values of a
+    /// value set with more than 10 values, so a change there would not change the hash.
+    let rangeText vr =
+        let text = ValueUnit.toStringDutchShort
+        let min, incr, max, vs = vr |> ValueRange.getMinIncrMaxOrValueSet
+
+        [
+            match vr with
+            | Unrestricted -> "unrestricted"
+            | NonZeroPositive -> "non-zero positive"
+            | _ -> ()
+            match min with
+            | Some m -> $"min %b{m |> Minimum.isIncl} %s{m |> Minimum.toValueUnit |> text}"
+            | None -> ()
+            match incr with
+            | Some i -> $"incr %s{i |> Increment.toValueUnit |> text}"
+            | None -> ()
+            match max with
+            | Some m -> $"max %b{m |> Maximum.isIncl} %s{m |> Maximum.toValueUnit |> text}"
+            | None -> ()
+            match vs with
+            | Some v -> $"values %s{v |> ValueSet.toValueUnit |> text}"
+            | None -> ()
+        ]
+        |> String.concat " | "
+
+
+    /// Every variable of the order with every value exact.
     let orderText ord =
         ord
         |> Order.toOrdVars
-        |> List.map (fun ov -> ov.Variable |> Variable.toString true)
+        |> List.map (fun ov -> $"%s{ov.Variable.Name |> Variable.Name.toString} %s{ov.Variable.Values |> rangeText}")
         |> String.concat "\n"
 
 

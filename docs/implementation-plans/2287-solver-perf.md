@@ -71,7 +71,7 @@ baseline. A step is compared with the row above it, which is the step merged bef
 
 | Step | Min-max calculation (s) | Value calculation (s) | Order solve (s) | Wall time (s) | Differing results |
 |---|---|---|---|---|---|
-| 0, baseline | 31.0 | 10.6 | 6.6 | 51.0 | |
+| 0, baseline | 33.4 | 11.5 | 7.1 | 54.7 | |
 | 1 | | | | | |
 | 2 | | | | | |
 | 3 | | | | | |
@@ -119,13 +119,15 @@ as the model for the project file. It references GenORDER and compiles
   patient and order type, the orders are sorted by their time in a run of the full set, and every sixth is taken:
   4,182 orders. Against the full set, the sample has the same share of each patient (within 0.1%) and of each stage
   outcome (within 0.2%), the same share of the time per stage (64, 22 and 14%, within 1%), and a time per order of
-  11.8 ms against 12.5 ms on average. A run takes about 51 s instead of 5 to 6 minutes.
+  11.8 ms against 12.5 ms on average. A run takes under a minute instead of 5 to 6 minutes.
 - **Run**: every order of the fixture (`Medication.toOrder`) runs through the min-max calculation, the value
   calculation and the order solve (`OrderProcessor.processPipeline` with `CalcMinMax`, `CalcValues`, `SolveOrder`).
   A stage that fails ends the order. Reading the fixture and building the orders is not timed.
-- **Result file**: per order and stage, the outcome (a result, an error or an exception), a hash of the values of
-  every variable, and the time. The hash leaves out what differs between two runs of the same solver: the order id
-  and the line numbers in an exception text. The run prints the wall time and the time per stage.
+- **Result file**: per order and stage, the outcome (a result, an error or an exception), a hash of every value of
+  every variable, and the time. The hash is taken over its own text of each value range, with every value: the
+  display text of a value range leaves out the middle values of a value set with more than 10 values. The hash
+  leaves out what differs between two runs of the same solver: the order id and the line numbers in an exception
+  text. The run prints the wall time and the time per stage.
 - **Compare**: a second command takes two result files and prints the orders and stages whose outcome or hash
   differs, and the time per stage and the wall time of both, with the ratio. The prototype has no compare command;
   it compared the files by hand.
