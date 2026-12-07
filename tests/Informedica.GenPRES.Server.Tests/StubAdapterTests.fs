@@ -3882,6 +3882,7 @@ module SessionStubTests =
                             Departments = [||]
                             Locations = [||]
                             DefaultLocation = None
+                            Help = Map.empty
                         }
 
                     let withNames departments locations =
@@ -3909,6 +3910,7 @@ module SessionStubTests =
                             Departments = [||]
                             Locations = [||]
                             DefaultLocation = None
+                            Help = Map.empty
                         }
 
                     let withNames departments locations =
@@ -4886,6 +4888,7 @@ module SessionStubTests =
                 Departments = [||]
                 Locations = [||]
                 DefaultLocation = None
+                Help = Map.empty
             }
 
         let request opened : Request<Formulary> =
@@ -5279,6 +5282,7 @@ module AdminTests =
                             Departments = [||]
                             Locations = [||]
                             DefaultLocation = None
+                            Help = Map.empty
                         }
 
                     let api =

@@ -549,6 +549,31 @@ module Api =
     let routerPaths typeName method = $"/api/%s{typeName}/%s{method}"
 
 
+    /// The help page settings of one location, each None when the help settings file does not give it. A contact is
+    /// one line of text, such as a department and a phone number or e-mail address.
+    type HelpSettings =
+        {
+            /// The name of the pharmacy whose strengths and volumes GenPRES rounds to.
+            Pharmacy: string option
+            /// The name of the EHR the prescription is taken over in.
+            Ehr: string option
+            /// Whom to contact for a malfunction or an error message.
+            MalfunctionContact: string option
+            /// Whom to contact with a question about prescribing.
+            PrescribingContact: string option
+            /// Whom to contact with feedback or an improvement.
+            FeedbackContact: string option
+            /// The fallback when GenPRES is not available, and whom to call.
+            UnavailableContact: string option
+            /// The link of the give feedback card.
+            FeedbackUrl: string option
+            /// The link of the report a problem card.
+            ProblemUrl: string option
+            /// The link of the guided tour.
+            TourUrl: string option
+        }
+
+
     /// What the client learns from the server at start-up: how the server was configured.
     type ServerSettings =
         {
@@ -565,6 +590,8 @@ module Api =
             // GENPRES_LOCATION: the location a patient without a Location gets; outside production UMCU when unset,
             // in production None when unset
             DefaultLocation: string option
+            // the help page settings per location, from the help settings file; empty when the file is absent
+            Help: Map<string, HelpSettings>
         }
 
 

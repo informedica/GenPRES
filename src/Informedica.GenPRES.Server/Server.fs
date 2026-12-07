@@ -25,10 +25,16 @@ open System.Threading.RateLimiting
 
 /// Reads the server settings from an environment getter and checks them at start-up. The check returns a Result, so
 /// the entry point decides whether to stop. The module also builds the text of the start-up banner with the secrets
-/// hidden, gives the default location of a patient, and maps the settings to the settings sent to the client.
+/// hidden, gives the default location of a patient, reads the help settings file, and maps the settings to the
+/// settings sent to the client.
 module Config =
 
-    /// The GENPRES_* settings (and SERVER_PORT) as the server uses them.
+    open System
+    open System.IO
+    open System.Text.Json
+
+    /// The GENPRES_* settings (and SERVER_PORT) as the server uses them, and the help settings from the help settings
+    /// file.
     type Settings =
         {
             /// SERVER_PORT, default 8085
@@ -57,6 +63,8 @@ module Config =
             TimeZone: string option
             /// GENPRES_LOCATION; None when unset or blank. Read by defaultLocation.
             Location: string option
+            /// The help settings per location, read from the help settings file and not from the environment.
+            Help: Map<string, HelpSettings>
         }
 
 
@@ -286,11 +294,12 @@ module Config =
             Departments = departments |> Array.map Some |> Array.append [| None |]
             Locations = locations
             DefaultLocation = defaultLocation settings
+            Help = settings.Help
         }
 
 
-    /// Reads every setting through getEnv. Pure: pass Env.getItem
-    /// for the real environment, a Map.tryFind in tests.
+    /// Reads every setting except the help settings through getEnv; Help is empty and main fills it from the help
+    /// settings file. Pure: pass Env.getItem for the real environment, a Map.tryFind in tests.
     let fromEnv (getEnv: string -> string option) : Settings =
         {
             Port = "SERVER_PORT" |> getEnv |> Option.map uint16 |> Option.defaultValue 8085us
@@ -308,7 +317,65 @@ module Config =
             SessionIdle = getEnv "GENPRES_SESSION_IDLE_MINUTES" |> nonBlank
             TimeZone = getEnv "GENPRES_TIME_ZONE" |> nonBlank
             Location = getEnv "GENPRES_LOCATION" |> nonBlank
+            Help = Map.empty
         }
+
+
+    /// The path of the help settings file, data/config/help.json.
+    let helpPath () = Path.Combine(AppPath.dataDir (), "config", "help.json")
+
+
+    /// Parses the help settings file: a JSON object with an object of help settings per location. A field that is
+    /// absent, blank or not a string is None. Returns an error when the text is not an object of objects.
+    let parseHelp (json: string) =
+        let field (name: string) (help: JsonElement) =
+            match help.TryGetProperty name with
+            | true, value when value.ValueKind = JsonValueKind.String -> Some(value.GetString()) |> nonBlank
+            | _ -> None
+
+        let helpSettings help =
+            {
+                Pharmacy = help |> field "pharmacy"
+                Ehr = help |> field "ehr"
+                MalfunctionContact = help |> field "malfunction"
+                PrescribingContact = help |> field "prescribing"
+                FeedbackContact = help |> field "feedback"
+                UnavailableContact = help |> field "unavailable"
+                FeedbackUrl = help |> field "feedbackUrl"
+                ProblemUrl = help |> field "problemUrl"
+                TourUrl = help |> field "tourUrl"
+            }
+
+        try
+            use doc = JsonDocument.Parse json
+
+            doc.RootElement.EnumerateObject()
+            |> Seq.map (fun location -> location.Name, helpSettings location.Value)
+            |> Map.ofSeq
+            |> Ok
+        with
+        | :? JsonException as e -> Error e.Message
+        | :? InvalidOperationException as e -> Error e.Message
+
+
+    /// Reads the help settings file at path. A missing file gives no help settings; a file that cannot be read or
+    /// parsed gives an error.
+    let readHelp path =
+        if File.Exists path then
+            try
+                path |> File.ReadAllText |> parseHelp
+            with
+            | :? IOException as e -> Error e.Message
+            | :? UnauthorizedAccessException as e -> Error e.Message
+        else
+            Ok Map.empty
+
+
+    /// Returns the locations that have help settings, or "none" when no location has them.
+    let helpSettingsText help =
+        match help |> Map.keys |> List.ofSeq with
+        | [] -> "none (the help page shows placeholders)"
+        | locations -> locations |> String.concat ", "
 
 
     /// The start-up banner. Secrets are redacted; systemInfo is passed
@@ -337,6 +404,7 @@ GENPRES_LOCATION = {settings.Location
                         else
                             "unset (UMCU)"
                     )}
+help settings = {settings.Help |> helpSettingsText}
 
 === System Info ===
 
@@ -823,7 +891,16 @@ let main _ =
     // A variable already set in the environment wins over .env.
     Env.loadDotEnv () |> ignore
 
-    let settings = Config.fromEnv Env.getItem
+    // The help settings come from a file; one that cannot be parsed leaves the help page with its placeholders.
+    let help =
+        Config.helpPath ()
+        |> Config.readHelp
+        |> Result.defaultWith (fun msg ->
+            writeWarningMessage $"The help settings file cannot be read: %s{msg}"
+            Map.empty
+        )
+
+    let settings = { Config.fromEnv Env.getItem with Help = help }
 
     settings |> Config.banner (Env.getSystemInfo ()) |> writeInfoMessage
 

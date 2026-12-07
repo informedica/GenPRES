@@ -21,8 +21,9 @@ For the questions and answers:
 
 For the contact details, which differ per hospital:
 
-1. Settings of the deployment, read by the server from the environment and sent to the client with the server
-   settings. Chosen by the maintainer on 2026-12-07. No setting per hospital existed before.
+1. Settings of the deployment, sent to the client with the server settings. Chosen by the maintainer on 2026-12-07.
+   No setting per hospital existed before. The maintainer chose on 2026-12-07, during step 1, that they are not
+   environment settings but a JSON file, `data/config/help.json`, with a set of settings per location.
 2. Localization terms, the same for every deployment.
 3. A sheet of the spreadsheet.
 
@@ -41,14 +42,17 @@ determined. Chosen by the maintainer on 2026-12-07.
 
 ## Chosen approach
 
-- Ten server settings, `GENPRES_HELP_HOSPITAL`, `GENPRES_HELP_PHARMACY`, `GENPRES_HELP_EHR`,
-  `GENPRES_HELP_MALFUNCTION`, `GENPRES_HELP_PRESCRIBING`, `GENPRES_HELP_FEEDBACK`, `GENPRES_HELP_UNAVAILABLE`,
-  `GENPRES_HELP_FEEDBACK_URL`, `GENPRES_HELP_PROBLEM_URL` and `GENPRES_HELP_TOUR_URL`. Each is one line of text; a
-  blank setting counts as not set. One deployment has one set, whichever hospital the user picks.
-- The contract gets a record `HelpSettings` with an optional string per setting, and the field `Help: HelpSettings`
-  on `ServerSettings`. The client already loads the server settings at start-up, so the page needs no new API call.
-  While the server settings load, and when they fail to load, the page shows every placeholder.
-- The start-up banner names the help settings that are set, or says that none is set.
+- The help settings file `data/config/help.json`, read by the server at start-up: an object per location with nine
+  fields, `pharmacy`, `ehr`, `malfunction`, `prescribing`, `feedback`, `unavailable`, `feedbackUrl`, `problemUrl` and
+  `tourUrl`. Each is one line of text; an absent or blank field counts as not set. A missing file gives no settings;
+  a file that cannot be parsed gives a warning at start-up and no settings. The page shows the set of the hospital in
+  use, which starts as `GENPRES_LOCATION`, and names that hospital in the introduction; there is no setting for the
+  name of the hospital. Chosen by the maintainer on 2026-12-07.
+- The contract gets a record `HelpSettings` with an optional string per field, and the field
+  `Help: Map<string, HelpSettings>` on `ServerSettings`, keyed by location. The client already loads the server
+  settings at start-up, so the page needs no new API call. While the server settings load, and when they fail to
+  load, the page shows every placeholder.
+- The start-up banner names the locations that have help settings, or says that none has.
 - Client.Core gets the page case `Page.Help`, its trail name `Help`, and the terms of the page. A term's fallback
   text equals its English row.
 - The categories and the questions, and the filter of the questions by search text and category, move from the
@@ -100,26 +104,28 @@ step, so a user sees a page that is not complete yet between the steps.
 The contract and the server, with the open point on the record type.
 
 - `src/Informedica.GenPRES.Shared/Api.fs`: after `routerPaths` (`Api.fs:549`), the record `HelpSettings` with its
-  ten fields, each with its comment; the field `Help: HelpSettings` on `ServerSettings`, after `DefaultLocation`
-  (`:567`).
+  nine fields, each with its comment; the field `Help: Map<string, HelpSettings>` on `ServerSettings`, after
+  `DefaultLocation` (`:567`).
 - `src/Informedica.GenPRES.Server/Server.fs`, module `Config`:
-  - the field `Help` on `Settings`, after `Location` (`Server.fs:59`);
-  - `fromEnv` reads the ten settings with `nonBlank`, after `Location` (`:310`);
-  - `toServerSettings` passes them on, after `DefaultLocation` (`:288`);
-  - `helpSettingsText help`: the names of the settings that are set, joined by commas, or
-    "none set (the help page shows placeholders)", before `banner` (`:316`);
-  - the banner gets the line `GENPRES_HELP_* = ...` after the line of `GENPRES_LOCATION` (`:333`).
-- `DEVELOPMENT.md`: a line at the end of the block of keys, after `SERVER_PORT` (`DEVELOPMENT.md:550`), and the
-  section "Help page" with the table of the ten keys before "Password policy" (`:576`).
+  - the field `Help` on `Settings`, after `Location` (`Server.fs:59`), empty in `fromEnv`;
+  - `toServerSettings` passes it on, after `DefaultLocation` (`:288`);
+  - `helpPath`, `parseHelp` and `readHelp`, before `banner` (`:316`): the path of the file, the parse of its JSON with
+    `System.Text.Json` into a map per location, and the read, which gives no settings for a missing file;
+  - `helpSettingsText help`: the locations with help settings, joined by commas, or
+    "none (the help page shows placeholders)";
+  - the banner gets the line `help settings = ...` after the line of `GENPRES_LOCATION` (`:333`);
+  - `main` reads the file before the banner (`:861`) and writes a warning when it cannot be parsed.
+- `DEVELOPMENT.md`: the section "Help page" with an example file, the table of the nine fields and the Docker
+  mount, before "Password policy" (`:576`).
 - Tests:
   - `tests/Informedica.GenPRES.Server.Tests/ConfigTests.fs`: the expected settings of `:358` and `:370` get the empty
-    `Help`; two new tests before `:374`: the settings reach the server settings with a blank setting as None, and the
-    banner text for two settings and for none.
+    `Help`; a new list `helpTests`: the parse per location with a blank, an absent and a non-string field as None,
+    the parse errors, the missing file, the settings reaching the server settings, and the banner text.
   - The fixtures of `ServerSettings` get the empty `Help`:
     `tests/Informedica.GenPRES.Server.Tests/StubAdapterTests.fs:3884`, `:3911`, `:4888`, `:5281` and
     `tests/Informedica.GenPRES.Client.Core.Tests/StateMachines/ShellMachineTests.fs:56`.
 
-About 70 changed source lines.
+About 90 changed source lines.
 
 ### Step 2: the help page with the introduction
 
@@ -149,9 +155,9 @@ Client.Core without a script, with the open point on the page case; the client e
   patient panel on the help page (`:181`); the title "GenPRES FAQ" on the help page; `openHelp` opens the page
   through `guardedUpdatePage`; the view of the page (`:274`).
 - `src/Informedica.GenPRES.Client/Views/Help.fs`, new, and its line in the project file after `Views/Settings.fs`
-  (`Informedica.GenPRES.Client.fsproj:76`): the module, the styles of a card and of the page, the help settings from
-  the server settings with the placeholder for a setting that is not set, and the card "What is GenPRES?" with the
-  introduction filled through `TermText.fill` and the tour line.
+  (`Informedica.GenPRES.Client.fsproj:76`): the module, the styles of a card and of the page, the help settings of
+  the hospital in use from the server settings with the placeholder for a setting that is not set, and the card
+  "What is GenPRES?" with the introduction filled through `TermText.fill` and the tour line.
 - `dotnet fsi scripts/CheckLocalization.fsx` passes.
 
 About 170 changed source lines.
