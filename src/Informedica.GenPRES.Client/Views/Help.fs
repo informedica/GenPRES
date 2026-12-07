@@ -2,7 +2,8 @@ namespace Views
 
 
 /// Shows the help page: what GenPRES is, what the severity symbols mean, whom to contact and the frequently asked
-/// questions with a search field, with the names, contacts and links of the help settings of the hospital in use.
+/// questions by category with a search field, with the names, contacts and links of the help settings of the
+/// hospital in use.
 module Help =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -53,6 +54,18 @@ module Help =
             gap = 2
         |}
 
+    let threeColumnSx =
+        {|
+            display = "grid"
+            gridTemplateColumns =
+                {|
+                    xs = "1fr"
+                    sm = "1fr 1fr"
+                    md = "1fr 1fr 1fr"
+                |}
+            gap = 2
+        |}
+
     let symbolRowSx =
         {|
             display = "flex"
@@ -68,6 +81,12 @@ module Help =
         {|
             color = Mui.Styles.accentColor
             fontWeight = 500
+        |}
+
+    let accentIconSx =
+        {|
+            color = Mui.Styles.accentColor
+            display = "flex"
         |}
 
 
@@ -222,8 +241,8 @@ module Help =
 
         let search, setSearch = React.useState ""
 
-        // the chosen category; None, every category, until the page has the category cards
-        let category = None
+        // the chosen category; None shows every category
+        let category, setCategory = React.useState (None: HelpCategory option)
 
         let faqHeading = Terms.``Help FAQ Heading`` |> getTerm "Frequently asked questions"
         let faqText =
@@ -240,6 +259,80 @@ module Help =
                     onChange = setSearch
                     disabled = false
                 |}
+
+        let categoryCard cat icon title subtitle =
+            let selected = category = Some cat
+
+            // a second click on the chosen category shows all categories again
+            let onClick = fun _ -> (if selected then None else Some cat) |> setCategory
+
+            let paperSx =
+                {|
+                    height = "100%"
+                    borderColor = if selected then "primary.main" else "divider"
+                |}
+
+            JSX.jsx
+                $"""
+            import Box from '@mui/material/Box';
+            import CardActionArea from '@mui/material/CardActionArea';
+            import Paper from '@mui/material/Paper';
+            import Typography from '@mui/material/Typography';
+            <Paper variant="outlined" sx={paperSx}>
+                <CardActionArea onClick={onClick} sx={cardSx} aria-pressed={selected}>
+                    <Box sx={accentIconSx}>{icon}</Box>
+                    <Typography variant="subtitle1" sx={sectionTitleSx}>{title}</Typography>
+                    <Typography variant="body2" color="text.secondary">{subtitle}</Typography>
+                </CardActionArea>
+            </Paper>
+            """
+
+        let personIcon =
+            JSX.jsx
+                $"""
+            import PersonOutline from '@mui/icons-material/PersonOutlineOutlined';
+            <PersonOutline />
+            """
+
+        let infoIcon =
+            JSX.jsx
+                $"""
+            import InfoOutlined from '@mui/icons-material/InfoOutlined';
+            <InfoOutlined />
+            """
+
+        let accountCard =
+            categoryCard
+                HelpCategory.Account
+                personIcon
+                (Terms.``Help Category Account`` |> getTerm "Account")
+                (Terms.``Help Category Account Text`` |> getTerm "PIN code and privacy")
+
+        let workingCard =
+            categoryCard
+                HelpCategory.Working
+                infoIcon
+                (Terms.``Help Category Working`` |> getTerm "Working with GenPRES")
+                (Terms.``Help Category Working Text``
+                 |> getTerm "Questions about prescribing and the software")
+
+        let errorsCard =
+            categoryCard
+                HelpCategory.Errors
+                Mui.Icons.WarningAmber
+                (Terms.``Help Category Errors`` |> getTerm "Errors and malfunctions")
+                (Terms.``Help Category Errors Text``
+                 |> getTerm "Something does not work or is not right")
+
+        let otherCard =
+            categoryCard
+                HelpCategory.Other
+                Mui.Icons.HelpOutline
+                (Terms.``Help Category Other`` |> getTerm "Other questions")
+                (Terms.``Help Category Other Text``
+                 |> getTerm "Is your question not listed? Look here.")
+
+        let categoriesHeading = Terms.``Help Categories`` |> getTerm "What is your question about?"
 
         // the questions show when the user searches or chooses a category
         let questionList =
@@ -314,6 +407,15 @@ module Help =
                 <Typography variant="h5" sx={sectionTitleSx}>{faqHeading}</Typography>
                 <Typography variant="body2" color="text.secondary" sx={paragraphSx}>{faqText}</Typography>
                 {searchField}
+            </Box>
+            <Box>
+                <Typography variant="h6" sx={titleSx}>{categoriesHeading}</Typography>
+                <Box sx={threeColumnSx}>
+                    {accountCard}
+                    {workingCard}
+                    {errorsCard}
+                    {otherCard}
+                </Box>
             </Box>
             {questionList}
         </Box>
