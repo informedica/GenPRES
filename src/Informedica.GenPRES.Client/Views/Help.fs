@@ -1,0 +1,111 @@
+namespace Views
+
+
+/// Shows the help page: what GenPRES is, with the names and links of the help settings of the hospital in use.
+module Help =
+
+    open Informedica.GenPRES.Client.Core.Models
+    open Informedica.GenPRES.Client.Core.Helpers
+
+    open Fable.Core
+    open Feliz
+
+
+    let cardSx =
+        {|
+            padding = 2
+            height = "100%"
+        |}
+
+    let titleSx =
+        {|
+            color = Mui.Styles.accentColor
+            fontWeight = 500
+            marginBottom = 1
+        |}
+
+    let pageSx =
+        {|
+            maxWidth = 900
+            marginX = "auto"
+            display = "flex"
+            flexDirection = "column"
+            gap = 4
+        |}
+
+    let paragraphSx = {| marginBottom = 1.5 |}
+
+
+    [<JSX.Component>]
+    let View (props: {| appEnv: obj |}) =
+        let localizationTerms = (AppEnv.asEnv<AppEnv.ILocalization> props.appEnv).LocalizationTerms
+
+        let context: Global.Context = React.useContext Global.context
+        let getTerm = Global.getLocalizedTerm localizationTerms context.Localization
+
+        // the help settings of the hospital in use; None until the server settings have loaded, when no hospital is
+        // chosen, or when the hospital has no help settings
+        let help =
+            (AppEnv.asEnv<AppEnv.ISettings> props.appEnv).Settings
+            |> Deferred.map (fun settings -> context.Hospital |> Option.bind (fun h -> settings.Help |> Map.tryFind h))
+            |> Deferred.defaultValue None
+
+        // the value of a help setting, or the placeholder when the setting is not set
+        let setting get placeholder = help |> Option.bind get |> Option.defaultValue placeholder
+
+        let linkPlaceholder = Terms.``Help Placeholder Link`` |> getTerm "[link]"
+
+        let whatIsTitle = Terms.``Help What Is GenPRES`` |> getTerm "What is GenPRES?"
+
+        let hospitalName =
+            context.Hospital
+            |> Option.defaultWith (fun () -> Terms.``Help Placeholder Hospital`` |> getTerm "[hospital]")
+
+        let pharmacyName =
+            Terms.``Help Placeholder Pharmacy``
+            |> getTerm "[pharmacy]"
+            |> setting _.Pharmacy
+
+        let ehrName = Terms.``Help Placeholder Ehr`` |> getTerm "[EHR]" |> setting _.Ehr
+
+        let whatIsText =
+            Terms.``Help What Is GenPRES Text``
+            |> getTerm
+                "GenPRES is software that helps care providers prescribe total parenteral nutrition and continuous medication for patients of the PICU and NICU of {0}. GenPRES combines the data of the child, such as weight and age, with knowledge from, among others, the Kinderformularium and the pharmacy. With that, GenPRES makes a proposal for the patient. GenPRES rounds this proposal to the strengths and volumes the pharmacy of {1} has. The care provider evaluates the proposal, decides on the final prescription and takes it over in {2}."
+            |> TermText.fill [ hospitalName; pharmacyName; ehrName ]
+
+        let tourText =
+            Terms.``Help Tour``
+            |> getTerm "Follow the guided tour of all functions of GenPRES."
+
+        // the tour line is a link when the tour link is set, else the text with the link placeholder
+        let tourLine =
+            match help |> Option.bind _.TourUrl with
+            | Some url ->
+                JSX.jsx
+                    $"""
+                import Link from '@mui/material/Link';
+                <Link href={url} target="_blank" rel="noopener" variant="body2" fontWeight="500">{tourText}</Link>
+                """
+            | None ->
+                let text = $"%s{tourText} %s{linkPlaceholder}"
+
+                JSX.jsx
+                    $"""
+                import Typography from '@mui/material/Typography';
+                <Typography variant="body2" fontWeight="500">{text}</Typography>
+                """
+
+        JSX.jsx
+            $"""
+        import Box from '@mui/material/Box';
+        import Paper from '@mui/material/Paper';
+        import Typography from '@mui/material/Typography';
+        <Box sx={pageSx}>
+            <Paper variant="outlined" sx={cardSx}>
+                <Typography variant="h6" sx={titleSx}>{whatIsTitle}</Typography>
+                <Typography variant="body2" sx={paragraphSx}>{whatIsText}</Typography>
+                {tourLine}
+            </Paper>
+        </Box>
+        """

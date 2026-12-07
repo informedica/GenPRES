@@ -32,6 +32,7 @@ module TitleBar =
                 isAuthenticated: bool
                 onLogin: string -> unit
                 onLogout: unit -> unit
+                openHelp: unit -> unit
                 // the launch session is read from the app environment, not passed as a prop
                 appEnv: obj
             |})
@@ -165,6 +166,9 @@ module TitleBar =
             |}
 
         let loginButtonSx = {| marginLeft = 2 |}
+        let helpButtonSx = {| marginLeft = 1 |}
+        let handleHelpClick = fun _ -> props.openHelp ()
+        let helpText = Terms.``Help and FAQ`` |> getTerm "Help and FAQ"
 
         let sxLangLabel =
             {|
@@ -450,6 +454,15 @@ module TitleBar =
                                 {menuItems}
                             </Menu>
                         </Box>
+                        <IconButton
+                            color="inherit"
+                            onClick={handleHelpClick}
+                            disabled={busy}
+                            aria-label={helpText}
+                            title={helpText}
+                            sx={helpButtonSx}>
+                            {Mui.Icons.HelpOutline}
+                        </IconButton>
                         <Button
                             color="inherit"
                             onClick={handleLoginClick}

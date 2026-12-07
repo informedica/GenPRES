@@ -781,6 +781,7 @@ module Trail =
             | Page.Page.Parenteralia -> "Parenteralia"
             | Page.Page.Interactions -> "Interactions"
             | Page.Page.Settings -> "Settings"
+            | Page.Page.Help -> "Help"
 
 
         /// Counts the given choices; never their text.

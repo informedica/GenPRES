@@ -416,3 +416,14 @@ type Terms =
     | ``Totals Carbohydrate``
     | ``Totals Protein``
     | ``Totals Fat``
+    // the help page: its menu item, its title and its sections
+    | ``Help and FAQ``
+    | ``Help FAQ``
+    | ``Help What Is GenPRES``
+    | ``Help What Is GenPRES Text``
+    | ``Help Tour``
+    // the placeholders the help page shows for a help setting that is not set
+    | ``Help Placeholder Hospital``
+    | ``Help Placeholder Pharmacy``
+    | ``Help Placeholder Ehr``
+    | ``Help Placeholder Link``
