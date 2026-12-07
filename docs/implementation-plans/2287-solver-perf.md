@@ -53,10 +53,6 @@ High for the results, medium for the size of the gain per step.
 
 ## Open points for the maintainer
 
-- **How the operator is detected once (step 1).** The prototype keeps the detection as it is and caches its result
-  per closure class, when the closure captures no values; it reads the fields of the class through reflection. The
-  alternative is that the callers pass the operator itself, for example as a union, so that no detection is needed.
-  That changes the signature of the operators in `Variable` and `Equation`. The step follows the prototype.
 - **How the solver knows which variables changed since an equation was last solved (step 5).** The prototype keeps a
   mutable dictionary inside `Solver.solve`, local to one solve, keyed by the kind of the equation and the names of
   its variables. The alternative is to carry the changed names with each equation on the queue. The step follows the
@@ -72,7 +68,7 @@ baseline. A step is compared with the row above it, which is the step merged bef
 | Step | Min-max calculation (s) | Value calculation (s) | Order solve (s) | Wall time (s) | Differing results |
 |---|---|---|---|---|---|
 | 0, baseline | 33.4 | 11.5 | 7.1 | 54.7 | |
-| 1 | | | | | |
+| 1, dropped | | | | | |
 | 2 | | | | | |
 | 3 | | | | | |
 | 4 | | | | | |
@@ -147,12 +143,25 @@ as the model for the project file. It references GenORDER and compiles
 
 No shipped source lines. The benchmark is about 370 lines, besides the fixture.
 
-### Step 1: detect the operator once
+### Step 1: detect the operator once (dropped)
+
+Dropped by the maintainer on 2026-12-07, because neither way of detecting the operator less often gave a notable
+gain. On the sample fixture, two runs of each variant gave these mean wall times:
+
+- the prototype without switches: 55.8 s, the same as the baseline
+- the prototype with the operator cache of `P_OPS`: 53.0 s
+- the operator detected once at the start of `ValueRange.calc` and passed to the minimum and maximum calculation and
+  to the increment calculation: 55.2 s
+
+Two runs of the same build differ by up to 3 s, so neither gain stands out from the noise. One detection takes
+about 2.9 microseconds. None of the variants changed a result.
+
+The step as it was planned:
 
 `src/Informedica.GenSOLVER.Lib/Utils.fs`: the active pattern `(|Mul|Div|Add|Sub|)` (`Utils.fs:89`) detects the
 operator by calculating with it, about 3.5 times per calculation. The prototype keeps a concurrent dictionary from
 the class of the operator closure to the detected case, and stores an entry only for a closure class without
-fields, since a closure that captures a value could behave differently per instance. See the open point.
+fields, since a closure that captures a value could behave differently per instance.
 
 - Tests: each of the four operators, passed as `(*)`, `(/)`, `(+)` and `(-)` and as a lambda, gives the same case
   as the original pattern, the first and the second time; a closure that captures a value is detected again each
