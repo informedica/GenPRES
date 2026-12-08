@@ -156,38 +156,50 @@ module Run =
     let lineNumber = Regex ":line [0-9]+"
 
 
+    /// The folder of the source code before src in an exception text, which differs between two checkouts.
+    let sourceFolder = Regex @" in [^\r\n]*?[/\\]src[/\\]"
+
+
     /// Hashes a text without the parts that differ between two runs of the same solver.
     let hash (s: string) =
         let s = lineNumber.Replace(orderId.Replace(s, "ID"), "")
+        let s = sourceFolder.Replace(s, " in src/")
 
         s |> Encoding.UTF8.GetBytes |> SHA1.HashData |> Convert.ToHexStringLower
 
 
-    /// The value range with every value exact. The display text of a value range leaves out the middle values of a
-    /// value set with more than 10 values, so a change there would not change the hash.
+    /// The value range with every value exact, written by the values it holds, so that two value ranges with the same
+    /// values give the same hash: no minimum and an inclusive minimum of 0 both hold every non-negative value, and an
+    /// exclusive minimum of 0 holds every positive value. The display text of a value range leaves out the middle
+    /// values of a value set with more than 10 values, so a change there would not change the hash.
     let rangeText vr =
         let text = ValueUnit.toStringDutchShort
         let min, incr, max, vs = vr |> ValueRange.getMinIncrMaxOrValueSet
 
-        [
-            match vr with
-            | Unrestricted -> "unrestricted"
-            | NonZeroPositive -> "non-zero positive"
-            | _ -> ()
-            match min with
-            | Some m -> $"min %b{m |> Minimum.isIncl} %s{m |> Minimum.toValueUnit |> text}"
-            | None -> ()
-            match incr with
-            | Some i -> $"incr %s{i |> Increment.toValueUnit |> text}"
-            | None -> ()
-            match max with
-            | Some m -> $"max %b{m |> Maximum.isIncl} %s{m |> Maximum.toValueUnit |> text}"
-            | None -> ()
-            match vs with
-            | Some v -> $"values %s{v |> ValueSet.toValueUnit |> text}"
-            | None -> ()
-        ]
-        |> String.concat " | "
+        let isZeroMin isIncl m =
+            m |> Minimum.isIncl = isIncl && m |> Minimum.toValueUnit |> ValueUnit.isZero
+
+        match vr with
+        | Unrestricted -> "non-negative"
+        | Min m when m |> isZeroMin true -> "non-negative"
+        | NonZeroPositive -> "non-zero positive"
+        | Min m when m |> isZeroMin false -> "non-zero positive"
+        | _ ->
+            [
+                match min |> Option.filter (isZeroMin true >> not) with
+                | Some m -> $"min %b{m |> Minimum.isIncl} %s{m |> Minimum.toValueUnit |> text}"
+                | None -> ()
+                match incr with
+                | Some i -> $"incr %s{i |> Increment.toValueUnit |> text}"
+                | None -> ()
+                match max with
+                | Some m -> $"max %b{m |> Maximum.isIncl} %s{m |> Maximum.toValueUnit |> text}"
+                | None -> ()
+                match vs with
+                | Some v -> $"values %s{v |> ValueSet.toValueUnit |> text}"
+                | None -> ()
+            ]
+            |> String.concat " | "
 
 
     /// Every variable of the order with every value exact.
