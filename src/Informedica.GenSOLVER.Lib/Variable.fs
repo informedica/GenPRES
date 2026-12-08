@@ -66,6 +66,10 @@ module Variable =
         open Informedica.Utils.Lib
 
 
+        /// Checks whether a ValueUnit has a negative value.
+        let hasNegative vu = vu |> ValueUnit.getValue |> Array.exists (fun v -> v < 0N)
+
+
         /// Creates an increment from the positive values of a ValueUnit, removing multiples of a smaller value, and
         /// restricts and calculates with increments. Raises a solver exception for an empty increment.
         module Increment =
@@ -324,12 +328,16 @@ module Variable =
             /// <param name="vu">The ValueUnit</param>
             /// <returns>A <c>Minimum</c></returns>
             /// <exception cref="Exceptions.ValueRangeEmptyMinimumException">When the <c>ValueUnit</c> is empty of has more than one value</exception>
+            /// <exception cref="Exceptions.ValueRangeNegativeValue">When the value is negative</exception>
             let create isIncl vu =
-                if vu |> ValueUnit.isSingleValue then
-
-                    if isIncl then vu |> MinIncl else vu |> MinExcl
-                else
+                if vu |> ValueUnit.isSingleValue |> not then
                     vu |> Exceptions.ValueRangeMinShouldHaveOneValue |> raiseExc []
+                elif vu |> hasNegative then
+                    vu |> Exceptions.ValueRangeNegativeValue |> raiseExc []
+                elif isIncl then
+                    vu |> MinIncl
+                else
+                    vu |> MinExcl
 
 
             /// <summary>
@@ -963,6 +971,7 @@ module Variable =
             /// <returns>A <c>ValueSet</c></returns>
             /// <exception cref="Exceptions.ValueRangeEmptyValueSetException">When the <c>ValueSet</c> is empty</exception>
             /// <exception cref="Exceptions.ValueSetOverflow">When the <c>ValueSet</c> has too many values</exception>
+            /// <exception cref="Exceptions.ValueRangeNegativeValue">When a value is negative</exception>
             let create vu =
                 if vu |> ValueUnit.isEmpty then
                     "ValueSet create cannot be empty"
@@ -971,6 +980,8 @@ module Variable =
 
                 else if (vu |> ValueUnit.getValue).Length > (Constants.MAX_CALC_COUNT * Constants.MAX_CALC_COUNT) then
                     (vu |> ValueUnit.getValue).Length |> Exceptions.ValueSetOverflow |> raiseExc []
+                else if vu |> hasNegative then
+                    vu |> Exceptions.ValueRangeNegativeValue |> raiseExc []
                 else
                     vu |> ValueUnit.applyToValue Array.sort |> ValueSet
 
@@ -1187,7 +1198,8 @@ module Variable =
             /// <param name="vs2">The second <c>ValueSet</c></param>
             let calc op vs1 vs2 =
                 let ValueSet vu1, ValueSet vu2 = vs1, vs2
-                vu1 |> op <| vu2 |> create
+                // a negative difference lies outside the domain of a value set
+                vu1 |> op <| vu2 |> ValueUnit.filter (fun v -> v >= 0N) |> create
 
 
             /// <summary>
@@ -2609,8 +2621,8 @@ module Variable =
 
 
         /// Calculates the minimum and the maximum of the product, quotient, sum or difference of two ranges from the
-        /// limits and signs of both ranges. Raises a DivideByZeroException for a division by a range with zero as an
-        /// inclusive limit.
+        /// limits and signs of both ranges. A divisor range that starts at zero, inclusive or exclusive, gives no
+        /// limit.
         ///
         /// For example, <1N..3N] * <4N..5N> = <4N..15N>, where an angle bracket marks an exclusive limit and a square
         /// bracket an inclusive limit.
@@ -2672,11 +2684,9 @@ module Variable =
                 | Some _, _, None, _, false, false, Mul -> None
 
                 // DIVISION
-                // division by zero incl is not possible, so an exception is thrown
-                | _, _, _, true, _, true, Div ->
-                    DivideByZeroException("MinMaxCalculator tries to divide by zero") |> raise
-                // division by zero excl is possible, but the result is None
-                | _, _, _, false, _, true, Div -> None
+                // a divisor of zero gives no quotient, so a divisor range that starts at zero, inclusive or
+                // exclusive, gives an unbounded result
+                | _, _, _, _, _, true, Div -> None
                 // a zero value that divided by another value will always result in zero
                 | _, _, _, _, true, _, Div -> createZero incl1 u1 u2
                 // a None divided by any nonzero Some value will be None
@@ -2701,8 +2711,15 @@ module Variable =
                 | Some v1, _, Some v2, _, _, _, Sub -> v1 |> op <| v2 |> c isIncl |> Some
 
 
-            /// Calculate an optional Minimum
-            let calcMin = calc Minimum.create
+            /// Calculate an optional Minimum. A negative minimum becomes 0, inclusive, as a value range holds
+            /// non-negative values only.
+            let calcMin =
+                calc (fun incl vu ->
+                    if vu |> hasNegative then
+                        vu |> ValueUnit.setValue [| 0N |] |> Minimum.create true
+                    else
+                        vu |> Minimum.create incl
+                )
 
 
             /// Calculate an optional Maximum

@@ -151,6 +151,8 @@ module rec Types =
             | ValueSetOverflow of valueCount: int
             | ValueRangeEmptyIncrement
             | ValueRangeMinShouldHaveOneValue of ValueUnit
+            /// A minimum or a value set with a negative value: a value range holds non-negative values only.
+            | ValueRangeNegativeValue of ValueUnit
             | ValueRangeMinOverFlow of Minimum
             | ValueRangeMaxShouldHaveOneValue of ValueUnit
             | ValueRangeMaxOverFlow of Maximum
