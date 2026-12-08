@@ -3001,7 +3001,7 @@ module Order =
     let applyCalculatedConstraints ord = ord |> mapOrdVars OrderVariable.applyCalculatedConstraints
 
 
-    /// Check whether every OrderVariable in an Order is unrestricted or only restricted to values above zero
+    /// Check whether every OrderVariable in an Order is cleared or holds every positive value
     let areAllConstraintsNotApplied = toOrdVars >> List.forall OrderVariable.isConstraintsNotApplied
 
 

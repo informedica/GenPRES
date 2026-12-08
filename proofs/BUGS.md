@@ -78,4 +78,29 @@ to it, gave [0; 1] instead of [1].
 - Later: [#1494](https://github.com/informedica/GenPRES/issues/1494) removes `NonZeroPositive`; the
   test stays.
 
+### R1
+
+**A range without a minimum holds 0 for `contains` and leaves it out for `calc`.**
+
+Issue [#1494](https://github.com/informedica/GenPRES/issues/1494). `ValueRange.contains` found 0 in
+the range of the multiples of 8/3 without a minimum, because 0 is a multiple of every increment.
+`calc` treated the same range as positive: the product of the range above 0 up to 15 and that range
+had no 0, although 0 × 8/3 = 0. A range without a minimum also held the negative multiples, which
+`calc` never gave.
+
+- Ruling: see R1 under Rulings.
+- Fix: a value range holds no negative value. `Minimum.create` and `ValueSet.create` raise
+  `ValueRangeNegativeValue` for a negative value. A range without a minimum starts at 0, inclusive.
+  The cleared range is a minimum of 0, inclusive, in the zero unit (`ValueRange.nonNegative`), and
+  the range of every positive value a minimum of 0, exclusive, in the zero unit
+  (`ValueRange.nonZeroPositive`). `calc` takes the lower bound of each range, 0 for the cleared
+  range, and gives no negative result.
+- Code: `ValueRange` in `src/Informedica.GenSOLVER.Lib/Types.fs` and `Variable.fs`.
+- Tests: the three `Closed.R1` tests.
+- All orders: RuleBench finds no differing stage in 4182 orders, for each of the four pull requests
+  of the fix. The prototype of the fix ran about 6% longer.
+
 ## Rulings
+
+- R1 (2026-12-07): a value range holds non-negative values; an order variable holds positive
+  values.

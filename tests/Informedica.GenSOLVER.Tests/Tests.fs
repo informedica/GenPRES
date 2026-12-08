@@ -2036,7 +2036,7 @@ module Tests =
                             }
 
                             test "an unrestricted expr cannot restrict" {
-                                ValueRange.cannotRestrict (minMax mg 1N 5N) Unrestricted
+                                ValueRange.cannotRestrict (minMax mg 1N 5N) ValueRange.nonNegative
                                 |> Expect.isTrue "cannot restrict"
                             }
 
@@ -2241,8 +2241,8 @@ module Tests =
                                     |> Expect.equal "the value 1" (valueSet [ 1N ] |> ValSet)
                                 }
 
-                                test "a value set with 0 applied to an unrestricted range keeps 0" {
-                                    ValueRange.unrestricted
+                                test "a value set with 0 applied to a non-negative range keeps 0" {
+                                    ValueRange.nonNegative
                                     |> ValueRange.setValueSet (valueSet [ 0N; 1N ])
                                     |> Expect.equal "the values 0 and 1" (valueSet [ 0N; 1N ] |> ValSet)
                                 }
@@ -2362,18 +2362,18 @@ module Tests =
                             [
                                 let calc = ValueRange.calc true
 
-                                test "when any operator is applied to x1 = Unrestricted and x2 = Unrestricted" {
-                                    let x1 = ValueRange.Unrestricted
-                                    let x2 = ValueRange.Unrestricted
+                                test "when any operator is applied to x1 = non-negative and x2 = non-negative" {
+                                    let x1 = ValueRange.nonNegative
+                                    let x2 = ValueRange.nonNegative
 
                                     [ calc (+) (x1, x2); calc (-) (x1, x2); calc (*) (x1, x2); calc (/) (x1, x2) ]
-                                    |> List.forall (fun x -> x = ValueRange.Unrestricted)
-                                    |> Expect.isTrue "should all be Unrestricted"
+                                    |> List.forall (fun x -> x = ValueRange.nonNegative)
+                                    |> Expect.isTrue "should all be non-negative"
                                 }
 
-                                test "when mult, div is applied to x1 = Zero and x2 = Unrestricted" {
+                                test "when mult, div is applied to x1 = Zero and x2 = non-negative" {
                                     let x1 = 0N |> ValueUnit.singleWithUnit Units.Count.times |> ValueRange.createValSet
-                                    let x2 = ValueRange.Unrestricted
+                                    let x2 = ValueRange.nonNegative
                                     let exp = ValSet(ValueSet(ValueUnit([| 0N |], ZeroUnit)))
 
                                     [
@@ -2384,13 +2384,24 @@ module Tests =
                                     |> Expect.isTrue "should all be Zero"
                                 }
 
-                                test "when add, sub is applied to x1 = Zero and x2 = Unrestricted" {
+                                test "when add, sub is applied to x1 = Zero and x2 = non-negative" {
                                     let x1 = 0N |> ValueUnit.singleWithUnit Units.Count.times |> ValueRange.createValSet
-                                    let x2 = ValueRange.Unrestricted
+                                    let x2 = ValueRange.nonNegative
+                                    let times n = n |> ValueUnit.singleWithUnit Units.Count.times
 
-                                    [ calc (+) (x1, x2); calc (-) (x1, x2) ]
-                                    |> List.forall (fun y -> y = ValueRange.Unrestricted)
-                                    |> Expect.isTrue "should all be Unrestricted"
+                                    let sum = calc (+) (x1, x2)
+                                    let diff = calc (-) (x1, x2)
+
+                                    [ 0N; 5N ]
+                                    |> List.forall (fun n -> sum |> ValueRange.contains (times n))
+                                    |> Expect.isTrue "the sum holds every non-negative value"
+
+                                    sum |> ValueRange.getMax |> Expect.isNone "the sum has no maximum"
+
+                                    diff
+                                    |> Expect.equal
+                                        "the difference is never negative, so 0 only"
+                                        (ValSet(ValueSet(times 0N)))
                                 }
                             ]
 

@@ -39,7 +39,7 @@ let ovarWith u v calc def =
 
 /// The order variable without a value, a minimum and a maximum.
 let withoutBounds (ovar: OrderVariable) =
-    { ovar with Variable = { ovar.Variable with Values = Unrestricted } }
+    { ovar with Variable = { ovar.Variable with Values = ValueRange.nonNegative } }
 
 
 /// The order variable with only the exclusive minimum 0 in the unit u.

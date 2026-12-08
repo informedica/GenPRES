@@ -1456,7 +1456,7 @@ module TypeTests =
                             Values = None
                         }
 
-                    let variable = Variable.create id (Name "test") ValueRange.Unrestricted // Assuming this exists
+                    let variable = Variable.create id (Name "test") Variable.ValueRange.nonNegative
 
                     let orderVariable =
                         {
