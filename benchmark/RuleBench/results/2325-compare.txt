@@ -1,0 +1,10 @@
+("infant|28c7a9c05fe7|0|tranexaminezuur", "2-values"): Ok 0bf576ae02d00c341924d5ceadbfda289d033529 -> Ok f31c52c9697d44e7b84a6da45c485f0a650db79d
+("infant|28c7a9c05fe7|0|tranexaminezuur", "3-solve"): Ok 0bf576ae02d00c341924d5ceadbfda289d033529 -> Ok f31c52c9697d44e7b84a6da45c485f0a650db79d
+("child|468bda67c306|0|granisetron", "2-values"): Ok bd1862d455a3f4bbd07c1760e5b6218734119621 -> Ok a87d1901e257c4b2e5a2b638123724d32bac27ec
+("child|468bda67c306|0|granisetron", "3-solve"): Ok bd1862d455a3f4bbd07c1760e5b6218734119621 -> Ok a87d1901e257c4b2e5a2b638123724d32bac27ec
+differing stages: 4
+stage            before        after    ratio
+1-minmax         24.7 s       24.2 s     0.98
+2-values          9.5 s       11.4 s     1.20
+3-solve           3.9 s        3.8 s     0.97
+wall             40.0 s       41.3 s     1.03

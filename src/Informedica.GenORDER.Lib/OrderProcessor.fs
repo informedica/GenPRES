@@ -849,10 +849,12 @@ module OrderProcessor =
             | OrderEffect.SetNormDose -> ord |> solveNormDose logger |> ofSolve
             | OrderEffect.SelectNearestComponentQuantity ->
                 ord |> pickNearestHigherElseLowerComponentQuantity logger |> ofSolve
-            // With one dose count, a complete order reaches every value that a solve leaves, so no value
-            // is dropped.
+            // With one dose count and one component, a complete order reaches every value that a solve
+            // leaves, so no value is dropped. With more than one component, a solve can leave a sum of
+            // component quantities that no pair of component quantities within the limits gives.
             | OrderEffect.DropImpossibleValues _ when
                 ord.Orderable.DoseCount |> Count.toOrdVar |> OrderVariable.hasOneValue
+                && ord.Orderable.Components |> List.length = 1
                 ->
                 Ok ord
             | OrderEffect.DropImpossibleValues ovarRef ->
@@ -1381,8 +1383,9 @@ module OrderProcessor =
                 else
                     RateList.WithRate
 
-            // Makes the value lists from the constraints, unless the dose or the order is solved.
-            // An order with more than two components keeps its ranges.
+            // Makes the value lists from the constraints, unless the dose or the order is solved, and drops
+            // the orderable quantities that no complete order reaches. An order with more than two
+            // components keeps its ranges.
             let calcValues =
                 let unsolved eff =
                     OrderEffect.Unless([ OrderCondition.DoseSolved; OrderCondition.OrderSolved ], eff)
@@ -1395,6 +1398,8 @@ module OrderProcessor =
                             unsolved (
                                 OrderEffect.EnumerateRateValues(ValueCap.Default, RateSelection.SelectMedianRate, None)
                             )
+
+                        unsolved (OrderEffect.DropImpossibleValues OrderVariableReference.OrderableQuantity)
                 ]
 
             // Makes the value lists when the order has none, solves with values when the order is not
