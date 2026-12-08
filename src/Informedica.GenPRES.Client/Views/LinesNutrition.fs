@@ -26,7 +26,7 @@ module LinesNutrition =
 
 
     /// Shows one flush slot: the filters until there is an order, then the name, the rate or the frequency, the
-    /// quantity of a discontinuous flush, the quantity per kg per day and the reset and remove buttons on one row.
+    /// quantity of a discontinuous flush and the reset and remove buttons on one row.
     [<JSX.Component>]
     let private SlotView
         (props:
@@ -58,18 +58,14 @@ module LinesNutrition =
         let context: Global.Context = React.useContext Global.context
         let getTerm = Global.getLocalizedTerm props.localizationTerms context.Localization
 
-        // A continuous flush runs at a rate and has no quantity per dose, so its third column stays empty.
+        // A continuous flush runs at a rate and has no quantity per dose, so its third column stays empty. A flush
+        // rule has no adjust unit, so a flush has no dose per kg and the fourth column stays empty; the summary of
+        // the section shows the totals per kg.
         let fieldsRow actions =
             match props.kind with
-            | FlushPolicy.FlushKind.Continuous ->
-                fieldRow slot.GenericFilter slot.RateField null slot.DosePerTimeAdjustDisplay actions
+            | FlushPolicy.FlushKind.Continuous -> fieldRow slot.GenericFilter slot.RateField null null actions
             | FlushPolicy.FlushKind.Discontinuous ->
-                fieldRow
-                    slot.GenericFilter
-                    slot.FrequencyControl
-                    slot.DoseQuantityControl
-                    slot.DosePerTimeAdjustDisplay
-                    actions
+                fieldRow slot.GenericFilter slot.FrequencyControl slot.DoseQuantityControl null actions
 
         let details actions =
             let row = fieldsRow actions
