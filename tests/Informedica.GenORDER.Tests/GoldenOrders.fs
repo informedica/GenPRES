@@ -130,7 +130,7 @@ Orderable
 [amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_orb_qty [792;864;936;1 008;1 080;1 152;1 224 mg]
 [amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_orb_qty_adj <0 ..>
 [amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_cmp_cnc [72 mg/mL]
-[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_orb_cnc [3,65;3,75;3,82 mg/mL .. 16,6;17,5;18,3 mg/mL]
+[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_orb_cnc [3,65 mg/mL..18,3 mg/mL]
 [amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_qty [792;864;936;1 008;1 080;1 152;1 224 mg]
 [amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_ptm [792;864;936;1 008;1 080;1 152;1 224 mg/dag]
 [amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_rte <0 ..>
@@ -143,7 +143,7 @@ Orderable
 [amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_orb_qty [44;48;52;56;60;64;68 mg]
 [amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_orb_qty_adj <0 ..>
 [amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_cmp_cnc [4 mg/mL]
-[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_orb_cnc [0,203;0,209;0,212 mg/mL .. 0,923;0,97;1,01 mg/mL]
+[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_orb_cnc [0,203 mg/mL..1,01 mg/mL]
 [amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_qty [44;48;52;56;60;64;68 mg]
 [amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_ptm [44;48;52;56;60;64;68 mg/dag]
 [amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_rte <0 ..>
@@ -171,7 +171,7 @@ Orderable
 [amfotericine b liposomaal.gluc 10%.energie]_orb_qty [20;40;60;80;100;120 kCal]
 [amfotericine b liposomaal.gluc 10%.energie]_orb_qty_adj <0 ..>
 [amfotericine b liposomaal.gluc 10%.energie]_cmp_cnc [0,4 kCal/mL]
-[amfotericine b liposomaal.gluc 10%.energie]_orb_cnc [0,299;0,303;0,308 kCal/mL .. 0,379;0,38 kCal/mL]
+[amfotericine b liposomaal.gluc 10%.energie]_orb_cnc [0,299 kCal/mL..0,38 kCal/mL]
 [amfotericine b liposomaal.gluc 10%.energie]_dos_qty [20;40;60;80;100;120 kCal]
 [amfotericine b liposomaal.gluc 10%.energie]_dos_ptm [20;40;60;80;100;120 kCal/dag]
 [amfotericine b liposomaal.gluc 10%.energie]_dos_rte <0 ..>
@@ -184,7 +184,7 @@ Orderable
 [amfotericine b liposomaal.gluc 10%.koolhydraat]_orb_qty [5;10;15;20;25;30 g]
 [amfotericine b liposomaal.gluc 10%.koolhydraat]_orb_qty_adj <0 ..>
 [amfotericine b liposomaal.gluc 10%.koolhydraat]_cmp_cnc [0,1 g/mL]
-[amfotericine b liposomaal.gluc 10%.koolhydraat]_orb_cnc [0,0746;0,0758;0,0769 g/mL .. 0,0947;0,0948;0,0949 g/mL]
+[amfotericine b liposomaal.gluc 10%.koolhydraat]_orb_cnc [0,0746 g/mL..0,0949 g/mL]
 [amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_qty [5;10;15;20;25;30 g]
 [amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_ptm [5;10;15;20;25;30 g/dag]
 [amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_rte <0 ..>

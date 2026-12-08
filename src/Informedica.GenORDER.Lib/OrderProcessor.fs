@@ -1593,7 +1593,7 @@ module OrderProcessor =
 
         /// The maximum number of concentration combinations for which an order is solved one by one.
         /// Above it the order is solved once, with every concentration.
-        let maxConcentrations = 16
+        let maxConcentrations = 128
 
 
         /// The maximum number of values that the union of the orders per concentration lists.
@@ -1605,8 +1605,9 @@ module OrderProcessor =
         /// more than one concentration, the action runs once per combination of concentrations, in parallel,
         /// with the effects decided on the original order. The result is the union of the runs that succeed,
         /// so no value of one concentration is combined with a value of another. When every run fails, the
-        /// first failure is returned. When the union cannot be listed, the action runs on the whole order.
-        let run caps logger action ord =
+        /// first failure is returned. When the union cannot be listed, the action runs on the whole order;
+        /// the rates of an order whose rate waits for its dose quantity count as listed.
+        let runPerConcentration caps logger action ord =
             match ord |> effects action with
             | Error f -> Error(ord, f)
             | Ok effs ->
@@ -1620,6 +1621,8 @@ module OrderProcessor =
                     |> OrderEffect.run caps logger effs
                     |> Result.mapError (fun (_, f) -> ord, f)
 
+                let waiting = ord |> waitingRateNames
+
                 match ord |> splitPerConcentration maxConcentrations setsBack with
                 | [ o ] -> o |> runOne |> Result.mapError (fun (_, f) -> ord, f)
                 | ords ->
@@ -1628,13 +1631,25 @@ module OrderProcessor =
                     match results |> List.choose Result.toOption with
                     | [] -> results |> List.head |> Result.mapError (fun (_, f) -> ord, f)
                     // A union that becomes a range would offer values that no concentration allows, so
-                    // the action runs on the whole order.
-                    | oks when oks |> isListedUnion maxUnionValues |> not -> runWhole ()
+                    // the action runs on the whole order. A waiting rate offers no values, so it stays a
+                    // range on an increment.
+                    | oks when oks |> isListedUnion waiting maxUnionValues |> not -> runWhole ()
                     | oks ->
                         Ok(
                             oks
-                            |> unionPerConcentration maxUnionValues (effs |> OrderEffect.recordsConstraints) ord
+                            |> unionPerConcentration maxUnionValues (effs |> OrderEffect.recordsConstraints) waiting ord
                         )
+
+
+        /// Returns the order with only the value lists it offers: a waiting rate is a range while the dose
+        /// quantity has more than one value, and an item orderable concentration is a range while the
+        /// orderable quantity has more than one value.
+        let offered = waitingRatesToRanges >> orderableConcentrationsToRanges
+
+
+        /// Runs an action as runPerConcentration and returns the order with only the value lists it offers.
+        let run caps logger action ord =
+            ord |> runPerConcentration caps logger action |> Result.map offered
 
 
     /// Maps an order command or a property command to the action of the order program. Returns None for a command that
@@ -1737,14 +1752,15 @@ module OrderProcessor =
 
 
     /// Processes an order by the command. A command with an order program action runs as that action,
-    /// any other command through its pipeline. A refusal by the order program returns no solver messages.
+    /// any other command through its pipeline. Either way the result has only the value lists the order
+    /// offers. A refusal by the order program returns no solver messages.
     let processPipelineWith caps logger cmd =
         match cmd |> CommandBridge.ofOrderCommand with
         | Some(ord, action) ->
             ord
             |> OrderAction.run caps logger action
             |> Result.mapError (fun (o, f) -> o, f |> ActionFailure.toMessages)
-        | None -> cmd |> processCommandWith caps logger
+        | None -> cmd |> processCommandWith caps logger |> Result.map OrderAction.offered
 
 
     /// Processes an order by the command, with the default caps for pruned variables.

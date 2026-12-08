@@ -151,6 +151,31 @@ module Variable =
         let setOptVs vs vr = vr |> setOpt vs setValueSet
 
 
+        /// Returns the range from the lowest minimum to the highest maximum of the value ranges, with an
+        /// increment made from the values that steps returns for each range. It has no minimum, maximum or
+        /// increment when one of the ranges has none.
+        let hull steps vrs =
+            let all f = vrs |> List.map f |> List.sequenceOption
+
+            let min =
+                all getMin
+                |> Option.map (List.reduce (fun m1 m2 -> if m2 |> Minimum.minSTmin m1 then m2 else m1))
+
+            let max =
+                all getMax
+                |> Option.map (List.reduce (fun m1 m2 -> if m2 |> Maximum.maxGTmax m1 then m2 else m1))
+
+            let incr =
+                all steps
+                |> Option.map (
+                    ValueUnit.collectValues
+                    >> ValueUnit.removeBigRationalMultiples
+                    >> Increment.create
+                )
+
+            create min incr max None
+
+
         /// Returns the union of value ranges. When every range is a value set, or a min, increment and max
         /// with fewer than maxCount values, the union is one value set. Otherwise the union runs from the
         /// lowest minimum to the highest maximum with the increments of all ranges; it has no minimum,
@@ -166,27 +191,47 @@ module Variable =
                     |> ValueUnit.collectValues
                     |> ValueSet.create
                     |> Informedica.GenSolver.Lib.Types.ValSet
-                | None ->
-                    let all f = vrs |> List.map f |> List.sequenceOption
+                | None -> vrs |> hull (getIncr >> Option.map Increment.toValueUnit)
 
-                    let min =
-                        all getMin
-                        |> Option.map (List.reduce (fun m1 m2 -> if m2 |> Minimum.minSTmin m1 then m2 else m1))
 
-                    let max =
-                        all getMax
-                        |> Option.map (List.reduce (fun m1 m2 -> if m2 |> Maximum.maxGTmax m1 then m2 else m1))
+        /// Returns a value set of more than one value as the range from its lowest to its highest value,
+        /// both inclusive, on the increment of its values; any other value range unchanged.
+        let valueSetToRangeOnIncrement vr =
+            match vr |> getValSet with
+            | Some vs when vs |> ValueSet.count > 1 ->
+                let incr =
+                    vs
+                    |> ValueSet.toValueUnit
+                    |> ValueUnit.removeBigRationalMultiples
+                    |> Increment.create
 
-                    let incr =
-                        all getIncr
-                        |> Option.map (
-                            List.map Increment.toValueUnit
-                            >> ValueUnit.collectValues
-                            >> ValueUnit.removeBigRationalMultiples
-                            >> Increment.create
-                        )
+                create (vs |> ValueSet.getMin) (Some incr) (vs |> ValueSet.getMax) None
+            | _ -> vr
 
-                    create min incr max None
+
+        /// Returns a value set of more than one value as the range from its lowest to its highest value,
+        /// both inclusive, without an increment; any other value range unchanged.
+        let valueSetToMinMax vr =
+            match vr |> getValSet with
+            | Some vs when vs |> ValueSet.count > 1 -> create (vs |> ValueSet.getMin) None (vs |> ValueSet.getMax) None
+            | _ -> vr
+
+
+        /// Returns the smallest range on an increment that holds every value of the value ranges: from the
+        /// lowest minimum to the highest maximum, on the increments of the ranges and the values of the value
+        /// sets. It has no increment when one of the ranges has neither an increment nor a value set, and no
+        /// minimum or maximum when one of the ranges has none.
+        let hullOnIncrement vrs =
+            match vrs |> List.distinct with
+            | [ vr ] -> vr
+            | vrs ->
+                let steps vr =
+                    match vr |> getIncr, vr |> getValSet with
+                    | Some incr, _ -> incr |> Increment.toValueUnit |> Some
+                    | None, Some vs -> vs |> ValueSet.toValueUnit |> Some
+                    | None, None -> None
+
+                vrs |> hull steps
 
 
     open Informedica.GenSolver.Lib

@@ -2027,6 +2027,18 @@ let amfoTimed =
     }
 
 
+/// Amfo as a timed order over exactly one hour: its dose quantity is a list until it is picked, and
+/// each dose quantity has one rate.
+let amfoTimedOneHour =
+    { amfoTimed with
+        Time =
+            { MinMax.empty with
+                Min = 1N |> ValueUnit.singleWithUnit Units.Time.hour |> Limit.inclusive |> Some
+                Max = 1N |> ValueUnit.singleWithUnit Units.Time.hour |> Limit.inclusive |> Some
+            }
+    }
+
+
 /// morfCont with NaCl 0,9% as a timed order, once a day over 20 to 24 uur: its dose quantity has
 /// one value, 50 mL, from the start, so its rate gets its list at once.
 let morfTimedWithNaCl =

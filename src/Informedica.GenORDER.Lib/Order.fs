@@ -3196,23 +3196,36 @@ module Order =
 
 
     /// Joins the orders per concentration into one order. Each variable of orig gets the union of its
-    /// ranges in ords, and the union of their calculated constraints when records is true.
-    let unionPerConcentration maxCount records (orig: Order) (ords: Order list) =
+    /// ranges in ords, and the union of their calculated constraints when records is true. A variable named
+    /// in hulls whose union is no value list gets the smallest range on an increment that holds every one of
+    /// its ranges.
+    let unionPerConcentration maxCount records hulls (orig: Order) (ords: Order list) =
         let byName = ords |> List.map (toOrdVars >> OrderVariable.byName)
 
         orig
         |> mapOrdVars (fun ovar ->
-            byName
-            |> List.choose (Map.tryFind ovar.Variable.Name)
-            |> OrderVariable.unionPerConcentration maxCount records ovar
+            let ovars = byName |> List.choose (Map.tryFind ovar.Variable.Name)
+            let union = ovars |> OrderVariable.unionPerConcentration maxCount records ovar
+
+            if
+                hulls |> Set.contains ovar.Variable.Name
+                && union.Variable |> Variable.isValSet |> not
+            then
+                { union with
+                    OrderVariable.Variable.Values =
+                        ovars |> List.map _.Variable.Values |> Variable.ValueRange.hullOnIncrement
+                }
+            else
+                union
         )
 
 
     /// Whether the orders per concentration can be joined without a range on an increment that holds
     /// values none of the orders allows. That holds when each variable has the same range in every order,
     /// or when each of its ranges with a minimum, an increment and a maximum can be turned into a list of
-    /// at most maxCount values. A value list and a range without an increment need no check.
-    let isListedUnion maxCount (ords: Order list) =
+    /// at most maxCount values. A value list and a range without an increment need no check, and neither
+    /// does a variable named in except.
+    let isListedUnion except maxCount (ords: Order list) =
         let isOnIncrement vr =
             [
                 ValueRange.getMin >> Option.isSome
@@ -3224,6 +3237,7 @@ module Order =
         ords
         |> List.map toOrdVars
         |> List.transpose
+        |> List.filter (fun ovars -> except |> Set.contains ovars.Head.Variable.Name |> not)
         |> List.forall (fun ovars ->
             match ovars |> List.map _.Variable.Values |> List.distinct with
             | [ _ ] -> true
@@ -3248,6 +3262,80 @@ module Order =
     /// order gets its values only once the dose quantity has one value.
     let rateWaits ord =
         ord.Schedule |> Schedule.hasTime && ord.Schedule |> Schedule.isContinuous |> not
+
+
+    /// The names of the dose rates and adjusted dose rates of the order, its components and its items when
+    /// the rate waits for its dose quantity, else the empty set. A waiting rate is a range until the dose
+    /// quantity has one value, so a join per concentration holds it as a range.
+    let waitingRateNames ord =
+        if ord |> rateWaits |> not then
+            Set.empty
+        else
+            [
+                ord.Orderable.Dose
+                for c in ord.Orderable.Components do
+                    c.Dose
+                    for i in c.Items do
+                        i.Dose
+            ]
+            |> List.collect (fun d -> [ d.Rate |> Rate.toOrdVar; d.RateAdjust |> OrderVariable.RateAdjust.toOrdVar ])
+            |> List.map _.Variable.Name
+            |> Set.ofList
+
+
+    /// The order with each waiting rate that is a value list turned into the range from its lowest to its
+    /// highest value on the increment of its values, while the dose quantity has more than one value. A
+    /// waiting rate then offers no values until the dose quantity has one value, and the rate stage still
+    /// makes its list from the range.
+    let waitingRatesToRanges ord =
+        let waiting = ord |> waitingRateNames
+
+        if
+            waiting |> Set.isEmpty
+            || ord.Orderable.Dose.Quantity |> Quantity.toOrdVar |> OrderVariable.isSolved
+        then
+            ord
+        else
+            ord
+            |> mapOrdVars (fun ovar ->
+                if waiting |> Set.contains ovar.Variable.Name then
+                    { ovar with
+                        OrderVariable.Variable.Values =
+                            ovar.Variable.Values |> Variable.ValueRange.valueSetToRangeOnIncrement
+                    }
+                else
+                    ovar
+            )
+
+
+    /// The order with each item orderable concentration that is a value list turned into the range from its
+    /// lowest to its highest value, without an increment, while the order has more than one component and
+    /// the orderable quantity has more than one value. An item orderable concentration then offers no values
+    /// until the orderable quantity has one value.
+    let orderableConcentrationsToRanges (ord: Order) =
+        if
+            ord.Orderable.Components |> List.length < 2
+            || ord.Orderable.OrderableQuantity |> Quantity.toOrdVar |> OrderVariable.isSolved
+        then
+            ord
+        else
+            let names =
+                [
+                    for c in ord.Orderable.Components do
+                        for i in c.Items do
+                            (i.OrderableConcentration |> Concentration.toOrdVar).Variable.Name
+                ]
+                |> Set.ofList
+
+            ord
+            |> mapOrdVars (fun ovar ->
+                if names |> Set.contains ovar.Variable.Name then
+                    { ovar with
+                        OrderVariable.Variable.Values = ovar.Variable.Values |> Variable.ValueRange.valueSetToMinMax
+                    }
+                else
+                    ovar
+            )
 
 
     /// The product volume, the word, the diluent volume and the diluent of a predilution, such as "3 mL verdund
