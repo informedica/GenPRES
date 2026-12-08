@@ -204,6 +204,7 @@ module Tests =
             module Minimum = Variable.ValueRange.Minimum
             module Increment = Variable.ValueRange.Increment
             module Maximum = Variable.ValueRange.Maximum
+            module ValueSet = Variable.ValueRange.ValueSet
 
 
             module IncrementTests =
@@ -2291,6 +2292,80 @@ module Tests =
                                         ValueRange.minIncrToValueRange (Minimum.create true (times 0N)) incr
                                     )
                                     |> Expect.isTrue "a range from 0 on an increment is a subset of itself"
+                                }
+                            ]
+
+                        testList
+                            "valuerange is subset of a range with an increment"
+                            [
+                                let times n = n |> ValueUnit.singleWithUnit Units.Count.times
+                                let incl n = times n |> Minimum.create true
+                                let incr n = times n |> Increment.create
+                                let list ns =
+                                    ns |> ValueUnit.withUnit Units.Count.times |> ValueSet.create |> ValSet
+                                // the range from 3/2, inclusive, on the increment 3/2
+                                let onIncr = ValueRange.minIncrToValueRange (incl (3N / 2N)) (incr (3N / 2N))
+
+
+                                test "a minimum without an increment is no subset of a range with an increment" {
+                                    Min(incl (3N / 2N))
+                                    |> ValueRange.isSubSetOf onIncr
+                                    |> Expect.isFalse "Min(3/2) holds 2, MinIncr(3/2, 3/2) does not"
+                                }
+
+                                test
+                                    "a minimum and maximum without an increment are no subset of a range with an increment" {
+                                    let max = times 3N |> Maximum.create true
+
+                                    ValueRange.minMaxToValueRange (incl (3N / 2N)) max
+                                    |> ValueRange.isSubSetOf (
+                                        ValueRange.minIncrMaxToValueRange (incl (3N / 2N)) (incr (3N / 2N)) max
+                                    )
+                                    |> Expect.isFalse "MinMax(3/2, 3) holds 2"
+                                }
+
+                                test "the positive range is no subset of a range with an increment" {
+                                    ValueRange.nonZeroPositive
+                                    |> ValueRange.isSubSetOf onIncr
+                                    |> Expect.isFalse "not every positive value is on the increment"
+                                }
+
+                                test "a range on a multiple of the increment is a subset" {
+                                    ValueRange.minIncrToValueRange (incl 3N) (incr 3N)
+                                    |> ValueRange.isSubSetOf onIncr
+                                    |> Expect.isTrue "MinIncr(3, 3) lies in MinIncr(3/2, 3/2)"
+                                }
+
+                                test "a range on an increment that is no multiple is no subset" {
+                                    ValueRange.minIncrToValueRange (incl 2N) (incr 1N)
+                                    |> ValueRange.isSubSetOf onIncr
+                                    |> Expect.isFalse "MinIncr(2, 1) holds 2"
+                                }
+
+                                test "a value list on the increment is a subset" {
+                                    list [| 3N / 2N; 3N |]
+                                    |> ValueRange.isSubSetOf onIncr
+                                    |> Expect.isTrue "3/2 and 3 are multiples of 3/2"
+                                }
+
+                                test "a value list with a value off the increment is no subset" {
+                                    list [| 2N |]
+                                    |> ValueRange.isSubSetOf onIncr
+                                    |> Expect.isFalse "2 is not a multiple of 3/2"
+                                }
+
+                                test
+                                    "a value list with a value between its smallest and largest values off the increment is no subset" {
+                                    list [| 3N / 2N; 2N; 3N |]
+                                    |> ValueRange.isSubSetOf onIncr
+                                    |> Expect.isFalse "2 lies between 3/2 and 3 and is not a multiple of 3/2"
+                                }
+
+                                test
+                                    "a minimum without an increment is a subset of a lower minimum without an increment" {
+                                    Min(incl 2N)
+                                    |> ValueRange.isSubSetOf (Min(incl 1N))
+                                    |> Expect.isTrue "Min(2) lies in Min(1)"
                                 }
                             ]
 

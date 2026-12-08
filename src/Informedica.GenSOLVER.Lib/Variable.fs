@@ -2818,9 +2818,12 @@ module Variable =
             | _ -> false
 
 
+        /// Checks whether every value of vr1 lies in vr2; a range without an increment is no subset of a range
+        /// with an increment.
         let isSubSetOf vr2 vr1 =
             match vr1, vr2 with
             | ValSet _, ValSet _ -> vr1 |> valueSetIsSubsetOf vr2
+            | ValSet vs, _ -> vr2 |> contains (vs |> ValueSet.toValueUnit)
             | _ ->
                 let min1, incr1, max1, _ = vr1 |> getMinIncrMaxOrValueSet
                 let min2, incr2, max2, _ = vr2 |> getMinIncrMaxOrValueSet
@@ -2853,7 +2856,7 @@ module Variable =
                    |> Option.map (fun i2 ->
                        incr1
                        |> Option.map (fun i1 -> i1 |> Increment.isMultipleOf i2)
-                       |> Option.defaultValue true
+                       |> Option.defaultValue false
                    )
                    |> Option.defaultValue true
                 && incr2
