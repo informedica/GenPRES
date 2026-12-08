@@ -279,7 +279,7 @@ module Equation =
     /// <summary>
     /// Check whether an equation will change by calc
     /// This is different from <c>isSolved</c>!! If all
-    /// the variables are unrestricted, then the equation
+    /// the variables hold every non-negative value, then the equation
     /// is not solvable but is also not solved.
     /// </summary>
     let isSolvable =
@@ -289,7 +289,7 @@ module Equation =
             let es = y :: xs
 
             es |> List.exists Variable.isSolvable
-            && es |> List.filter Variable.isUnrestricted |> List.length > 1 |> not
+            && es |> List.filter Variable.isNonNegative |> List.length > 1 |> not
 
 
     /// <summary>

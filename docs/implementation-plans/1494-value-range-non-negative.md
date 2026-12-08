@@ -99,7 +99,7 @@ compared with `compare`. Every step must have no differing stage.
 | 1 | 26.2 (25.8) | 12.8 (12.2) | 4.6 (4.1) | 45.5 (43.9) | 0 |
 | 2 | 27.4 (26.3) | 13.1 (12.7) | 4.7 (4.7) | 47.1 (45.6) | 0 |
 | 3 | 28.3 (27.6) | 13.5 (13.3) | 4.9 (4.8) | 48.7 (47.5) | 0 |
-| 4 | | | | | |
+| 4 | 25.5 (26.0) | 12.3 (12.5) | 4.4 (4.5) | 44.1 (44.8) | 0 |
 
 Each row gives `master` in parentheses: at `474c635b` for the prototype, at the commit the step branches from for a
 step. A step row is the mean of two runs of `master` and the branch in turn; the prototype row is one run of each.

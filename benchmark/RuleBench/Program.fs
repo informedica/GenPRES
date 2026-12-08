@@ -181,9 +181,7 @@ module Run =
             m |> Minimum.isIncl = isIncl && m |> Minimum.toValueUnit |> ValueUnit.isZero
 
         match vr with
-        | Unrestricted -> "non-negative"
         | Min m when m |> isZeroMin true -> "non-negative"
-        | NonZeroPositive -> "non-zero positive"
         | Min m when m |> isZeroMin false -> "non-zero positive"
         | _ ->
             [

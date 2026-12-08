@@ -126,7 +126,6 @@ BLANK-001	src/Informedica.GenSOLVER.Lib/Variable.fs	Informedica.GenSolver.Lib.Va
 BLANK-001	src/Informedica.GenSOLVER.Lib/Variable.fs	Informedica.GenSolver.Lib.Variable.ValueRange.Property.createMinExclProp
 BLANK-001	src/Informedica.GenSOLVER.Lib/Variable.fs	Informedica.GenSolver.Lib.Variable.ValueRange.Property.createMinInclProp
 BLANK-001	src/Informedica.GenSOLVER.Lib/Variable.fs	Informedica.GenSolver.Lib.Variable.ValueRange.Property.createValsProp
-BLANK-001	src/Informedica.GenSOLVER.Lib/Variable.fs	Informedica.GenSolver.Lib.Variable.ValueRange.map
 BLANK-001	src/Informedica.GenSOLVER.Lib/Variable.fs	Informedica.GenSolver.Lib.Variable.isMinIncr
 BLANK-001	src/Informedica.GenUNITS.Lib/Group.fs	Informedica.GenUnits.Lib.Group.Constants.BSA
 BLANK-001	src/Informedica.GenUNITS.Lib/Group.fs	Informedica.GenUnits.Lib.Group.Constants.Count
@@ -315,7 +314,6 @@ BLANK-001	src/Informedica.GenUNITS.Lib/ValueUnit.fs	Informedica.GenUnits.Lib.Val
 COMMENT-002	src/Informedica.GenORDER.Lib/Order.fs	// Uses the markdown format without the markup, so the concentration is not shown as a value.
 COMMENT-002	src/Informedica.GenSOLVER.Lib/Types.fs	/// <item><description><c>MinIncr</c>: a minimum with the domain consisting of multiples of one increment</description></item>
 COMMENT-002	src/Informedica.GenSOLVER.Lib/Types.fs	/// <item><description><c>MinIncrMax</c>: a minimum with a domain of multiples of an increment with a maximum</description></item>
-COMMENT-002	src/Informedica.GenSOLVER.Lib/Types.fs	/// <item><description><c>NonZeroNoneNegative</c>: any positive rational number greater than zero</description></item>
 COMMENT-002	src/Informedica.GenSOLVER.Lib/Variable.fs	/// // returns MinIncr (Minimum.MinIncl (ValueUnit ([|4N|], Mass (Gram 1N))), Increment (ValueUnit ([|2N|], Mass (Gram 1N))))
 COMMENT-002	src/Informedica.GenSOLVER.Lib/Variable.fs	/// // returns MinMax (Minimum.MinIncl (ValueUnit ([|3N|], Mass (Gram 1N))), Maximum.MaxIncl (ValueUnit ([|5N|], Mass (Gram 1N))))
 COMMENT-002	src/Informedica.GenSOLVER.Lib/Variable.fs	/// <exception cref="Exceptions.ValueRangeEmptyIncrementException">When the <c>ValueUnit</c> is empty</exception>
@@ -1226,8 +1224,6 @@ DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.MinIncr
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.MinIncrMax
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.MinMax
-DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.NonZeroPositive
-DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.Unrestricted
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.ValSet
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueSet.ValueSet
 DOC-001	src/Informedica.GenSOLVER.Lib/Utils.fs	value or function Informedica.GenSolver.Lib.Utils.Parallel.maxDepth

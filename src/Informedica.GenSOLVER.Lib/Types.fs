@@ -54,18 +54,17 @@ module rec Types =
     /// <remarks>
     /// A <c>ValueRange</c> can be one of the following:
     /// <list type="bullet">
-    /// <item><description><c>Unrestricted</c>: any rational number</description></item>
-    /// <item><description><c>NonZeroNoneNegative</c>: any positive rational number greater than zero</description></item>
     /// <item><description><c>Min</c>: has a minimum</description></item>
     /// <item><description><c>MinMax</c>: has both a minimum and maximum</description></item>
     /// <item><description><c>MinIncr</c>: a minimum with the domain consisting of multiples of one increment</description></item>
     /// <item><description><c>MinIncrMax</c>: a minimum with a domain of multiples of an increment with a maximum</description></item>
     /// <item><description><c>ValSet</c>: a set of discrete values</description></item>
     /// </list>
+    /// Every case has a lower bound and a minimum is never negative, so a value range holds
+    /// non-negative values only. A minimum of 0 in <c>ZeroUnit</c> combines with any unit: inclusive,
+    /// it holds every non-negative value; exclusive, every positive value.
     /// </remarks>
     type ValueRange =
-        | Unrestricted // <..>
-        | NonZeroPositive // <0..>
         | Min of Minimum // <min .. >
         | MinMax of min: Minimum * max: Maximum // <min .. max>
         | MinIncr of min: Minimum * incr: Increment // <min .. incr ..>

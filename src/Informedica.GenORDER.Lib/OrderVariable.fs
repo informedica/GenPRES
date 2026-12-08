@@ -375,14 +375,14 @@ module OrderVariable =
 
         /// Creates a ValueRange from only the Increment and the Maximum of a Constraints record.
         let toIncrMaxRange (cs: Constraints) =
-            ValueRange.unrestricted
+            ValueRange.nonNegative
             |> ValueRange.setOptMax cs.Max
             |> ValueRange.setOptIncr cs.Incr
 
 
         /// Creates a ValueRange from only the Minimum and the Increment of a Constraints record.
         let toMinIncrRange (cs: Constraints) =
-            ValueRange.unrestricted
+            ValueRange.nonNegative
             |> ValueRange.setOptMin cs.Min
             |> ValueRange.setOptIncr cs.Incr
 
@@ -391,30 +391,24 @@ module OrderVariable =
         /// maximum and increment.
         let toValueRange (cs: Constraints) =
             match cs.Values with
-            | Some _ -> ValueRange.unrestricted |> ValueRange.setOptVs cs.Values
+            | Some _ -> ValueRange.nonNegative |> ValueRange.setOptVs cs.Values
             | None ->
-                ValueRange.unrestricted
+                ValueRange.nonNegative
                 |> ValueRange.setOptVs cs.Values
                 |> ValueRange.setOptMin cs.Min
                 |> ValueRange.setOptMax cs.Max
                 |> ValueRange.setOptIncr cs.Incr
 
 
-        let fromValueRange =
-            function
-            | Unrestricted -> create None None None None
-            | NonZeroPositive ->
-                let zero = ZeroUnit |> ValueUnit.zero |> ValueRange.Minimum.create false |> Some
-                create zero None None None
-            | vr ->
-                let min, incr, max, vs = vr |> ValueRange.getMinIncrMaxOrValueSet
+        let fromValueRange vr =
+            let min, incr, max, vs = vr |> ValueRange.getMinIncrMaxOrValueSet
 
-                {
-                    Min = min
-                    Incr = incr
-                    Max = max
-                    Values = vs
-                }
+            {
+                Min = min
+                Incr = incr
+                Max = max
+                Values = vs
+            }
 
 
         /// Get the string representation of a ValueRange from a Constraints record
@@ -1056,8 +1050,8 @@ module OrderVariable =
 
 
     /// Check whether the Values of the Variable of an OrderVariable
-    /// are cleared, i.e., unrestricted
-    let isCleared (ovar: OrderVariable) = ovar.Variable |> Variable.isUnrestricted
+    /// are cleared, i.e., hold every non-negative value
+    let isCleared (ovar: OrderVariable) = ovar.Variable |> Variable.isNonNegative
 
 
     /// <summary>
@@ -1088,11 +1082,10 @@ module OrderVariable =
             | Some u -> { ovar with Variable = ovar.Variable |> Variable.convertToUnit u }
 
 
-    /// Checks whether the values of the Variable are unrestricted, non-zero positive or have an exclusive
-    /// minimum of zero, so that no constraints have been applied.
+    /// Checks whether the Variable holds every non-negative value or has only an exclusive minimum of 0, so that no
+    /// constraints have been applied.
     let isConstraintsNotApplied (ovar: OrderVariable) =
-        ovar.Variable |> Variable.isUnrestricted
-        || ovar.Variable |> Variable.isNonZeroPositive
+        ovar.Variable |> Variable.isNonNegative
         || ovar.Variable |> Variable.isMinExclusiveZero
 
 
@@ -1102,12 +1095,12 @@ module OrderVariable =
 
 
     /// <summary>
-    /// Checks whether the Variable is solved: one value, unrestricted or non-zero positive.
+    /// Checks whether the Variable is solved: one value, every non-negative value or non-zero positive.
     /// </summary>
     /// <param name="ovar">The OrderVariable</param>
     let isSolved (ovar: OrderVariable) =
         ovar.Variable |> Variable.isSolved
-        || ovar.Variable |> Variable.isUnrestricted
+        || ovar.Variable |> Variable.isNonNegative
         || ovar.Variable |> Variable.isNonZeroPositive
 
 
@@ -1176,7 +1169,7 @@ module OrderVariable =
 
             { ovar with
                 OrderVariable.Variable.Values =
-                    ValueRange.unrestricted
+                    ValueRange.nonNegative
                     |> ValueRange.setOptMin min
                     |> ValueRange.setOptIncr (Some incr)
             }

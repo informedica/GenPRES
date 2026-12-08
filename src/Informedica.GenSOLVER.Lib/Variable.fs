@@ -1330,8 +1330,31 @@ module Variable =
 
         // === START ValueRange ===
 
+
+        /// The value range of every non-negative value: a minimum of 0, inclusive, in the zero unit.
+        let nonNegative = Minimum.zero true |> Min
+
+
+        /// The value range of every positive value: a minimum of 0, exclusive, in the zero unit.
+        let nonZeroPositive = Minimum.zero false |> Min
+
+
+        /// Matches the value range of every non-negative value.
+        let (|NonNegative|_|) vr =
+            match vr with
+            | Min(MinIncl vu) when vu |> ValueUnit.hasZeroUnit -> Some()
+            | _ -> None
+
+
+        /// Matches the value range of every positive value.
+        let (|NonZeroPositive|_|) vr =
+            match vr with
+            | Min(MinExcl vu) when vu |> ValueUnit.hasZeroUnit -> Some()
+            | _ -> None
+
+
         /// <summary>
-        /// Map a function over a <c>ValueRange</c>.
+        /// Map a function over a <c>ValueRange</c>. The non-negative and positive value ranges are kept.
         /// </summary>
         /// <param name="fMin">The function to apply to a <c>Minimum</c></param>
         /// <param name="fMinMax">The function to apply to a <c>MinMax</c></param>
@@ -1342,7 +1365,7 @@ module Variable =
         /// <returns>The mapped <c>ValueRange</c></returns>
         let map fMin fMinMax fMinIncr fMinIncrMax fValueSet vr =
             match vr with
-            | Unrestricted -> vr
+            | NonNegative
             | NonZeroPositive -> vr
             | Min min -> min |> fMin |> Min
             | MinMax(min, max) -> (min, max) |> fMinMax |> MinMax
@@ -1354,17 +1377,17 @@ module Variable =
         /// <summary>
         /// Apply a function to a <c>ValueRange</c>.
         /// </summary>
-        /// <param name="unr">Constant for <c>Unrestricted</c></param>
-        /// <param name="nonZero">Constant for <c>NonZeroNoneNegative</c></param>
+        /// <param name="nonNeg">Constant for the non-negative value range</param>
+        /// <param name="nonZero">Constant for the positive value range</param>
         /// <param name="fMin">The function to apply to a <c>Minimum</c></param>
         /// <param name="fMinMax">The function to apply to a <c>MinMax</c></param>
         /// <param name="fMinIncr">The function to apply to a <c>MinIncr</c></param>
         /// <param name="fMinIncrMax">The function to apply to a <c>MinIncrMax</c></param>
         /// <param name="fValueSet">The function to apply to a <c>ValueSet</c></param>
         /// <returns>The result of applying the function to the <c>ValueRange</c></returns>
-        let apply unr nonZero fMin fMinMax fMinIncr fMinIncrMax fValueSet =
+        let apply nonNeg nonZero fMin fMinMax fMinIncr fMinIncrMax fValueSet =
             function
-            | Unrestricted -> unr
+            | NonNegative -> nonNeg
             | NonZeroPositive -> nonZero
             | Min min -> min |> fMin
             | MinMax(min, max) -> (min, max) |> fMinMax
@@ -1712,14 +1735,6 @@ module Variable =
         let maxMultipleOf incr max = max |> Maximum.multipleOf incr
 
 
-        /// An Unrestricted ValueRange.
-        let unrestricted = Unrestricted
-
-
-        /// A ValueRange that contains only non-zero, positive values.
-        let nonZeroPositive = NonZeroPositive
-
-
         /// <summary>
         /// Create a <c>MinMax</c> <c>ValueRange</c>. If min > max raises
         /// an <c>MinLargerThanMax</c> exception. If min equals max, a <c>ValueSet</c> with
@@ -1893,22 +1908,40 @@ module Variable =
         let create min incr max vs =
             match vs with
             | None ->
-                match min, incr, max with
-                | None, None, None -> unrestricted
-                | _ ->
-                    // a range without a minimum starts at 0, inclusive
-                    let min = min |> Option.defaultValue (Minimum.zero true)
+                // a range without a minimum starts at 0, inclusive
+                let min = min |> Option.defaultValue (Minimum.zero true)
 
-                    match incr, max with
-                    | None, None -> min |> Min
-                    | None, Some max -> minMaxToValueRange min max
-                    | Some incr, None -> minIncrToValueRange min incr
-                    | Some incr, Some max -> minIncrMaxToValueRange min incr max
+                match incr, max with
+                | None, None -> min |> Min
+                | None, Some max -> minMaxToValueRange min max
+                | Some incr, None -> minIncrToValueRange min incr
+                | Some incr, Some max -> minIncrMaxToValueRange min incr max
             | Some vs -> vs |> filter min incr max |> ValSet
 
 
-        /// Get an optional Minimum in a ValueRange
-        let getMin = apply None None Some (fst >> Some) (fst >> Some) (Tuple.fstOf3 >> Some) ValueSet.getMin
+        /// Gets the optional minimum of a ValueRange. The non-negative value range gives no minimum, and the positive
+        /// value range gives 0, exclusive.
+        let getMin =
+            apply
+                None
+                (Minimum.zero false |> Some)
+                Some
+                (fst >> Some)
+                (fst >> Some)
+                (Tuple.fstOf3 >> Some)
+                ValueSet.getMin
+
+
+        /// Gets the lower bound of a ValueRange: the minimum, or 0, inclusive, for the non-negative value range.
+        let getLowerBound =
+            apply
+                (Minimum.zero true |> Some)
+                (Minimum.zero false |> Some)
+                Some
+                (fst >> Some)
+                (fst >> Some)
+                (Tuple.fstOf3 >> Some)
+                ValueSet.getMin
 
 
         /// Get an optional Increment in a ValueRange
@@ -1959,7 +1992,7 @@ module Variable =
             match vr with
             | ValSet vs -> vs |> ValueSet.contains vu
             | _ ->
-                let min = vr |> getMin
+                let min = vr |> getLowerBound
                 let max = vr |> getMax
 
                 let incr = vr |> getIncr
@@ -1997,7 +2030,7 @@ module Variable =
             let nonZero =
                 match newIncr |> Increment.toValueUnit |> Minimum.minElement with
                 | Some min -> (min, newIncr) |> MinIncr
-                | None -> NonZeroPositive
+                | None -> nonZeroPositive
 
             let fMin min = minIncrToValueRange min newIncr
 
@@ -2110,7 +2143,7 @@ module Variable =
         /// The resulting ValueRange will be equal or more restrictive than the original.
         /// This means that if the new ValueSet is empty, the original ValueRange is returned.
         /// If the new ValueSet contains values the result will be an intersection of the
-        /// original ValueRange and the new ValueSet. A NonZeroPositive ValueRange drops the
+        /// original ValueRange and the new ValueSet. The positive value range drops the
         /// value 0 from the new ValueSet.
         /// </remarks>
         /// <example>
@@ -2123,9 +2156,9 @@ module Variable =
         /// </code>
         /// </example>
         let setValueSet newVs (vr: ValueRange) =
-            let min, incr, max, oldVs = vr |> getMin, vr |> getIncr, vr |> getMax, vr |> getValSet
+            let min, incr, max, oldVs = vr |> getLowerBound, vr |> getIncr, vr |> getMax, vr |> getValSet
 
-            // a NonZeroPositive range has no Minimum, but excludes 0
+            // the positive value range excludes 0 in the unit of the new ValueSet
             let min =
                 match vr with
                 | NonZeroPositive ->
@@ -2171,7 +2204,7 @@ module Variable =
             let fValueSet = ValueSet.nonZeroAndPositive >> ValSet
 
             vr
-            |> apply NonZeroPositive NonZeroPositive fMin fMinMax fMinIncr fMinIncrMax fValueSet
+            |> apply nonZeroPositive nonZeroPositive fMin fMinMax fMinIncr fMinIncrMax fValueSet
 
 
         /// <summary>
@@ -2352,14 +2385,14 @@ module Variable =
             | _ -> vr
 
 
-        /// Set the ValueRange to Unrestricted.
-        let clear var = { var with Values = Unrestricted }
+        /// Sets the ValueRange to every non-negative value.
+        let clear var = { var with Values = nonNegative }
 
 
         /// Check if ValueRange vr1 is equal to ValueRange vr2.
         let eqs vr1 vr2 =
             match vr1, vr2 with
-            | Unrestricted, Unrestricted
+            | NonNegative, NonNegative
             | NonZeroPositive, NonZeroPositive -> true
             | Min m1, Min m2 -> m1 |> Minimum.eqs m2
             | MinMax(min1, max1), MinMax(min2, max2) -> min1 |> Minimum.eqs min2 && max1 |> Maximum.eqs max2
@@ -2372,94 +2405,57 @@ module Variable =
             | _ -> false
 
 
-        /// Create a string (to print) representation of a ValueRange by
-        /// supplying the optional min, incr and max of the ValueRange.
-        /// Exact true prints exact BigRationals, when false
-        /// print as floating numbers
-        let print exact isNonZero min incr max vs =
-            if isNonZero then
-                "<0..>"
+        /// Creates the text of a range with the minimum min and the optional increment incr and maximum max. Exact
+        /// true prints exact BigRationals, false prints floating point numbers.
+        let print exact min incr max =
+            let minToStr = Minimum.toString exact
+            let maxToStr = Maximum.toString exact
+            let incrToStr = Increment.toString exact
 
-            else
-                let printRange min incr max =
-                    let minToStr = Minimum.toString exact
-                    let maxToStr = Maximum.toString exact
-                    let incrToStr = Increment.toString exact
-
-                    match min, incr, max with
-                    | None, None, None -> "<..>"
-                    | Some min, None, None -> $"{min |> minToStr}..>"
-                    | Some min, None, Some max -> $"{min |> minToStr}..{max |> maxToStr}"
-                    | None, None, Some max -> $"<..{max |> maxToStr}"
-                    | None, Some incr, None -> $"<..{incr |> incrToStr}..>"
-                    | Some min, Some incr, None -> $"{min |> minToStr}..{incr |> incrToStr}..>"
-                    | None, Some incr, Some max -> $"<..{incr |> incrToStr}..{max |> maxToStr}"
-                    | Some min, Some incr, Some max -> $"{min |> minToStr}..{incr |> incrToStr}..{max |> maxToStr}"
-
-                match vs with
-                | Some vs -> $"{vs |> ValueSet.toString exact}"
-                | None -> printRange min incr max
+            match incr, max with
+            | None, None -> $"{min |> minToStr}..>"
+            | None, Some max -> $"{min |> minToStr}..{max |> maxToStr}"
+            | Some incr, None -> $"{min |> minToStr}..{incr |> incrToStr}..>"
+            | Some incr, Some max -> $"{min |> minToStr}..{incr |> incrToStr}..{max |> maxToStr}"
 
 
         /// Convert a ValueRange to a string.
         let toString exact vr =
-            let fVs vs = print exact false None None None (Some vs)
+            let fVs vs = vs |> ValueSet.toString exact
 
-            let unr = print exact false None None None None
+            let fMin min = print exact min None None
 
-            let nonZero = print exact true None None None None
+            let fMinIncr (min, incr) = print exact min (Some incr) None
 
-            let print min incr max = print exact false min incr max None
+            let fMinIncrMax (min, incr, max) = print exact min (Some incr) (Some max)
 
-            let fMin min = print (Some min) None None
+            let fMinMax (min, max) = print exact min None (Some max)
 
-            let fMinIncr (min, incr) = print (Some min) (Some incr) None
+            let nonNeg = Minimum.zero true |> fMin
 
-            let fMinIncrMax (min, incr, max) = print (Some min) (Some incr) (Some max)
+            let nonZero = Minimum.zero false |> fMin
 
-            let fMinMax (min, max) = print (Some min) None (Some max)
-
-            vr |> apply unr nonZero fMin fMinMax fMinIncr fMinIncrMax fVs
+            vr |> apply nonNeg nonZero fMin fMinMax fMinIncr fMinIncrMax fVs
 
 
         /// Convert a ValueRange to a markdown string.
         let toMarkdown prec vr =
-            let print prec isNonZero min max vs =
-                if isNonZero then
-                    "<0..>"
+            let print min max =
+                match max with
+                | None -> $"{min |> Minimum.toMarkdown true prec} .."
+                | Some max -> $"{min |> Minimum.toMarkdown false prec} - {max |> Maximum.toMarkdown prec}"
 
-                else
-                    let printRange min max =
-                        let minToStr withUnit = Minimum.toMarkdown withUnit prec
-                        let maxToStr = Maximum.toMarkdown prec
+            let fVs vs = vs |> ValueSet.toMarkdown prec
 
-                        match min, max with
-                        | None, None -> ""
-                        | Some min, None -> $"{min |> minToStr true} .."
-                        | None, Some max -> $".. {max |> maxToStr}"
-                        | Some min, Some max -> $"{min |> minToStr false} - {max |> maxToStr}"
+            let fMin min = print min None
 
-                    match vs with
-                    | Some vs -> $"{vs |> ValueSet.toMarkdown prec}"
-                    | None -> printRange min max
+            let fMinIncr (min, _) = print min None
 
-            let fVs vs = print prec false None None (Some vs)
+            let fMinIncrMax (min, _, max) = print min (Some max)
 
-            let unr = print prec false None None None
+            let fMinMax (min, max) = print min (Some max)
 
-            let nonZero = print prec true None None None
-
-            let print min max = print prec false min max None
-
-            let fMin min = print (Some min) None
-
-            let fMinIncr (min, _) = print (Some min) None
-
-            let fMinIncrMax (min, _, max) = print (Some min) (Some max)
-
-            let fMinMax (min, max) = print (Some min) (Some max)
-
-            vr |> apply unr nonZero fMin fMinMax fMinIncr fMinIncrMax fVs
+            vr |> apply "" "<0..>" fMin fMinMax fMinIncr fMinIncrMax fVs
 
 
         /// Calculates the minimum and the maximum of the product, quotient, sum or difference of two ranges from the
@@ -2808,7 +2804,7 @@ module Variable =
                 MinMaxCalculator.calcMinMax op (min1 |> getMin) (max1 |> getMax) (min2 |> getMin) (max2 |> getMax)
 
             match vr1, vr2 with
-            | Unrestricted, Unrestricted -> unrestricted
+            | NonNegative, NonNegative -> nonNegative
             | ValSet s1, ValSet s2 ->
                 let c1 = s1 |> ValueSet.count
                 let c2 = s2 |> ValueSet.count
@@ -2820,14 +2816,12 @@ module Variable =
                 then
                     ValueSet.calc op s1 s2 |> ValSet
                 else
-                    let min1, max1 = vr1 |> getMin, vr1 |> getMax
-                    let min2, max2 = vr2 |> getMin, vr2 |> getMax
+                    let min1, max1 = vr1 |> getLowerBound, vr1 |> getMax
+                    let min2, max2 = vr2 |> getLowerBound, vr2 |> getMax
 
                     let min, max = calcMinMax min1 max1 min2 max2
 
-                    match min, max with
-                    | None, None -> unrestricted
-                    | _ -> create min None max None
+                    create min None max None
 
             // A set with an increment results in a new set of increment
             // Need to match all scenarios with a ValueSet and an increment
@@ -2837,8 +2831,8 @@ module Variable =
             | ValSet s, MinIncrMax(_, i, _)
             | MinIncrMax(_, i, _), ValSet s ->
 
-                let min1, max1 = vr1 |> getMin, vr1 |> getMax
-                let min2, max2 = vr2 |> getMin, vr2 |> getMax
+                let min1, max1 = vr1 |> getLowerBound, vr1 |> getMax
+                let min2, max2 = vr2 |> getLowerBound, vr2 |> getMax
 
                 let min, max = calcMinMax min1 max1 min2 max2
 
@@ -2877,15 +2871,13 @@ module Variable =
                             i |> op <| vs |> Increment.create |> Some
                     | _ -> Increment.calcOpt op incr1 (vs |> Increment.create |> Some)
 
-                match min, incr, max with
-                | None, None, None -> unrestricted
-                | _ -> create min incr max None // NOTE: need to set incr for correct min/max only calc
+                create min incr max None // NOTE: need to set incr for correct min/max only calc
 
             // In any other case calculate min, incr and max
             | _ ->
-                let min1, incr1, max1 = vr1 |> getMin, vr1 |> getIncr, vr1 |> getMax
+                let min1, incr1, max1 = vr1 |> getLowerBound, vr1 |> getIncr, vr1 |> getMax
 
-                let min2, incr2, max2 = vr2 |> getMin, vr2 |> getIncr, vr2 |> getMax
+                let min2, incr2, max2 = vr2 |> getLowerBound, vr2 |> getIncr, vr2 |> getMax
 
                 let min, max = calcMinMax min1 max1 min2 max2
 
@@ -2897,9 +2889,7 @@ module Variable =
                     | ValueUnit.Operators.Add -> Increment.calcOpt op incr1 incr2
                     | _ -> None
 
-                match min, incr, max with
-                | None, None, None -> unrestricted
-                | _ -> create min incr max None // NOTE: need to set incr for correct min/max only calc
+                create min incr max None // NOTE: need to set incr for correct min/max only calc
 
 
         /// <summary>
@@ -3060,7 +3050,7 @@ module Variable =
         /// Returns true when the value range expr cannot restrict the value range y, and false when that is not known.
         let cannotRestrict y expr =
             match y, expr with
-            | _, Unrestricted -> true
+            | _, NonNegative -> true
             | ValSet(ValueSet vuY), ValSet(ValueSet vuE) ->
                 ValueUnit.getUnit vuY = ValueUnit.getUnit vuE
                 && sortedSubset (vuY |> ValueUnit.getValue) (vuE |> ValueUnit.getValue)
@@ -3178,8 +3168,8 @@ module Variable =
     let createSucc = create id
 
 
-    /// A Variable with an Unrestricted ValueRange
-    let empty n = Unrestricted |> createSucc n
+    /// Creates a Variable with the name n that holds every non-negative value.
+    let empty n = ValueRange.nonNegative |> createSucc n
 
 
     /// Helper create function to
@@ -3290,14 +3280,18 @@ module Variable =
     let isSolvable = isSolved >> not
 
 
-    /// Checks whether there are no restrictions to
-    /// possible values a Variable can contain
-    let isUnrestricted = getValueRange >> _.IsUnrestricted
+    /// Checks whether a Variable holds every non-negative value.
+    let isNonNegative var =
+        match var |> getValueRange with
+        | ValueRange.NonNegative -> true
+        | _ -> false
 
 
-    /// Checks whether the ValueRange of a Variable
-    /// is non-zero and positive
-    let isNonZeroPositive = getValueRange >> _.IsNonZeroPositive
+    /// Checks whether a Variable holds every positive value.
+    let isNonZeroPositive var =
+        match var |> getValueRange with
+        | ValueRange.NonZeroPositive -> true
+        | _ -> false
 
 
     /// Checks whether the ValueRange of a Variable
@@ -3557,9 +3551,8 @@ module Variable =
         { var with Values = var |> getValueRange |> ValueRange.setUnit unt }
 
 
-    /// Clear all restrictions on the values of a Variable
-    /// by setting the ValueRange to Unrestricted
-    let clear var = { var with Values = Unrestricted }
+    /// Clears the values of a Variable to every non-negative value.
+    let clear var = { var with Values = ValueRange.nonNegative }
 
 
     /// Holds the operators to calculate with two variables and to restrict a variable, the constants 1, 2 and 3, and
@@ -3688,7 +3681,7 @@ module Variable =
 
             let vr =
                 if dto.IsNonZeroPositive then
-                    NonZeroPositive
+                    ValueRange.nonZeroPositive
                 else
                     ValueRange.create minOpt incrOpt maxOpt vsOpt
 
@@ -3707,8 +3700,8 @@ module Variable =
             dto.Name <- v.Name |> Name.toString
 
             match v.Values with
-            | Unrestricted -> dto
-            | NonZeroPositive ->
+            | ValueRange.NonNegative -> dto
+            | ValueRange.NonZeroPositive ->
                 dto.IsNonZeroPositive <- true
                 dto
             | _ ->
