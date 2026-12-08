@@ -241,11 +241,14 @@ let tests =
                         match med.OrderType with
                         | OnceOrder
                         | OnceTimedOrder ->
-                            if cs.Values |> Option.map ValueRange.ValueSet.toValueUnit <> Some one then
+                            if
+                                (cs |> Constraints.getValues) |> Option.map ValueRange.ValueSet.toValueUnit
+                                <> Some one
+                            then
                                 $"%s{name}: %A{cs}"
                         | _ ->
-                            let min = cs.Min |> Option.map ValueRange.Minimum.toBoolValueUnit
-                            let incr = cs.Incr |> Option.map ValueRange.Increment.toValueUnit
+                            let min = (cs |> Constraints.getMin) |> Option.map ValueRange.Minimum.toBoolValueUnit
+                            let incr = (cs |> Constraints.getIncr) |> Option.map ValueRange.Increment.toValueUnit
 
                             if min <> Some(true, one) || incr <> Some one then
                                 $"%s{name}: %A{cs}"
@@ -258,7 +261,9 @@ let tests =
                     for name, med in medications () do
                         let _, cs = med |> Tests.TestOrder.toOrder |> countConstraints
                         let fromRules = med.DoseCount.Min.IsSome || med.DoseCount.Max.IsSome
-                        let isOne = cs.Values |> Option.map ValueRange.ValueSet.toValueUnit = Some ValueUnit.oneCount
+                        let isOne =
+                            (cs |> Constraints.getValues) |> Option.map ValueRange.ValueSet.toValueUnit =
+                                Some ValueUnit.oneCount
 
                         if fromRules = isOne then
                             $"%s{name}: rules %b{fromRules}, %A{cs}"
@@ -279,7 +284,7 @@ let tests =
                     |> Tests.TestOrder.toOrder
                     |> countConstraints
 
-                cs.Values
+                (cs |> Constraints.getValues)
                 |> Option.map ValueRange.ValueSet.toValueUnit
                 |> Expect.equal "exactly 1" (Some ValueUnit.oneCount)
             }

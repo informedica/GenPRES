@@ -468,10 +468,7 @@ module Order =
 
 
                 let doseConstraints toOvar prec =
-                    inf
-                    >> toOvar
-                    >> _.DefinedConstraints
-                    >> OrderVariable.Constraints.toMinMaxString prec
+                    inf >> toOvar >> _.DefinedConstraints >> Constraints.toMinMaxString prec
 
 
                 let doseQuantityConstraints =
@@ -484,13 +481,13 @@ module Order =
                         (dos |> inf).QuantityAdjust
                         |> QuantityAdjust.toOrdVar
                         |> _.DefinedConstraints
-                        |> OrderVariable.Constraints.toMinMaxString prec
+                        |> Constraints.toMinMaxString prec
 
                     match
                         dos.Quantity
                         |> Quantity.toOrdVar
                         |> _.DefinedConstraints
-                        |> OrderVariable.Constraints.toMaxString prec
+                        |> Constraints.toMaxString prec
                     with
                     | None -> s
                     | Some max ->
@@ -510,11 +507,11 @@ module Order =
                         (dos |> inf).PerTimeAdjust
                         |> PerTimeAdjust.toOrdVar
                         |> _.DefinedConstraints
-                        |> OrderVariable.Constraints.toMinMaxString prec
+                        |> Constraints.toMinMaxString prec
 
                     match
                         (dos.PerTime |> PerTime.toOrdVar).DefinedConstraints
-                        |> OrderVariable.Constraints.toMaxString prec
+                        |> Constraints.toMaxString prec
                     with
                     | None -> s
                     | Some max ->
@@ -534,12 +531,9 @@ module Order =
                         (dos |> inf).RateAdjust
                         |> RateAdjust.toOrdVar
                         |> _.DefinedConstraints
-                        |> OrderVariable.Constraints.toMinMaxString prec
+                        |> Constraints.toMinMaxString prec
 
-                    match
-                        (dos.Rate |> Rate.toOrdVar).DefinedConstraints
-                        |> OrderVariable.Constraints.toMaxString prec
-                    with
+                    match (dos.Rate |> Rate.toOrdVar).DefinedConstraints |> Constraints.toMaxString prec with
                     | None -> s
                     | Some max ->
                         if s |> String.isNullOrWhiteSpace then
@@ -3118,7 +3112,7 @@ module Order =
     /// Sets the adjust quantity of an order to the value adjust in its defined and calculated constraints,
     /// and applies the defined constraints to it.
     let withAdjustValue adjust (ord: Order) =
-        let setValue = OrderVariable.Constraints.setValues (Some adjust)
+        let setValue = Constraints.setValues (Some adjust)
 
         let setConstraints (ovar: OrderVariable) =
             { ovar with
@@ -3683,7 +3677,7 @@ module Order =
     /// An order variable that only the equations use, with the maximum max and the values vs as its constraints.
     /// The order does not hold it.
     let equationOnlyVariable name max vs =
-        let cs = OrderVariable.Constraints.create None None max vs
+        let cs = Constraints.create None None max vs
 
         OrderVariable.create name None None max vs cs cs
 
@@ -4159,7 +4153,7 @@ module Order =
                 |> List.map (fun ovar ->
                     if
                         flag
-                        || ovar.DefinedConstraints.Incr |> Option.isNone
+                        || ovar.DefinedConstraints |> Constraints.getIncr |> Option.isNone
                         || ovar.Variable |> Variable.isMinIncrMax |> not
                     then
                         ovar

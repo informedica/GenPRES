@@ -499,7 +499,7 @@ let tests =
                                             cmp.OrderableQuantity
                                             |> OrderVariable.Quantity.apply (
                                                 OrderVariable.mapConstraints (
-                                                    OrderVariable.Constraints.setMinMax false (MinMax.createExact low)
+                                                    Constraints.setMinMax false (MinMax.createExact low)
                                                 )
                                             )
                                     }

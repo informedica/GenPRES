@@ -1171,11 +1171,15 @@ module Medication =
 
             if comparable then
                 let cs =
-                    OrderVariable.Constraints.create None None None None
-                    |> OrderVariable.Constraints.setMinMax false dilutionLimit.Concentration
+                    Constraints.create None None None None
+                    |> Constraints.setMinMax false dilutionLimit.Concentration
 
                 vu
-                |> ValueUnit.filter (Informedica.GenSolver.Lib.Variable.ValueRange.isBetweenMinMax cs.Min cs.Max)
+                |> ValueUnit.filter (
+                    Informedica.GenSolver.Lib.Variable.ValueRange.isBetweenMinMax
+                        (cs |> Constraints.getMin)
+                        (cs |> Constraints.getMax)
+                )
                 |> Some
             else
                 si.Concentrations
@@ -1277,21 +1281,17 @@ module Medication =
                 OrderableQuantity =
                     itm.OrderableQuantity
                     |> OrderVariable.Quantity.apply (
-                        OrderVariable.mapConstraints (OrderVariable.Constraints.setMinMax false dilutionLimit.Quantity)
+                        OrderVariable.mapConstraints (Constraints.setMinMax false dilutionLimit.Quantity)
                     )
                 OrderableQuantityAdjust =
                     itm.OrderableQuantityAdjust
                     |> OrderVariable.QuantityAdjust.apply (
-                        OrderVariable.mapConstraints (
-                            OrderVariable.Constraints.setMinMax false dilutionLimit.QuantityAdjust
-                        )
+                        OrderVariable.mapConstraints (Constraints.setMinMax false dilutionLimit.QuantityAdjust)
                     )
                 OrderableConcentration =
                     itm.OrderableConcentration
                     |> OrderVariable.Concentration.apply (
-                        OrderVariable.mapConstraints (
-                            OrderVariable.Constraints.setMinMax false dilutionLimit.Concentration
-                        )
+                        OrderVariable.mapConstraints (Constraints.setMinMax false dilutionLimit.Concentration)
                     )
             }
 
@@ -1308,14 +1308,14 @@ module Medication =
                     cmp.OrderableQuantity
                     |> OrderVariable.Quantity.apply (
                         con (
-                            OrderVariable.Constraints.setValues dilutionLimit.Quantities
-                            >> OrderVariable.Constraints.setMinMax false dilutionLimit.Quantity
+                            Constraints.setValues dilutionLimit.Quantities
+                            >> Constraints.setMinMax false dilutionLimit.Quantity
                         )
                     )
                 OrderableQuantityAdjust =
                     cmp.OrderableQuantityAdjust
                     |> OrderVariable.QuantityAdjust.apply (
-                        con (OrderVariable.Constraints.setMinMax false dilutionLimit.QuantityAdjust)
+                        con (Constraints.setMinMax false dilutionLimit.QuantityAdjust)
                     )
                 OrderableConcentration =
                     if single then
@@ -1323,7 +1323,7 @@ module Medication =
                     else
                         cmp.OrderableConcentration
                         |> OrderVariable.Concentration.apply (
-                            con (OrderVariable.Constraints.setMinMax false dilutionLimit.Concentration)
+                            con (Constraints.setMinMax false dilutionLimit.Concentration)
                         )
             }
 
@@ -1333,8 +1333,7 @@ module Medication =
         /// concentrations that the dilution limit allows: nothing dilutes the product.
         let withItemQtyConc (med: Medication) (si: SubstanceItem) (itm: Types.Item) =
             let single = med.Components |> List.length = 1
-            let setVals vu =
-                OrderVariable.mapConstraints (OrderVariable.Constraints.setValues vu)
+            let setVals vu = OrderVariable.mapConstraints (Constraints.setValues vu)
 
             { itm with
                 ComponentConcentration =
@@ -1361,12 +1360,10 @@ module Medication =
 
             let rate (dl: DoseLimit) (dos: Dose) =
                 { dos with
-                    Rate =
-                        dos.Rate
-                        |> OrderVariable.Rate.apply (con (OrderVariable.Constraints.setMinMax false dl.Rate))
+                    Rate = dos.Rate |> OrderVariable.Rate.apply (con (Constraints.setMinMax false dl.Rate))
                     RateAdjust =
                         dos.RateAdjust
-                        |> OrderVariable.RateAdjust.apply (con (OrderVariable.Constraints.setMinMax true dl.RateAdjust))
+                        |> OrderVariable.RateAdjust.apply (con (Constraints.setMinMax true dl.RateAdjust))
                 }
 
             let quantity (dl: DoseLimit) (dos: Dose) =
@@ -1378,24 +1375,20 @@ module Medication =
                                 // a dose quantity without a limit still needs a unit, so that
                                 // it can be added up with the others
                                 if dl.Quantity |> MinMax.isEmpty then
-                                    cs |> OrderVariable.Constraints.setMin false (0N |> singleOrNone dl.DoseUnit)
+                                    cs |> Constraints.setMin false (0N |> singleOrNone dl.DoseUnit)
                                 else
-                                    cs |> OrderVariable.Constraints.setMinMax false dl.Quantity
+                                    cs |> Constraints.setMinMax false dl.Quantity
                             )
                         )
                     QuantityAdjust =
                         dos.QuantityAdjust
-                        |> OrderVariable.QuantityAdjust.apply (
-                            con (OrderVariable.Constraints.setMinMax true dl.QuantityAdjust)
-                        )
+                        |> OrderVariable.QuantityAdjust.apply (con (Constraints.setMinMax true dl.QuantityAdjust))
                     PerTime =
                         dos.PerTime
-                        |> OrderVariable.PerTime.apply (con (OrderVariable.Constraints.setMinMax false dl.PerTime))
+                        |> OrderVariable.PerTime.apply (con (Constraints.setMinMax false dl.PerTime))
                     PerTimeAdjust =
                         dos.PerTimeAdjust
-                        |> OrderVariable.PerTimeAdjust.apply (
-                            con (OrderVariable.Constraints.setMinMax true dl.PerTimeAdjust)
-                        )
+                        |> OrderVariable.PerTimeAdjust.apply (con (Constraints.setMinMax true dl.PerTimeAdjust))
                 }
 
             let apply =
@@ -1491,26 +1484,22 @@ module Medication =
                     |> OrderVariable.Concentration.apply (
                         con (fun cs ->
                             cs
-                            |> OrderVariable.Constraints.setMax single all
-                            |> fun cs ->
-                                if single then
-                                    cs |> OrderVariable.Constraints.setValues all
-                                else
-                                    cs
+                            |> Constraints.setMax single all
+                            |> fun cs -> if single then cs |> Constraints.setValues all else cs
                         )
                     )
                 ComponentQuantity =
                     cmp.ComponentQuantity
-                    |> OrderVariable.Quantity.apply (con (OrderVariable.Constraints.setValues pc.Quantities))
+                    |> OrderVariable.Quantity.apply (con (Constraints.setValues pc.Quantities))
                 OrderableQuantity =
                     cmp.OrderableQuantity
-                    |> OrderVariable.Quantity.apply (con (OrderVariable.Constraints.setIncr incr))
+                    |> OrderVariable.Quantity.apply (con (Constraints.setIncr incr))
                 Dose =
                     if single then
                         { cmp.Dose with
                             Quantity =
                                 cmp.Dose.Quantity
-                                |> OrderVariable.Quantity.apply (con (OrderVariable.Constraints.setIncr incr))
+                                |> OrderVariable.Quantity.apply (con (Constraints.setIncr incr))
                         }
                     else
                         cmp.Dose
@@ -1537,13 +1526,11 @@ module Medication =
                 { dos with
                     Rate =
                         dos.Rate
-                        |> OrderVariable.Rate.apply (
-                            con (ifGiven dl.Rate (OrderVariable.Constraints.setMinMax false dl.Rate))
-                        )
+                        |> OrderVariable.Rate.apply (con (ifGiven dl.Rate (Constraints.setMinMax false dl.Rate)))
                     RateAdjust =
                         dos.RateAdjust
                         |> OrderVariable.RateAdjust.apply (
-                            con (ifGiven dl.RateAdjust (OrderVariable.Constraints.setMinMax true dl.RateAdjust))
+                            con (ifGiven dl.RateAdjust (Constraints.setMinMax true dl.RateAdjust))
                         )
                 }
 
@@ -1554,25 +1541,25 @@ module Medication =
                         |> OrderVariable.Quantity.apply (
                             con (fun cs ->
                                 if dl.Quantity |> MinMax.isEmpty then
-                                    cs |> OrderVariable.Constraints.setMin false zero
+                                    cs |> Constraints.setMin false zero
                                 else
-                                    cs |> OrderVariable.Constraints.setMinMax false dl.Quantity
+                                    cs |> Constraints.setMinMax false dl.Quantity
                             )
                         )
                     QuantityAdjust =
                         dos.QuantityAdjust
                         |> OrderVariable.QuantityAdjust.apply (
-                            con (ifGiven dl.QuantityAdjust (OrderVariable.Constraints.setMinMax true dl.QuantityAdjust))
+                            con (ifGiven dl.QuantityAdjust (Constraints.setMinMax true dl.QuantityAdjust))
                         )
                     PerTime =
                         dos.PerTime
                         |> OrderVariable.PerTime.apply (
-                            con (ifGiven dl.PerTime (OrderVariable.Constraints.setMinMax false dl.PerTime))
+                            con (ifGiven dl.PerTime (Constraints.setMinMax false dl.PerTime))
                         )
                     PerTimeAdjust =
                         dos.PerTimeAdjust
                         |> OrderVariable.PerTimeAdjust.apply (
-                            con (ifGiven dl.PerTimeAdjust (OrderVariable.Constraints.setMinMax true dl.PerTimeAdjust))
+                            con (ifGiven dl.PerTimeAdjust (Constraints.setMinMax true dl.PerTimeAdjust))
                         )
                 }
 
@@ -1627,22 +1614,20 @@ module Medication =
                     { ord.Orderable with
                         DoseCount =
                             ord.Orderable.DoseCount
-                            |> OrderVariable.Count.apply (con (OrderVariable.Constraints.setMinMax false med.DoseCount))
+                            |> OrderVariable.Count.apply (con (Constraints.setMinMax false med.DoseCount))
                         OrderableQuantity =
                             ord.Orderable.OrderableQuantity
                             |> OrderVariable.Quantity.apply (
                                 con (fun cs ->
                                     (match med.Quantities with
-                                     | None -> cs |> OrderVariable.Constraints.setMin false zero
-                                     | Some _ -> cs |> OrderVariable.Constraints.setValues med.Quantities)
-                                    |> OrderVariable.Constraints.setMinMax false med.Quantity
+                                     | None -> cs |> Constraints.setMin false zero
+                                     | Some _ -> cs |> Constraints.setValues med.Quantities)
+                                    |> Constraints.setMinMax false med.Quantity
                                 )
                             )
                         OrderableQuantityAdjust =
                             ord.Orderable.OrderableQuantityAdjust
-                            |> OrderVariable.QuantityAdjust.apply (
-                                con (OrderVariable.Constraints.setMinMax false med.QuantityAdjust)
-                            )
+                            |> OrderVariable.QuantityAdjust.apply (con (Constraints.setMinMax false med.QuantityAdjust))
                     }
             }
 
@@ -1665,13 +1650,13 @@ module Medication =
                             con (fun cs ->
                                 // The infusion rate has a step of 1/10 of the orderable unit per hour.
                                 cs
-                                |> OrderVariable.Constraints.setIncr (
+                                |> Constraints.setIncr (
                                     rateUnit |> Option.bind (fun ru -> [| 1N / 10N |] |> valuesOrNone ru)
                                 )
                                 |> fun cs ->
                                     match dl with
                                     | None -> cs
-                                    | Some dl -> cs |> OrderVariable.Constraints.setMinMax false dl.Rate
+                                    | Some dl -> cs |> Constraints.setMinMax false dl.Rate
                             )
                         )
                     RateAdjust =
@@ -1679,9 +1664,7 @@ module Medication =
                         | None -> dos.RateAdjust
                         | Some dl ->
                             dos.RateAdjust
-                            |> OrderVariable.RateAdjust.apply (
-                                con (OrderVariable.Constraints.setMinMax true dl.RateAdjust)
-                            )
+                            |> OrderVariable.RateAdjust.apply (con (Constraints.setMinMax true dl.RateAdjust))
                 }
 
             let quantity isOnce (dl: DoseLimit option) (dos: Dose) =
@@ -1698,16 +1681,16 @@ module Medication =
                         |> OrderVariable.Quantity.apply (
                             con (fun cs ->
                                 cs
-                                |> OrderVariable.Constraints.setIncr incr
+                                |> Constraints.setIncr incr
                                 |> fun cs ->
                                     match dl with
-                                    | None -> cs |> OrderVariable.Constraints.setMin false zeroQty
+                                    | None -> cs |> Constraints.setMin false zeroQty
                                     | Some dl ->
                                         cs
-                                        |> OrderVariable.Constraints.setMinMax false dl.Quantity
+                                        |> Constraints.setMinMax false dl.Quantity
                                         |> fun cs ->
                                             if dl.Quantity |> MinMax.isEmpty then
-                                                cs |> OrderVariable.Constraints.setMin false zeroQty
+                                                cs |> Constraints.setMin false zeroQty
                                             else
                                                 cs
                             )
@@ -1717,24 +1700,22 @@ module Medication =
                         | None -> dos.QuantityAdjust
                         | Some dl ->
                             dos.QuantityAdjust
-                            |> OrderVariable.QuantityAdjust.apply (
-                                con (OrderVariable.Constraints.setMinMax true dl.QuantityAdjust)
-                            )
+                            |> OrderVariable.QuantityAdjust.apply (con (Constraints.setMinMax true dl.QuantityAdjust))
                     PerTime =
                         match dl, isOnce with
                         | None, _ ->
                             dos.PerTime
-                            |> OrderVariable.PerTime.apply (con (OrderVariable.Constraints.setMin false zeroPerTime))
+                            |> OrderVariable.PerTime.apply (con (Constraints.setMin false zeroPerTime))
                         | Some _, true -> dos.PerTime
                         | Some dl, false ->
                             dos.PerTime
                             |> OrderVariable.PerTime.apply (
                                 con (fun cs ->
                                     cs
-                                    |> OrderVariable.Constraints.setMinMax false dl.PerTime
+                                    |> Constraints.setMinMax false dl.PerTime
                                     |> fun cs ->
                                         if dl.PerTime |> MinMax.isEmpty then
-                                            cs |> OrderVariable.Constraints.setMin false zeroPerTime
+                                            cs |> Constraints.setMin false zeroPerTime
                                         else
                                             cs
                                 )
@@ -1743,9 +1724,7 @@ module Medication =
                         match dl, isOnce with
                         | Some dl, false ->
                             dos.PerTimeAdjust
-                            |> OrderVariable.PerTimeAdjust.apply (
-                                con (OrderVariable.Constraints.setMinMax true dl.PerTimeAdjust)
-                            )
+                            |> OrderVariable.PerTimeAdjust.apply (con (Constraints.setMinMax true dl.PerTimeAdjust))
                         | _ -> dos.PerTimeAdjust
                 }
 
@@ -1753,10 +1732,10 @@ module Medication =
             // coarsest step the products allow.
             let timed (orb: Orderable) =
                 let stepUnlessValued cs =
-                    if cs.Values |> Option.isSome then
+                    if cs |> Constraints.getValues |> Option.isSome then
                         cs
                     else
-                        cs |> OrderVariable.Constraints.setIncr incr
+                        cs |> Constraints.setIncr incr
 
                 { orb with
                     Dose =
@@ -1778,7 +1757,7 @@ module Medication =
                 { ord.Orderable with
                     OrderableQuantity =
                         ord.Orderable.OrderableQuantity
-                        |> OrderVariable.Quantity.apply (con (OrderVariable.Constraints.setIncr incr))
+                        |> OrderVariable.Quantity.apply (con (Constraints.setIncr incr))
                 }
                 |> fun orb ->
                     match med.OrderType with
@@ -1808,14 +1787,12 @@ module Medication =
                 |> OrderVariable.Frequency.apply (
                     con (fun cs ->
                         cs
-                        |> OrderVariable.Constraints.setValues med.Frequencies
+                        |> Constraints.setValues med.Frequencies
                         |> fun cs ->
                             match med.Frequencies with
                             | None -> cs
                             // a frequency is a whole number of times
-                            | Some fu ->
-                                cs
-                                |> OrderVariable.Constraints.setIncr (1N |> singleOrNone (fu |> ValueUnit.getUnit))
+                            | Some fu -> cs |> Constraints.setIncr (1N |> singleOrNone (fu |> ValueUnit.getUnit))
                     )
                 )
 
@@ -1828,14 +1805,8 @@ module Medication =
                         |> fun cs ->
                             match med.Time.Min with
                             | None -> cs
-                            | Some _ ->
-                                cs
-                                |> OrderVariable.Constraints.setMin
-                                    true
-                                    (med.Time.Min |> Option.map Limit.getValueUnit)
-                        |> OrderVariable.Constraints.setMax
-                            med.Time.Max.IsSome
-                            (med.Time.Max |> Option.map Limit.getValueUnit)
+                            | Some _ -> cs |> Constraints.setMin true (med.Time.Min |> Option.map Limit.getValueUnit)
+                        |> Constraints.setMax med.Time.Max.IsSome (med.Time.Max |> Option.map Limit.getValueUnit)
                     )
                 )
 
@@ -1861,8 +1832,8 @@ module Medication =
 
                     if u |> ValueUnit.Group.eqsGroup Units.Weight.kiloGram then
                         cs
-                        |> OrderVariable.Constraints.setMin false (200N / 1000N |> singleOrNone u)
-                        |> OrderVariable.Constraints.setMax false (150N |> singleOrNone u)
+                        |> Constraints.setMin false (200N / 1000N |> singleOrNone u)
+                        |> Constraints.setMax false (150N |> singleOrNone u)
                     else
                         cs
 
@@ -1870,7 +1841,7 @@ module Medication =
                 Adjust =
                     ord.Adjust
                     |> OrderVariable.Quantity.apply (
-                        OrderVariable.mapConstraints (bounds >> OrderVariable.Constraints.setValues med.Adjust)
+                        OrderVariable.mapConstraints (bounds >> Constraints.setValues med.Adjust)
                     )
             }
 
@@ -1883,10 +1854,8 @@ module Medication =
             let constrain =
                 match med.OrderType with
                 | OnceOrder
-                | OnceTimedOrder -> OrderVariable.Constraints.setValues one
-                | _ ->
-                    OrderVariable.Constraints.setMin true one
-                    >> OrderVariable.Constraints.setIncr one
+                | OnceTimedOrder -> Constraints.setValues one
+                | _ -> Constraints.setMin true one >> Constraints.setIncr one
 
             { ord with
                 Order.Orderable.OrderCount =
@@ -1909,9 +1878,7 @@ module Medication =
                     Order.Orderable.DoseCount =
                         ord.Orderable.DoseCount
                         |> OrderVariable.Count.apply (
-                            OrderVariable.mapConstraints (
-                                OrderVariable.Constraints.setValues (ValueUnit.oneCount |> Some)
-                            )
+                            OrderVariable.mapConstraints (Constraints.setValues (ValueUnit.oneCount |> Some))
                         )
                 }
 

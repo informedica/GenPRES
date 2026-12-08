@@ -71,7 +71,8 @@ module Fixture =
     let incrOf (cmp: Types.Component) =
         cmp.OrderableQuantity
         |> OrderVariable.Quantity.toOrdVar
-        |> _.DefinedConstraints.Incr
+        |> _.DefinedConstraints
+        |> Constraints.getIncr
         |> Option.map (Variable.ValueRange.Increment.toValueUnit >> ValueUnit.get)
 
 

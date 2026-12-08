@@ -25,6 +25,7 @@ fsi.AddPrinter<System.DateTime> _.ToShortDateString()
 // These can be loaded all at once.
 // disabled for now as Rider cannot quickly load those files :-<
 (*
+#load "../Constraints.fs"
 #load "../Types.fs"
 #load "../Utils.fs"
 #load "../Logging.fs"

@@ -161,13 +161,14 @@ differing stage, except step 2, which changes the layout of 399 error texts (dec
 | prototype of steps 1 to 5, 2026-12-08 | 25.5 (25.1) | 12.2 (12.1) | 4.4 (4.4) | 43.9 (43.3) | 399 |
 | step 2, 2026-12-08 | 25.5 (25.5) | 12.2 (12.3) | 4.4 (4.4) | 43.8 (44.1) | 399 |
 | step 3, 2026-12-08 | 25.4 (25.7) | 12.3 (12.4) | 4.4 (4.5) | 43.8 (44.2) | 0 |
+| step 4, 2026-12-08 | 25.3 (25.3) | 12.2 (12.2) | 4.3 (4.3) | 43.7 (43.5) | 0 |
 
-The `master` times are in parentheses, at `661feeea` for the prototype rows, at `41f63ef6` for the step 2 row and at
-`f612ebcf` for the step 3 row. Each row is the mean of two runs. The `master` runs of the second row are the runs of
-the first row, made earlier on the same day. In the step 2 row every differing stage is an error in the min-max
-calculation, on `master` and on the branch. Of the 373 distinct error texts, 371 differ only in line breaks and
-indentation, and the other 2 also lose the parentheses around a `Minimum` inside a value range, as described under
-Confidence.
+The `master` times are in parentheses, at `661feeea` for the prototype rows, at `41f63ef6` for the step 2 row, at
+`f612ebcf` for the step 3 row and at `bf0d5fd8` for the step 4 row. Each row is the mean of two runs. The `master`
+runs of the second row are the runs of the first row, made earlier on the same day. In the step 2 row every
+differing stage is an error in the min-max calculation, on `master` and on the branch. Of the 373 distinct error
+texts, 371 differ only in line breaks and indentation, and the other 2 also lose the parentheses around a `Minimum`
+inside a value range, as described under Confidence.
 
 ## Steps
 

@@ -896,7 +896,6 @@ DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	union case Informedica.Gen
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	union case Informedica.GenOrder.Lib.OrderVariable.Dto.Level.IsWarning
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Concentration.hasConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Concentration.name
-DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Constraints.fromValueRange
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Count.name
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Frequency.name
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.PerTime.applyOnlyMaxConstraints
@@ -936,7 +935,6 @@ DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informed
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.setCalculatedConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.setNthValue
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.setPercValue
-DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.ValueUnit.Units.noUnit
 DOC-001	src/Informedica.GenORDER.Lib/Patient.fs	type Informedica.GenOrder.Lib.Patient.AgeParts.Age
 DOC-001	src/Informedica.GenORDER.Lib/Patient.fs	union case Informedica.GenOrder.Lib.Patient.AgeParts.Age.Days
 DOC-001	src/Informedica.GenORDER.Lib/Patient.fs	union case Informedica.GenOrder.Lib.Patient.AgeParts.Age.Months

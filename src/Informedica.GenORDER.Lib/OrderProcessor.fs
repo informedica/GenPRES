@@ -914,7 +914,9 @@ module OrderProcessor =
                 match invariants |> Map.tryFind held.Variable.Name with
                 | None -> true
                 | Some ovar ->
-                    match held |> OrderVariable.getValSetValueUnit, ovar.DefinedConstraints.Values with
+                    match
+                        held |> OrderVariable.getValSetValueUnit, (ovar.DefinedConstraints |> Constraints.getValues)
+                    with
                     | Some h, Some vs ->
                         vs
                         |> Variable.ValueRange.ValueSet.toValueUnit

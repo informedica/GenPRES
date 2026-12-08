@@ -14,7 +14,6 @@ module ValueRange = Variable.ValueRange
 module Minimum = ValueRange.Minimum
 module Increment = ValueRange.Increment
 module ValueSet = ValueRange.ValueSet
-module Constraints = OrderVariable.Constraints
 
 
 let mL = Units.Volume.milliLiter

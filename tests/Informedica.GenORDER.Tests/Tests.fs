@@ -1211,7 +1211,6 @@ module PrintColourTests =
     module Name = Informedica.GenSolver.Lib.Variable.Name
     module ValueRange = Informedica.GenSolver.Lib.Variable.ValueRange
     module ValueSet = ValueRange.ValueSet
-    module Constraints = OrderVariable.Constraints
 
 
     let private mL v = [| v |] |> ValueUnit.withUnit Units.Volume.milliLiter
@@ -1448,20 +1447,14 @@ module TypeTests =
                 }
 
                 test "OrderVariable can be created" {
-                    let constraints =
-                        {
-                            Min = None
-                            Max = None
-                            Incr = None
-                            Values = None
-                        }
+                    let constraints = Constraints.create None None None None
 
                     let variable = Variable.create id (Name "test") Variable.ValueRange.nonNegative
 
                     let orderVariable =
                         {
                             DefinedConstraints = constraints
-                            CalculatedConstraints = OrderVariable.Constraints.create None None None None
+                            CalculatedConstraints = Constraints.create None None None None
                             Variable = variable
                         }
 
@@ -1670,8 +1663,12 @@ module OrderBuilderTests =
             |> OrderVariable.RateAdjust.toOrdVar
             |> OrderVariable.getConstraints
 
-        cs.Min |> Option.map (Minimum.toValueUnit >> ValueUnit.getValue),
-        cs.Max |> Option.map (Maximum.toValueUnit >> ValueUnit.getValue)
+        cs
+        |> Constraints.getMin
+        |> Option.map (Minimum.toValueUnit >> ValueUnit.getValue),
+        cs
+        |> Constraints.getMax
+        |> Option.map (Maximum.toValueUnit >> ValueUnit.getValue)
 
     /// The constraints of every order variable of an order, by name, for those whose name has
     /// the given number of parts: four for an item, three for a component, two for the
@@ -1877,7 +1874,6 @@ module ConstraintsTests =
     open Informedica.GenCore.Lib.Ranges
     open Informedica.GenSolver.Lib.Variable.ValueRange
 
-    module Constraints = OrderVariable.Constraints
 
     let private mg = Units.Mass.milliGram
     let private one = 1N |> ValueUnit.singleWithUnit mg
@@ -1913,40 +1909,42 @@ module ConstraintsTests =
 
     let tests =
         testList
-            "OrderVariable.Constraints setters"
+            "Constraints setters"
             [
                 test "setValues of a ValueUnit without values is no value set" {
                     full
                     |> Constraints.setValues (Some empty)
-                    |> _.Values
+                    |> Constraints.getValues
                     |> Expect.isNone "an empty ValueUnit constrains nothing"
                 }
 
                 test "setIncr of a ValueUnit without values is no increment" {
                     full
                     |> Constraints.setIncr (Some empty)
-                    |> _.Incr
+                    |> Constraints.getIncr
                     |> Expect.isNone "an empty ValueUnit constrains nothing"
                 }
 
                 test "setValues of None is no value set" {
                     full
                     |> Constraints.setValues None
-                    |> _.Values
+                    |> Constraints.getValues
                     |> Expect.isNone "None constrains nothing"
                 }
 
                 test "setMin leaves the other three alone" {
                     let cs = full |> Constraints.setMin false (Some two)
 
-                    (cs.Incr, cs.Max, cs.Values)
-                    |> Expect.equal "only the minimum changed" (full.Incr, full.Max, full.Values)
+                    ((cs |> Constraints.getIncr), (cs |> Constraints.getMax), (cs |> Constraints.getValues))
+                    |> Expect.equal
+                        "only the minimum changed"
+                        ((full |> Constraints.getIncr), (full |> Constraints.getMax), (full |> Constraints.getValues))
                 }
 
                 test "setMin carries whether the bound is inclusive" {
                     full
                     |> Constraints.setMin false (Some two)
-                    |> _.Min
+                    |> Constraints.getMin
                     |> Option.map Minimum.isIncl
                     |> Expect.equal "an exclusive minimum stays exclusive" (Some false)
                 }
@@ -1954,7 +1952,7 @@ module ConstraintsTests =
                 test "constraints never hold an inclusive minimum of 0" {
                     let zero = 0N |> ValueUnit.singleWithUnit mg
                     let zeroIncl = zero |> Minimum.create true
-                    let bounds (cs: Constraints) = cs.Min |> Option.map Minimum.toBoolValueUnit
+                    let bounds cs = cs |> Constraints.getMin |> Option.map Minimum.toBoolValueUnit
                     let expected = Some(false, zero)
 
                     Constraints.create (Some zeroIncl) None None None
@@ -1986,14 +1984,15 @@ module ConstraintsTests =
                 test "setMax of None is no upper bound" {
                     full
                     |> Constraints.setMax true None
-                    |> _.Max
+                    |> Constraints.getMax
                     |> Expect.isNone "None is no upper bound"
                 }
 
                 test "setMinMax leaves a bound the MinMax does not give" {
                     let cs = full |> Constraints.setMinMax false MinMax.empty
 
-                    (cs.Min, cs.Max) |> Expect.equal "neither bound moved" (full.Min, full.Max)
+                    ((cs |> Constraints.getMin), (cs |> Constraints.getMax))
+                    |> Expect.equal "neither bound moved" ((full |> Constraints.getMin), (full |> Constraints.getMax))
                 }
 
                 test "setMinMax widens a norm dose by a tenth either way" {
@@ -2009,7 +2008,9 @@ module ConstraintsTests =
                         Option.map (Minimum.toValueUnit >> ValueUnit.getValue >> Array.head)
                         >> Option.defaultValue 0N
 
-                    (cs.Min |> value, cs.Max |> Option.map (Maximum.toValueUnit >> ValueUnit.getValue >> Array.head))
+                    ((cs |> Constraints.getMin) |> value,
+                     (cs |> Constraints.getMax)
+                     |> Option.map (Maximum.toValueUnit >> ValueUnit.getValue >> Array.head))
                     |> Expect.equal "nine tenths and eleven tenths of the norm" (9N / 10N, Some(11N / 10N))
                 }
 
@@ -2022,7 +2023,7 @@ module ConstraintsTests =
 
                     full
                     |> Constraints.setMinMax true mm
-                    |> _.Max
+                    |> Constraints.getMax
                     |> Option.map (Maximum.toValueUnit >> ValueUnit.getValue >> Array.head)
                     |> Expect.equal "a range is not a norm dose" (Some 2N)
                 }
@@ -2162,7 +2163,6 @@ module HelperTests =
     module ValueRange = Informedica.GenSolver.Lib.Variable.ValueRange
     module ValueSet = ValueRange.ValueSet
     module Minimum = ValueRange.Minimum
-    module Constraints = OrderVariable.Constraints
 
 
     let mL (vs: int list) =
@@ -2658,7 +2658,6 @@ module ReferenceTests =
     module ValueRange = Informedica.GenSolver.Lib.Variable.ValueRange
     module ValueSet = ValueRange.ValueSet
     module Minimum = ValueRange.Minimum
-    module Constraints = OrderVariable.Constraints
 
 
     let props =
@@ -3197,7 +3196,7 @@ module EffectTests =
                     let x =
                         { (valSet mL [ 1; 2; 4 ] |> ovar (Some 1)) with
                             CalculatedConstraints =
-                                OrderVariable.Constraints.create
+                                Constraints.create
                                     (mL [ 1 ] |> ValueRange.Minimum.create true |> Some)
                                     None
                                     (mL [ 5 ] |> ValueRange.Maximum.create true |> Some)
@@ -3490,7 +3489,7 @@ module RecipeTests =
                                         for basic in ord |> stepRefs |> List.filter (Ref.isBasic ord.Schedule) do
                                             match basic |> Ref.tryGet ord, basic |> Ref.tryGet after with
                                             | Some b, Some a when
-                                                a.DefinedConstraints.Incr |> Option.isSome
+                                                (a.DefinedConstraints |> Constraints.getIncr) |> Option.isSome
                                                 && a.Variable.Values <> b.Variable.Values
                                                 && a.Variable.Values |> ValueRange.getIncr |> Option.isNone
                                                 && a.Variable.Values |> ValueRange.getValSet |> Option.isNone
@@ -3997,7 +3996,7 @@ module EquationsTests =
                         ComponentConcentration =
                             itm.ComponentConcentration
                             |> OrderVariable.Concentration.toOrdVar
-                            |> OrderVariable.setConstraints (OrderVariable.Constraints.create None None None None)
+                            |> OrderVariable.setConstraints (Constraints.create None None None None)
                             |> Concentration
                     }
                     |> EquationMapping.hasOneStrength
@@ -4098,7 +4097,7 @@ module OrderableQuantityAdjustTests =
     /// Sets a maximum of max in unit u on a quantity per adjust unit.
     let maximumOf u max =
         let mm = { MinMax.empty with Max = max |> ValueUnit.singleWithUnit u |> Limit.inclusive |> Some }
-        OrderVariable.QuantityAdjust.apply (OrderVariable.mapConstraints (OrderVariable.Constraints.setMinMax false mm))
+        OrderVariable.QuantityAdjust.apply (OrderVariable.mapConstraints (Constraints.setMinMax false mm))
 
 
     /// The order with a maximum of max mL/kg on the orderable quantity per adjust of the first component.
@@ -6817,7 +6816,9 @@ module UndilutedSolutionTests =
                             |> _.DefinedConstraints
 
                         around10
-                        |> ValueUnit.filter (Variable.ValueRange.isBetweenMinMax cs.Min cs.Max)
+                        |> ValueUnit.filter (
+                            Variable.ValueRange.isBetweenMinMax (cs |> Constraints.getMin) (cs |> Constraints.getMax)
+                        )
                         |> Expect.equal "10 mg/mL alone" (10N |> ValueUnit.singleWithUnit mgPerMl)
                     | Error e -> failtest $"the order is not built: %A{e}"
                 }
@@ -6884,7 +6885,11 @@ module UndilutedSolutionTests =
                     Scenarios.amfoUndiluted
                     |> withVialConcentrations [| 1N; 4N |]
                     |> Medication.toOrder Scenarios.testStart
-                    |> Result.map (amfoOrbCnc >> _.Values >> Option.map Variable.ValueRange.ValueSet.toValueUnit)
+                    |> Result.map (
+                        amfoOrbCnc
+                        >> Constraints.getValues
+                        >> Option.map Variable.ValueRange.ValueSet.toValueUnit
+                    )
                     |> Expect.equal "only 1 mg/mL is offered" (Ok(1N |> ValueUnit.singleWithUnit mgPerMl |> Some))
                 }
 
@@ -6895,9 +6900,15 @@ module UndilutedSolutionTests =
                         |> Result.map amfoOrbCnc
                     with
                     | Ok cs ->
-                        cs.Values |> Expect.isNone "the solver finds the concentration"
-                        cs.Min |> Expect.isSome "the minimum of the dilution limit is kept"
-                        cs.Max |> Expect.isSome "the maximum of the dilution limit is kept"
+                        cs
+                        |> Constraints.getValues
+                        |> Expect.isNone "the solver finds the concentration"
+                        cs
+                        |> Constraints.getMin
+                        |> Expect.isSome "the minimum of the dilution limit is kept"
+                        cs
+                        |> Constraints.getMax
+                        |> Expect.isSome "the maximum of the dilution limit is kept"
                     | Error msg -> failtest $"the diluted order is not built: %A{msg}"
                 }
 
@@ -6973,7 +6984,8 @@ module SolutionVolumeTests =
     let orbQtyBounds (ord: Order) =
         let cs = ord |> orbQty |> _.DefinedConstraints
 
-        cs.Min |> Option.map ValueRange.Minimum.toBoolValueUnit, cs.Max |> Option.map ValueRange.Maximum.toBoolValueUnit
+        cs |> Constraints.getMin |> Option.map ValueRange.Minimum.toBoolValueUnit,
+        (cs |> Constraints.getMax) |> Option.map ValueRange.Maximum.toBoolValueUnit
 
 
     let tests =
@@ -7007,7 +7019,8 @@ module SolutionVolumeTests =
                     { amfoWithVolume (incl 10N) (incl 50N) with Quantities = Some vols }
                     |> TestOrder.toOrder
                     |> orbQty
-                    |> _.DefinedConstraints.Values
+                    |> _.DefinedConstraints
+                    |> Constraints.getValues
                     |> Option.map ValueRange.ValueSet.toValueUnit
                     |> Expect.equal "20 and 40 mL" (Some vols)
                 }
