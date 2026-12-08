@@ -178,7 +178,6 @@ module TestSolver =
     let solveValues u n vals = solve n (vals |> createValSet u |> ValsProp)
 
     let init = Api.init
-    let nonZeroNegative = Api.nonZeroNegative
 
 
     let solveCountMinIncl = solveMinIncl Units.Count.times
@@ -900,13 +899,23 @@ module Tests =
 
                             fun b m ->
                                 let max0 = create b m
-                                let max1 = max0 |> Maximum.multipleOf incr
-                                let max2 = max1 |> Maximum.multipleOf incr
 
-                                if max0 <> max1 then
-                                    max1 |> Maximum.maxSTmax max0 && max1 = max2
+                                if not b && m = 0N then
+                                    // An exclusive maximum of 0 holds no non-negative value, so its multiple of the
+                                    // increment would be negative, which a maximum cannot be.
+                                    try
+                                        max0 |> Maximum.multipleOf incr |> ignore
+                                        false
+                                    with _ ->
+                                        true
                                 else
-                                    true
+                                    let max1 = max0 |> Maximum.multipleOf incr
+                                    let max2 = max1 |> Maximum.multipleOf incr
+
+                                    if max0 <> max1 then
+                                        max1 |> Maximum.maxSTmax max0 && max1 = max2
+                                    else
+                                        true
                             |> Generators.testProp "multipleOf run multiple times returns identical"
 
                             fun b m ->
@@ -2418,6 +2427,37 @@ module Tests =
                                     ValueRange.nonZeroPositive
                                     |> ValueRange.contains (times 0N)
                                     |> Expect.isFalse "0 is not in the positive range"
+                                }
+
+                                test "a maximum cannot be negative" {
+                                    let times n = n |> ValueUnit.singleWithUnit Units.Count.times
+
+                                    (fun () -> times -1N |> Maximum.create true |> ignore)
+                                    |> Expect.throws "an inclusive maximum of -1 is refused"
+
+                                    (fun () -> times -1N |> Maximum.create false |> ignore)
+                                    |> Expect.throws "an exclusive maximum of -1 is refused"
+
+                                    times 0N
+                                    |> Maximum.create true
+                                    |> Maximum.toBoolValueUnit
+                                    |> Expect.equal "a maximum of 0 is allowed" (true, times 0N)
+                                }
+
+                                test "an inclusive minimum of 0 is a multiple of every increment" {
+                                    let times n = n |> ValueUnit.singleWithUnit Units.Count.times
+                                    let incr = times (3N / 2N) |> Increment.create
+
+                                    times 0N
+                                    |> Minimum.create true
+                                    |> ValueRange.minIsMultipleOf incr
+                                    |> Expect.isTrue "0 is a multiple of 3/2"
+
+                                    ValueRange.minIncrToValueRange (Minimum.create true (times 0N)) incr
+                                    |> ValueRange.isSubSetOf (
+                                        ValueRange.minIncrToValueRange (Minimum.create true (times 0N)) incr
+                                    )
+                                    |> Expect.isTrue "a range from 0 on an increment is a subset of itself"
                                 }
                             ]
 

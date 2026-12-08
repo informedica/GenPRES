@@ -84,13 +84,6 @@ module Api =
 
 
     /// <summary>
-    /// Set all variables in a list of equations to a non-zero or negative value
-    /// </summary>
-    /// <param name="eqs">The list of Equations</param>
-    let nonZeroNegative eqs = eqs |> List.map Equation.nonZeroOrNegative
-
-
-    /// <summary>
     /// Apply a list of constraints to a list of equations
     /// </summary>
     /// <param name="log">The logger to log operations</param>

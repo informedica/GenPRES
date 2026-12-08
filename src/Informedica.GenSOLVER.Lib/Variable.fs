@@ -660,12 +660,16 @@ module Variable =
             /// <param name="vu">The ValueUnit</param>
             /// <returns>A <c>Maximum</c></returns>
             /// <exception cref="Exceptions.ValueRangeEmptyMaximumException">When the <c>ValueUnit</c> is empty of has more than one value</exception>
+            /// <exception cref="Exceptions.ValueRangeNegativeValue">When the value is negative</exception>
             let create isIncl vu =
-                if vu |> ValueUnit.isSingleValue then
-
-                    if isIncl then vu |> MaxIncl else vu |> MaxExcl
-                else
+                if vu |> ValueUnit.isSingleValue |> not then
                     vu |> Exceptions.ValueRangeMaxShouldHaveOneValue |> raiseExc []
+                elif vu |> hasNegative then
+                    vu |> Exceptions.ValueRangeNegativeValue |> raiseExc []
+                elif isIncl then
+                    vu |> MaxIncl
+                else
+                    vu |> MaxExcl
 
 
             /// <summary>
@@ -1677,10 +1681,9 @@ module Variable =
         let minIsMultipleOf incr min =
             let b, vu = min |> Minimum.toBoolValueUnit
 
-            if not b then
-                false
-            else
-                vu |> Increment.create |> Increment.isMultipleOf incr
+            // 0 is a multiple of every increment, and an increment cannot be 0.
+            b
+            && (vu |> ValueUnit.isZero || vu |> Increment.create |> Increment.isMultipleOf incr)
 
 
         /// <summary>
