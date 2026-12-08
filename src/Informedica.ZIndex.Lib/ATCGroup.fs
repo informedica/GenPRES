@@ -143,7 +143,7 @@ module ATCGroup =
 
                 grps |> Json.cache p
                 grps
-        |> StopWatch.clockFunc "Getting ATC groups"
+        |> StopWatch.clockFunc "read ATC groups"
 
 
     /// <summary>

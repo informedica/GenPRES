@@ -101,7 +101,7 @@ module GenPresProduct =
 
                 gpps |> Json.cache p
                 gpps
-        |> StopWatch.clockFunc "Getting GenPresProducts"
+        |> StopWatch.clockFunc "read GenPresProducts"
 
 
     let private memGet = Memoization.memoize _get

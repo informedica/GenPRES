@@ -504,7 +504,7 @@ module DoseRule =
 
                 rules |> Json.cache p
                 rules
-        |> StopWatch.clockFunc "Getting DoseRules"
+        |> StopWatch.clockFunc "read DoseRules"
 
 
     /// <summary>

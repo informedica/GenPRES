@@ -67,7 +67,7 @@ module Substance =
 
                 substs |> Json.cache p
                 substs
-        |> StopWatch.clockFunc "Getting Substances"
+        |> StopWatch.clockFunc "read Substances"
 
 
     /// <summary>

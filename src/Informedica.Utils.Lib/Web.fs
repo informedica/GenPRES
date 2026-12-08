@@ -101,11 +101,15 @@ module Web =
         let sheetRows rows = rows |> Array.map (Array.map (String.replace "\"" ""))
 
 
-        /// Returns a sheet of the workbook of the spreadsheet with the given id. Returns an error when the
-        /// workbook cannot be loaded or has no sheet with that name.
+        /// Returns a sheet of the workbook of the spreadsheet with the given id, and writes the time of the workbook
+        /// download to the console when the call downloads it. Returns an error when the workbook cannot be loaded
+        /// or has no sheet with that name.
         let getSheet dataUrlId name =
             async {
-                let! workbook = getWorkbookWith downloadWorkbook dataUrlId
+                // The workbook cache runs the download once, so the time is written once per download.
+                let download id = downloadWorkbook id |> StopWatch.clockAsync "workbook download"
+
+                let! workbook = getWorkbookWith download dataUrlId
 
                 return
                     workbook

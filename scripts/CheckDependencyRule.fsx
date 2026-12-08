@@ -134,17 +134,16 @@ let allowances =
         // GenFORM.Lib
         allowToken "src/Informedica.GenFORM.Lib/Utils.fs" "Environment.ProcessorCount" chunking
         allowToken "src/Informedica.GenFORM.Lib/Utils.fs" "Web." evict
-        allowToken "src/Informedica.GenFORM.Lib/Utils.fs" "StopWatch." evict
         allowToken "src/Informedica.GenFORM.Lib/Mapping.fs" "Web." evict
         allowToken "src/Informedica.GenFORM.Lib/Product.fs" "Web." evict
         allowToken "src/Informedica.GenFORM.Lib/Product.fs" "Async.RunSynchronously" evict
-        allowToken "src/Informedica.GenFORM.Lib/Product.fs" "StopWatch." evict
         allowToken "src/Informedica.GenFORM.Lib/DoseRuleLoader.fs" "Web." evict
         allowToken "src/Informedica.GenFORM.Lib/DoseRuleLoader.fs" "Async.RunSynchronously" evict
         allowFile "src/Informedica.GenFORM.Lib/SourceLoader.fs" evict
         allowToken "src/Informedica.GenFORM.Lib/SolutionRule.fs" "Web." evict
         allowToken "src/Informedica.GenFORM.Lib/RenalRule.fs" "Web." evict
         allowToken "src/Informedica.GenFORM.Lib/Resources.fs" "Web." evict
+        allowToken "src/Informedica.GenFORM.Lib/Resources.fs" "StopWatch." evict
         allowToken "src/Informedica.GenFORM.Lib/Resources.fs" "DateTime.UtcNow" "CachedResourceProvider TTL clock; provider moves to the adapter project (Phase 2)"
         allowToken "src/Informedica.GenFORM.Lib/Resources.fs" "Memoization.memoize" "prescription rule cache per resource load; moves with the providers to the adapter project (Phase 2)"
         allowToken "src/Informedica.GenFORM.Lib/Export.fs" "File." "cwd-relative export file write; moves to the adapter project (Phase 2)"

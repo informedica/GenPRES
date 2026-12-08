@@ -5,6 +5,8 @@ open Expecto.Flip
 open System.IO
 open Server
 
+type Environment = System.Environment
+
 
 let loopback = [| System.Net.IPAddress.Loopback; System.Net.IPAddress.IPv6Loopback |]
 
@@ -683,6 +685,67 @@ let helpTests =
         ]
 
 
+let bannerTests =
+    let settings =
+        { Config.fromEnv (fun _ -> None) with
+            Log = ""
+            Debug = ""
+        }
+
+    let systemInfo =
+        [
+            "Machine", "test-machine"
+            "CPU cores", "16"
+            "Memory, managed heap", "188.08 KB"
+        ]
+
+    let bannerLines () =
+        settings
+        |> Config.banner systemInfo
+        |> _.Split(Environment.NewLine)
+        |> List.ofArray
+
+    testList
+        "banner"
+        [
+            test "nameValueLines pads the names to the width" {
+                [ ("a", "1"); ("bcd", "2") ]
+                |> Config.nameValueLines 3
+                |> Expect.equal "the lines" [ "    a    1"; "    bcd  2" ]
+            }
+
+            test "starts with the heading" {
+                settings
+                |> Config.banner systemInfo
+                |> Expect.stringStarts "the heading" "GenPRES start-up"
+            }
+
+            test "aligns the values of both sections in one column" {
+                let lines = bannerLines ()
+
+                let valueStart (value: string) =
+                    lines
+                    |> List.pick (fun l ->
+                        match l.IndexOf value with
+                        | -1 -> None
+                        | i -> Some i
+                    )
+
+                [ "NOT SET"; "unset (an hour)"; "test-machine"; "188.08 KB" ]
+                |> List.map valueStart
+                |> List.distinct
+                |> List.length
+                |> Expect.equal "one column" 1
+            }
+
+            test "shows a blank GENPRES_LOG as unset" {
+                bannerLines ()
+                |> List.find _.Contains("GENPRES_LOG")
+                |> Expect.stringEnds "unset" "unset"
+            }
+        ]
+
+
 [<Tests>]
 let tests =
     testList
@@ -699,4 +762,5 @@ let tests =
             locationTests
             productionDebugTests
             helpTests
+            bannerTests
         ]

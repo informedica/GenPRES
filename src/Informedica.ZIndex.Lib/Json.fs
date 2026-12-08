@@ -8,7 +8,7 @@ module Json =
     open Newtonsoft.Json
 
     open Informedica.Utils.Lib
-    open Informedica.Utils.Lib.ConsoleWriter.NewLineTime
+    open Informedica.Utils.Lib.ConsoleWriter.NewLineNoTime
 
 
     /// <summary>
