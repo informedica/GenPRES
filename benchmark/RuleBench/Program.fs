@@ -156,8 +156,9 @@ module Run =
     let lineNumber = Regex ":line [0-9]+"
 
 
-    /// The folder of the source code before src in an exception text, which differs between two checkouts.
-    let sourceFolder = Regex @" in [^\r\n]*?[/\\]src[/\\]"
+    /// The folder of the checkout in an exception text, up to the src folder of the Informedica projects, which differs
+    /// between two checkouts.
+    let sourceFolder = Regex @" in [^\r\n]*?[/\\]src[/\\](?=Informedica\.)"
 
 
     /// Hashes a text without the parts that differ between two runs of the same solver.
