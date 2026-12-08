@@ -10,6 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Tests.fs" />
+    <Compile Include="Soundness.fs" />
     <Compile Include="Main.fs" />
     <None Include="Scripts\DownloadFixtures.fsx" />
     <!-- MinMax golden-result fixtures, copied next to the test dll so the

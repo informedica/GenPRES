@@ -291,6 +291,34 @@ module Tests =
                             MultipleOfTests.tests
 
                             testList
+                                "calc of a sum"
+                                [
+                                    let mg brs = brs |> List.toArray |> ValueUnit.withUnit Units.Mass.milliGram
+
+                                    let sumIncr vs1 vs2 =
+                                        Increment.calc (+) (mg vs1) (mg vs2) |> Option.map Increment.toValueUnit
+
+                                    test "a sum of increments [2] and [2; 3] lies on [1]" {
+                                        sumIncr [ 2N ] [ 2N; 3N ]
+                                        |> Expect.equal "the increment is 1 mg" (Some(mg [ 1N ]))
+                                    }
+
+                                    test "a sum of increments [11/10] and [3/5; 11/10] lies on [1/10]" {
+                                        sumIncr [ 11N / 10N ] [ 3N / 5N; 11N / 10N ]
+                                        |> Expect.equal "the increment is 1/10 mg" (Some(mg [ 1N / 10N ]))
+                                    }
+
+                                    test "a sum of equal increments keeps the increment" {
+                                        sumIncr [ 5N ] [ 5N ] |> Expect.equal "the increment is 5 mg" (Some(mg [ 5N ]))
+                                    }
+
+                                    test "a sum of increments [2/3; 5] and [1] lies on [1/3]" {
+                                        sumIncr [ 2N / 3N; 5N ] [ 1N ]
+                                        |> Expect.equal "the increment is 1/3 mg" (Some(mg [ 1N / 3N ]))
+                                    }
+                                ]
+
+                            testList
                                 "increment properties"
                                 [
                                     // helper function to perform a calculation
@@ -403,19 +431,20 @@ module Tests =
                                             let incr1 = xs |> create |> Some
                                             let incr2 = [| 1N |] |> create |> Some
 
+                                            // more than 10 values exceed the cap of calcOpt and give no increment
                                             match Increment.calcOpt (+) incr1 incr2 with
                                             | Some(Increment res) ->
-                                                xs
-                                                |> Array.forall (fun x1 ->
-                                                    res |> ValueUnit.getValue |> Array.forall (fun x2 -> x2 = x1)
-                                                )
-                                            | None -> xs |> Array.forall ((<>) 1N)
-                                            |> ignore
+                                                let incrs = res |> ValueUnit.getValue
 
-                                            true // TODO: test currently not working
+                                                Array.append xs [| 1N |]
+                                                |> Array.forall (fun x ->
+                                                    incrs |> Array.exists (fun i -> x |> BigRational.isMultiple i)
+                                                )
+                                            | None -> true
                                         with _ ->
                                             true
-                                    |> Generators.testProp "calc add with one gives gcd which is <= original incr"
+                                    |> Generators.testProp
+                                        "calc add with one gives an increment that every value and 1 are multiples of"
 
                                 ]
 
@@ -2209,6 +2238,28 @@ module Tests =
                 testList
                     "valuerange"
                     [
+
+                        testList
+                            "setValueSet"
+                            [
+                                let valueSet brs =
+                                    brs
+                                    |> List.toArray
+                                    |> ValueUnit.withUnit Units.Count.times
+                                    |> ValueRange.ValueSet.create
+
+                                test "a value set with 0 applied to a non zero positive range drops 0" {
+                                    ValueRange.nonZeroPositive
+                                    |> ValueRange.setValueSet (valueSet [ 0N; 1N ])
+                                    |> Expect.equal "the value 1" (valueSet [ 1N ] |> ValSet)
+                                }
+
+                                test "a value set with 0 applied to an unrestricted range keeps 0" {
+                                    ValueRange.unrestricted
+                                    |> ValueRange.setValueSet (valueSet [ 0N; 1N ])
+                                    |> Expect.equal "the values 0 and 1" (valueSet [ 0N; 1N ] |> ValSet)
+                                }
+                            ]
 
                         testList
                             "tryToValueSet"

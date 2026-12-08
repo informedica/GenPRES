@@ -149,6 +149,9 @@
 !/docs/user-guide/nl/
 !/docs/security/
 
+# Add the GenSOLVER proofs: the README and the defect ledger
+!/proofs/
+
 # Add source files
 # the FAKE build script's sources; Build.fsproj stays in the root so bare `dotnet run` finds it
 !/build/
