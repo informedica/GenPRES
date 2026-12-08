@@ -1951,6 +1951,38 @@ module ConstraintsTests =
                     |> Expect.equal "an exclusive minimum stays exclusive" (Some false)
                 }
 
+                test "constraints never hold an inclusive minimum of 0" {
+                    let zero = 0N |> ValueUnit.singleWithUnit mg
+                    let zeroIncl = zero |> Minimum.create true
+                    let bounds (cs: Constraints) = cs.Min |> Option.map Minimum.toBoolValueUnit
+                    let expected = Some(false, zero)
+
+                    Constraints.create (Some zeroIncl) None None None
+                    |> bounds
+                    |> Expect.equal "create makes the minimum exclusive" expected
+
+                    noConstraints
+                    |> Constraints.setMin true (Some zero)
+                    |> bounds
+                    |> Expect.equal "setMin makes the minimum exclusive" expected
+
+                    zeroIncl
+                    |> Min
+                    |> Constraints.fromValueRange
+                    |> bounds
+                    |> Expect.equal "fromValueRange makes the minimum exclusive" expected
+
+                    full
+                    |> Constraints.map (fun _ -> zeroIncl) id id id
+                    |> bounds
+                    |> Expect.equal "map makes the minimum exclusive" expected
+
+                    noConstraints
+                    |> Constraints.setMin true (Some two)
+                    |> bounds
+                    |> Expect.equal "a minimum above 0 stays inclusive" (Some(true, two))
+                }
+
                 test "setMax of None is no upper bound" {
                     full
                     |> Constraints.setMax true None

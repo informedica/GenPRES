@@ -276,6 +276,14 @@ module OrderVariable =
     module Constraints =
 
 
+        /// Makes an inclusive minimum of 0 exclusive and returns any other minimum unchanged, so that constraints
+        /// never allow 0: an order variable holds positive values only.
+        let excludeZero min =
+            match min |> Minimum.toBoolValueUnit with
+            | true, vu when vu |> ValueUnit.isZero -> vu |> Minimum.create false
+            | _ -> min
+
+
         /// <summary>
         /// Create a <c>Constraints</c> record
         /// </summary>
@@ -285,7 +293,7 @@ module OrderVariable =
         /// <param name="vs">An optional ValueSet</param>
         let create min incr max vs =
             {
-                Min = min
+                Min = min |> Option.map excludeZero
                 Max = max
                 Incr = incr
                 Values = vs
@@ -308,7 +316,8 @@ module OrderVariable =
 
 
         /// Sets the minimum, inclusive when incl is true. None removes the minimum.
-        let setMin incl vu (cs: Constraints) = { cs with Min = vu |> Option.map (Minimum.create incl) }
+        let setMin incl vu (cs: Constraints) =
+            { cs with Min = vu |> Option.map (Minimum.create incl >> excludeZero) }
 
 
         /// Sets the maximum, inclusive when incl is true. None removes the maximum.
@@ -404,7 +413,7 @@ module OrderVariable =
             let min, incr, max, vs = vr |> ValueRange.getMinIncrMaxOrValueSet
 
             {
-                Min = min
+                Min = min |> Option.map excludeZero
                 Incr = incr
                 Max = max
                 Values = vs
@@ -485,7 +494,7 @@ module OrderVariable =
         /// <param name="cs">The Constraints record</param>
         let map fMin fMax fIncr fVals (cs: Constraints) =
             { cs with
-                Min = cs.Min |> Option.map fMin
+                Min = cs.Min |> Option.map (fMin >> excludeZero)
                 Max = cs.Max |> Option.map fMax
                 Incr = cs.Incr |> Option.map fIncr
                 Values = cs.Values |> Option.map fVals
@@ -643,18 +652,21 @@ module OrderVariable =
         { ovar with OrderVariable.Variable.Values = ovar.CalculatedConstraints |> Constraints.toValueRange }
 
 
+    /// Gets the range of every positive value in the unit of the value range vr: only a minimum of 0, exclusive, in
+    /// that unit. Without a unit, gets ValueRange.nonZeroPositive.
+    let zeroMinimumInUnit vr =
+        match vr |> ValueRange.getUnit with
+        | Some u -> u |> ValueUnit.zero |> Minimum.create false |> Min
+        | None -> ValueRange.nonZeroPositive
+
+
     /// Sets the Variable to the increment and maximum of the defined constraints. Without defined
     /// constraints, sets the Variable to non-zero positive.
     let applyOnlyMaxConstraints (ovar: OrderVariable) =
         { ovar with
             Variable =
                 if ovar |> hasConstraints |> not then
-                    { ovar.Variable with
-                        Values =
-                            match ovar.Variable.Values |> ValueRange.getUnit with
-                            | None -> ValueRange.nonZeroPositive
-                            | Some u -> u |> ValueUnit.zero |> Minimum.create false |> Min
-                    }
+                    { ovar.Variable with Values = ovar.Variable.Values |> zeroMinimumInUnit }
                 else
                     { ovar.Variable with Values = ovar.DefinedConstraints |> Constraints.toIncrMaxRange }
         }
@@ -666,12 +678,7 @@ module OrderVariable =
         { ovar with
             Variable =
                 if ovar |> hasConstraints |> not then
-                    { ovar.Variable with
-                        Values =
-                            match ovar.Variable.Values |> ValueRange.getUnit with
-                            | None -> ValueRange.nonZeroPositive
-                            | Some u -> u |> ValueUnit.zero |> Minimum.create false |> Min
-                    }
+                    { ovar.Variable with Values = ovar.Variable.Values |> zeroMinimumInUnit }
                 else
                     { ovar.Variable with Values = ovar.DefinedConstraints |> Constraints.toMinIncrRange }
         }
@@ -697,12 +704,7 @@ module OrderVariable =
             { ovar with
                 Variable =
                     if ovar |> hasConstraints |> not then
-                        { ovar.Variable with
-                            Values =
-                                match ovar.Variable.Values |> ValueRange.getUnit with
-                                | None -> ValueRange.nonZeroPositive
-                                | Some u -> u |> ValueUnit.zero |> Minimum.create false |> Min
-                        }
+                        { ovar.Variable with Values = ovar.Variable.Values |> zeroMinimumInUnit }
                     else
                         { ovar.Variable with Values = ovar.DefinedConstraints |> Constraints.toValueRange }
             }
@@ -1037,12 +1039,7 @@ module OrderVariable =
     /// Set the Values of the Variable of an OrderVariable
     /// to non-zero positive values
     let setToNonZeroPositive (ovar: OrderVariable) =
-        { ovar with
-            OrderVariable.Variable.Values =
-                match ovar.Variable.Values |> ValueRange.getUnit with
-                | None -> ValueRange.nonZeroPositive
-                | Some u -> u |> ValueUnit.zero |> Minimum.create false |> Min
-        }
+        { ovar with OrderVariable.Variable.Values = ovar.Variable.Values |> zeroMinimumInUnit }
 
 
     /// Clear the Values of the Variable of an OrderVariable
