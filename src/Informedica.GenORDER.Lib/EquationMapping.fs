@@ -251,7 +251,8 @@ module EquationMapping =
     /// Returns true when the defined values of the item component concentration hold exactly one value.
     /// Returns false for an item without defined values.
     let hasOneStrength (itm: Item) =
-        (itm.ComponentConcentration |> OrderVariable.Concentration.toOrdVar).DefinedConstraints.Values
+        (itm.ComponentConcentration |> OrderVariable.Concentration.toOrdVar).DefinedConstraints
+        |> Constraints.getValues
         |> Option.exists (ValueSet.count >> (=) 1)
 
 

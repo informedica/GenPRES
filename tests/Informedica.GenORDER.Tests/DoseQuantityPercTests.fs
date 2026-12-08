@@ -225,7 +225,14 @@ module Fixture =
 
             { dos with
                 Rate =
-                    { ovar with DefinedConstraints = { ovar.DefinedConstraints with Incr = incr } }
+                    { ovar with
+                        DefinedConstraints =
+                            Constraints.create
+                                (ovar.DefinedConstraints |> Constraints.getMin)
+                                incr
+                                (ovar.DefinedConstraints |> Constraints.getMax)
+                                (ovar.DefinedConstraints |> Constraints.getValues)
+                    }
                     |> OrderVariable.applyDefinedConstraints
                     |> Rate
             }
@@ -333,12 +340,16 @@ let tests =
                 }
 
             test "the fixture has no Div, so the products give the step of the dose quantity" {
-                (tpn.Div, (selected.Value |> doseQty).DefinedConstraints.Incr |> Option.isSome)
+                (tpn.Div,
+                 (selected.Value |> doseQty).DefinedConstraints
+                 |> Constraints.getIncr
+                 |> Option.isSome)
                 |> Expect.equal "Div should be empty and the dose quantity should have a defined increment" (None, true)
             }
 
             test "Div steps the orderable dose quantity" {
-                (composedWithDiv.Value |> doseQty).DefinedConstraints.Incr
+                (composedWithDiv.Value |> doseQty).DefinedConstraints
+                |> Constraints.getIncr
                 |> Option.map (Variable.ValueRange.Increment.toValueUnit >> ValueUnit.getValue)
                 |> Expect.equal "Div 1 should step the dose quantity by 1 mL" (Some [| 1N |])
             }

@@ -49,7 +49,8 @@ let itemConcentrations (cmp: Component) =
     |> List.map (fun itm ->
         itm.ComponentConcentration
         |> OrderVariable.Concentration.toOrdVar
-        |> _.DefinedConstraints.Values
+        |> _.DefinedConstraints
+        |> Constraints.getValues
         |> Option.map (ValueRange.ValueSet.toValueUnit >> ValueUnit.getValue)
     )
 
@@ -205,7 +206,8 @@ let tests =
                         | Some fixedOvar ->
                             fixedOvar.Variable.Values |> Expect.equal "narrowed" (valSet [ 2; 4 ])
 
-                            fixedOvar.DefinedConstraints.Values
+                            fixedOvar.DefinedConstraints
+                            |> Constraints.getValues
                             |> Expect.equal "the defined list" (vu |> ValueRange.ValueSet.create |> Some)
 
                         ovar
@@ -284,7 +286,8 @@ let tests =
                         |> List.exists (fun c ->
                             c.ComponentQuantity
                             |> OrderVariable.Quantity.toOrdVar
-                            |> _.DefinedConstraints.Values
+                            |> _.DefinedConstraints
+                            |> Constraints.getValues
                             |> Option.exists (fun vs ->
                                 vs
                                 |> ValueRange.ValueSet.toValueUnit

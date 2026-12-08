@@ -361,7 +361,7 @@ let tests =
                         | Ok after ->
                             let adj = after.Adjust |> OrderVariable.Quantity.toOrdVar
 
-                            if adj.DefinedConstraints.Values |> Option.isNone then
+                            if (adj.DefinedConstraints |> Constraints.getValues) |> Option.isNone then
                                 $"%s{name}: no defined value"
                             elif adj |> OrderVariable.isWithinConstraints false |> not then
                                 $"%s{name}: the adjust is outside its defined constraints"
@@ -376,7 +376,7 @@ let tests =
                 let calculatedMax (o: Order) =
                     o.Orderable.Dose.Quantity
                     |> OrderVariable.Quantity.toOrdVar
-                    |> fun ovar -> ovar.CalculatedConstraints.Max
+                    |> fun ovar -> (ovar.CalculatedConstraints |> Constraints.getMax)
 
                 let after = ord |> Fixture.readjusted (ord |> Fixture.times 2N)
 
@@ -419,7 +419,7 @@ let tests =
                  |> DataUpdateFixtures.onData Fixture.provider pat)
                     .Scenarios[0].Order
                 |> Order.toOrdVars
-                |> List.filter (_.CalculatedConstraints >> OrderVariable.Constraints.isEmpty >> not)
+                |> List.filter (_.CalculatedConstraints >> Constraints.isEmpty >> not)
                 |> Expect.isEmpty "no calculated constraints made"
             }
 

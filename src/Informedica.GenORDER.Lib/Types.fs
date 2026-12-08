@@ -42,21 +42,6 @@ module Types =
 
         }
 
-    /// <summary>
-    /// Represents constraints that can be applied to an OrderVariable
-    /// </summary>
-    and Constraints =
-        {
-            /// The minimum value constraint
-            Min: Minimum option
-            /// The maximum value constraint
-            Max: Maximum option
-            /// The increment constraint for stepping values
-            Incr: Increment option
-            /// A set of allowed values
-            Values: ValueSet option
-        }
-
 
     /// <summary>
     /// An order equation is either a product equation or a

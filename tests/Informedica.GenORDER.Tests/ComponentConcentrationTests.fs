@@ -110,19 +110,22 @@ module Read =
 
     /// The lowest value the calculated constraints of the variable allow, in the unit of the variable.
     let calculatedMin (ovar: OrderVariable) =
-        ovar.CalculatedConstraints.Min
+        ovar.CalculatedConstraints
+        |> Constraints.getMin
         |> Option.map (Variable.ValueRange.Minimum.toValueUnit >> ValueUnit.getValue >> Array.head)
 
 
     /// The highest value the calculated constraints of the variable allow, in the unit of the variable.
     let calculatedMax (ovar: OrderVariable) =
-        ovar.CalculatedConstraints.Max
+        ovar.CalculatedConstraints
+        |> Constraints.getMax
         |> Option.map (Variable.ValueRange.Maximum.toValueUnit >> ValueUnit.getValue >> Array.head)
 
 
     /// Whether the calculated constraints of the variable have a maximum that is itself not allowed.
     let calculatedMaxIsExclusive (ovar: OrderVariable) =
-        ovar.CalculatedConstraints.Max
+        ovar.CalculatedConstraints
+        |> Constraints.getMax
         |> Option.exists Variable.ValueRange.Maximum.isExcl
 
 
