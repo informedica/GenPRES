@@ -931,15 +931,20 @@ module OrderVariable =
 
 
     /// Gets the ValueRange of the OrderVariable that get returns from x as Markdown with precision prec.
-    /// Returns an empty string for a range from 0, inclusive, and unless the values are a min max, a min incr max
-    /// or a value set.
+    /// Returns an empty string for a min max or a min incr max from 0, inclusive, and for values that are not a
+    /// min max, a min incr max or a value set.
     let toValueUnitMarkdown get (prec: int) x =
         x
         |> get
         |> getVar
         |> function
-            // a range from 0, inclusive, reads as its maximum only, see toValueUnitText
-            | vr when vr.Values |> ValueRange.getMin |> Option.exists isZeroIncl -> ""
+            // A range from 0, inclusive, reads as its maximum only, see toValueUnitText. A value set gives its
+            // smallest value as an inclusive minimum, so a value set with 0 still shows its values.
+            | vr when
+                vr |> Variable.isValSet |> not
+                && vr.Values |> ValueRange.getMin |> Option.exists isZeroIncl
+                ->
+                ""
             | vr when
                 vr |> Variable.isMinMax
                 || vr |> Variable.isMinIncrMax
