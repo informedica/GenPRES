@@ -85,6 +85,9 @@ module SolverLogging =
 
         | Exceptions.ValueRangeEmptyIncrement -> "Increment can not be an empty set"
 
+        | Exceptions.ValueRangeNegativeValue vu ->
+            $"A value range holds no negative value: %s{vu |> ValueUnit.toStr true}"
+
         | Exceptions.ValueSetOverflow c ->
             $"Trying to calculate with {c} values, which is higher than the max calc count {Constants.MAX_CALC_COUNT}"
 

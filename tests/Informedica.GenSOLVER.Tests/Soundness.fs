@@ -120,6 +120,16 @@ module Soundness =
                         res |> Reference.mem 0N |> Expect.isFalse $"0 in %s{str res}"
                         res |> Reference.mem (baseOf 1N) |> Expect.isTrue $"1 mg in %s{str res}"
                     }
+
+                    test "R1 a negative minimum cannot be created" {
+                        (fun () -> mg [ -1N ] |> Minimum.create true |> ignore)
+                        |> Expect.throws "a negative minimum raises"
+                    }
+
+                    test "R1 a value set with a negative value cannot be created" {
+                        (fun () -> mg [ -1N; 1N ] |> ValueSet.create |> ignore)
+                        |> Expect.throws "a negative value raises"
+                    }
                 ]
 
 

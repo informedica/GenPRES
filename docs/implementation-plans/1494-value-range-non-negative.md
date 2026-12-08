@@ -96,12 +96,13 @@ compared with `compare`. Every step must have no differing stage.
 | Step | Min-max calculation (s) | Value calculation (s) | Order solve (s) | Wall time (s) | Differing stages |
 |---|---|---|---|---|---|
 | prototype, 2026-12-08 | 26.2 (25.3) | 12.7 (11.7) | 4.6 (4.0) | 45.4 (43.0) | 0 |
-| 1 | | | | | |
+| 1 | 26.2 (25.8) | 12.8 (12.2) | 4.6 (4.1) | 45.5 (43.9) | 0 |
 | 2 | | | | | |
 | 3 | | | | | |
 | 4 | | | | | |
 
-The prototype row gives `master` at `474c635b` in parentheses.
+Each row gives `master` in parentheses: at `474c635b` for the prototype, at the commit the step branches from for a
+step. A step row is the mean of two runs of `master` and the branch in turn; the prototype row is one run of each.
 
 ## Steps
 

@@ -1162,20 +1162,8 @@ module Tests =
                     | None, None
                     | None, Some _
                     | Some _, None -> true
-                    | Some min', Some max' ->
-                        let min =
-                            min'
-                            |> BigRational.fromInt
-                            |> ValueUnit.singleWithUnit Units.Count.times
-                            |> Minimum.create minIncl
-
-                        let max =
-                            max'
-                            |> BigRational.fromInt
-                            |> ValueUnit.singleWithUnit Units.Count.times
-                            |> Maximum.create maxIncl
-
-                        min |> minSTEmax max
+                    // compares the numbers, as a Minimum holds no negative value
+                    | Some min', Some max' -> min' < max' || (min' = max' && minIncl && maxIncl)
 
                 let min1Options =
                     [
@@ -1297,9 +1285,24 @@ module Tests =
                         | "-" -> "sub"
                         | _ -> failtest $"unknown op {opStr}"
 
+                    // a value range holds non-negative values only, so a scenario counts when no limit is
+                    // negative
+                    let inDomain (min1, max1, min2, max2) =
+                        [ min1; max1; min2; max2 ]
+                        |> List.forall (fst >> Option.forall (fun v -> v >= 0))
+
+                    // a negative result, or a division by a range from 0 inclusive, which now gives no limit
+                    // instead of failing, falls outside the domain
+                    let resultNonNeg (fixture: string) =
+                        let result = fixture.Substring(fixture.LastIndexOf "=" + 1).Trim([| ' '; ',' |])
+
+                        result |> String.forall ((<>) '-') && result <> "failed"
+
                     validPermutations
-                    |> List.mapi (scenarioToString op opStr)
+                    |> List.mapi (fun i p -> p, scenarioToString op opStr i p)
                     |> List.zip (opStr |> opToSheet |> scenarios)
+                    |> List.filter (fun (fixture, (p, _)) -> inDomain p && resultNonNeg fixture)
+                    |> List.map (fun (fixture, (_, computed)) -> fixture, computed)
 
 
                 // One test per operator rather than one per fixture line. With 4 x 1156
@@ -1583,37 +1586,18 @@ module Tests =
                                                 calc (/) x1 x2
                                                 |> Expect.equal "should be Some 0, excl" ((Some zero, false) |> Some)
                                             }
-                                            // division of two values, the first is Some 1 and the
-                                            // second value is Zero incl, should throw a DivideByZeroException
-                                            // whatever the first value is
+                                            // division by a second value of zero, inclusive, gives no quotient,
+                                            // so no limit, whatever the first value is
                                             test "x1 = Some 1 and x2 = Some 0, incl" {
-                                                let x1 = Some 1N |> create true
-                                                let x2 = Some 0N |> create true
-
-                                                Expect.throws
-                                                    "should throw DivideByZeroException"
-                                                    (fun () -> calc (/) x1 x2 |> ignore)
-
-                                                let x1 = None, true
-                                                let x2 = Some 0N |> create true
-
-                                                Expect.throws
-                                                    "should throw DivideByZeroException"
-                                                    (fun () -> calc (/) x1 x2 |> ignore)
-
-                                                let x1 = Some 0N |> create true
-                                                let x2 = Some 0N |> create true
-
-                                                Expect.throws
-                                                    "should throw DivideByZeroException"
-                                                    (fun () -> calc (/) x1 x2 |> ignore)
-
-                                                let x1 = Some 0N |> create false
-                                                let x2 = Some 0N |> create true
-
-                                                Expect.throws
-                                                    "should throw DivideByZeroException"
-                                                    (fun () -> calc (/) x1 x2 |> ignore)
+                                                [
+                                                    Some 1N |> create true
+                                                    (None, true)
+                                                    Some 0N |> create true
+                                                    Some 0N |> create false
+                                                ]
+                                                |> List.map (fun x1 -> calc (/) x1 (Some 0N |> create true))
+                                                |> List.forall Option.isNone
+                                                |> Expect.isTrue "should give no limit"
                                             }
                                             // division by a value that approaches zero, should
                                             // return None, whatever the first value is
