@@ -2403,6 +2403,22 @@ module Tests =
                                         "the difference is never negative, so 0 only"
                                         (ValSet(ValueSet(times 0N)))
                                 }
+
+                                test "the non-negative range holds 0 and no negative value" {
+                                    let times n = n |> ValueUnit.singleWithUnit Units.Count.times
+
+                                    ValueRange.nonNegative
+                                    |> ValueRange.contains (times 0N)
+                                    |> Expect.isTrue "0 is in the non-negative range"
+
+                                    ValueRange.nonNegative
+                                    |> ValueRange.contains (times -1N)
+                                    |> Expect.isFalse "-1 is not in the non-negative range"
+
+                                    ValueRange.nonZeroPositive
+                                    |> ValueRange.contains (times 0N)
+                                    |> Expect.isFalse "0 is not in the positive range"
+                                }
                             ]
 
                         testList

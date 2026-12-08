@@ -1992,7 +1992,7 @@ module Variable =
             match vr with
             | ValSet vs -> vs |> ValueSet.contains vu
             | _ ->
-                let min = vr |> getMin
+                let min = vr |> getLowerBound
                 let max = vr |> getMax
 
                 let incr = vr |> getIncr
