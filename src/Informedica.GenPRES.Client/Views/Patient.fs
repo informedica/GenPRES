@@ -753,6 +753,7 @@ module Patient =
                 summary = summary
                 children = children
                 summaryPlacement = Components.Disclosure.SummaryPlacement.Scrolls
+                look = Components.Disclosure.Look.Header
                 isMobile = isMobile
                 detailsPaddingTop = None
                 ariaControls = Some "patient"

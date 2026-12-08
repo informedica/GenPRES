@@ -211,6 +211,7 @@ module LinesNutrition =
                         )
                     children = children
                     summaryPlacement = Components.Disclosure.SummaryPlacement.Stacks
+                    look = Components.Disclosure.Look.Card
                     isMobile = isMobile
                     detailsPaddingTop = Some 1
                     ariaControls = None

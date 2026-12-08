@@ -21,8 +21,19 @@ module Disclosure =
         | Stacks
 
 
+    /// How a section looks.
+    [<RequireQualifiedAccess>]
+    type Look =
+        /// The summary has the header colour, open or closed.
+        | Header
+        /// The section is a rounded box with a light border. The summary has the header colour only while the section
+        /// is open; closed, the summary is white, so the colour marks the section the user works in.
+        | Card
+
+
     /// Whether the section is open, the toggle handler, the summary shown always, the content
-    /// shown when open, where the summary goes when the page scrolls, and the layout options and ids.
+    /// shown when open, where the summary goes when the page scrolls, how the section looks, and the layout options
+    /// and ids.
     type Props =
         {|
             isOpen: bool
@@ -30,6 +41,7 @@ module Disclosure =
             summary: JSX.Element
             children: JSX.Element
             summaryPlacement: SummaryPlacement
+            look: Look
             isMobile: bool
             detailsPaddingTop: int option
             ariaControls: string option
@@ -87,7 +99,10 @@ module Disclosure =
 
         let sx =
             {|
-                bgcolor = Mui.Styles.headerBgColor
+                bgcolor =
+                    match props.look, props.isOpen with
+                    | Look.Card, false -> "background.paper"
+                    | _ -> Mui.Styles.headerBgColor
                 paddingTop = (if props.isMobile then 0 else 1)
                 paddingBottom = (if props.isMobile then 0 else 1)
                 minHeight = 0
@@ -116,6 +131,49 @@ module Disclosure =
                 borderColor = "background.paper"
             |}
 
+        let isCard = props.look = Look.Card
+
+        // The border of a card is drawn in two parts, so the summary can still escape its section and stack: the
+        // summary draws the top of the border, and the open content draws the sides and the bottom. The border of the
+        // summary is a layer over the summary. The layer is placed within the border of the summary, so it ends above
+        // the gap below a stacked summary; while the section is open, the layer reaches 6px further down over the gap,
+        // so the sides of the card run on.
+        let cardSummarySx =
+            {|
+                position = "relative"
+                borderTopLeftRadius = "8px"
+                borderTopRightRadius = "8px"
+                // more than the height of a small chip, so a summary with chips is as high as a summary without, and the
+                // summary reads as the title of the card
+                ``& .MuiAccordionSummary-content`` = {| minHeight = "32px" |}
+                ``&::after`` =
+                    {|
+                        content = "''"
+                        position = "absolute"
+                        top = 0
+                        left = 0
+                        right = 0
+                        bottom = (if stacks && props.isOpen then "-6px" else "0")
+                        borderStyle = "solid"
+                        borderColor = "divider"
+                        borderWidth = (if props.isOpen then "1px 1px 0 1px" else "1px")
+                        borderRadius = (if props.isOpen then "8px 8px 0 0" else "8px")
+                        pointerEvents = "none"
+                    |}
+            |}
+
+        let cardContentSx =
+            {|
+                ``& > .MuiCollapse-root:not(.MuiCollapse-hidden)`` =
+                    {|
+                        borderStyle = "solid"
+                        borderColor = "divider"
+                        borderWidth = "0 1px 1px 1px"
+                        borderRadius = "0 0 8px 8px"
+                        marginBottom = "6px"
+                    |}
+            |}
+
         let accordionSx =
             {|
                 display = "contents"
@@ -124,14 +182,23 @@ module Disclosure =
             |}
 
         let summarySx =
-            if stacks then
-                [| box sx; box stackedSummarySx |]
-            else
-                [| box sx |]
+            [|
+                box sx
+                if isCard then
+                    box cardSummarySx
+                if stacks then
+                    box stackedSummarySx
+            |]
 
         let summaryClass = if stacks then stackedClass else ""
 
-        let rootSx = if stacks then box accordionSx else null
+        let rootSx =
+            [|
+                if stacks then
+                    box accordionSx
+                if isCard then
+                    box cardContentSx
+            |]
 
         let detailsPadding = props.detailsPaddingTop |> Option.defaultValue (if props.isMobile then 1 else 2)
 
