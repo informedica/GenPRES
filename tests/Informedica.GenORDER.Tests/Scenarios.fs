@@ -2125,6 +2125,127 @@ Components:
 """
 
 
+/// Tranexaminezuur 100 mg/mL diluted with NaCl 0,9% for an infant of 11.5 kg: two components, one dose count
+/// and a concentration of at least 1 mg/mL in the orderable. A solve leaves orderable quantities that only a
+/// pair of component quantities below that concentration gives.
+let tranexaminezuurText =
+    """
+Id: 9fdde3b1-0a1b-47d2-8b99-650c8c422112
+Name: tranexaminezuur
+Route: INTRAVENEUS
+OrderType: DiscontinuousOrder
+Adjust:
+  Value:
+    - "11.5"
+  Unit: kg
+Frequencies:
+  Value:
+    - "3"
+    - "4"
+  Unit: x/day
+Dose:
+  DoseUnit: ml
+DoseCount:
+  Min:
+    Value:
+      - "1"
+    Unit: x
+    Inclusive: true
+  Max:
+    Value:
+      - "1"
+    Unit: x
+    Inclusive: true
+Components:
+  - Name: tranexaminezuur
+    Form: injectievloeistof
+    Quantities:
+      Value:
+        - "1"
+      Unit: ml
+    Divisible: "10"
+    Products:
+      - Id: "5983"
+        FormQuantities:
+          Value:
+            - "1"
+          Unit: ml
+        Strengths:
+          - Substance: tranexaminezuur
+            Strength:
+              Value:
+                - "100"
+              Unit: mg/ml
+    Substances:
+      - Name: tranexaminezuur
+        Concentrations:
+          Value:
+            - "100"
+          Unit: mg/ml
+        Dose:
+          DoseUnit: mg
+          AdjustUnit: kg
+          PerTimeAdjust:
+            Min:
+              Value:
+                - "25"
+              Unit: mg/kg/day
+              Inclusive: true
+            Max:
+              Value:
+                - "25"
+              Unit: mg/kg/day
+              Inclusive: true
+        Dilution:
+          Concentration:
+            Min:
+              Value:
+                - "1"
+              Unit: mg/ml
+              Inclusive: true
+            Max:
+              Value:
+                - "20"
+              Unit: mg/ml
+              Inclusive: true
+  - Name: NaCl 0,9%
+    Form: infusievloeistof
+    Quantities:
+      Value:
+        - "1"
+      Unit: ml
+    Divisible: "10"
+    Products:
+      - Id: NaCl 0,9%
+        FormQuantities:
+          Value:
+            - "1"
+          Unit: ml
+        Strengths:
+          - Substance: natrium
+            Strength:
+              Value:
+                - "0.155"
+              Unit: mmol/ml
+          - Substance: chloor
+            Strength:
+              Value:
+                - "0.155"
+              Unit: mmol/ml
+    Substances:
+      - Name: natrium
+        Concentrations:
+          Value:
+            - "0.155"
+          Unit: mmol/ml
+      - Name: chloor
+        Concentrations:
+          Value:
+            - "0.155"
+          Unit: mmol/ml
+"""
+
+
 /// Hydrocortison intravenous, given once to a patient of 14.5 kg, as a use case logged it: its
 /// solution rule gives the dose count a minimum of 1 and no maximum, so the dose count is free.
 let hydrocortisonIvText =

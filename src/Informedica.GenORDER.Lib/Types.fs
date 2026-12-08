@@ -636,8 +636,8 @@ module Types =
         | SelectNearestComponentQuantity
         /// Drops the values a search proves impossible from the list of the variable and solves the order
         /// with values, so the other lists follow. A value the search cannot decide stays. Runs only when
-        /// the dose count has more than one value, the only case found to offer values that no complete
-        /// order reaches.
+        /// the dose count has more than one value or the order has more than one component, the cases
+        /// found to offer values that no complete order reaches.
         | DropImpossibleValues of OrderVariableReference
         /// Runs the effect only when none of the conditions holds on the order at that time.
         | Unless of OrderCondition list * OrderEffect

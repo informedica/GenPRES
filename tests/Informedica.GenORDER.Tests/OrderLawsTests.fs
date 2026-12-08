@@ -326,19 +326,19 @@ let hydrocortisonBeforeNormDose (med: Medication) =
 let diluentDose = OrderVariableReference.ComponentDose("NaCl 0,9%", DoseProperty.Quantity)
 
 
-/// The order with the values no complete order reaches dropped from the diluent dose.
-let dropImpossibleValues ord =
+/// The order with the values no complete order reaches dropped from the variable.
+let dropImpossibleValues ovarRef ord =
     match
         ord
-        |> OrderProcessor.OrderEffect.run caps OrderLogging.noOp [ OrderEffect.DropImpossibleValues diluentDose ]
+        |> OrderProcessor.OrderEffect.run caps OrderLogging.noOp [ OrderEffect.DropImpossibleValues ovarRef ]
     with
     | Ok o -> o
     | Error(_, f) -> failtest $"DropImpossibleValues failed: %A{f}"
 
 
-/// The diluent dose set to each of its values.
-let diluentSingles ord =
-    diluentDose
+/// The variable set to each of its values.
+let singles ovarRef ord =
+    ovarRef
     |> OrderProcessor.OrderVariableReference.tryGet ord
     |> Option.bind OrderProcessor.CompleteOrder.singles
     |> Option.defaultValue []
@@ -349,6 +349,28 @@ let isPossible ovar ord =
     ord
     |> OrderProcessor.CompleteOrder.tryFindWith OrderLogging.noOp ovar
     |> Option.isSome
+
+
+/// Checks that the variable offers a value no complete order reaches, and that dropping the impossible values
+/// removes all of those values and keeps every value with a complete order.
+let dropsOnlyImpossibleValues ovarRef ord =
+    ord
+    |> singles ovarRef
+    |> List.exists (fun s -> ord |> isPossible s |> not)
+    |> Expect.isTrue "the variable offers a value no complete order reaches"
+
+    let narrowed = ord |> dropImpossibleValues ovarRef
+
+    narrowed
+    |> singles ovarRef
+    |> List.filter (fun s -> narrowed |> isPossible s |> not)
+    |> Expect.isEmpty "every value left has a complete order"
+
+    ord
+    |> singles ovarRef
+    |> List.filter (fun s -> ord |> isPossible s)
+    |> List.length
+    |> Expect.equal "every value with a complete order is kept" (narrowed |> singles ovarRef |> List.length)
 
 
 let doseCountIsFree (ord: Order) =
@@ -461,6 +483,22 @@ let adjustEquationTests =
         ]
 
 
+/// Tranexaminezuur diluted with NaCl 0,9%, created and with the value lists made, before the values no complete
+/// order reaches are dropped.
+let tranexaminezuurBeforeDrop () =
+    Scenarios.tranexaminezuurText
+    |> Tests.TestOrder.parse
+    |> Tests.TestOrder.toOrder
+    |> Tests.TestOrder.solve CalcMinMax
+    |> OrderProcessor.OrderEffect.run
+        caps
+        OrderLogging.noOp
+        [
+            OrderEffect.EnumerateOrderVariableValues(ValueCap.Default, RateList.WithRate, None)
+        ]
+    |> Result.defaultWith (fun (_, f) -> failtest $"no value lists: %A{f}")
+
+
 [<Tests>]
 let impossibleValuesTests =
     let hydrocortison () = Scenarios.hydrocortisonIvText |> Tests.TestOrder.parse
@@ -472,23 +510,7 @@ let impossibleValuesTests =
                 let ord = hydrocortison () |> hydrocortisonBeforeNormDose
                 ord |> doseCountIsFree |> Expect.isTrue "the dose count is free"
 
-                ord
-                |> diluentSingles
-                |> List.exists (fun s -> ord |> isPossible s |> not)
-                |> Expect.isTrue "the diluent dose offers a value no complete order reaches"
-
-                let narrowed = ord |> dropImpossibleValues
-
-                narrowed
-                |> diluentSingles
-                |> List.filter (fun s -> narrowed |> isPossible s |> not)
-                |> Expect.isEmpty "every value left has a complete order"
-
-                ord
-                |> diluentSingles
-                |> List.filter (fun s -> ord |> isPossible s)
-                |> List.length
-                |> Expect.equal "every value with a complete order is kept" (narrowed |> diluentSingles |> List.length)
+                ord |> dropsOnlyImpossibleValues diluentDose
             }
 
             test "an absolute rule without a weight" {
@@ -534,7 +556,34 @@ let impossibleValuesTests =
                     [ true; false; false; false; false; true; false ]
             }
 
-            test "with one dose count nothing is dropped" {
+            test "with two components and one dose count the values no complete order reaches are dropped" {
+                let ord = tranexaminezuurBeforeDrop ()
+                ord |> doseCountIsFree |> Expect.isFalse "the dose count is 1"
+
+                ord |> dropsOnlyImpossibleValues OrderVariableReference.OrderableQuantity
+            }
+
+            test "the value stage offers no orderable quantity that fails when picked" {
+                let ord =
+                    Scenarios.tranexaminezuurText
+                    |> Tests.TestOrder.parse
+                    |> Tests.TestOrder.toOrder
+                    |> Tests.TestOrder.solve CalcMinMax
+                    |> Tests.TestOrder.solve CalcValues
+
+                let n = ord |> singles OrderVariableReference.OrderableQuantity |> List.length
+                n > 1 |> Expect.isTrue "the orderable quantity offers more than one value"
+
+                [ 0 .. n - 1 ]
+                |> List.filter (fun i ->
+                    ChangeProperty(ord, SetNthOrderableQuantity i)
+                    |> OrderProcessor.processPipeline OrderLogging.noOp
+                    |> Result.isError
+                )
+                |> Expect.isEmpty "no pick fails"
+            }
+
+            test "with one dose count and one component nothing is dropped" {
                 let ord = Scenarios.pcmDrink |> Tests.TestOrder.processed
                 ord |> doseCountIsFree |> Expect.isFalse "the dose count is 1"
 
