@@ -38,7 +38,11 @@ The fix lives in `src/Informedica.GenSOLVER.Lib/Variable.fs`:
 
 No assumption is made that the result of arithmetic on two increment-based domains fits an increment pattern. The bug is eliminated.
 
+> **Status (2026-12-07):** eliminated for value sets only. A product of two increment ranges is a min..max range that still holds 30, and the increment of a sum was wrong (GS-1); see SA-2 and GS-1 in [the defect ledger](../../proofs/BUGS.md). Problem 3 is SA-3.
+
 ## Problem 3: Stability via Cycles — NOT FIXED AS PROPOSED
+
+> **Status (2026-12-07):** closed by ruling as SA-3 in [the defect ledger](../../proofs/BUGS.md#sa-3): the loop cap of `MAX_LOOP_COUNT` times the equation count is the termination guarantee, and `SolverTooManyLoops` is a stated outcome. No cycle detector is added.
 
 ### Original Problem (Thesis Chapter 4.3)
 

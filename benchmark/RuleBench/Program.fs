@@ -9,6 +9,7 @@
 /// sample all.yaml.gz all.tsv 6 benchmark/RuleBench/demo-orders.yaml.gz   every sixth order, as the fixture
 /// run benchmark/RuleBench/demo-orders.yaml.gz result.tsv  a run of the fixture
 /// compare before.tsv after.tsv                             the differing results and the times of two runs
+/// picks benchmark/RuleBench/demo-orders.yaml.gz picks.tsv the value picks of the fixture that fail
 ///
 /// When a pull request reports a comparison, the output of compare is committed with it in the file
 /// benchmark/RuleBench/results/<issue number>-compare.txt, written with compare before.tsv after.tsv > and that path.
@@ -144,6 +145,20 @@ module Fixture =
         )
 
 
+    /// Reads the key and the order of every entry of the fixture at fixturePath, and prints the key of each entry
+    /// that gives no order.
+    let orders fixturePath =
+        fixturePath
+        |> read
+        |> Array.choose (fun (key, text) ->
+            match text |> MedicationText.fromString |> Result.map (Medication.toOrder start) with
+            | Ok(Ok ord) -> Some(key, ord)
+            | _ ->
+                eprintfn $"no order: %s{key}"
+                None
+        )
+
+
 /// Runs the orders of the fixture through the solver and writes per order and stage the outcome, a hash of the
 /// result and the time.
 module Run =
@@ -234,16 +249,7 @@ module Run =
     /// Runs every order of the fixture at fixturePath and writes the result lines to resultPath, with the wall time on
     /// the last line.
     let write fixturePath resultPath =
-        let orders =
-            fixturePath
-            |> Fixture.read
-            |> Array.choose (fun (key, text) ->
-                match text |> MedicationText.fromString |> Result.map (Medication.toOrder start) with
-                | Ok(Ok ord) -> Some(key, ord)
-                | _ ->
-                    eprintfn $"no order: %s{key}"
-                    None
-            )
+        let orders = fixturePath |> Fixture.orders
 
         let t0 = Stopwatch.GetTimestamp()
 
@@ -392,6 +398,159 @@ module Sample =
         printfn $"entries: %i{entries.Length}, sample: %i{sample.Length}"
 
 
+/// Applies each value of a value list that a user can pick to the orders of the fixture, one pick on the order after
+/// the values stage, and writes per variable how many picks fail. A pick that fails leaves no complete order with
+/// that value.
+module Picks =
+
+    /// The value lists a user picks from: the kind of the variable, the reference to it and the command that picks
+    /// the nth value.
+    let lists (ord: Order) =
+        let name = WrappedString.Name.toString
+
+        [
+            "frq", OrderVariableReference.ScheduleFrequency, SetNthScheduleFrequency
+            "orb_qty", OrderVariableReference.OrderableQuantity, SetNthOrderableQuantity
+            "dos_qty", OrderVariableReference.OrderableDose DoseProperty.Quantity, SetNthOrderableDoseQuantity
+            "dos_rte", OrderVariableReference.OrderableDose DoseProperty.Rate, SetNthOrderableDoseRate
+            "tme", OrderVariableReference.ScheduleTime, SetNthScheduleTime
+
+            let continuous = ord.Schedule |> Order.Schedule.isContinuous
+            let more = ord.Orderable.Components |> List.length > 1
+
+            for c in ord.Orderable.Components do
+                let c' = c.Name |> name
+
+                // the preparation lists of the client: the strength of each item, the item concentration
+                // in the orderable when the schedule is not continuous and the item quantity in the
+                // orderable when it is, both only for more than one component
+                for i in c.Items do
+                    let i' = i.Name |> name
+
+                    $"itm_cmp_cnc %s{i'}",
+                    OrderVariableReference.ItemComponentConcentration(c', i'),
+                    (fun n -> SetNthItemComponentConcentration(c', i', n))
+
+                    if more && not continuous then
+                        $"itm_orb_cnc %s{i'}",
+                        OrderVariableReference.ItemOrderableConcentration(c', i'),
+                        (fun n -> SetNthItemOrderableConcentration(c', i', n))
+
+                    if more && continuous then
+                        $"itm_orb_qty %s{i'}",
+                        OrderVariableReference.ItemOrderableQuantity(c', i'),
+                        (fun n -> SetNthItemOrderableQuantity(c', i', n))
+
+                "cmp_orb_qty",
+                OrderVariableReference.ComponentOrderableQuantity c',
+                (fun n -> SetNthComponentOrderableQuantity(c', n))
+
+                "cmp_dos_qty_adj",
+                OrderVariableReference.ComponentDose(c', DoseProperty.QuantityAdjust),
+                (fun n -> SetNthComponentDoseQuantityAdjust(c', n))
+
+                for i in c.Items do
+                    let i' = i.Name |> name
+
+                    for kind, p, cmd in
+                        [
+                            "itm_dos_qty", DoseProperty.Quantity, (fun n -> SetNthItemDoseQuantity(c', i', n))
+                            "itm_dos_qty_adj",
+                            DoseProperty.QuantityAdjust,
+                            (fun n -> SetNthItemDoseQuantityAdjust(c', i', n))
+                            "itm_dos_ptm", DoseProperty.PerTime, (fun n -> SetNthItemDosePerTime(c', i', n))
+                            "itm_dos_ptm_adj",
+                            DoseProperty.PerTimeAdjust,
+                            (fun n -> SetNthItemDosePerTimeAdjust(c', i', n))
+                            "itm_dos_rte", DoseProperty.Rate, (fun n -> SetNthItemDoseRate(c', i', n))
+                        ] do
+                        $"%s{kind} %s{i'}", OrderVariableReference.ItemDose(c', i', p), cmd
+        ]
+
+
+    /// The number of values in the value list of the variable, 0 for a variable without a list.
+    let count ord ovarRef =
+        match OrderProcessor.OrderVariableReference.tryGet ord ovarRef with
+        | Some ovar ->
+            match ovar.Variable.Values with
+            | ValSet vs -> vs |> ValueSet.count
+            | _ -> 0
+        | None -> 0
+
+
+    /// A run of white space.
+    let space = Regex "\\s+"
+
+
+    /// The start of an error text on one line: the case of the first solver message or the type of the exception,
+    /// and what follows.
+    let summary (text: string) =
+        let text = space.Replace(text, " ").TrimStart('[', ' ')
+        text.Substring(0, min 200 text.Length)
+
+
+    /// Runs the command; returns None when it succeeds, or the start of the error text.
+    let fails cmd =
+        try
+            match cmd |> OrderProcessor.processPipeline logger with
+            | Ok _ -> None
+            | Error(_, msgs) -> Some(summary $"%A{msgs}")
+        with e ->
+            Some(summary $"%s{e.GetType().Name} %s{e.Message}")
+
+
+    /// Runs the stage on the order; returns the order, or None when the stage fails.
+    let solved stage ord =
+        try
+            match ord |> stage |> OrderProcessor.processPipeline logger with
+            | Ok ord -> Some ord
+            | Error _ -> None
+        with _ ->
+            None
+
+
+    /// Picks at most the first 10 values of each list of each order of the fixture at fixturePath and writes, for
+    /// each variable with a failed pick, the order key, the variable, the picks, the failed picks and the first error
+    /// case to resultPath.
+    let write fixturePath resultPath =
+        let orders = fixturePath |> Fixture.orders
+
+        let results =
+            [|
+                for key, ord in orders do
+                    match ord |> solved CalcMinMax |> Option.bind (solved CalcValues) with
+                    | Some ord ->
+                        for kind, ovarRef, cmd in lists ord do
+                            let n = count ord ovarRef
+
+                            if n > 1 then
+                                let errors =
+                                    [ 0 .. (min n 10) - 1 ]
+                                    |> List.choose (fun i -> ChangeProperty(ord, cmd i) |> fails)
+
+                                key, kind, min n 10, errors
+                    | None -> ()
+            |]
+
+        let failed = results |> Array.filter (fun (_, _, _, errors) -> errors |> List.isEmpty |> not)
+
+        failed
+        |> Array.map (fun (key, kind, n, errors) ->
+            $"%s{key}\t%s{kind}\t%i{n}\t%i{errors.Length}\t%s{errors |> List.head}"
+        )
+        |> fun lines -> File.WriteAllLines(resultPath, lines)
+
+        let picks = results |> Array.sumBy (fun (_, _, n, _) -> n)
+        let failedPicks = failed |> Array.sumBy (fun (_, _, _, errors) -> errors.Length)
+        let every =
+            failed
+            |> Array.filter (fun (_, _, n, errors) -> errors.Length = n)
+            |> Array.length
+
+        printfn
+            $"lists: %i{results.Length}, picks: %i{picks}, failed picks: %i{failedPicks}, lists with a failed pick: %i{failed.Length}, of which every pick failed: %i{every}"
+
+
 [<EntryPoint>]
 let main argv =
     // the environment of the shell goes before the .env file
@@ -407,6 +566,9 @@ let main argv =
     | [| "sample"; fixturePath; resultPath; n; samplePath |] ->
         Sample.write fixturePath resultPath (int n) samplePath
         0
+    | [| "picks"; fixturePath; resultPath |] ->
+        Picks.write fixturePath resultPath
+        0
     | [| "compare"; beforePath; afterPath |] -> if Compare.print beforePath afterPath = 0 then 0 else 1
     | _ ->
         [
@@ -415,6 +577,7 @@ let main argv =
             "  run <fixture file> <result file>"
             "  sample <fixture file> <result file> <n> <sample file>"
             "  compare <result file> <result file>"
+            "  picks <fixture file> <result file>"
         ]
         |> List.iter (eprintfn "%s")
 

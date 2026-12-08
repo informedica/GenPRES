@@ -96,6 +96,14 @@ Thus:
 - Convergence is guaranteed (termination)
 - All feasible solutions remain available (completeness)
 
+> **Status (2026-12-07):** these three claims are restated with their scope under `## Statements` in
+> [the defect ledger](../../proofs/BUGS.md#statements). Soundness holds for single value range
+> operations under property tests and is open for the solver. Termination is falsified on a ring
+> without increments (SA-3); by ruling, the solver stops within its loop cap with a fixpoint or with
+> `SolverTooManyLoops`. Completeness, every value left belongs to a solution, is falsified
+> (`completeness_falsified`, GO-1); a system with one value per variable satisfies every equation
+> (`solved_statement`, open).
+
 ## 4. Equation Types
 
 GenSOLVER currently supports:
