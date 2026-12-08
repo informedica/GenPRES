@@ -10,6 +10,7 @@ open Expecto
 open Expecto.Flip
 
 module Ref = OrderProcessor.OrderVariableReference
+module SolverVariable = Informedica.GenSolver.Lib.Variable
 
 
 /// The recalculation commands of an order that a kind recalculates, each with the variable it
@@ -258,7 +259,7 @@ let tests =
                                 && setBack |> Set.contains (b |> OrderVariable.getName) |> not
                                 && a.Variable.Values <> b.Variable.Values
                             then
-                                $"%s{label}: %s{b |> OrderVariable.getName |> Informedica.GenSolver.Lib.Variable.Name.toString}"
+                                $"%s{label}: %s{b |> OrderVariable.getName |> SolverVariable.Name.toString}"
                 ]
                 |> Expect.isEmpty "the kept variables keep their value"
             }
@@ -416,8 +417,8 @@ let componentQuantityTests =
     let withValueLists ord =
         ord
         |> Order.toOrdVars
-        |> List.filter (_.Variable >> Informedica.GenSolver.Lib.Variable.getValueRange >> _.IsValSet)
-        |> List.map (_.Variable.Name >> Informedica.GenSolver.Lib.Variable.Name.toString)
+        |> List.filter (_.Variable >> SolverVariable.getValueRange >> _.IsValSet)
+        |> List.map (_.Variable.Name >> SolverVariable.Name.toString)
 
     testList
         "the component quantities set again"
@@ -548,11 +549,33 @@ let componentQuantityTests =
 
                 let made = Scenarios.amfo |> rebuiltOf
 
+                // an item orderable concentration is offered once the orderable quantity holds one value
+                let itemConcentrations =
+                    [
+                        for c in made.Orderable.Components do
+                            for i in c.Items do
+                                (i.OrderableConcentration |> OrderVariable.Concentration.toOrdVar).Variable.Name
+                                |> SolverVariable.Name.toString
+                    ]
+
+                let orbCnc n = itemConcentrations |> List.contains n
+
                 match made |> setAgain qtys, made |> run CalcValues with
                 | Ok ord, Ok again ->
                     ord
                     |> withValueLists
-                    |> Expect.equal "the value lists" (again |> withValueLists)
+                    |> List.filter (orbCnc >> not)
+                    |> Expect.equal "the value lists" (again |> withValueLists |> List.filter (orbCnc >> not))
+
+                    ord.Orderable.OrderableQuantity
+                    |> OrderVariable.Quantity.toOrdVar
+                    |> OrderVariable.isSolved
+                    |> Expect.isTrue "one orderable quantity"
+
+                    ord
+                    |> withValueLists
+                    |> List.filter orbCnc
+                    |> Expect.equal "every item orderable concentration" itemConcentrations
                 | _ -> failtest "not calculated"
             }
 

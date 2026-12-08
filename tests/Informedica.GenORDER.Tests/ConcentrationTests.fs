@@ -111,6 +111,89 @@ let tests =
                 ]
 
             testList
+                "ValueRange.hullOnIncrement"
+                [
+                    test "a value set beside a range past the cap keeps the increment of the range" {
+                        let vrs = [ valSet [ 70 ]; minIncrMax 300 1 750 ]
+
+                        vrs
+                        |> unionRanges 10
+                        |> ValueRange.getIncr
+                        |> Expect.isNone "the union has no increment"
+
+                        vrs
+                        |> Variable.ValueRange.hullOnIncrement
+                        |> Expect.equal "70 to 750 mL on 1 mL" (minIncrMax 70 1 750)
+                    }
+
+                    test "a value off the increment adds itself as an increment" {
+                        [ valSet [ 3 ]; minIncrMax 10 2 20 ]
+                        |> Variable.ValueRange.hullOnIncrement
+                        |> Expect.equal
+                            "3 to 20 mL on 2 and 3 mL"
+                            (ValueRange.create
+                                (mL [ 3 ] |> Minimum.create true |> Some)
+                                (mL [ 2; 3 ] |> ValueRange.Increment.create |> Some)
+                                (mL [ 20 ] |> ValueRange.Maximum.create true |> Some)
+                                None)
+                    }
+
+                    test "the same range twice is that range" {
+                        [ minIncrMax 1 1 3; minIncrMax 1 1 3 ]
+                        |> Variable.ValueRange.hullOnIncrement
+                        |> Expect.equal "the range" (minIncrMax 1 1 3)
+                    }
+                ]
+
+            testList
+                "ValueRange.valueSetToRangeOnIncrement"
+                [
+                    test "a value set runs from its lowest to its highest value on the increment of its values" {
+                        valSet [ 2; 4; 6 ]
+                        |> Variable.ValueRange.valueSetToRangeOnIncrement
+                        |> Expect.equal "2 to 6 mL on 2 mL" (minIncrMax 2 2 6)
+
+                        valSet [ 2; 3; 6 ]
+                        |> Variable.ValueRange.valueSetToRangeOnIncrement
+                        |> Expect.equal
+                            "2 to 6 mL on 2 and 3 mL"
+                            (ValueRange.create
+                                (mL [ 2 ] |> Minimum.create true |> Some)
+                                (mL [ 2; 3 ] |> ValueRange.Increment.create |> Some)
+                                (mL [ 6 ] |> ValueRange.Maximum.create true |> Some)
+                                None)
+                    }
+
+                    test "one value and a range stay as they are" {
+                        [ valSet [ 5 ]; minIncrMax 1 1 3 ]
+                        |> List.map Variable.ValueRange.valueSetToRangeOnIncrement
+                        |> Expect.equal "unchanged" [ valSet [ 5 ]; minIncrMax 1 1 3 ]
+                    }
+                ]
+
+            testList
+                "ValueRange.valueSetToMinMax"
+                [
+                    test "a value set runs from its lowest to its highest value without an increment" {
+                        valSet [ 2; 3; 6 ]
+                        |> Variable.ValueRange.valueSetToMinMax
+                        |> Expect.equal
+                            "2 to 6 mL"
+                            (ValueRange.create
+                                (mL [ 2 ] |> Minimum.create true |> Some)
+                                None
+                                (mL [ 6 ] |> ValueRange.Maximum.create true |> Some)
+                                None)
+                    }
+
+                    test "one value and a range stay as they are" {
+                        [ valSet [ 5 ]; minIncrMax 1 1 3 ]
+                        |> List.map Variable.ValueRange.valueSetToMinMax
+                        |> Expect.equal "unchanged" [ valSet [ 5 ]; minIncrMax 1 1 3 ]
+                    }
+                ]
+
+            testList
                 "OrderVariable"
                 [
                     test "fixToValues sets the value lists and narrows the range, unless the range is set back" {
@@ -370,10 +453,120 @@ let tests =
 
                         [
                             [ withRange (valSet [ 1 ]); withRange (stepped 1000) ]
-                            |> Order.isListedUnion 200
-                            [ withRange (valSet [ 1 ]); withRange (stepped 20) ] |> Order.isListedUnion 200
+                            |> Order.isListedUnion Set.empty 200
+                            [ withRange (valSet [ 1 ]); withRange (stepped 20) ]
+                            |> Order.isListedUnion Set.empty 200
                         ]
                         |> Expect.equal "the long stepped range is not, the short one is" [ false; true ]
+                    }
+
+                    test "a variable left out of the check does not stop a listed union" {
+                        let ord = Scenarios.pcmDrink |> Tests.TestOrder.toOrder
+                        let qty = ord.Orderable.Dose.Quantity |> OrderVariable.Quantity.toOrdVar
+                        let withRange vr =
+                            ord |> Order.fromOrdVars [ { qty with OrderVariable.Variable.Values = vr } ]
+
+                        [ withRange (valSet [ 1 ]); withRange (minIncrMax 2 2 1000) ]
+                        |> Order.isListedUnion (Set.singleton qty.Variable.Name) 200
+                        |> Expect.isTrue "the dose quantity is left out"
+                    }
+
+                    test "the waiting rates are the rates of a timed order only" {
+                        let names med = med |> Tests.TestOrder.toOrder |> Order.waitingRateNames
+                        let timed = Scenarios.amfoWithNaClTwoStrengthsTimed |> Tests.TestOrder.toOrder
+
+                        timed
+                        |> Order.waitingRateNames
+                        |> Set.contains (timed.Orderable.Dose.Rate |> OrderVariable.Rate.toOrdVar).Variable.Name
+                        |> Expect.isTrue "the timed order waits with its rate"
+
+                        Scenarios.pcmDrink |> names |> Expect.isEmpty "a drink has no waiting rate"
+                    }
+
+                    test "a waiting rate offers no values until the dose quantity has one value" {
+                        let ord = Scenarios.amfoTimedOneHour |> Tests.TestOrder.toOrder
+                        let run action o = o |> OrderProcessor.OrderAction.run caps logger action
+                        let listed (o: Order) =
+                            o
+                            |> Order.toOrdVars
+                            |> List.filter (fun ovar -> o |> Order.waitingRateNames |> Set.contains ovar.Variable.Name)
+                            |> List.filter OrderVariable.hasValues
+                            |> List.map (_.Variable.Name >> Name.toString)
+
+                        let doseQty (o: Order) = o.Orderable.Dose.Quantity |> OrderVariable.Quantity.toOrdVar
+
+                        match
+                            ord
+                            |> run OrderAction.CalcConstraints
+                            |> Result.bind (run OrderAction.CalcValues)
+                        with
+                        | Error(_, f) -> failtest $"no values: %A{f}"
+                        | Ok withValues ->
+                            withValues
+                            |> doseQty
+                            |> OrderVariable.isSolved
+                            |> Expect.isFalse "several dose quantities"
+                            withValues |> listed |> Expect.isEmpty "no waiting rate is a list"
+
+                            match
+                                ChangeProperty(withValues, SetNthOrderableDoseQuantity 0)
+                                |> OrderProcessor.processPipeline logger
+                            with
+                            | Error(_, msgs) -> failtest $"the dose pick fails: %A{msgs}"
+                            | Ok picked ->
+                                picked |> doseQty |> OrderVariable.isSolved |> Expect.isTrue "one dose quantity"
+
+                                picked.Orderable.Dose
+                                |> Order.Orderable.Dose.rateIsRange
+                                |> Expect.isFalse "the rate stage made the rate list"
+                    }
+
+                    test "an item orderable concentration offers no values until the orderable quantity has one value" {
+                        let ord = Scenarios.amfo |> Tests.TestOrder.toOrder
+                        let run action o = o |> OrderProcessor.OrderAction.run caps logger action
+                        let orbQty (o: Order) = o.Orderable.OrderableQuantity |> OrderVariable.Quantity.toOrdVar
+
+                        let concentrations (o: Order) =
+                            [
+                                for c in o.Orderable.Components do
+                                    for i in c.Items do
+                                        i.OrderableConcentration |> OrderVariable.Concentration.toOrdVar
+                            ]
+
+                        match
+                            ord
+                            |> run OrderAction.CalcConstraints
+                            |> Result.bind (run OrderAction.CalcValues)
+                        with
+                        | Error(_, f) -> failtest $"no values: %A{f}"
+                        | Ok withValues ->
+                            withValues
+                            |> orbQty
+                            |> OrderVariable.isSolved
+                            |> Expect.isFalse "several orderable quantities"
+
+                            withValues
+                            |> concentrations
+                            |> List.filter OrderVariable.hasValues
+                            |> Expect.isEmpty "no item orderable concentration is a list"
+
+                            match
+                                ChangeProperty(withValues, SetNthOrderableQuantity 0)
+                                |> OrderProcessor.processPipeline logger
+                            with
+                            | Error(_, msgs) -> failtest $"the orderable quantity pick fails: %A{msgs}"
+                            | Ok picked ->
+                                picked
+                                |> orbQty
+                                |> OrderVariable.isSolved
+                                |> Expect.isTrue "one orderable quantity"
+
+                                picked
+                                |> concentrations
+                                |> List.forall (fun ovar ->
+                                    ovar |> OrderVariable.hasValues || ovar |> OrderVariable.isSolved
+                                )
+                                |> Expect.isTrue "every item orderable concentration holds one value or a list"
                     }
 
                     test "an order whose union per concentration cannot be listed is created whole" {
