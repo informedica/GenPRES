@@ -1285,18 +1285,22 @@ module Tests =
                         | "-" -> "sub"
                         | _ -> failtest $"unknown op {opStr}"
 
-                    // a value range holds non-negative values only, so a scenario counts when no limit is
-                    // negative
+                    // a value range holds non-negative values only and starts at 0 without a minimum, so a
+                    // scenario counts when both ranges have a minimum and no limit is negative
                     let inDomain (min1, max1, min2, max2) =
-                        [ min1; max1; min2; max2 ]
-                        |> List.forall (fst >> Option.forall (fun v -> v >= 0))
+                        Option.isSome (fst min1)
+                        && Option.isSome (fst min2)
+                        && [ min1; max1; min2; max2 ]
+                           |> List.forall (fst >> Option.forall (fun v -> v >= 0))
 
-                    // a negative result, or a division by a range from 0 inclusive, which now gives no limit
-                    // instead of failing, falls outside the domain
+                    // a negative result, a result without a lower limit, or a division by a range from 0
+                    // inclusive, which now gives no limit instead of failing, falls outside the domain
                     let resultNonNeg (fixture: string) =
                         let result = fixture.Substring(fixture.LastIndexOf "=" + 1).Trim([| ' '; ',' |])
 
-                        result |> String.forall ((<>) '-') && result <> "failed"
+                        result |> String.forall ((<>) '-')
+                        && not (result.StartsWith "< ..")
+                        && result <> "failed"
 
                     validPermutations
                     |> List.mapi (fun i p -> p, scenarioToString op opStr i p)
@@ -2132,13 +2136,12 @@ module Tests =
                                 |> Expect.equal "same result" (tryApply applyParts y expr)
                             }
 
-                            test "an increment with a maximum of 0 can restrict" {
+                            test
+                                "an increment with a maximum below it gives the value set of 0, which cannot restrict itself" {
                                 let y = ValueRange.create None (Some(incr mg [ 9N ])) (Some(max mg true 5N)) None
 
-                                ValueRange.cannotRestrict y y |> Expect.isFalse "can restrict"
-
-                                tryApply ValueRange.applyExpr y y
-                                |> Expect.equal "same error" (tryApply applyParts y y)
+                                y |> Expect.equal "the value set of 0" (valSet mg [ 0N ])
+                                ValueRange.cannotRestrict y y |> Expect.isTrue "cannot restrict"
                             }
 
                             test "a minimum that does not restrict but overflows raises the overflow error" {

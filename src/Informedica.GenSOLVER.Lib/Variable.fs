@@ -340,6 +340,10 @@ module Variable =
                     vu |> MinExcl
 
 
+            /// A minimum of 0 in the zero unit, which combines with any unit.
+            let zero isIncl = [| 0N |] |> ValueUnit.create ZeroUnit |> create isIncl
+
+
             /// <summary>
             /// Apply fIncl or fExcl to the BigRational
             /// value of <c>Minimum</c>
@@ -1301,8 +1305,8 @@ module Variable =
 
                 match p with
                 | MinProp min -> min |> Min
-                | MaxProp max -> max |> Max
-                | IncrProp incr -> incr |> Incr
+                | MaxProp max -> (Minimum.zero true, max) |> MinMax
+                | IncrProp incr -> (Minimum.zero true, incr) |> MinIncr
                 | ValsProp vs -> vs |> ValSet
 
 
@@ -1833,12 +1837,13 @@ module Variable =
             if (min, incr) |> MinIncr |> allSameUnitGroup |> not then
                 invalidArg (nameof incr) $"{min}, {incr} don't have the same unit group"
 
-            if min |> Minimum.hasZeroUnit |> not then
-                (min |> minMultipleOf incr, incr) |> MinIncr
-            else
-                match incr |> Increment.minElement with
-                | Some vu -> (vu |> Minimum.create true, incr) |> MinIncr
-                | None -> incr |> Incr
+            let min =
+                if min |> Minimum.hasZeroUnit then
+                    min
+                else
+                    min |> minMultipleOf incr
+
+            (min, incr) |> MinIncr
 
 
         /// <summary>
@@ -1920,9 +1925,10 @@ module Variable =
         let createMin isIncl m = m |> Minimum.create isIncl |> Min
 
 
-        /// Create a Maximum Range that is
+        /// Create a range from 0, inclusive, to a maximum that is
         /// either inclusive or exclusive.
-        let createMax isIncl m = m |> Maximum.create isIncl |> Max
+        let createMax isIncl m =
+            m |> Maximum.create isIncl |> minMaxToValueRange (Minimum.zero true)
 
 
         /// <summary>
@@ -1939,8 +1945,9 @@ module Variable =
             minMaxToValueRange min max
 
 
-        /// Create a ValueRange with a Minimum, Increment and a Maximum.
-        let createIncr = Increment.create >> Incr
+        /// Create a range of the multiples of an increment, from 0.
+        let createIncr incr =
+            incr |> Increment.create |> minIncrToValueRange (Minimum.zero true)
 
 
         /// Create a ValueSet ValueRange.
@@ -1980,13 +1987,15 @@ module Variable =
             | None ->
                 match min, incr, max with
                 | None, None, None -> unrestricted
-                | Some min, None, None -> min |> Min
-                | None, None, Some max -> max |> Max
-                | Some min, None, Some max -> minMaxToValueRange min max
-                | Some min, Some incr, None -> minIncrToValueRange min incr
-                | None, Some incr, Some max -> incrMaxToValueRange incr max
-                | None, Some incr, None -> incr |> Incr
-                | Some min, Some incr, Some max -> minIncrMaxToValueRange min incr max
+                | _ ->
+                    // a range without a minimum starts at 0, inclusive
+                    let min = min |> Option.defaultValue (Minimum.zero true)
+
+                    match incr, max with
+                    | None, None -> min |> Min
+                    | None, Some max -> minMaxToValueRange min max
+                    | Some incr, None -> minIncrToValueRange min incr
+                    | Some incr, Some max -> minIncrMaxToValueRange min incr max
             | Some vs -> vs |> filter min incr max |> ValSet
 
 
@@ -2132,7 +2141,17 @@ module Variable =
             let fValueSet = filter None (Some newIncr) None >> ValSet
 
             vr
-            |> apply (newIncr |> Incr) nonZero fMin fMax fMinMax fIncr fMinIncr fIncrMax fMinIncrMax fValueSet
+            |> apply
+                (minIncrToValueRange (Minimum.zero true) newIncr)
+                nonZero
+                fMin
+                fMax
+                fMinMax
+                fIncr
+                fMinIncr
+                fIncrMax
+                fMinIncrMax
+                fValueSet
 
 
         /// <summary>
@@ -2225,7 +2244,17 @@ module Variable =
             let fValueSet = filter None None (Some newMax) >> ValSet
 
             vr
-            |> apply (newMax |> Max) nonZero fMin fMax fMinMax fIncr fMinIncr fIncrMax fMinIncrMax fValueSet
+            |> apply
+                (minMaxToValueRange (Minimum.zero true) newMax)
+                nonZero
+                fMin
+                fMax
+                fMinMax
+                fIncr
+                fMinIncr
+                fIncrMax
+                fMinIncrMax
+                fValueSet
 
 
         /// <summary>

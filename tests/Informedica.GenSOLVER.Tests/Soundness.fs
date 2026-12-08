@@ -121,6 +121,20 @@ module Soundness =
                         res |> Reference.mem (baseOf 1N) |> Expect.isTrue $"1 mg in %s{str res}"
                     }
 
+                    test "R1 <0..15] * [0..8/3..> holds 0 * 8/3 = 0" {
+                        let x1 =
+                            ValueRange.create
+                                (mg [ 0N ] |> Minimum.create false |> Some)
+                                None
+                                (mg [ 15N ] |> Maximum.create true |> Some)
+                                None
+
+                        let x2 = ValueRange.create None (incr [ 8N / 3N ]) None None
+                        let res = ValueRange.calc false (*) (x1, x2)
+
+                        res |> Reference.mem 0N |> Expect.isTrue $"0 in %s{str res}"
+                    }
+
                     test "R1 a negative minimum cannot be created" {
                         (fun () -> mg [ -1N ] |> Minimum.create true |> ignore)
                         |> Expect.throws "a negative minimum raises"
