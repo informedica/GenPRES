@@ -1256,7 +1256,6 @@ DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	value or function Informedica.
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	value or function Informedica.GenSolver.Lib.Variable.ValueRange.Property.toValueRange
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	value or function Informedica.GenSolver.Lib.Variable.ValueRange.ValueSet.apply
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	value or function Informedica.GenSolver.Lib.Variable.ValueRange.isSolved
-DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	value or function Informedica.GenSolver.Lib.Variable.ValueRange.isSubSetOf
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	value or function Informedica.GenSolver.Lib.Variable.ValueRange.minIsMultipleOf
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	value or function Informedica.GenSolver.Lib.Variable.eqsUnitGroup
 DOC-001	src/Informedica.GenSOLVER.Lib/Variable.fs	value or function Informedica.GenSolver.Lib.Variable.raiseExc
