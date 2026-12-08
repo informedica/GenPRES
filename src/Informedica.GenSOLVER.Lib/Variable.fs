@@ -180,23 +180,26 @@ module Variable =
             /// <param name="incr1">Increment 1</param>
             /// <param name="incr2">Increment 2</param>
             /// <remarks>
-            /// An increment can only be calculated when the operator is multiplication
-            /// or addition with equal increments.
+            /// An increment is calculated for multiplication and addition only. A product lies on the
+            /// products of the increments; a sum lies on the greatest common divisors of the increments,
+            /// one for each pair of values.
             /// </remarks>
             let calc op incr1 incr2 =
                 match op with
                 // y.incr = x1.incr * x2.incr
                 | ValueUnit.Operators.Mul -> incr1 |> op <| incr2 |> create |> Some
-                // TODO: really need to check this!!
-                // when y = x1 + x2 then y.incr = x1.incr and x2.incr
-                | ValueUnit.Operators.Add -> //| BigRational.Subtract ->
+                // a multiple of a plus a multiple of b is a multiple of gcd(a, b)
+                | ValueUnit.Operators.Add ->
                     let vs1 = incr1 |> ValueUnit.getBaseValue
                     let vs2 = incr2 |> ValueUnit.getBaseValue
 
-                    if vs1 |> Array.forall (fun br -> vs2 |> Array.exists ((=) br)) |> not then
-                        None
-                    else
-                        incr1 |> ValueUnit.setValue vs1 |> ValueUnit.toUnit |> create |> Some
+                    let gcds =
+                        [|
+                            for v1 in vs1 do
+                                for v2 in vs2 -> BigRational.gcd v1 v2
+                        |]
+
+                    incr1 |> ValueUnit.setValue gcds |> ValueUnit.toUnit |> create |> Some
 
                 | _ -> None
 
@@ -210,8 +213,8 @@ module Variable =
             /// The resulting increment or <c>None</c> if the increment cannot be calculated.
             /// </returns>
             /// <remarks>
-            /// An increment can only be calculated when the operator is multiplication
-            /// or addition with equal increments.
+            /// An increment is calculated for multiplication and addition only, as in calc, and only
+            /// when the two increments give no more than 10 pairs of values.
             /// </remarks>
             let calcOpt op incr1 incr2 =
                 match incr1, incr2 with
@@ -2223,7 +2226,8 @@ module Variable =
         /// The resulting ValueRange will be equal or more restrictive than the original.
         /// This means that if the new ValueSet is empty, the original ValueRange is returned.
         /// If the new ValueSet contains values the result will be an intersection of the
-        /// original ValueRange and the new ValueSet.
+        /// original ValueRange and the new ValueSet. A NonZeroPositive ValueRange drops the
+        /// value 0 from the new ValueSet.
         /// </remarks>
         /// <example>
         /// <code>
@@ -2236,6 +2240,18 @@ module Variable =
         /// </example>
         let setValueSet newVs (vr: ValueRange) =
             let min, incr, max, oldVs = vr |> getMin, vr |> getIncr, vr |> getMax, vr |> getValSet
+
+            // a NonZeroPositive range has no Minimum, but excludes 0
+            let min =
+                match vr with
+                | NonZeroPositive ->
+                    newVs
+                    |> ValueSet.toValueUnit
+                    |> ValueUnit.getUnit
+                    |> ValueUnit.zero
+                    |> Minimum.create false
+                    |> Some
+                | _ -> min
 
             match oldVs with
             | None -> newVs |> filter min incr max
