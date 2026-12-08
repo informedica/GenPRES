@@ -97,7 +97,7 @@ compared with `compare`. Every step must have no differing stage.
 |---|---|---|---|---|---|
 | prototype, 2026-12-08 | 26.2 (25.3) | 12.7 (11.7) | 4.6 (4.0) | 45.4 (43.0) | 0 |
 | 1 | 26.2 (25.8) | 12.8 (12.2) | 4.6 (4.1) | 45.5 (43.9) | 0 |
-| 2 | | | | | |
+| 2 | 27.4 (26.3) | 13.1 (12.7) | 4.7 (4.7) | 47.1 (45.6) | 0 |
 | 3 | | | | | |
 | 4 | | | | | |
 
@@ -137,8 +137,9 @@ About 35 changed source lines.
 
 - `Minimum.zero isIncl`: a minimum of 0 in the zero unit.
 - `ValueRange.create` uses a minimum of 0, inclusive, when it has none, and so does every function that builds a
-  range from its parts: `createMax`, `createIncr`, `minIncrToValueRange` for an increment without a smallest element,
-  `Property.toValueRange` for `MaxProp` and `IncrProp`, and `setIncr` and `setMax` on an `Unrestricted` range.
+  range from its parts: `createMax`, `createIncr`, `minIncrToValueRange`, which keeps a minimum of 0 in the zero unit
+  rather than starting at the smallest increment, `Property.toValueRange` for `MaxProp` and `IncrProp`, and `setIncr`
+  and `setMax` on an `Unrestricted` range.
 - `OrderVariable.toValueUnitMarkdown` and `toValueUnitText` show a range from 0, inclusive, as its maximum only.
 - Tests: `Closed.R1 <0..15] * [0..8/3..> holds 0 * 8/3 = 0`, "an increment with a maximum below it gives the value set
   of 0, which cannot restrict itself" in place of "an increment with a maximum of 0 can restrict", the GenORDER test

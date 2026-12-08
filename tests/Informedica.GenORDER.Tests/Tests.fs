@@ -2301,6 +2301,13 @@ module HelperTests =
                             |> Expect.equal "the value" "2 mL"
                         }
 
+                        test "the text of a value set with 0 is the values with the unit" {
+                            valSet mL [ 0; 1; 2 ]
+                            |> ovar None
+                            |> OrderVariable.toValueUnitText id 3
+                            |> Expect.equal "the values" "0; 1; 2 mL"
+                        }
+
                         test "the value of a variable with one value" {
                             valSet mL [ 2 ]
                             |> ovar None
