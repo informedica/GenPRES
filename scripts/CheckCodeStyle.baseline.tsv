@@ -93,7 +93,6 @@ BLANK-001	src/Informedica.GenSOLVER.Lib/Equation.fs	Informedica.GenSolver.Lib.Eq
 BLANK-001	src/Informedica.GenSOLVER.Lib/Equation.fs	Informedica.GenSolver.Lib.Equation.Dto.toDto
 BLANK-001	src/Informedica.GenSOLVER.Lib/Equation.fs	Informedica.GenSolver.Lib.Equation.Dto.toString
 BLANK-001	src/Informedica.GenSOLVER.Lib/SolverLogging.fs	Informedica.GenSolver.Lib.SolverLogging.noOp
-BLANK-001	src/Informedica.GenSOLVER.Lib/Types.fs	Informedica.GenSolver.Lib.Types.Events
 BLANK-001	src/Informedica.GenSOLVER.Lib/Utils.fs	Informedica.GenSolver.Lib.Utils.Constants.MAX_BIGINT
 BLANK-001	src/Informedica.GenSOLVER.Lib/Utils.fs	Informedica.GenSolver.Lib.Utils.Constants.MAX_CALC_COUNT
 BLANK-001	src/Informedica.GenSOLVER.Lib/Utils.fs	Informedica.GenSolver.Lib.Utils.ValueUnit.Operators.one
@@ -1208,10 +1207,6 @@ DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.Increment.Increment
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.Logging.SolverMessage.ExceptionMessage
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.Logging.SolverMessage.SolverEventMessage
-DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.Maximum.MaxExcl
-DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.Maximum.MaxIncl
-DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.Minimum.MinExcl
-DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.Minimum.MinIncl
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.Name.Name
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.Property.IncrProp
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.Property.MaxProp

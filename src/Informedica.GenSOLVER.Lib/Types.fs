@@ -4,7 +4,7 @@ namespace Informedica.GenSolver.Lib
 /// Holds the types of the solver: the name, the value range and the variable, the equation, the solve result and the
 /// constraint.
 [<AutoOpen>]
-module rec Types =
+module Types =
 
     open Informedica.GenUnits.Lib
 
@@ -20,8 +20,10 @@ module rec Types =
     /// The minimal value in
     /// a <c>ValueRange</c>. Can be inclusive
     /// or exclusive.
+    /// Only Minimum.create builds a Minimum, so a minimum is never negative.
     /// </summary>
     type Minimum =
+        internal
         | MinIncl of ValueUnit
         | MinExcl of ValueUnit
 
@@ -30,8 +32,10 @@ module rec Types =
     /// The maximum value in
     /// a <c>ValueRange</c>. Can be inclusive
     /// or exclusive.
+    /// Only Maximum.create builds a Maximum, so a maximum is never negative.
     /// </summary>
     type Maximum =
+        internal
         | MaxIncl of ValueUnit
         | MaxExcl of ValueUnit
 
@@ -109,17 +113,6 @@ module rec Types =
 
 
     /// <summary>
-    /// The <c>Result</c> of solving an <c>Equation</c>
-    /// is that either the <c>Equation</c> is the
-    /// same or has <c>Changed</c>.
-    /// </summary>
-    type SolveResult =
-        | Unchanged
-        | Changed of List<Variable * Property Set>
-        | Errored of Exceptions.Message list
-
-
-    /// <summary>
     /// Represents a constraint on a <c>Variable</c>.
     /// I.e., either a set of values or an increment,
     /// minimum or maximum.
@@ -162,6 +155,18 @@ module rec Types =
             | UnexpectedException of ex: exn
             | ValueRangeBoundaryShouldHaveOneValue of ValueUnit
             | ValueRangeBoundaryOverFlow of obj
+
+
+    /// <summary>
+    /// The <c>Result</c> of solving an <c>Equation</c>
+    /// is that either the <c>Equation</c> is the
+    /// same or has <c>Changed</c>.
+    /// </summary>
+    type SolveResult =
+        | Unchanged
+        | Changed of List<Variable * Property Set>
+        | Errored of Exceptions.Message list
+
 
     /// Holds the events the solver logs while solving equations and applying constraints.
     module Events =
