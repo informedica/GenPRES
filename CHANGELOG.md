@@ -1,5 +1,5 @@
 ---
-last_commit_released: c173d19fc0f005c778fb3dc0636da675800ce9e6
+last_commit_released: 2e4190e465c1862a9c64f8319284291c0ca8267d
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,30 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.71 - 2026-12-08
+
+### 🚀 Features
+
+* *(ui)* Show the nutrition panels as rounded cards ([b664890d](https://github.com/informedica/GenPRES/commit/b664890d6a74217865640d41e4eaa921393ced75))
+
+### 🐞 Bug Fixes
+
+* *(genform)* Report the slow resource load times ([7bb051ba](https://github.com/informedica/GenPRES/commit/7bb051bacdd0f7cbd3123284144040e22796dd85))
+* *(genorder)* Offer only values a complete order reaches ([ca0fa482](https://github.com/informedica/GenPRES/commit/ca0fa482c8818cb4638482c209becc3fdc90b274))
+* *(genorder)* Drop orderable quantities no order reaches ([effb6794](https://github.com/informedica/GenPRES/commit/effb6794d460f63d40e7a010ade82891d3b03d89))
+* *(genorder)* Show a value set with 0 as its values ([bbc055c7](https://github.com/informedica/GenPRES/commit/bbc055c7c8cca721b4340e2593c8cbd56c6a1332))
+* *(gensolver)* Keep every sum of two increments ([c8f4660f](https://github.com/informedica/GenPRES/commit/c8f4660f9e4f9a6e59f40f380bda0daf17b0883c))
+* *(gensolver)* Keep negative values out of a value range ([acdfeab4](https://github.com/informedica/GenPRES/commit/acdfeab4a2748cf29db835a16391bb837761bb01))
+* *(gensolver)* Start a range without a minimum at 0 ([1316ccfc](https://github.com/informedica/GenPRES/commit/1316ccfc07e09479a3e16302e0a60f99e08424d0))
+* *(gensolver)* Reject negative values in the non-negative range ([7a486539](https://github.com/informedica/GenPRES/commit/7a48653905a3a22c96dad11c08580b439bef3273))
+* *(gensolver)* Refuse a negative maximum ([5cf0607b](https://github.com/informedica/GenPRES/commit/5cf0607b0d3c6105dc50d398b3f77167783d86de))
+* *(gensolver)* Check increment in the subset check ([5299c99c](https://github.com/informedica/GenPRES/commit/5299c99c80da5da50d0b43fba5a23f6e8721ef0d))
+* *(server)* Lay out the start-up and load console output ([70043944](https://github.com/informedica/GenPRES/commit/700439440865bb4269238bfc54683f7cd6091182))
+* *(ui)* Hide the dose field of a flush in Lines ([39d636e1](https://github.com/informedica/GenPRES/commit/39d636e1f02b9eee5d1b0d7b44786059c2a17501))
+* *(ui)* Close the outline of a stacked card ([8f1b5431](https://github.com/informedica/GenPRES/commit/8f1b54313eda35ef77f2f76ffad05628990f5afc))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/c173d19fc0f005c778fb3dc0636da675800ce9e6..2e4190e465c1862a9c64f8319284291c0ca8267d)</small></strong>
 
 ## 0.1.2-alpha.70 - 2026-12-07
 
