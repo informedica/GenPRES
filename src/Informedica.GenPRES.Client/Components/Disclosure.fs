@@ -135,8 +135,9 @@ module Disclosure =
 
         // The border of a card is drawn in two parts, so the summary can still escape its section and stack: the
         // summary draws the top of the border, and the open content draws the sides and the bottom. The border of the
-        // summary is a layer over the summary, which leaves out the gap below a stacked summary while the section is
-        // closed, and spans the gap while the section is open, so the sides of the card run on.
+        // summary is a layer over the summary. The layer is placed within the border of the summary, so it ends above
+        // the gap below a stacked summary; while the section is open, the layer reaches 6px further down over the gap,
+        // so the sides of the card run on.
         let cardSummarySx =
             {|
                 position = "relative"
@@ -152,7 +153,7 @@ module Disclosure =
                         top = 0
                         left = 0
                         right = 0
-                        bottom = (if stacks && not props.isOpen then "6px" else "0")
+                        bottom = (if stacks && props.isOpen then "-6px" else "0")
                         borderStyle = "solid"
                         borderColor = "divider"
                         borderWidth = (if props.isOpen then "1px 1px 0 1px" else "1px")
