@@ -98,7 +98,7 @@ compared with `compare`. Every step must have no differing stage.
 | prototype, 2026-12-08 | 26.2 (25.3) | 12.7 (11.7) | 4.6 (4.0) | 45.4 (43.0) | 0 |
 | 1 | 26.2 (25.8) | 12.8 (12.2) | 4.6 (4.1) | 45.5 (43.9) | 0 |
 | 2 | 27.4 (26.3) | 13.1 (12.7) | 4.7 (4.7) | 47.1 (45.6) | 0 |
-| 3 | | | | | |
+| 3 | 28.3 (27.6) | 13.5 (13.3) | 4.9 (4.8) | 48.7 (47.5) | 0 |
 | 4 | | | | | |
 
 Each row gives `master` in parentheses: at `474c635b` for the prototype, at the commit the step branches from for a
@@ -174,6 +174,8 @@ and `OrderVariable.fs`.
 - `getLowerBound`: the minimum of a range, 0 for `nonNegative`. `calc` and `setValueSet` use it in place of `getMin`;
   `getMin` gives no minimum for `nonNegative` and an exclusive 0 for `nonZeroPositive`. The three branches of `calc`
   that returned `unrestricted` for a result without limits create the range from its parts instead.
+- `ValueRange.print` and the print function in `ValueRange.toMarkdown` take the minimum as a `Minimum` rather than
+  an option, now that every range has one, and lose the branches for a range without a minimum.
 - `Variable.isUnrestricted` becomes `Variable.isNonNegative`; `Variable.isNonZeroPositive` matches the active
   pattern. `Variable.clear`, `Variable.empty`, the DTO mapping, `Equation.isSolvable`, `OrderVariable.isCleared`,
   `isConstraintsNotApplied`, `isSolved` and `Constraints.fromValueRange` follow.

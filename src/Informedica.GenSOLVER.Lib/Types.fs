@@ -57,11 +57,8 @@ module rec Types =
     /// <item><description><c>Unrestricted</c>: any rational number</description></item>
     /// <item><description><c>NonZeroNoneNegative</c>: any positive rational number greater than zero</description></item>
     /// <item><description><c>Min</c>: has a minimum</description></item>
-    /// <item><description><c>Max</c>: has a maximum</description></item>
     /// <item><description><c>MinMax</c>: has both a minimum and maximum</description></item>
-    /// <item><description><c>Incr</c>: any number that is a multiple of an increment</description></item>
     /// <item><description><c>MinIncr</c>: a minimum with the domain consisting of multiples of one increment</description></item>
-    /// <item><description><c>IncrMax</c>: a domain of multiples of an increment with a maximum</description></item>
     /// <item><description><c>MinIncrMax</c>: a minimum with a domain of multiples of an increment with a maximum</description></item>
     /// <item><description><c>ValSet</c>: a set of discrete values</description></item>
     /// </list>
@@ -70,11 +67,8 @@ module rec Types =
         | Unrestricted // <..>
         | NonZeroPositive // <0..>
         | Min of Minimum // <min .. >
-        | Max of Maximum // <..max >
         | MinMax of min: Minimum * max: Maximum // <min .. max>
-        | Incr of Increment // <..incr ..>
         | MinIncr of min: Minimum * incr: Increment // <min .. incr ..>
-        | IncrMax of incr: Increment * max: Maximum // <.. incr .. max >
         | MinIncrMax of min: Minimum * incr: Increment * max: Maximum // <min .. incr .. mac>
         | ValSet of ValueSet // [x1;x2;x3]
 

@@ -594,7 +594,7 @@ The solver makes every variable in an equation non-zero positive before it solve
 - `<min..incr..max>`
 - a value list `[x1; x2; ..]`
 
-The other cases of the solver's range type, unrestricted `<..>` and the three without a minimum, `<..max>`, `<..incr..>` and `<..incr..max>`, never occur in the state: a recipe sets a variable back to its calculated constraints, not to unrestricted, and the variables without an equation are outside the state. Issue #1494 removes them from the type.
+The other case of the solver's range type, unrestricted `<..>`, never occurs in the state: a recipe sets a variable back to its calculated constraints, not to unrestricted, and the variables without an equation are outside the state. Issue #1494 removes it from the type.
 
 Ranges are ordered by inclusion, and every effect except a set-back and the inclusion of a variable's original value moves a range down that order.
 

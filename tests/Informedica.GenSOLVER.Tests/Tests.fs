@@ -2397,23 +2397,26 @@ module Tests =
                         testList
                             "valuerange set min incr max"
                             [
+                                // a range from 0, inclusive, to a maximum
+                                let maxRange max = ValueRange.minMaxToValueRange (Minimum.zero true) max
+
 
                                 test "smaller max can be set" {
                                     let max1 = createMax true 3N
                                     let max2 = createMax true 1N
 
-                                    (max1 |> Max)
+                                    (max1 |> maxRange)
                                     |> ValueRange.setMax max2
-                                    |> Expect.equal "should be equal" (max2 |> Max)
+                                    |> Expect.equal "should be equal" (max2 |> maxRange)
                                 }
 
                                 test "greater max can not be set" {
                                     let max1 = createMax true 3N
                                     let max2 = createMax true 1N
 
-                                    (max2 |> Max)
+                                    (max2 |> maxRange)
                                     |> ValueRange.setMax max1
-                                    |> Expect.notEqual "should not be equal" (max1 |> Max)
+                                    |> Expect.notEqual "should not be equal" (max1 |> maxRange)
                                 }
 
                                 test "min max smaller max can be set" {
@@ -2466,9 +2469,9 @@ module Tests =
                                     let max1 = [| 90N |] |> ValueUnit.create mgPerKgPerDay |> Maximum.create true
                                     let max2 = [| 300N |] |> ValueUnit.create mgPerKgPerDay |> Maximum.create true
 
-                                    (max1 |> Max)
+                                    (max1 |> maxRange)
                                     |> ValueRange.setMax max2
-                                    |> Expect.notEqual "should not be equal" (max2 |> Max)
+                                    |> Expect.notEqual "should not be equal" (max2 |> maxRange)
                                 }
 
                                 // [1.amikacine.injectievloeistof.amikacine]_dos_qty [170079/500 mg..267/500;25 mg..50997/100 mg]
@@ -2520,9 +2523,9 @@ module Tests =
                                     let max1 = [| 90N |] |> ValueUnit.create mgPerKgPerDay |> Maximum.create true
                                     let max2 = [| 300N |] |> ValueUnit.create mgPerKgPerDay |> Maximum.create true
 
-                                    (max2 |> Max)
+                                    (max2 |> maxRange)
                                     |> ValueRange.setMax max1
-                                    |> Expect.equal "should be equal" (max1 |> Max)
+                                    |> Expect.equal "should be equal" (max1 |> maxRange)
                                 }
 
                                 test "apply expr cannot set greater max" {
@@ -2535,9 +2538,9 @@ module Tests =
                                     let max1 = [| 90N |] |> ValueUnit.create mgPerKgPerDay |> Maximum.create true
                                     let max2 = [| 300N |] |> ValueUnit.create mgPerKgPerDay |> Maximum.create true
 
-                                    (max1 |> Max)
-                                    |> ValueRange.applyExpr (max2 |> Max)
-                                    |> Expect.notEqual "should not be equal" (max2 |> Max)
+                                    (max1 |> maxRange)
+                                    |> ValueRange.applyExpr (max2 |> maxRange)
+                                    |> Expect.notEqual "should not be equal" (max2 |> maxRange)
                                 }
 
                                 test "apply expr cannot set greater max to minmax" {
@@ -2552,7 +2555,7 @@ module Tests =
                                     let max2 = [| 300N |] |> ValueUnit.create mgPerKgPerDay |> Maximum.create true
 
                                     ((min, max1) |> MinMax)
-                                    |> ValueRange.applyExpr (max2 |> Max)
+                                    |> ValueRange.applyExpr (max2 |> maxRange)
                                     |> Expect.notEqual "should not be equal" ((min, max2) |> MinMax)
                                 }
 
@@ -2568,7 +2571,7 @@ module Tests =
                                     let max2 = [| 300N |] |> ValueUnit.create mgPerKgPerDay |> Maximum.create true
 
                                     ((min, max2) |> MinMax)
-                                    |> ValueRange.applyExpr (max1 |> Max)
+                                    |> ValueRange.applyExpr (max1 |> maxRange)
                                     |> Expect.equal "should not be equal" ((min, max1) |> MinMax)
                                 }
 
