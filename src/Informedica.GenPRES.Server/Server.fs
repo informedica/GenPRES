@@ -378,39 +378,56 @@ module Config =
         | locations -> locations |> String.concat ", "
 
 
-    /// The start-up banner. Secrets are redacted; systemInfo is passed
-    /// in because collecting it is an effect.
-    let banner (systemInfo: string) (settings: Settings) =
-        $"""
+    /// Returns a line per name and value, indented, with the names padded to width so the values line up.
+    let nameValueLines width pairs =
+        pairs
+        |> List.map (fun (name: string, value) -> $"    %s{name.PadRight width}  %s{value}")
 
-=== Environmental variables ===
-GENPRES_URL_ID = {settings.UrlId |> redactUrlId}
-GENPRES_LOG ={settings.Log}
-GENPRES_PROD = {if settings.IsProd then "1" else "0"}
-GENPRES_DEBUG = {settings.Debug}
-GENPRES_LANG = {settings |> displayLanguage}
-GENPRES_PASSWORD = {settings.Password |> displayPassword}
-GENPRES_DB_CONNECTION = {if settings.DbConnection.IsSome then
-                             "set (SQLite session store)"
-                         else
-                             "unset (in-memory session store)"}
-GENPRES_SESSION_IDLE_MINUTES = {settings.SessionIdle |> Option.defaultValue "unset (an hour)"}
-GENPRES_TIME_ZONE = {settings.TimeZone
-                     |> Option.defaultValue $"unset ({ServerApi.LocalDate.defaultZoneId})"}
-GENPRES_LOCATION = {settings.Location
-                    |> Option.defaultValue (
-                        if settings.IsProd then
-                            "unset (no default location)"
-                        else
-                            "unset (UMCU)"
-                    )}
-help settings = {settings.Help |> helpSettingsText}
 
-=== System Info ===
+    /// The start-up banner, with the settings and the system information as names and values in two aligned columns.
+    /// Secrets are redacted; systemInfo is passed in because collecting it is an effect.
+    let banner systemInfo (settings: Settings) =
+        let unsetWhenBlank s = if String.IsNullOrWhiteSpace s then "unset" else s
 
-{systemInfo}
+        let environment =
+            [
+                "GENPRES_URL_ID", settings.UrlId |> redactUrlId
+                "GENPRES_LOG", settings.Log |> unsetWhenBlank
+                "GENPRES_PROD", (if settings.IsProd then "1" else "0")
+                "GENPRES_DEBUG", settings.Debug |> unsetWhenBlank
+                "GENPRES_LANG", settings |> displayLanguage
+                "GENPRES_PASSWORD", settings.Password |> displayPassword
+                "GENPRES_DB_CONNECTION",
+                (if settings.DbConnection.IsSome then
+                     "set (SQLite session store)"
+                 else
+                     "unset (in-memory session store)")
+                "GENPRES_SESSION_IDLE_MINUTES", settings.SessionIdle |> Option.defaultValue "unset (an hour)"
+                "GENPRES_TIME_ZONE", settings.TimeZone |> Option.defaultValue $"unset (%s{LocalDate.defaultZoneId})"
+                "GENPRES_LOCATION",
+                settings.Location
+                |> Option.defaultValue (
+                    if settings.IsProd then
+                        "unset (no default location)"
+                    else
+                        "unset (UMCU)"
+                )
+                "help settings", settings.Help |> helpSettingsText
+            ]
 
-"""
+        let width = environment @ systemInfo |> List.map (fst >> String.length) |> List.max
+
+        [
+            "GenPRES start-up"
+            ""
+            "  Environment variables"
+            yield! environment |> nameValueLines width
+            ""
+            "  System"
+            yield! systemInfo |> nameValueLines width
+            ""
+        ]
+        |> String.concat Environment.NewLine
 
 
 /// Holds the HTTP handlers, the cookie readers and writers, the security header and rate limiting middleware and the

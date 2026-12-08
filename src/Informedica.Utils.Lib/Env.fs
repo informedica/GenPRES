@@ -101,8 +101,8 @@ module Env =
             true
 
 
-    let getSystemInfo () : string =
-        // helper to format bytes in a friendly way
+    /// Returns the name and the value of each item of information about the machine, the runtime and the memory.
+    let getSystemInfo () =
         let formatBytes (bytes: int64) =
             let b = float bytes
             let kb, mb, gb, tb = 1024.0, 1024.0 ** 2.0, 1024.0 ** 3.0, 1024.0 ** 4.0
@@ -113,26 +113,8 @@ module Env =
             elif b >= kb then $"%.2f{b / kb} KB"
             else $"%d{bytes} B"
 
-        let machine = Environment.MachineName
-        let user = Environment.UserName
-        let osDesc = RuntimeInformation.OSDescription
-        let osArch = RuntimeInformation.OSArchitecture
-        let procArch = RuntimeInformation.ProcessArchitecture
-        let framework = RuntimeInformation.FrameworkDescription
-        let cores = Environment.ProcessorCount
-
-        // Cross-platform memory info:
-        // - TotalAvailableMemoryBytes: memory limit GC can use (approx system memory/cgroup limit)
-        // - WorkingSet64: physical memory used by current process
-        // - GC.GetTotalMemory: managed heap size
-        let gcInfo = GC.GetGCMemoryInfo()
-        let totalAvailBytes = gcInfo.TotalAvailableMemoryBytes
-
-        let totalAvailStr =
-            if totalAvailBytes > 0L then
-                formatBytes totalAvailBytes
-            else
-                "unknown"
+        // TotalAvailableMemoryBytes is the memory the GC can use, about the system memory or the cgroup limit.
+        let totalAvailBytes = GC.GetGCMemoryInfo().TotalAvailableMemoryBytes
 
         let workingSet =
             try
@@ -140,20 +122,17 @@ module Env =
             with _ ->
                 0L
 
-        let workingSetStr = formatBytes workingSet
-
-        let managedHeapStr = GC.GetTotalMemory(false) |> int64 |> formatBytes
-
-        String.Join(
-            Environment.NewLine,
-            [|
-                $"Machine: %s{machine}"
-                $"User: %s{user}"
-                $"OS: %s{osDesc} (%A{osArch})"
-                $".NET: %s{framework} (%A{procArch})"
-                $"CPU cores: %d{cores}"
-                $"Memory (GC total available): %s{totalAvailStr}"
-                $"Memory (process working set): %s{workingSetStr}"
-                $"Memory (managed heap): %s{managedHeapStr}"
-            |]
-        )
+        [
+            "Machine", Environment.MachineName
+            "User", Environment.UserName
+            "OS", $"%s{RuntimeInformation.OSDescription} (%A{RuntimeInformation.OSArchitecture})"
+            ".NET", $"%s{RuntimeInformation.FrameworkDescription} (%A{RuntimeInformation.ProcessArchitecture})"
+            "CPU cores", $"%d{Environment.ProcessorCount}"
+            "Memory, GC total available",
+            (if totalAvailBytes > 0L then
+                 formatBytes totalAvailBytes
+             else
+                 "unknown")
+            "Memory, process working set", formatBytes workingSet
+            "Memory, managed heap", GC.GetTotalMemory(false) |> formatBytes
+        ]

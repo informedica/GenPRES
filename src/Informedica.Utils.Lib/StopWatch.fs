@@ -1,7 +1,7 @@
 namespace Informedica.Utils.Lib
 
 
-/// Measures the time a function or an async computation takes and writes it in milliseconds with a message to the
+/// Measures the time a function or an async computation takes and writes it in seconds with a message to the
 /// console, and gives a clock for timing several steps.
 module StopWatch =
 
@@ -10,10 +10,11 @@ module StopWatch =
     open System.Diagnostics
 
 
-    /// Returns the console line for a measured time: the elapsed time in milliseconds, then the message.
+    /// Returns the console line for a measured time: the elapsed time in seconds with three decimals, right aligned so
+    /// the times of several lines form a column, then the message.
     let text msg (elapsed: TimeSpan) =
-        let ms = elapsed.TotalMilliseconds.ToString("G", CultureInfo.InvariantCulture)
-        $"⏱  - %s{ms} ms: %s{msg}"
+        let seconds = elapsed.TotalSeconds.ToString("0.000", CultureInfo.InvariantCulture)
+        $"⏱ %8s{seconds} s  %s{msg}"
 
 
     /// Writes the elapsed time with the message to the console.

@@ -208,13 +208,9 @@ module Tests =
                         Environment.SetEnvironmentVariable(name, null)
                     }
 
-                    test "getSystemInfo returns a readable multi-line summary" {
-                        let info = Env.getSystemInfo ()
-                        Expect.isNotEmpty info "getSystemInfo should return a non-empty string"
-                        // Basic anchors to avoid brittle assertions across platforms
-                        Expect.isTrue (info.Contains("CPU cores:")) "Should contain CPU cores"
-                        Expect.isTrue (info.Contains("OS:")) "Should contain OS description"
-                        Expect.isTrue (info.Contains(".NET:")) "Should contain .NET runtime description"
+                    test "getSystemInfo names the machine, the runtime and the memory" {
+                        let names = Env.getSystemInfo () |> List.map fst
+                        Expect.containsAll names [ "Machine"; "OS"; ".NET"; "CPU cores" ] "the names"
                     }
                 ]
 
@@ -3158,9 +3154,16 @@ module Tests =
             testList
                 "StopWatch"
                 [
-                    test "text gives the milliseconds and the message" {
-                        StopWatch.text "loaded all resources" (TimeSpan.FromMilliseconds 12.5)
-                        |> Expect.equal "the line" "⏱  - 12.5 ms: loaded all resources"
+                    test "text gives the seconds with three decimals, right aligned, and the message" {
+                        StopWatch.text "loaded all resources" (TimeSpan.FromMilliseconds 42509.5517)
+                        |> Expect.equal "the line" "⏱   42.510 s  loaded all resources"
+                    }
+
+                    test "text lines up a short time with a long one" {
+                        let short = StopWatch.text "x" (TimeSpan.FromMilliseconds 10.899)
+                        let long = StopWatch.text "x" (TimeSpan.FromMilliseconds 19951.836)
+                        short.Length |> Expect.equal "same length" long.Length
+                        short |> Expect.equal "the line" "⏱    0.011 s  x"
                     }
 
                     test "clockAsync returns the result of the computation" {

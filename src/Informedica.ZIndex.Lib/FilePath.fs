@@ -9,7 +9,6 @@ module FilePath =
     open System.IO
 
     open Informedica.Utils.Lib
-    open Informedica.Utils.Lib.ConsoleWriter.NewLineNoTime
 
 
     /// Find the data directory by searching up from the given starting directory
@@ -60,10 +59,7 @@ module FilePath =
             data () + "cache/substance.cache"
         else
             data () + "cache/substance.demo"
-        |> fun s ->
-            let s = s |> Path.GetFullPath
-            writeInfoMessage $"substance cache path: {s}"
-            s
+        |> Path.GetFullPath
 
 
     /// Get the path to the Product cache file
@@ -72,10 +68,7 @@ module FilePath =
             data () + "cache/product.cache"
         else
             data () + "cache/product.demo"
-        |> fun s ->
-            let s = s |> Path.GetFullPath
-            writeInfoMessage $"product cache path: {s}"
-            s
+        |> Path.GetFullPath
 
 
     /// Get the path to the Rule cache file
@@ -84,10 +77,7 @@ module FilePath =
             data () + "cache/rule.cache"
         else
             data () + "cache/rule.demo"
-        |> fun s ->
-            let s = s |> Path.GetFullPath
-            writeInfoMessage $"rule cache path: {s}"
-            s
+        |> Path.GetFullPath
 
 
     /// Get the path to the Group cache file
@@ -96,10 +86,7 @@ module FilePath =
             data () + "cache/group.cache"
         else
             data () + "cache/group.demo"
-        |> fun s ->
-            let s = s |> Path.GetFullPath
-            writeInfoMessage $"group cache path: {s}"
-            s
+        |> Path.GetFullPath
 
 
     [<Literal>]
