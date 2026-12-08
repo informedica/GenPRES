@@ -47,7 +47,6 @@ BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.PerTimeAdjust.toValueUnitString
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.QuantityAdjust
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.QuantityAdjust.apply
-BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.QuantityAdjust.applyOnlyMaxConstraints
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.QuantityAdjust.hasConstraints
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.QuantityAdjust.hasMaxConstraint
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.QuantityAdjust.isNonZeroPositive
@@ -62,7 +61,6 @@ BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.RateAdjust.hasConstraints
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.Time.hasConstraints
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.Total.hasConstraints
-BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.Total.isNonZeroPositive
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.Total.isSolved
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.Total.isWithinConstraints
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.Total.setToNonZeroPositive
@@ -898,33 +896,25 @@ DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informed
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Concentration.name
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Count.name
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Frequency.name
-DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.PerTime.applyOnlyMaxConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.PerTime.name
-DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.PerTimeAdjust.applyOnlyMaxConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.PerTimeAdjust.hasNormValue
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.PerTimeAdjust.name
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.PerTimeAdjust.toString
-DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Quantity.applyOnlyMaxConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Quantity.applyOnlyMinIncrConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Quantity.convertFirstUnit
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Quantity.hasConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Quantity.name
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Quantity.pickNearestHigherElseLower
-DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.QuantityAdjust.applyOnlyMaxConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.QuantityAdjust.hasConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.QuantityAdjust.hasNormValue
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.QuantityAdjust.name
-DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Rate.applyOnlyMaxConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Rate.hasConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Rate.isNonZeroPositive
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Rate.name
-DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.RateAdjust.applyOnlyMaxConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.RateAdjust.hasNormValue
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.RateAdjust.name
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Time.name
-DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Total.applyOnlyMaxConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.Total.name
-DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.TotalAdjust.applyOnlyMaxConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.TotalAdjust.hasConstraints
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.TotalAdjust.name
 DOC-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	value or function Informedica.GenOrder.Lib.OrderVariable.applyCalculatedConstraints

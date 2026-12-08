@@ -409,13 +409,6 @@ module Constraints =
         | _ -> None
 
 
-    /// Creates a ValueRange from only the Increment and the Maximum of a Constraints record.
-    let toIncrMaxRange (cs: Constraints) =
-        ValueRange.nonNegative
-        |> ValueRange.setOptMax cs.Max
-        |> ValueRange.setOptIncr cs.Incr
-
-
     /// Creates a ValueRange from only the Minimum and the Increment of a Constraints record.
     let toMinIncrRange (cs: Constraints) =
         ValueRange.nonNegative
