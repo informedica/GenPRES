@@ -183,18 +183,6 @@ module OrderVariable =
         | None -> ValueRange.nonZeroPositive
 
 
-    /// Sets the Variable to the increment and maximum of the defined constraints. Without defined
-    /// constraints, sets the Variable to non-zero positive.
-    let applyOnlyMaxConstraints (ovar: OrderVariable) =
-        { ovar with
-            Variable =
-                if ovar |> hasConstraints |> not then
-                    { ovar.Variable with Values = ovar.Variable.Values |> zeroMinimumInUnit }
-                else
-                    { ovar.Variable with Values = ovar.DefinedConstraints |> Constraints.toIncrMaxRange }
-        }
-
-
     /// Sets the Variable to the minimum and increment of the defined constraints. Without defined
     /// constraints, sets the Variable to non-zero positive.
     let applyOnlyMinIncrConstraints (ovar: OrderVariable) =
@@ -1649,9 +1637,6 @@ module OrderVariable =
         let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
 
 
-        let applyOnlyMaxConstraints = toOrdVar >> applyOnlyMaxConstraints >> Quantity
-
-
         let applyOnlyMinIncrConstraints = toOrdVar >> applyOnlyMinIncrConstraints >> Quantity
 
 
@@ -1812,9 +1797,6 @@ module OrderVariable =
         let applyConstraints = toOrdVar >> applyConstraints >> PerTime
 
 
-        let applyOnlyMaxConstraints = toOrdVar >> applyOnlyMaxConstraints >> PerTime
-
-
         /// Check whether a PerTime is non-zero positive
         let isNonZeroPositive = toOrdVar >> isNonZeroPositive
 
@@ -1910,9 +1892,6 @@ module OrderVariable =
 
         /// Apply the constraints of a Rate to the OrderVariable Variable
         let applyConstraints = toOrdVar >> applyConstraints >> Rate
-
-
-        let applyOnlyMaxConstraints = toOrdVar >> applyOnlyMaxConstraints >> Rate
 
 
         /// Set the Variable of a Rate to its defined constraints
@@ -2020,8 +1999,6 @@ module OrderVariable =
         let applyConstraints = toOrdVar >> applyConstraints >> Total
 
 
-        let applyOnlyMaxConstraints = toOrdVar >> applyOnlyMaxConstraints >> Total
-
         /// Check whether a Total is non-zero positive
         let isNonZeroPositive = toOrdVar >> isNonZeroPositive
 
@@ -2097,8 +2074,6 @@ module OrderVariable =
 
         /// Check whether a QuantityAdjust is within its constraints
         let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
-
-        let applyOnlyMaxConstraints = toOrdVar >> applyOnlyMaxConstraints >> QuantityAdjust
 
         /// Apply a function to the OrderVariable in a QuantityAdjust
         let apply f = toOrdVar >> f >> QuantityAdjust
@@ -2211,9 +2186,6 @@ module OrderVariable =
         let applyConstraints = toOrdVar >> applyConstraints >> PerTimeAdjust
 
 
-        let applyOnlyMaxConstraints = toOrdVar >> applyOnlyMaxConstraints >> PerTimeAdjust
-
-
         /// Check whether a PerTimeAdjust is non-zero positive
         let isNonZeroPositive = toOrdVar >> isNonZeroPositive
 
@@ -2319,9 +2291,6 @@ module OrderVariable =
         let applyConstraints = toOrdVar >> applyConstraints >> RateAdjust
 
 
-        let applyOnlyMaxConstraints = toOrdVar >> applyOnlyMaxConstraints >> RateAdjust
-
-
         /// Check whether a RateAdjust is non-zero positive
         let isNonZeroPositive = toOrdVar >> isNonZeroPositive
 
@@ -2413,9 +2382,6 @@ module OrderVariable =
 
         /// Apply the constraints of a TotalAdjust to the OrderVariable Variable
         let applyConstraints = toOrdVar >> applyConstraints >> TotalAdjust
-
-
-        let applyOnlyMaxConstraints = toOrdVar >> applyOnlyMaxConstraints >> TotalAdjust
 
 
         /// Check whether a TotalAdjust is non-zero positive

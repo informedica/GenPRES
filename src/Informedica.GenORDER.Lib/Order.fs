@@ -193,21 +193,6 @@ module Order =
                 create qty ptm rte tot qty_adj ptm_adj rte_adj tot_adj
 
 
-            /// <summary>Applies only the max constraints to every variable of a dose.</summary>
-            /// <param name="dos">The Dose</param>
-            let applyOnlyMaxConstraints dos =
-                let qty = (dos |> inf).Quantity |> Quantity.applyOnlyMaxConstraints
-                let ptm = dos.PerTime |> PerTime.applyOnlyMaxConstraints
-                let rte = dos.Rate |> Rate.applyOnlyMaxConstraints
-                let tot = dos.Total |> Total.applyOnlyMaxConstraints
-                let qty_adj = dos.QuantityAdjust |> QuantityAdjust.applyOnlyMaxConstraints
-                let ptm_adj = dos.PerTimeAdjust |> PerTimeAdjust.applyOnlyMaxConstraints
-                let rte_adj = dos.RateAdjust |> RateAdjust.applyOnlyMaxConstraints
-                let tot_adj = dos.TotalAdjust |> TotalAdjust.applyOnlyMaxConstraints
-
-                create qty ptm rte tot qty_adj ptm_adj rte_adj tot_adj
-
-
             let isWithinConstraints useCalc dos =
                 dos |> toOrdVars |> List.forall (OrderVariable.isWithinConstraints useCalc)
 
@@ -225,16 +210,6 @@ module Order =
                 let tot_adj = dos.TotalAdjust |> TotalAdjust.setToNonZeroPositive
 
                 create qty ptm rte tot qty_adj ptm_adj rte_adj tot_adj
-
-
-            /// <summary>
-            /// Apply only max quantity constraints to a Dose
-            /// </summary>
-            let applyQuantityMaxConstraints dos =
-                { (dos |> inf) with
-                    Quantity = dos.Quantity |> Quantity.applyOnlyMaxConstraints
-                    QuantityAdjust = dos.QuantityAdjust |> QuantityAdjust.applyOnlyMaxConstraints
-                }
 
 
             /// <summary>
