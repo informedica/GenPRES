@@ -316,7 +316,6 @@ COMMENT-002	src/Informedica.GenORDER.Lib/Order.fs	// Uses the markdown format wi
 COMMENT-002	src/Informedica.GenSOLVER.Lib/Types.fs	/// <item><description><c>MinIncr</c>: a minimum with the domain consisting of multiples of one increment</description></item>
 COMMENT-002	src/Informedica.GenSOLVER.Lib/Types.fs	/// <item><description><c>MinIncrMax</c>: a minimum with a domain of multiples of an increment with a maximum</description></item>
 COMMENT-002	src/Informedica.GenSOLVER.Lib/Types.fs	/// <item><description><c>NonZeroNoneNegative</c>: any positive rational number greater than zero</description></item>
-COMMENT-002	src/Informedica.GenSOLVER.Lib/Variable.fs	/// // returns IncrMax (Increment (ValueUnit ([|2N|], Mass (Gram 1N))), Maximum.MaxIncl (ValueUnit ([|4N|], Mass (Gram 1N))))
 COMMENT-002	src/Informedica.GenSOLVER.Lib/Variable.fs	/// // returns MinIncr (Minimum.MinIncl (ValueUnit ([|4N|], Mass (Gram 1N))), Increment (ValueUnit ([|2N|], Mass (Gram 1N))))
 COMMENT-002	src/Informedica.GenSOLVER.Lib/Variable.fs	/// // returns MinMax (Minimum.MinIncl (ValueUnit ([|3N|], Mass (Gram 1N))), Maximum.MaxIncl (ValueUnit ([|5N|], Mass (Gram 1N))))
 COMMENT-002	src/Informedica.GenSOLVER.Lib/Variable.fs	/// <exception cref="Exceptions.ValueRangeEmptyIncrementException">When the <c>ValueUnit</c> is empty</exception>
@@ -1223,9 +1222,6 @@ DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.SolveResult.Changed
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.SolveResult.Errored
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.SolveResult.Unchanged
-DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.Incr
-DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.IncrMax
-DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.Max
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.Min
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.MinIncr
 DOC-001	src/Informedica.GenSOLVER.Lib/Types.fs	union case Informedica.GenSolver.Lib.Types.ValueRange.MinIncrMax
