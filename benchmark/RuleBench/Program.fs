@@ -9,6 +9,10 @@
 /// sample all.yaml.gz all.tsv 6 benchmark/RuleBench/demo-orders.yaml.gz   every sixth order, as the fixture
 /// run benchmark/RuleBench/demo-orders.yaml.gz result.tsv  a run of the fixture
 /// compare before.tsv after.tsv                             the differing results and the times of two runs
+///
+/// When a pull request reports a comparison, the output of compare is committed with it in the file
+/// benchmark/RuleBench/results/<issue number>-compare.txt, written with compare before.tsv after.tsv > and that path.
+/// The run files stay outside the repository.
 module RuleBench
 
 open System
