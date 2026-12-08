@@ -2567,55 +2567,16 @@ module Variable =
             let calcMax = calc Maximum.create
 
 
-            /// get the smallest minimum
-            let minimize min1 min2 =
-                match min1, min2 with
-                | None, None -> None
-                | Some _, None
-                | None, Some _ -> None
-                | Some m1, Some m2 ->
-                    if m1 |> Minimum.minSTmin m2 then m1 else m2
-                    |> Some
-
-
-            /// get the largest maximum
-            let maximize max1 max2 =
-                match max1, max2 with
-                | None, None -> None
-                | Some _, None
-                | None, Some _ -> None
-                | Some m1, Some m2 ->
-                    if m1 |> Maximum.maxGTmax m2 then m1 else m2
-                    |> Some
-
-
-            /// Match a min, max tuple min, max
-            /// to:
-            /// * PP: both positive
-            /// * NN: both negative
-            /// * NP: one negative, the other positive
-            let (|PP|NN|NP|NZ|ZP|) (min, max) =
+            /// Matches a minimum and a maximum by the sign of the range: PP when the minimum is above 0, ZP when the
+            /// minimum is 0 and the maximum is above 0 or absent, and ZZ when both are 0. A range without a minimum
+            /// or with a negative limit raises a ValueRangeMinMaxException, as a value range holds non-negative values
+            /// only.
+            let (|PP|ZP|ZZ|) (min, max) =
                 match min, max with
                 | Some min, _ when min |> ValueUnit.gtZero -> PP
-                | _, Some max when max |> ValueUnit.stZero -> NN
-                | Some min, Some max when min |> ValueUnit.stZero && max |> ValueUnit.gtZero -> NP
-                | None, Some max when max |> ValueUnit.gtZero -> NP
-                | Some min, None when min |> ValueUnit.stZero -> NP
-                | None, None -> NP
-                | _, Some max when max |> ValueUnit.isZero -> NZ
-                | Some min, _ when min |> ValueUnit.isZero -> ZP
-                // failing cases
-                | Some min, Some max when min |> ValueUnit.isZero && max |> ValueUnit.isZero ->
-                    //printfn "failing case"
-                    $"{min} = {max} = 0"
-                    |> Exceptions.ValueRangeMinMaxException
-                    |> Exceptions.raiseExc None []
-
-                | Some min, Some max when min |> ValueUnit.gteZero && max |> ValueUnit.stZero ->
-                    $"{min} > {max}"
-                    |> Exceptions.ValueRangeMinMaxException
-                    |> Exceptions.raiseExc None []
-
+                | Some min, Some max when min |> ValueUnit.isZero && max |> ValueUnit.isZero -> ZZ
+                | Some min, Some max when min |> ValueUnit.isZero && max |> ValueUnit.gtZero -> ZP
+                | Some min, None when min |> ValueUnit.isZero -> ZP
                 | _ ->
                     $"could not handle {min} {max}"
                     |> Exceptions.ValueRangeMinMaxException
@@ -2644,64 +2605,27 @@ module Variable =
             /// Maximum option for multiplication of
             /// (min1, max1) and (min2, max2)
             let multiplication min1 max1 min2 max2 =
-                //printfn "start multiplication"
                 match ((min1 |> fst), (max1 |> fst)), ((min2 |> fst), (max2 |> fst)) with
                 | PP, PP -> // min = min1 * min2, max = max1 * max2
                     calcMin (*) min1 min2, calcMax (*) max1 max2
                 | PP, ZP -> // min = min1 * min2, max = max1 * max2
                     calcMin (*) min1 min2, calcMax (*) max1 max2
-                | PP, NN -> // min = max1 * min2, max = min1 * max2
+                | PP, ZZ -> // min = max1 * min2, max = min1 * max2
                     calcMin (*) max1 min2, calcMax (*) min1 max2
-                | PP, NZ -> // min = max1 * min2, max = min1 * max2
-                    calcMin (*) max1 min2, calcMax (*) min1 max2
-                | PP, NP -> // min = min1 * min2, max = max1 * max2
-                    calcMin (*) max1 min2, calcMax (*) max1 max2
 
                 | ZP, PP -> // min = min1 * min2, max = max1 * max2
                     calcMin (*) min1 min2, calcMax (*) max1 max2
                 | ZP, ZP -> // min = min1 * min2, max = max1 * max2
                     calcMin (*) min1 min2, calcMax (*) max1 max2
-                | ZP, NN -> // min = max1 * min2, max = min1 * max2
+                | ZP, ZZ -> // min = max1 * min2, max = min1 * max2
                     calcMin (*) max1 min2, calcMax (*) min1 max2
-                | ZP, NZ -> // min = max1 * min2, max = min1 * max2
-                    calcMin (*) max1 min2, calcMax (*) min1 max2
-                | ZP, NP -> // min = min1 * min2, max = max1 * max2
-                    calcMin (*) min1 min2, calcMax (*) max1 max2
 
-                | NN, PP -> // min = min1 * max2, max = max1 * min2
+                | ZZ, PP -> // min = min1 * max2, max = max1 * min2
                     calcMin (*) min1 max2, calcMax (*) max1 min2
-                | NN, ZP -> // min = min1 * max2, max = max1 * min2
+                | ZZ, ZP -> // min = min1 * max2, max = max1 * min2
                     calcMin (*) min1 max2, calcMax (*) max1 min2
-                | NN, NN -> // min = max1 * max2, max = min1 * min2
+                | ZZ, ZZ -> // min = max1 * max2, max = min1 * min2
                     calcMin (*) max1 max2, calcMax (*) min1 min2
-                | NN, NZ -> // min = max1 * max2, max = min1 * min2
-                    calcMin (*) max1 max2, calcMax (*) min1 min2
-                | NN, NP -> // min = min1 * max2, max = min1 * min2
-                    calcMin (*) min1 max2, calcMax (*) min1 min2
-
-                | NZ, PP -> // min = min1 * max2, max = max1 * min2
-                    calcMin (*) min1 max2, calcMax (*) max1 min2
-                | NZ, ZP -> // min = min1 * max2, max = max1 * min2
-                    calcMin (*) min1 max2, calcMax (*) max1 min2
-                | NZ, NN -> // min = max1 * max2, max = min1 * min2
-                    calcMin (*) max1 max2, calcMax (*) min1 min2
-                | NZ, NZ -> // min = max1 * max2, max = min1 * min2
-                    calcMin (*) max1 max2, calcMax (*) min1 min2
-                | NZ, NP -> // min = min1 * max2, max = min1 * min2
-                    calcMin (*) min1 max2, calcMax (*) min1 min2
-
-                | NP, PP -> // min = min1 * max2, max = max1 * max2
-                    calcMin (*) min1 max2, calcMax (*) max1 max2
-                | NP, ZP -> // min = min1 * max2, max = max1 * max2
-                    calcMin (*) min1 max2, calcMax (*) max1 max2
-                | NP, NN -> // min = max1 * min2, max = min1 * min2
-                    calcMin (*) max1 min2, calcMax (*) min1 min2
-                | NP, NZ -> // min = max1 * min2, max = min1 * min2
-                    minimize (calcMin (*) min1 max2) (calcMin (*) min2 max1),
-                    maximize (calcMax (*) max1 max2) (calcMax (*) min1 min2)
-                | NP, NP -> // min = min1 * max2, max = max1 * max2
-                    minimize (calcMin (*) min1 max2) (calcMin (*) min2 max1),
-                    maximize (calcMax (*) max1 max2) (calcMax (*) min1 min2)
 
 
             /// Calculate Minimum option and
@@ -2711,46 +2635,19 @@ module Variable =
                 match (min1 |> fst, max1 |> fst), (min2 |> fst, max2 |> fst) with
                 | PP, PP -> // min = min1 / max2, max =	max1 / min2
                     calcMin (/) min1 max2, calcMax (/) max1 min2
-                | PP, NN -> // min = max1 / max2	, max = min1 / min2
-                    calcMin (/) max1 max2, calcMax (/) min1 min2
                 | PP, ZP -> calcMin (/) min1 max2, calcMax (/) max1 min2
 
                 | ZP, PP -> // min = min1 / max2, max =	max1 / min2
                     calcMin (/) min1 max2, calcMax (/) max1 min2
-                | ZP, NN -> // min = max1 / max2	, max = min1 / min2
-                    calcMin (/) max1 max2, calcMax (/) min1 min2
                 | ZP, ZP -> calcMin (/) min1 max2, calcMax (/) max1 min2
 
-                | NN, PP -> // min = min1 / min2, max = max1 / max2
+                | ZZ, PP -> // min = min1 / min2, max = max1 / max2
                     calcMin (/) min1 min2, calcMax (/) max1 max2
-                | NN, NN -> // min = max1 / min2	, max = min1 / max2
-                    calcMin (/) max1 min2, calcMax (/) min1 max2
-                | NN, NZ -> calcMin (/) max1 min2, calcMax (/) min1 max2
-                | NN, ZP -> calcMin (/) min1 min2, calcMax (/) max1 max2
-
-                | NZ, PP -> // min = min1 / min2, max = max1 / max2
-                    calcMin (/) min1 min2, calcMax (/) max1 max2
-                | NZ, NN -> // min = max1 / min2	, max = min1 / max2
-                    calcMin (/) max1 min2, calcMax (/) min1 max2
-                | NZ, NZ -> calcMin (/) max1 min2, calcMax (/) min2 max2
-
-                | NP, PP -> // min = min1 / min2, max = max1 / min2
-                    calcMin (/) min1 min2, calcMax (/) max1 min2
-                | NP, NN -> // min = max1 / max2, max = min1 / max2
-                    calcMin (/) max1 max2, calcMax (/) min1 max2
                 // division by range containing zero
-                | NN, NP
-                | PP, NP
-                | NP, NP
-                | NZ, NP
-                | ZP, NP
-
-                | NP, ZP
-                | NZ, ZP
-
-                | PP, NZ
-                | NP, NZ
-                | ZP, NZ -> None, None
+                | PP, ZZ
+                | ZP, ZZ
+                | ZZ, ZP
+                | ZZ, ZZ -> None, None
 
 
             /// Match the right minmax calculation

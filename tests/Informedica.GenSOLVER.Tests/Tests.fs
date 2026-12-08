@@ -1174,49 +1174,13 @@ module Tests =
                     // compares the numbers, as a Minimum holds no negative value
                     | Some min', Some max' -> min' < max' || (min' = max' && minIncl && maxIncl)
 
-                let min1Options =
-                    [
-                        None, false
-                        Some -2, true
-                        Some -2, false
-                        Some 0, true
-                        Some 0, false
-                        Some 2, true
-                        Some 2, false
-                    ]
+                let min1Options = [ Some 0, true; Some 0, false; Some 2, true; Some 2, false ]
 
-                let max1Options =
-                    [
-                        None, false
-                        Some -1, true
-                        Some -1, false
-                        Some 0, true
-                        Some 0, false
-                        Some 3, true
-                        Some 3, false
-                    ]
+                let max1Options = [ None, false; Some 0, true; Some 0, false; Some 3, true; Some 3, false ]
 
-                let min2Options =
-                    [
-                        None, false
-                        Some -2, true
-                        Some -2, false
-                        Some 0, true
-                        Some 0, false
-                        Some 3, true
-                        Some 3, false
-                    ]
+                let min2Options = [ Some 0, true; Some 0, false; Some 3, true; Some 3, false ]
 
-                let max2Options =
-                    [
-                        None, false
-                        Some -1, true
-                        Some -1, false
-                        Some 0, true
-                        Some 0, false
-                        Some 5, true
-                        Some 5, false
-                    ]
+                let max2Options = [ None, false; Some 0, true; Some 0, false; Some 5, true; Some 5, false ]
 
                 let validPermutations =
                     [
@@ -1294,14 +1258,6 @@ module Tests =
                         | "-" -> "sub"
                         | _ -> failtest $"unknown op {opStr}"
 
-                    // a value range holds non-negative values only and starts at 0 without a minimum, so a
-                    // scenario counts when both ranges have a minimum and no limit is negative
-                    let inDomain (min1, max1, min2, max2) =
-                        Option.isSome (fst min1)
-                        && Option.isSome (fst min2)
-                        && [ min1; max1; min2; max2 ]
-                           |> List.forall (fst >> Option.forall (fun v -> v >= 0))
-
                     // a negative result, a result without a lower limit, or a division by a range from 0
                     // inclusive, which now gives no limit instead of failing, falls outside the domain
                     let resultNonNeg (fixture: string) =
@@ -1314,7 +1270,7 @@ module Tests =
                     validPermutations
                     |> List.mapi (fun i p -> p, scenarioToString op opStr i p)
                     |> List.zip (opStr |> opToSheet |> scenarios)
-                    |> List.filter (fun (fixture, (p, _)) -> inDomain p && resultNonNeg fixture)
+                    |> List.filter (fst >> resultNonNeg)
                     |> List.map (fun (fixture, (_, computed)) -> fixture, computed)
 
 
@@ -1355,25 +1311,24 @@ module Tests =
                     let v2 = (Generators.bigRGenerator |> Arb.fromGen).Generator.Sample(4, n)
                     let b1 = Arb.generate<bool> |> Gen.sample 10 n
                     let b2 = Arb.generate<bool> |> Gen.sample 10 n
-                    let s1 = Arb.generate<bool> |> Gen.sample 10 n
                     let s2 = Arb.generate<bool> |> Gen.sample 10 n
 
+                    // a value range always has a minimum and holds non-negative values only
                     let min =
                         v1
                         |> List.zip b1
-                        |> List.zip s1
-                        |> List.map (fun (s, (incl, br)) -> if s then None, false else Some br, incl)
+                        |> List.map (fun (incl, br) -> Some(abs br), incl)
                         |> List.map (fun (br, b) -> br |> Option.map singleToValueUnit, b)
 
                     let max =
                         v2
                         |> List.zip b2
                         |> List.zip s2
-                        |> List.map (fun (s, (incl, br)) -> if s then None, false else Some br, incl)
+                        |> List.map (fun (s, (incl, br)) -> if s then None, false else Some(abs br), incl)
                         |> List.map (fun (br, b) -> br |> Option.map singleToValueUnit, b)
 
-                    min
-                    |> List.zip max
+                    max
+                    |> List.zip min
                     |> List.map (fun ((br1, incl1), (br2, incl2)) ->
                         match br1, br2 with
                         | Some _, Some _ ->
@@ -1406,31 +1361,15 @@ module Tests =
                                         |> List.map (fun ((min1, max1), (min2, max2)) ->
                                             try
                                                 match (min1 |> fst, max1 |> fst), (min2 |> fst, max2 |> fst) with
-                                                | MinMaxCalculator.NN, MinMaxCalculator.NN
-                                                | MinMaxCalculator.NN, MinMaxCalculator.NP
-                                                | MinMaxCalculator.NN, MinMaxCalculator.PP
-                                                | MinMaxCalculator.NN, MinMaxCalculator.NZ
-                                                | MinMaxCalculator.NN, MinMaxCalculator.ZP
-                                                | MinMaxCalculator.NP, MinMaxCalculator.NN
-                                                | MinMaxCalculator.NP, MinMaxCalculator.NP
-                                                | MinMaxCalculator.NP, MinMaxCalculator.PP
-                                                | MinMaxCalculator.NP, MinMaxCalculator.NZ
-                                                | MinMaxCalculator.NP, MinMaxCalculator.ZP
-                                                | MinMaxCalculator.PP, MinMaxCalculator.NN
-                                                | MinMaxCalculator.PP, MinMaxCalculator.NP
                                                 | MinMaxCalculator.PP, MinMaxCalculator.PP
-                                                | MinMaxCalculator.PP, MinMaxCalculator.NZ
                                                 | MinMaxCalculator.PP, MinMaxCalculator.ZP
-                                                | MinMaxCalculator.NZ, MinMaxCalculator.NN
-                                                | MinMaxCalculator.NZ, MinMaxCalculator.NP
-                                                | MinMaxCalculator.NZ, MinMaxCalculator.PP
-                                                | MinMaxCalculator.NZ, MinMaxCalculator.NZ
-                                                | MinMaxCalculator.NZ, MinMaxCalculator.ZP
-                                                | MinMaxCalculator.ZP, MinMaxCalculator.NN
-                                                | MinMaxCalculator.ZP, MinMaxCalculator.NP
+                                                | MinMaxCalculator.PP, MinMaxCalculator.ZZ
                                                 | MinMaxCalculator.ZP, MinMaxCalculator.PP
-                                                | MinMaxCalculator.ZP, MinMaxCalculator.NZ
-                                                | MinMaxCalculator.ZP, MinMaxCalculator.ZP -> "can match"
+                                                | MinMaxCalculator.ZP, MinMaxCalculator.ZP
+                                                | MinMaxCalculator.ZP, MinMaxCalculator.ZZ
+                                                | MinMaxCalculator.ZZ, MinMaxCalculator.PP
+                                                | MinMaxCalculator.ZZ, MinMaxCalculator.ZP
+                                                | MinMaxCalculator.ZZ, MinMaxCalculator.ZZ -> "can match"
                                             with _ ->
                                                 $"cannot match {min1}, {max1},{min2}, {max2}"
                                         )
@@ -1724,56 +1663,6 @@ module Tests =
                                         [
                                             let mult = MinMaxCalculator.multiplication
 
-                                            // multiplication of two ranges with min1 and max1
-                                            // both None and min2 and max2 both None should return None
-                                            test "min1 = None and max1 = None, min2 = None and max2 = None" {
-                                                let min1 = None |> create true
-                                                let max1 = None |> create true
-                                                let min2 = None |> create true
-                                                let max2 = None |> create true
-
-                                                mult min1 max1 min2 max2
-                                                |> Expect.equal "should be None, None" (None, None)
-                                            }
-
-                                            // multiplication of two ranges with min1 = Some 1 and max1
-                                            // is None and min2 and max2 both None should return None
-                                            test "min1 = Some 1 and max1 = None, min2 = None and max2 = None" {
-                                                let min1 = Some 1N |> create true
-                                                let max1 = None |> create true
-                                                let min2 = None |> create true
-                                                let max2 = None |> create true
-
-                                                mult min1 max1 min2 max2
-                                                |> Expect.equal "should be None, None" (None, None)
-                                            }
-
-                                            // multiplication of two ranges with min1 = None and max1
-                                            // is Some 1 and min2 and max2 both None should return None
-                                            test "min1 = None and max1 = Some 1, min2 = None and max2 = None" {
-                                                let min1 = None |> create true
-                                                let max1 = Some 1N |> create true
-                                                let min2 = None |> create true
-                                                let max2 = None |> create true
-
-                                                mult min1 max1 min2 max2
-                                                |> Expect.equal "should be None, None" (None, None)
-                                            }
-
-                                            // multiplication of two ranges with min1 = Some 1 and max1
-                                            // is Some 1 and min2 and max2 both None should return None, None
-                                            test "min1 = Some 1 and max1 = Some 1, min2 = None and max2 = None" {
-                                                let min1 = Some 1N |> create true
-                                                let max1 = Some 1N |> create true
-                                                let min2 = None |> create true
-                                                let max2 = None |> create true
-                                                let expMin = None
-                                                let expMax = None
-
-                                                mult min1 max1 min2 max2
-                                                |> Expect.equal "should be None, None" (expMin, expMax)
-                                            }
-
                                             // multiplication of two ranges with min1 = Some 1 and max1
                                             // is None and min2 = Some 2 and max2 = None should return Some Minimum 2, None
                                             test "min1 = Some 1 and max1 = None, min2 = Some 2 and max2 = None" {
@@ -1789,20 +1678,6 @@ module Tests =
                                             }
 
                                             // multiplication of two ranges with min1 = Some 1 and max1
-                                            // is None and min2 = None and max2 = Some 2 should return None, None
-                                            test "min1 = Some 1 and max1 = None, min2 = None and max2 = Some 2" {
-                                                let min1 = Some 1N |> create true
-                                                let max1 = None |> create true
-                                                let min2 = None |> create true
-                                                let max2 = Some 2N |> create true
-                                                let expMin = None
-                                                let expMax = None
-
-                                                mult min1 max1 min2 max2
-                                                |> Expect.equal "should be None, None" (expMin, expMax)
-                                            }
-
-                                            // multiplication of two ranges with min1 = Some 1 and max1
                                             // is None and min2 = Some 2 and max2 = Some 3 should return Some Minimum 2, None
                                             test "min1 = Some 1 and max1 = None, min2 = Some 2 and max2 = Some 3" {
                                                 let min1 = Some 1N |> create true
@@ -1814,48 +1689,6 @@ module Tests =
 
                                                 mult min1 max1 min2 max2
                                                 |> Expect.equal "should be Some 2, None" (expMin, expMax)
-                                            }
-
-                                            // multiplication of two ranges with min1 = None and max1
-                                            // is Some 1 and min2 = Some 2 and max2 = None should return None, None
-                                            test "min1 = None and max1 = Some 1, min2 = Some 2 and max2 = None" {
-                                                let min1 = None |> create true
-                                                let max1 = Some 1N |> create true
-                                                let min2 = Some 2N |> create true
-                                                let max2 = None |> create true
-                                                let expMin = None
-                                                let expMax = None
-
-                                                mult min1 max1 min2 max2
-                                                |> Expect.equal "should be None, None" (expMin, expMax)
-                                            }
-
-                                            // multiplication of two ranges with min1 = None and max1
-                                            // is Some 1 and min2 = None and max2 = Some 2 should return None, None
-                                            test "min1 = None and max1 = Some 1, min2 = None and max2 = Some 2" {
-                                                let min1 = None |> create true
-                                                let max1 = Some 1N |> create true
-                                                let min2 = None |> create true
-                                                let max2 = Some 2N |> create true
-                                                let expMin = None
-                                                let expMax = None
-
-                                                mult min1 max1 min2 max2
-                                                |> Expect.equal "should be None, None" (expMin, expMax)
-                                            }
-
-                                            // multiplication of two ranges with min1 = None and max1
-                                            // is Some 1 and min2 = Some 2 and max2 = Some 3 should return None, Some Max 3
-                                            test "min1 = None and max1 = Some 1, min2 = Some 2 and max2 = Some 3" {
-                                                let min1 = None |> create true
-                                                let max1 = Some 1N |> create true
-                                                let min2 = Some 2N |> create true
-                                                let max2 = Some 3N |> create true
-                                                let expMin = None
-                                                let expMax = 3N |> createMax true |> Some
-
-                                                mult min1 max1 min2 max2
-                                                |> Expect.equal "should be None, None" (expMin, expMax)
                                             }
 
                                             // multiplication of two ranges with min1 = Some 1 and max1
