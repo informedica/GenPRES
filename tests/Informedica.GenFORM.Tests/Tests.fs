@@ -9351,6 +9351,149 @@ module Tests =
                 ]
 
 
+    module LoadTimeTests =
+
+        open System
+        open Informedica.GenForm.Lib.Resources
+
+        let private ms (n: float) = TimeSpan.FromMilliseconds n
+
+        let private kInt name = ResourceKey.create<int> name
+
+        // A clock that a loader moves forward, so a test sets the time each resource takes.
+        type private FakeClock() =
+            let mutable now = TimeSpan.Zero
+            member _.Elapsed() = now
+            member _.Advance t = now <- now + t
+
+        let tests =
+            testList
+                "Resource load times"
+                [
+                    testList
+                        "LoadEngine.Timings"
+                        [
+                            test "a resource without dependencies gets the time its loader takes" {
+                                let clock = FakeClock()
+                                let a = kInt "a"
+
+                                let load () =
+                                    clock.Advance(ms 100.)
+                                    Ok 1
+
+                                let reg = Map.empty |> Map.add a.Name (ofResult load)
+                                let eng = LoadEngine(reg, clock.Elapsed)
+                                eng.ForceAll()
+                                eng.Timings |> Expect.equal "own time" [ ("a", ms 100.) ]
+                            }
+
+                            test "the own time of a resource leaves out its dependencies" {
+                                let clock = FakeClock()
+                                let leaf = kInt "leaf"
+                                let mid = kInt "mid"
+                                let top = kInt "top"
+
+                                let reg =
+                                    Map
+                                        [
+                                            leaf.Name,
+                                            ofResult (fun () ->
+                                                clock.Advance(ms 1000.)
+                                                Ok 1
+                                            )
+                                            mid.Name,
+                                            derive (fun r ->
+                                                clock.Advance(ms 10.)
+                                                let v = r.Get leaf
+                                                clock.Advance(ms 20.)
+                                                v + 1
+                                            )
+                                            top.Name,
+                                            derive (fun r ->
+                                                let v = r.Get mid
+                                                clock.Advance(ms 300.)
+                                                v + 1
+                                            )
+                                        ]
+
+                                let eng = LoadEngine(reg, clock.Elapsed)
+                                eng.Resolve top |> ignore
+
+                                eng.Timings
+                                |> Map.ofList
+                                |> Expect.equal "own times" (Map [ "leaf", ms 1000.; "mid", ms 30.; "top", ms 300. ])
+                            }
+
+                            test "a dependency from the cache adds no time" {
+                                let clock = FakeClock()
+                                let leaf = kInt "leaf"
+                                let a = kInt "a"
+                                let b = kInt "b"
+
+                                let reg =
+                                    Map
+                                        [
+                                            leaf.Name,
+                                            ofResult (fun () ->
+                                                clock.Advance(ms 500.)
+                                                Ok 1
+                                            )
+                                            a.Name, derive (fun r -> r.Get leaf + 1)
+                                            b.Name,
+                                            derive (fun r ->
+                                                clock.Advance(ms 5.)
+                                                r.Get leaf + 2
+                                            )
+                                        ]
+
+                                let eng = LoadEngine(reg, clock.Elapsed)
+                                eng.Resolve a |> ignore
+                                eng.Resolve b |> ignore
+
+                                eng.Timings
+                                |> Map.ofList
+                                |> Expect.equal "own times" (Map [ "leaf", ms 500.; "a", ms 0.; "b", ms 5. ])
+                            }
+
+                            test "a failing loader still gets a timing and raises" {
+                                let clock = FakeClock()
+                                let bad = kInt "bad"
+
+                                let load _ =
+                                    clock.Advance(ms 7.)
+                                    Error [ ErrorMsg("boom", None) ]
+
+                                let reg = Map.empty |> Map.add bad.Name load
+                                let eng = LoadEngine(reg, clock.Elapsed)
+                                (fun () -> eng.ForceAll()) |> Expect.throws "the load fails"
+                                eng.Timings |> Expect.equal "own time" [ ("bad", ms 7.) ]
+                            }
+
+                            test "an engine without a clock gives zero times" {
+                                let a = kInt "a"
+                                let reg = Map.empty |> Map.add a.Name (ofResult (fun () -> Ok 1))
+                                let eng = LoadEngine reg
+                                eng.ForceAll()
+                                eng.Timings |> Expect.equal "zero" [ ("a", TimeSpan.Zero) ]
+                            }
+                        ]
+
+                    testList
+                        "slowTimings"
+                        [
+                            test "keeps the timings of at least the time, the slowest first" {
+                                [ "a", ms 100.; "b", ms 250.; "c", ms 900.; "d", ms 249.9 ]
+                                |> slowTimings slowResourceTime
+                                |> Expect.equal "slow ones" [ "c", ms 900.; "b", ms 250. ]
+                            }
+
+                            test "an empty list gives an empty list" {
+                                [] |> slowTimings slowResourceTime |> Expect.isEmpty "empty"
+                            }
+                        ]
+                ]
+
+
     module RuleUnitTests =
 
         module Fixtures = DoseRuleRoundtripTests
@@ -18338,6 +18481,7 @@ module Tests =
                 SolutionRuleFilterTests.tests
                 SolutionRuleLookupTests.tests
                 ResourceRegistryTests.tests
+                LoadTimeTests.tests
                 DepartmentsTests.tests
                 RuleCheckTests.tests
                 RuleUnitTests.tests

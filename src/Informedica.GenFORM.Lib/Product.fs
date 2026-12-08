@@ -851,36 +851,6 @@ module Product =
 
 
     /// <summary>
-    /// Reads the ZIndex GenPresProducts and builds the product components with fromGenPresProducts,
-    /// timing the call.
-    /// </summary>
-    let get
-        logger
-        unitMapping
-        routeMapping
-        validForms
-        formRoutes
-        reconstitution
-        parenteral
-        enteral
-        (formularyProducts: FormularyProduct[])
-        =
-        fun () ->
-            GenPresProduct.get []
-            |> fromGenPresProducts
-                logger
-                unitMapping
-                routeMapping
-                validForms
-                formRoutes
-                reconstitution
-                parenteral
-                enteral
-                formularyProducts
-        |> StopWatch.clockFunc "created products"
-
-
-    /// <summary>
     /// Keeps only the ZIndex generic products that the dose rule data can select, so fewer product
     /// components are built. A generic product is kept when its GPK is in the GPKs of a row, when one
     /// of its trade products is in the HPKs of a row, or, for a row with neither, when its product name

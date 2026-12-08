@@ -13,6 +13,7 @@ module Resources =
     module CoreEGFRBandOptions = Informedica.GenCore.Lib.Patients.EGFRBandOptions
     module CoreEGFRBand = Informedica.GenCore.Lib.Patients.EGFRBand
     module Memoization = Informedica.Utils.Lib.Memoization
+    module StopWatch = Informedica.Utils.Lib.StopWatch
     module GoogleSheets = Informedica.Utils.Lib.Web.GoogleSheets
 
     type CoreNormalValueError = Informedica.GenCore.Lib.Patients.NormalValueError
@@ -22,6 +23,7 @@ module Resources =
     type CoreNormalValueSheetWarning = Informedica.GenCore.Lib.Patients.NormalValueSheetWarning
     type CoreEGFRBandOption = Informedica.GenCore.Lib.Patients.EGFRBandOption
     type CoreEGFRBandSheetWarning = Informedica.GenCore.Lib.Patients.EGFRBandSheetWarning
+    type Stack<'T> = System.Collections.Generic.Stack<'T>
 
     type Data =
         {
@@ -140,12 +142,19 @@ module Resources =
 
 
     /// Resolves a resource on its first request, after the resources it depends on, and caches the value.
-    /// Collects the warnings of every loader. Raises ResourceLoadError for a loader error, a cyclic
-    /// dependency or a resource that is not registered.
-    type LoadEngine(registry: ResourceRegistry) =
+    /// Collects the warnings of every loader and, with the clock function elapsed, the time each resource takes
+    /// without its dependencies.
+    /// Raises ResourceLoadError for a loader error, a cyclic dependency or a resource that is not registered.
+    type LoadEngine(registry: ResourceRegistry, elapsed: unit -> TimeSpan) =
         let cache = System.Collections.Generic.Dictionary<string, obj>()
         let inProgress = System.Collections.Generic.HashSet<string>()
         let warnings = ResizeArray<Message>()
+        let timings = ResizeArray<string * TimeSpan>()
+        // The time of the dependencies of each resource in progress, the innermost resource on top.
+        let dependencyTimes = Stack<TimeSpan>()
+
+        /// Creates an engine without a clock, so every own time is zero.
+        new(registry) = LoadEngine(registry, (fun () -> TimeSpan.Zero))
 
         member private this.ResolveObj(name: string) : obj =
             match cache.TryGetValue name with
@@ -157,7 +166,24 @@ module Resources =
                 match registry.TryFind name with
                 | None -> raise (ResourceLoadError [ ErrorMsg($"resource not registered: {name}", None) ])
                 | Some loader ->
-                    match loader (this :> IResourceResolver) with
+                    let start = elapsed ()
+                    dependencyTimes.Push TimeSpan.Zero
+
+                    let result =
+                        try
+                            loader (this :> IResourceResolver)
+                        finally
+                            // The own time leaves out the dependencies, and the total time counts as a dependency
+                            // of the resource that asked for this one.
+                            let total = elapsed () - start
+                            let dependencies = dependencyTimes.Pop()
+
+                            if dependencyTimes.Count > 0 then
+                                dependencyTimes.Push(dependencyTimes.Pop() + total)
+
+                            timings.Add(name, total - dependencies)
+
+                    match result with
                     | Ok(v, ws) ->
                         warnings.AddRange ws
                         cache[name] <- v
@@ -174,6 +200,9 @@ module Resources =
 
         member _.Warnings = warnings |> List.ofSeq
         member _.Resolved = cache |> Seq.map (fun kv -> kv.Key, kv.Value) |> Map.ofSeq
+
+        /// The own time of each resolved resource, without the time of its dependencies, in the order the loads ended.
+        member _.Timings = timings |> List.ofSeq
 
         interface IResourceResolver with
             member this.Get key = this.Resolve key
@@ -809,10 +838,18 @@ module Resources =
         }
 
 
-    /// Loads every resource of the registry. Returns the errors of the first resource that fails.
-    let loadAllResourcesWithRegistry (registry: ResourceRegistry) : Result<LoadedResources, Message list> =
+    /// The own time from which the console reports the load time of a resource.
+    let slowResourceTime = TimeSpan.FromMilliseconds 250.
+
+
+    /// Returns the timings of at least the given time, the slowest first.
+    let slowTimings time timings =
+        timings |> List.filter (fun (_, t) -> t >= time) |> List.sortByDescending snd
+
+
+    /// Loads every resource with the engine. Returns the errors of the first resource that fails.
+    let loadWithEngine (eng: LoadEngine) =
         try
-            let eng = LoadEngine registry
             // The first fatal error stops the load.
             eng.ForceAll()
 
@@ -853,8 +890,23 @@ module Resources =
         | exn -> [ ("Failed to load resources", Some exn) |> ErrorMsg ] |> Error
 
 
-    /// Loads every resource of the default registry.
-    let loadAllResources logger dataUrlId = loadAllResourcesWithRegistry (defaultRegistry logger dataUrlId)
+    /// Loads every resource of the registry. Returns the errors of the first resource that fails.
+    let loadAllResourcesWithRegistry registry = LoadEngine registry |> loadWithEngine
+
+
+    /// Loads every resource of the default registry, and writes to the console the own time of each resource that
+    /// takes at least slowResourceTime and the time of the whole load.
+    let loadAllResources logger dataUrlId =
+        let clock = StopWatch.startClock ()
+        let eng = LoadEngine(defaultRegistry logger dataUrlId, clock)
+        let result = eng |> loadWithEngine
+
+        eng.Timings
+        |> slowTimings slowResourceTime
+        |> List.iter (fun (name, t) -> StopWatch.write $"loaded %s{name}" t)
+
+        StopWatch.write "loaded all resources" (clock ())
+        result
 
 
     /// The departments of a resolved resource set; none when the rules did not load.

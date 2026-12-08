@@ -63,18 +63,15 @@ module Utils =
                 (Ok [||])
 
 
-    /// Downloads a sheet of a Google spreadsheet as rows of cells and writes the time taken to the console. A failed
-    /// download gives an empty array.
+    /// Reads a sheet of a Google spreadsheet as rows of cells. A failed read gives an empty array.
     module Web =
 
-        /// <summary>Downloads a sheet of a Google spreadsheet as rows of cells and writes the time it took to the
-        /// console.</summary>
+        /// <summary>Reads a sheet of a Google spreadsheet as rows of cells.</summary>
         /// <param name="urlId">The id of the spreadsheet.</param>
         /// <param name="sheet">The name of the sheet.</param>
-        /// <returns>The rows of cells; an empty array when the download fails.</returns>
+        /// <returns>The rows of cells; an empty array when the read fails.</returns>
         let getDataFromSheet urlId sheet =
-            fun () -> Web.GoogleSheets.getRowsFromSheetSync urlId sheet |> Result.defaultValue [||]
-            |> StopWatch.clockFunc $"loaded {sheet} from web sheet"
+            Web.GoogleSheets.getRowsFromSheetSync urlId sheet |> Result.defaultValue [||]
 
 
     /// Cleans a text for a TSV cell by replacing each tab and line break with a space. A null text gives an empty text.

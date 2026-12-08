@@ -3148,6 +3148,40 @@ module Tests =
                 ]
 
 
+    module StopWatchTests =
+
+        open Expecto.Flip
+
+
+        [<Tests>]
+        let tests =
+            testList
+                "StopWatch"
+                [
+                    test "text gives the milliseconds and the message" {
+                        StopWatch.text "loaded all resources" (TimeSpan.FromMilliseconds 12.5)
+                        |> Expect.equal "the line" "⏱  - 12.5 ms: loaded all resources"
+                    }
+
+                    test "clockAsync returns the result of the computation" {
+                        async { return 42 }
+                        |> StopWatch.clockAsync "answer"
+                        |> Async.RunSynchronously
+                        |> Expect.equal "the result" 42
+                    }
+
+                    test "clockFunc returns the result of the function" {
+                        (fun () -> 42) |> StopWatch.clockFunc "answer" |> Expect.equal "the result" 42
+                    }
+
+                    test "startClock gives a time that does not go back" {
+                        let elapsed = StopWatch.startClock ()
+                        let first = elapsed ()
+                        elapsed () >= first |> Expect.isTrue "later or equal"
+                    }
+                ]
+
+
     module WebTests =
 
         open Expecto.Flip
