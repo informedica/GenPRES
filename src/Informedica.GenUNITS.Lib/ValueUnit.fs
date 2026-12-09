@@ -1714,9 +1714,10 @@ module ValueUnit =
 
         /// Maps a Dto to a ValueUnit with the values of the Dto. The unit comes from the Json text when that text is
         /// not blank, and otherwise from the unit text with its group, where parts separated by a slash are combined
-        /// with per from left to right. Returns None when the unit text and the group text are both blank. Raises a
-        /// FormatException for a unit that does not match its group or has a factor of 0, and the Json reader exception
-        /// for invalid Json.
+        /// with per from left to right. Returns None when the unit text and the group text are both blank. A unit read
+        /// from the Json text is not checked, so it can have a factor of 0. A unit parsed from the unit text raises a
+        /// FormatException when it does not match its group or has a factor of 0. Invalid Json raises the Json reader
+        /// exception.
         let fromDto (dto: Dto) =
             let v = dto.Value
 

@@ -1422,7 +1422,8 @@ module Units =
             |> List.map (fun ud -> { ud with Group = ud.Unit |> Group.unitToGroup })
 
 
-    /// Returns the value of a unit and the same unit with the value 1. Raises a NotSupportedException for a CombiUnit.
+    /// Returns the value of a simple unit and the same unit with the value 1. Returns the value 1 and NoUnit for
+    /// NoUnit, and the value 0 and ZeroUnit for ZeroUnit. Raises a NotSupportedException for a CombiUnit.
     let nUnit =
         function
         | NoUnit -> (1N, NoUnit)
