@@ -293,32 +293,25 @@ module Soundness =
 
 
     /// A candidate that isSubSetOf accepts as a subset of vr2 holds members of vr2 only. The candidates are
-    /// expr itself and vr2 restricted by expr. A range accepted against a value set is attributed to GS-4.
+    /// expr itself and vr2 restricted by expr.
     let isSubSetOfIsSound (vr2, expr) =
-        let misses =
-            [ Ok expr; run (fun () -> ValueRange.applyExpr vr2 expr) ]
-            |> List.choose (
-                function
-                | Ok vr1 when vr1 |> ValueRange.isSubSetOf vr2 -> Some vr1
-                | _ -> None
+        [ Ok expr; run (fun () -> ValueRange.applyExpr vr2 expr) ]
+        |> List.choose (
+            function
+            | Ok vr1 when vr1 |> ValueRange.isSubSetOf vr2 -> Some vr1
+            | _ -> None
+        )
+        |> List.collect (fun vr1 ->
+            Reference.members 8 vr1
+            |> List.filter (fun x -> Reference.mem x vr2 |> not)
+            |> List.map (fun x ->
+                {
+                    Case = $"%s{str vr1} isSubSetOf %s{str vr2}; holds"
+                    Value = x
+                }
             )
-            |> List.collect (fun vr1 ->
-                Reference.members 8 vr1
-                |> List.filter (fun x -> Reference.mem x vr2 |> not)
-                |> List.map (fun x ->
-                    vr1,
-                    {
-                        Case = $"%s{str vr1} isSubSetOf %s{str vr2}; holds"
-                        Value = x
-                    }
-                )
-            )
-
-        let isGS4 (vr1: ValueRange) = vr2.IsValSet && not vr1.IsValSet
-
-        match misses |> List.filter (fst >> isGS4 >> not) with
-        | [] when misses |> List.isEmpty |> not -> Except "GS-4"
-        | rest -> rest |> List.map snd |> Checked
+        )
+        |> Checked
 
 
     /// Equation systems with a known solution, every variable in count units.
@@ -629,6 +622,19 @@ module Soundness =
                         res |> Reference.mem 0N |> Expect.isFalse $"0 in %s{str res}"
                     }
 
+                    test "GS-4 [3..14] is no subset of [1; 15]" {
+                        let vr1 =
+                            ValueRange.create
+                                (mg [ 3N ] |> Minimum.create true |> Some)
+                                None
+                                (mg [ 14N ] |> Maximum.create true |> Some)
+                                None
+
+                        vr1
+                        |> ValueRange.isSubSetOf (ValueRange.create None None None (valSet [ 1N; 15N ]))
+                        |> Expect.isFalse "3 is no member of [1; 15]"
+                    }
+
                     test "R1 <0..15] * [0..8/3..> holds 0 * 8/3 = 0" {
                         let x1 =
                             ValueRange.create
@@ -720,19 +726,6 @@ module Soundness =
                             let x = eqs |> range "x"
                             x |> Reference.mem 2N |> Expect.isTrue $"2 in %s{str x}"
                         | Error(_, errs) -> failtest $"%A{errs}"
-                    }
-
-                    test "GS-4 [3..14] isSubSetOf [1; 15] holds, 3 is no member" {
-                        let vr1 =
-                            ValueRange.create
-                                (count [ 3N ] |> Minimum.create true |> Some)
-                                None
-                                (count [ 14N ] |> Maximum.create true |> Some)
-                                None
-
-                        vr1
-                        |> ValueRange.isSubSetOf (valSet [ 1N; 15N ])
-                        |> Expect.isTrue "[3..14] accepted as a subset of [1; 15]"
                     }
 
                     test "GS-5 a value set [0] with an increment range raises an empty increment" {

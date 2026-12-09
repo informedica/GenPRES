@@ -2370,6 +2370,91 @@ module Tests =
                             ]
 
                         testList
+                            "valuerange is subset of a value set"
+                            [
+                                let times n = n |> ValueUnit.singleWithUnit Units.Count.times
+                                let list ns =
+                                    ns |> ValueUnit.withUnit Units.Count.times |> ValueSet.create |> ValSet
+                                // a range with an optional inclusive minimum, increment and inclusive maximum
+                                let range lo incr hi =
+                                    ValueRange.create
+                                        (lo |> Option.map (times >> Minimum.create true))
+                                        (incr |> Option.map (times >> Increment.create))
+                                        (hi |> Option.map (times >> Maximum.create true))
+                                        None
+
+
+                                test "a range with a value outside the set is no subset" {
+                                    range (Some 3N) None (Some 14N)
+                                    |> ValueRange.isSubSetOf (list [| 1N; 15N |])
+                                    |> Expect.isFalse "3 is no member of [1; 15]"
+                                }
+
+                                test "a range with every value in the set is a subset" {
+                                    range (Some 2N) (Some 2N) (Some 6N)
+                                    |> ValueRange.isSubSetOf (list [| 2N; 4N; 6N; 8N |])
+                                    |> Expect.isTrue "2, 4 and 6 are members"
+                                }
+
+                                test "a range with a value between the set values missing is no subset" {
+                                    range (Some 2N) (Some 2N) (Some 6N)
+                                    |> ValueRange.isSubSetOf (list [| 2N; 6N; 8N |])
+                                    |> Expect.isFalse "4 is no member"
+                                }
+
+                                test "a range of more values than the set is no subset" {
+                                    range (Some 2N) (Some 2N) (Some 8N)
+                                    |> ValueRange.isSubSetOf (list [| 2N; 4N; 6N |])
+                                    |> Expect.isFalse "8 is no member"
+                                }
+
+                                test "a range with only a minimum is no subset" {
+                                    range (Some 1N) None None
+                                    |> ValueRange.isSubSetOf (list [| 1N; 2N |])
+                                    |> Expect.isFalse "a range without a maximum holds infinitely many values"
+                                }
+
+                                test "a range with a minimum and an increment is no subset" {
+                                    range (Some 1N) (Some 1N) None
+                                    |> ValueRange.isSubSetOf (list [| 1N; 2N |])
+                                    |> Expect.isFalse "a range without a maximum holds infinitely many values"
+                                }
+
+                                test "a minimum and maximum without an increment are no subset" {
+                                    range (Some 1N) None (Some 2N)
+                                    |> ValueRange.isSubSetOf (list [| 1N; 2N |])
+                                    |> Expect.isFalse "3/2 is no member"
+                                }
+
+                                // every range from 1 to 6 with an increment of 1 to 3, against every non-empty subset of
+                                // 1 to 6; the range is a subset when every multiple of the increment between its bounds
+                                // lies in the subset
+                                for lo in [ 1..6 ] do
+                                    for incr in [ 1..3 ] do
+                                        for hi in [ lo..6 ] do
+                                            let members = [ lo..hi ] |> List.filter (fun v -> v % incr = 0)
+
+                                            if members |> List.isEmpty |> not then
+                                                test
+                                                    $"[%i{lo}..%i{incr}..%i{hi}] is a subset of exactly the sets holding its values" {
+                                                    let br = BigRational.FromInt
+
+                                                    for bits in [ 1..63 ] do
+                                                        let set =
+                                                            [ 1..6 ]
+                                                            |> List.filter (fun i -> bits &&& (1 <<< (i - 1)) <> 0)
+
+                                                        range (Some(br lo)) (Some(br incr)) (Some(br hi))
+                                                        |> ValueRange.isSubSetOf (
+                                                            set |> List.map br |> List.toArray |> list
+                                                        )
+                                                        |> Expect.equal
+                                                            $"against %A{set}"
+                                                            (members |> List.forall (fun m -> set |> List.contains m))
+                                                }
+                            ]
+
+                        testList
                             "valuerange set min incr max"
                             [
                                 // a range from 0, inclusive, to a maximum
