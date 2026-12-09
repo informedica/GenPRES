@@ -507,7 +507,84 @@ module SolutionRule =
         |> List.append headers
 
 
-    let map
+    /// Returns the ranges of a solution rule, each as the name of its columns without Min or Max, the min and the
+    /// max: the patient ranges, the dose and the solution limits.
+    let ruleRanges (r: SolutionRuleData) =
+        [
+            "Age", r.MinAge, r.MaxAge
+            "Weight", r.MinWeight, r.MaxWeight
+            "GestAge", r.MinGestAge, r.MaxGestAge
+            "Dose", r.MinDose, r.MaxDose
+            "Vol", r.MinVol, r.MaxVol
+            "VolAdj", r.MinVolAdj, r.MaxVolAdj
+            "Perc", r.MinPerc, r.MaxPerc
+            "Drip", r.MinDrip, r.MaxDrip
+        ]
+
+
+    /// Returns the dilution limit ranges of a row of a solution rule, each as the name of its columns without Min
+    /// or Max, the min and the max.
+    let limitRanges (r: SolutionRuleData) =
+        [
+            "Qty", r.MinQty, r.MaxQty
+            "QtyAdj", r.MinQtyAdj, r.MaxQtyAdj
+            "Conc", r.MinConc, r.MaxConc
+        ]
+
+
+    /// Returns the name of the dilution target of a row: the substance when the row names one, otherwise the
+    /// component.
+    let targetName (r: SolutionRuleData) =
+        if r.Substance |> String.notEmpty then
+            r.Substance
+        else
+            r.Component
+
+
+    /// Returns a reason for each range of a solution rule, given as its rows, that has a problem, and for each
+    /// negative value in Volumes or Quantities. Every row is checked. A rule range or a volume that several rows
+    /// share gives a single reason.
+    let rangeRefusals (rows: SolutionRuleData[]) =
+        let negatives = Array.filter (fun v -> v < 0N)
+
+        [
+            for r in rows do
+                for problem in r |> ruleRanges |> MinMax.rangeProblems do
+                    $"the rule has %s{problem}"
+
+                for v in r.Volumes |> negatives do
+                    $"the rule has the negative value %s{v |> BigRational.toString} in Volumes"
+
+                for problem in r |> limitRanges |> MinMax.rangeProblems do
+                    $"the row for %s{r |> targetName} has %s{problem}"
+
+                for v in r.Quantities |> negatives do
+                    let v = v |> BigRational.toString
+                    $"the row for %s{r |> targetName} has the negative value %s{v} in Quantities"
+        ]
+        |> List.distinct
+
+
+    /// Returns the reasons of each refused solution rule by the id of the rule. The rows are grouped by the
+    /// fields of the rule, as ofRows groups them.
+    let refusals data =
+        data
+        |> Array.groupBy (ruleKeyFields >> HashId.ofFields)
+        |> Array.choose (fun (ruleId, rows) ->
+            match rows |> rangeRefusals with
+            | [] -> None
+            | reasons -> Some(ruleId, reasons)
+        )
+        |> Map.ofArray
+
+
+    /// Whether the rule of a row is refused.
+    let isRefused refusals (r: SolutionRuleData) =
+        refusals |> Map.containsKey (r |> ruleKeyFields |> HashId.ofFields)
+
+
+    /// Maps the rows into solution rules, without the range checks.
+    let ofRows
         routeMapping
         (parenteral: ProductComponent[])
         (products: ProductComponent[])
@@ -666,6 +743,25 @@ module SolutionRule =
         |> Ok
 
 
+    /// Returns the solution rules, without those refused by the range checks.
+    let map routeMapping parenteral products data =
+        let refusals = data |> refusals
+
+        data
+        |> Array.filter (isRefused refusals >> not)
+        |> ofRows routeMapping parenteral products
+
+
+    /// The solution rules refused by the range checks, each with the reasons.
+    let refused routeMapping parenteral products data =
+        let refusals = data |> refusals
+
+        data
+        |> Array.filter (isRefused refusals)
+        |> ofRows routeMapping parenteral products
+        |> Result.map (Array.map (fun solRule -> solRule, refusals |> Map.find solRule.Id))
+
+
     /// Returns a label for warnings with the generic, form, route, indication, patient category
     /// (with the department) and dose type of the rule, as they appear in the sheet.
     let label (solRule: SolutionRule) =
@@ -680,40 +776,6 @@ module SolutionRule =
         |> List.filter String.notEmpty
         |> String.concat ", "
         |> sprintf "solution rule %s"
-
-
-    /// Returns every range of a solution rule with its name: the patient ranges, the dose,
-    /// the solution limits and the dilution limits.
-    let ranges (solRule: SolutionRule) =
-        let sl = solRule.SolutionLimit
-
-        [
-            yield! solRule.PatientCategory |> PatientCategory.ranges
-            "dose", solRule.Dose
-            "volume", sl.Volume
-            "volume adjust", sl.VolumeAdjust
-            "drip rate", sl.DripRate
-            "dose fraction", sl.DoseFraction
-            for dilutionLimit in solRule.DilutionLimits do
-                let target = dilutionLimit.DilutionLimitTarget |> DilutionTarget.toString
-                $"%s{target} quantity", dilutionLimit.Quantity
-                $"%s{target} quantity adjust", dilutionLimit.QuantityAdjust
-                $"%s{target} concentration", dilutionLimit.Concentration
-        ]
-
-
-    /// One warning per inverted range in the solution rules.
-    let invertedRanges (rules: SolutionRule[]) =
-        rules
-        |> Array.toList
-        |> List.collect (fun solRule ->
-            solRule
-            |> ranges
-            |> MinMax.invertedRanges
-            |> List.map (fun s -> $"%s{solRule |> label}: minimum above maximum, %s{s}")
-        )
-        |> List.distinct
-        |> List.map Warning
 
 
     /// One warning per component or substance with more than one dilution limit in a solution rule.
@@ -928,6 +990,26 @@ module SolutionRule =
                    DoseType.eqsType solRule.DoseType dr.DoseType
                else
                    DoseType.eqs solRule.DoseType dr.DoseType)
+
+
+    /// Returns the dose rules without those a refused solution rule applies to, and one warning per refused
+    /// solution rule. Without this, the dose rules would make orders without the dilution limits of the rule.
+    let withoutRefused routeMapping (refused: (SolutionRule * string list)[]) (doseRules: DoseRule[]) =
+        let applies dr =
+            refused
+            |> Array.exists (fun (solRule, _) -> appliesToDoseRule routeMapping solRule dr)
+
+        doseRules |> Array.filter (applies >> not),
+        [
+            for solRule, reasons in refused do
+                let n =
+                    doseRules
+                    |> Array.filter (appliesToDoseRule routeMapping solRule)
+                    |> Array.length
+
+                Warning
+                    $"""the %s{solRule |> label} is left out: %s{reasons |> String.concat "; "}; %i{n} dose rules of %s{solRule.Generic} are left out with it, until the sheet is fixed"""
+        ]
 
 
     /// Whether the adjust unit of the solution rule fits the adjust unit of the dose rule: the two are the same,

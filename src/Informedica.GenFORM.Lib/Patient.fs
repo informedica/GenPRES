@@ -140,21 +140,21 @@ module PatientCategory =
         }
 
 
-    /// Returns true when the two values are equal, or when either value is None.
+    /// Returns true when the two names are equal, apart from capitals and surrounding spaces, or when either name
+    /// is None.
     let canMeet a b =
         match a, b with
-        | Some a, Some b -> a = b
+        | Some a, Some b -> String.equalsCapInsens a b
         | _ -> true
 
 
     /// Whether one patient can be in both categories. Categories for a CVL and for a PVL have no
-    /// patient in common, because the access device tells them apart. Department names are compared
-    /// apart from capitals and surrounding spaces.
+    /// patient in common, because the access device tells them apart. Department and location names are
+    /// compared apart from capitals and surrounding spaces.
     let canShare (a: PatientCategory) (b: PatientCategory) =
         MinMax.canMeet (a |> getAge) (b |> getAge)
         && VenousAccess.canMeet a.Access b.Access
-        && (Option.map2 String.equalsCapInsens a.Department b.Department
-            |> Option.defaultValue true)
+        && canMeet a.Department b.Department
         && canMeet a.Location b.Location
         && MinMax.canMeet a.Weight b.Weight
         && MinMax.canMeet a.BSA b.BSA
