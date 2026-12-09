@@ -30,8 +30,8 @@ Phase 2 adds five property tests: `isSubSetOf`, and `Equation.solve` and `Solver
 modes, each checking soundness and narrowing on systems with a known solution. They found GS-4
 to GS-7: a range accepted as a subset of a value set, a value set of only 0 with an increment
 range, a division by a value set with 0, and an overflow error in a system with a solution. Each
-has a `Falsified` test, and the properties hold except these findings. The four properties of
-phase 1 hold on every sampled case. GS-1, GS-2, GS-3, SA-2 and R1
+open finding has a `Falsified` test, and the properties hold except these findings. The four
+properties of phase 1 hold on every sampled case. GS-1, GS-2, GS-3, GS-4, SA-2 and R1
 are closed in [BUGS.md](BUGS.md). R1 closed with the `ValueRange` type of
 [#1494](https://github.com/informedica/GenPRES/issues/1494): a value range holds non-negative values
 only. Its follow-ups are upstream as well: no bound can be negative and an order variable holds

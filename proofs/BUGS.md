@@ -2,7 +2,7 @@
 
 GenSOLVER behavior that disagrees with the reference semantics in
 [CORRESPONDENCE.md](CORRESPONDENCE.md), and the order behavior that follows from it. Part of
-[#2300](https://github.com/informedica/GenPRES/issues/2300), phases 1 and 2. GS-4, GS-5 and GS-6 are Confirmed, GS-7 is
+[#2300](https://github.com/informedica/GenPRES/issues/2300), phases 1 and 2. GS-5 and GS-6 are Confirmed, GS-7 is
 Awaiting ruling; `## Suspected` and `## Ruled` are empty. `## Statements`
 restates the claims of section 3.2 of
 [GenSOLVER: from orders to quantitative solutions](../docs/domain/gensolver-from-orders-to-quantitative-solutions.md#32-monotonic-domain-refinement).
@@ -41,23 +41,6 @@ lists of 8 orders, every one from the rule configuration; see "Preparation lists
 ## Suspected
 
 ## Confirmed
-
-### GS-4
-
-**A range passes the subset check against a value set when its bounds lie within the set.**
-
-`ValueRange.isSubSetOf` checks a value set against a value set member by member, and a value set
-against a range with `ValueRange.contains` (GS-3). A range against a value set takes the general
-branch, which compares the bounds with the smallest and largest value of the set:
-`[3..14] isSubSetOf [1; 15]` is true, although 3 is not in the set.
-
-- Found by the property `isSubSetOf accepts members of the range only`, in 0.7% of 5000 cases;
-  every counterexample is a range against a value set.
-- Test: `Falsified.GS-4 [3..14] isSubSetOf [1; 15] holds, 3 is no member`.
-- In an order: `OrderVariable.isWithinConstraints` calls `isSubSetOf` with the constraints as the
-  second range, so a variable with a range is reported within constraints that hold a value set,
-  such as a `Quantities:` list, when its bounds lie within the list. Not checked in RuleBench.
-- Code: `ValueRange.isSubSetOf` in `src/Informedica.GenSOLVER.Lib/Variable.fs`.
 
 ### GS-5
 
@@ -414,6 +397,27 @@ so a variable off its increment was reported as within its constraints.
   `tests/Informedica.GenSOLVER.Tests/Tests.fs`, nine cases. The property `isSubSetOf accepts members
   of the range only` now covers `isSubSetOf`; it found GS-4.
 - All orders: no order in the test suites changes.
+
+### GS-4
+
+**A range passes the subset check against a value set when its bounds lie within the set.**
+
+Issue [#2356](https://github.com/informedica/GenPRES/issues/2356). `ValueRange.isSubSetOf` checked a
+value set against a value set member by member, and a value set against a range with
+`ValueRange.contains` (GS-3). A range against a value set took the general branch, which compares
+the bounds with the smallest and largest value of the set: `[3..14] isSubSetOf [1; 15]` was true,
+although 3 is not in the set. `OrderVariable.isWithinConstraints` uses the check, so a variable with
+a range was reported within constraints that hold a value set, such as a `Quantities:` list, when
+its bounds lay within the list.
+
+- Found by the property `isSubSetOf accepts members of the range only`, in 0.7% of 5000 cases;
+  every counterexample was a range against a value set.
+- Fix: a range is a subset of a value set only when it lists as a value set of no more values than
+  the set, with every value in the set. A range without a maximum, or without an increment, is no
+  subset of a value set.
+- Code: `ValueRange.isSubSetOf` in `src/Informedica.GenSOLVER.Lib/Variable.fs`.
+- Tests: `Closed.GS-4 [3..14] is no subset of [1; 15]`, and `valuerange is subset of a value set` in
+  `tests/Informedica.GenSOLVER.Tests/Tests.fs`. The property holds without an exception.
 
 ### R1
 
