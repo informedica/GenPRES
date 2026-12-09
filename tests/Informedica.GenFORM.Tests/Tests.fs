@@ -10197,6 +10197,161 @@ module Tests =
                 ]
 
 
+        /// A relative renal row for amoxicillin IV, with a factor of at most 1/2 on the quantity.
+        let private relRow =
+            { renalRow with
+                DoseRed = "rel"
+                AdjustUnit = ""
+                MaxQtyAdj = None
+                MaxQty = Some(1N / 2N)
+            }
+
+        let private reasons rows = rows |> RenalRule.refused noLogger |> Array.map snd
+
+        let private mapped rows = rows |> RenalRule.map noLogger |> Result.map Array.length
+
+
+        let rangeTests =
+            testList
+                "Renal rule ranges"
+                [
+                    for name, row, expected in
+                        [
+                            ("a negative value in a replacing row",
+                             { renalRow with MinQtyAdj = Some -1N },
+                             "the row for amoxicilline has the negative value -1 in MinQtyAdj")
+                            ("a Max of 0 in a replacing row",
+                             { renalRow with MaxQtyAdj = Some 0N },
+                             "the row for amoxicilline has the value 0 in MaxQtyAdj")
+                            ("a Min above the Max in a replacing row",
+                             { renalRow with MinQtyAdj = Some 30N },
+                             "the row for amoxicilline has MinQtyAdj 30 greater than MaxQtyAdj 25")
+                            ("a negative value in a relative row",
+                             { relRow with MinQty = Some -1N },
+                             "the row for amoxicilline has the negative value -1 in MinQty")
+                            ("a Max of 0 in a relative row",
+                             { relRow with MaxQty = Some 0N },
+                             "the row for amoxicilline has the value 0 in MaxQty")
+                            ("a Min above the Max in a relative row",
+                             { relRow with MinQty = Some 1N },
+                             "the row for amoxicilline has MinQty 1 greater than MaxQty 1/2")
+                            ("a Max of 0 in the GFR",
+                             { renalRow with
+                                 MinGFR = None
+                                 MaxGFR = Some 0N
+                             },
+                             "the rule has the value 0 in MaxGFR")
+                            ("a Min above the Max in the age",
+                             { renalRow with
+                                 MinAge = Some 30N
+                                 MaxAge = Some 10N
+                             },
+                             "the rule has MinAge 30 greater than MaxAge 10")
+                            ("a Max of 0 in the interval",
+                             { renalRow with
+                                 MaxInterval = Some 0N
+                                 IntervalUnit = "uur"
+                             },
+                             "the rule has the value 0 in MaxInt")
+                            ("a negative value in Freqs",
+                             { renalRow with
+                                 Frequencies = [| -1N; 2N |]
+                                 FreqUnit = "dag"
+                             },
+                             "the rule has the negative value -1 in Freqs")
+                        ] do
+                        test $"a renal rule with %s{name} is refused, with its reason" {
+                            [| row |] |> reasons |> Expect.equal "refused" [| [ expected ] |]
+                            [| row |] |> mapped |> Expect.equal "not mapped" (Ok 0)
+                        }
+
+                    test "a range problem is checked for each row of a rule" {
+                        [|
+                            renalRow
+                            { renalRow with
+                                Substance = "other"
+                                MaxQtyAdj = Some 0N
+                            }
+                        |]
+                        |> reasons
+                        |> Expect.equal "refused" [| [ "the row for other has the value 0 in MaxQtyAdj" ] |]
+                    }
+
+                    test "the unit and the range reasons are given together" {
+                        [|
+                            { renalRow with
+                                AdjustUnit = ""
+                                MaxQtyAdj = Some 0N
+                            }
+                        |]
+                        |> reasons
+                        |> Expect.equal
+                            "both reasons"
+                            [|
+                                [
+                                    "the row for amoxicilline has a per kg or per m2 value without an adjust unit"
+                                    "the row for amoxicilline has the value 0 in MaxQtyAdj"
+                                ]
+                            |]
+                    }
+
+                    for name, row in
+                        [
+                            "a Min of 0", { renalRow with MinQtyAdj = Some 0N }
+                            "a Min equal to the Max", { renalRow with MinQtyAdj = Some 25N }
+                            "a Min of 0 in a relative row", { relRow with MinQty = Some 0N }
+                            "a Min of 0 in the GFR", { renalRow with MinGFR = Some 0N }
+                        ] do
+                        test $"a renal rule with %s{name} loads" {
+                            [| row |] |> reasons |> Expect.isEmpty "not refused"
+                            [| row |] |> mapped |> Expect.equal "mapped" (Ok 1)
+                        }
+
+                    for name, wrong, expected in
+                        [
+                            ("Int without an interval unit",
+                             { renalRow with
+                                 Substance = "other"
+                                 MaxInterval = Some 0N
+                             },
+                             "the rule has the value 0 in MaxInt")
+                            ("Freqs without a frequency unit",
+                             { renalRow with
+                                 Substance = "other"
+                                 Frequencies = [| -1N |]
+                             },
+                             "the rule has the negative value -1 in Freqs")
+                        ] do
+                        test $"a problem in %s{name} of the second row refuses the rule, in either order" {
+                            [| renalRow; wrong |] |> reasons |> Expect.equal "second row" [| [ expected ] |]
+                            [| wrong; renalRow |] |> reasons |> Expect.equal "first row" [| [ expected ] |]
+                        }
+
+                    test "a rule range that every row shares gives a single reason" {
+                        let row =
+                            { renalRow with
+                                MinGFR = None
+                                MaxGFR = Some 0N
+                            }
+
+                        [| row; { row with Substance = "other" } |]
+                        |> reasons
+                        |> Expect.equal "one reason" [| [ "the rule has the value 0 in MaxGFR" ] |]
+                    }
+
+                    test "a renal rule refused for its range leaves out the dose rules of its generic and route" {
+                        let refused = [| { renalRow with MaxQtyAdj = Some 0N } |] |> RenalRule.refused noLogger
+                        let n = doseRules.Value |> Array.filter isAmoxIV |> Array.length
+                        n > 0 |> Expect.isTrue "the demo has amoxicillin IV"
+
+                        let kept, msgs = doseRules.Value |> RenalRule.withoutRefused Fixtures.rm.Value refused
+
+                        kept |> Array.exists isAmoxIV |> Expect.isFalse "amoxicillin IV is left out"
+                        msgs |> refusedMessage n |> List.length |> Expect.equal "one message" 1
+                    }
+                ]
+
+
     /// Dose rule rows for a test, given as cells by column name.
     module DoseRuleRows =
 
@@ -18486,6 +18641,7 @@ module Tests =
                 RuleCheckTests.tests
                 RuleUnitTests.tests
                 RenalUnitTests.tests
+                RenalUnitTests.rangeTests
                 RuleRefusalTests.tests
                 DoseTypeValueTests.tests
                 MaxTimeTests.tests

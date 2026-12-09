@@ -815,40 +815,17 @@ module DoseRuleData =
         ]
 
 
-    /// Returns what is wrong with each of the ranges: a negative value, a max of 0, or a min greater than the max.
-    /// A min of 0 and a min equal to the max are valid.
-    let rangeProblems ranges =
-        [
-            for range, min, max in ranges do
-                for column, value in [ ($"Min%s{range}", min); ($"Max%s{range}", max) ] do
-                    match value with
-                    | Some v when v < 0N -> $"the negative value %s{v |> BigRational.toString} in %s{column}"
-                    | _ -> ()
-
-                if max = Some 0N then
-                    $"the value 0 in Max%s{range}"
-
-                match min, max with
-                | Some mn, Some mx when mn > mx ->
-                    let mn = mn |> BigRational.toString
-                    let mx = mx |> BigRational.toString
-
-                    $"Min%s{range} %s{mn} greater than Max%s{range} %s{mx}"
-                | _ -> ()
-        ]
-
-
     /// Returns a reason for each range of a dose rule, given as its rows, that has a problem. A patient range is
     /// checked once for the rule, a schedule or a dose limit range for each row.
     let rangeRefusals (rows: DoseRuleData[]) =
         [
-            for problem in rows |> Array.head |> patientRanges |> rangeProblems do
+            for problem in rows |> Array.head |> patientRanges |> MinMax.rangeProblems do
                 $"the rule has %s{problem}"
 
             for r in rows do
                 let name = r.ScheduleData.DoseLimitData |> rowName
 
-                for problem in r |> doseRanges |> rangeProblems do
+                for problem in r |> doseRanges |> MinMax.rangeProblems do
                     $"the row for %s{name} has %s{problem}"
         ]
 
