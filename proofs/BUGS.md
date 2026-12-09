@@ -2,8 +2,8 @@
 
 GenSOLVER behavior that disagrees with the reference semantics in
 [CORRESPONDENCE.md](CORRESPONDENCE.md), and the order behavior that follows from it. Part of
-[#2300](https://github.com/informedica/GenPRES/issues/2300), phases 1 and 2. GS-6 is Confirmed, GS-7 is
-Awaiting ruling; `## Suspected` and `## Ruled` are empty. `## Statements`
+[#2300](https://github.com/informedica/GenPRES/issues/2300), phases 1 and 2. GS-7 is Awaiting ruling;
+`## Suspected`, `## Confirmed` and `## Ruled` are empty. `## Statements`
 restates the claims of section 3.2 of
 [GenSOLVER: from orders to quantitative solutions](../docs/domain/gensolver-from-orders-to-quantitative-solutions.md#32-monotonic-domain-refinement).
 
@@ -41,21 +41,6 @@ lists of 8 orders, every one from the rule configuration; see "Preparation lists
 ## Suspected
 
 ## Confirmed
-
-### GS-6
-
-**A division by a value set with 0 raises `DivideByZeroException`.**
-
-`ValueSet.calc` applies the operator to every pair of values. A divisor set with 0 makes
-`BigRational` division raise, outside the solver exceptions: `[2; 3] / [0; 1]` in all values mode
-and `[0] / [0]` in both modes. A division by a range from 0 gives a range without a maximum
-instead.
-
-- Found by the same properties: 0.5% of single equations and 1.1% of systems in all values mode,
-  0.4% and 1.1% in min and max mode.
-- Test: `Falsified.GS-6 [2; 3] / [0; 1] in all values mode raises a division by zero`.
-- In an order: none expected; an order variable holds positive values only (ruling R1).
-- Code: `ValueSet.calc` in `src/Informedica.GenSOLVER.Lib/Variable.fs`.
 
 ## Awaiting ruling
 
@@ -423,6 +408,27 @@ values of a value set as an increment, and an increment of 0 is empty. In both m
   `a value set of only 0 with an increment range` in `tests/Informedica.GenSOLVER.Tests/Tests.fs`.
   The solve properties hold without attributing an empty increment.
 
+### GS-6
+
+**A division by a value set with 0 raised `DivideByZeroException`.**
+
+Issue [#2358](https://github.com/informedica/GenPRES/issues/2358). `ValueSet.calc` applied the
+operator to every pair of values. A divisor set with 0 made `BigRational` division raise, outside the
+solver exceptions: `[2; 3] / [0; 1]` in all values mode and `[0] / [0]` in both modes. A division by
+a range from 0 gives a range without a maximum instead.
+
+- Found by the same properties: 0.5% of single equations and 1.1% of systems in all values mode,
+  0.4% and 1.1% in min and max mode.
+- In an order: none expected; an order variable holds positive values only (ruling R1).
+- Fix: a division by a value set leaves out the divisor 0, so `[2; 3] / [0; 1]` is `[2; 3]`. When
+  the dividend and the divisor both hold 0, the quotient is every non-negative value, because
+  0 = x × 0 holds for every x. Leaving out the divisor 0 there as well gave no value and lost the
+  solution of `v2 = v0 * v1` with v1 = v2 = 0.
+- Code: `ValueSet.calc` and `ValueRange.calc` in `src/Informedica.GenSOLVER.Lib/Variable.fs`.
+- Tests: `Closed.GS-6 a division by a value set with 0 leaves out the divisor 0, or has no limit
+  for 0 / 0`, and `a division by a value set with 0` in `tests/Informedica.GenSOLVER.Tests/Tests.fs`.
+  The solve properties hold without attributing a division by zero.
+
 ### R1
 
 **A range without a minimum holds 0 for `contains` and leaves it out for `calc`.**
@@ -479,7 +485,7 @@ none proved.
   modes and `ValueRange.applyExpr` keep every result of their members (properties
   `calcIsSound`, `applyExprKeeps`). For a solve, on sampled systems in which each variable
   is defined once from variables defined before it: `Equation.solve` and `Solver.solveAll` keep the value of a known solution in every
-  variable, except GS-6 and GS-7 (`equationSolveIsSound`, `solverIsSound`). Open for systems
+  variable, except GS-7 (`equationSolveIsSound`, `solverIsSound`). Open for systems
   with a variable defined through itself, such as SA-3.
 - `narrowing_statement`: a solve returns domains that are subsets of its input. `narrowing_except`:
   `ValueRange.applyExpr` adds no member (`applyExprNarrows`); `Equation.solve` and

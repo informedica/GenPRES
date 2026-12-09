@@ -2531,6 +2531,63 @@ module Tests =
                             ]
 
                         testList
+                            "a division by a value set with 0"
+                            [
+                                let list ns =
+                                    ns |> ValueUnit.withUnit Units.Count.times |> ValueSet.create |> ValSet
+
+                                let show = ValueRange.toString true
+
+                                // each case in all values mode: a name, the operator, the two operands and the result
+                                let cases =
+                                    [
+                                        "[2; 3] / [0; 1] leaves out the divisor 0",
+                                        (/),
+                                        list [| 2N; 3N |],
+                                        list [| 0N; 1N |],
+                                        list [| 2N; 3N |]
+                                        "[6] / [2; 3] is [2; 3]",
+                                        (/),
+                                        list [| 6N |],
+                                        list [| 2N; 3N |],
+                                        list [| 2N; 3N |]
+                                        "[2; 3] * [0; 1] keeps the factor 0",
+                                        (*),
+                                        list [| 2N; 3N |],
+                                        list [| 0N; 1N |],
+                                        list [| 0N; 2N; 3N |]
+                                        "[2; 3] + [0; 1] keeps the term 0",
+                                        (+),
+                                        list [| 2N; 3N |],
+                                        list [| 0N; 1N |],
+                                        list [| 2N; 3N; 4N |]
+                                    ]
+
+                                for name, op, vr1, vr2, expected in cases do
+                                    test name {
+                                        ValueRange.calc false op (vr1, vr2)
+                                        |> show
+                                        |> Expect.equal name (expected |> show)
+                                    }
+
+                                // 0 = x * 0 holds for every x, so a quotient 0 / 0 puts no limit on x
+                                for onlyMinIncrMax in [ true; false ] do
+                                    for quotient, dividend, divisor in
+                                        [
+                                            "[0] / [0]", [| 0N |], [| 0N |]
+                                            "[0; 2] / [0; 1]", [| 0N; 2N |], [| 0N; 1N |]
+                                        ] do
+                                        let name =
+                                            $"%s{quotient} is every non-negative value, only min incr max %b{onlyMinIncrMax}"
+
+                                        test name {
+                                            ValueRange.calc onlyMinIncrMax (/) (list dividend, list divisor)
+                                            |> show
+                                            |> Expect.equal name (ValueRange.nonNegative |> show)
+                                        }
+                            ]
+
+                        testList
                             "valuerange set min incr max"
                             [
                                 // a range from 0, inclusive, to a maximum
