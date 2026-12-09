@@ -10124,6 +10124,8 @@ module Tests =
                                     Keys.products.Name, ofResult (fun () -> Ok Fixtures.prods.Value)
                                     Keys.doseRuleData.Name, ofResult (fun () -> Ok Fixtures.data.Value)
                                     Keys.solutionRules.Name, ofResult (fun () -> Ok([||]: SolutionRule[]))
+                                    Keys.refusedSolutionRules.Name,
+                                    ofResult (fun () -> Ok([||]: (SolutionRule * string list)[]))
                                     Keys.renalRuleData.Name, renalRuleDataLoader (fun () -> Ok [| valid; wrong |])
                                     for key in
                                         [
@@ -12067,27 +12069,6 @@ module Tests =
                         ]
 
                     testList
-                        "solution rules"
-                        [
-                            test "the granisetron concentration of 0.5 to 0.1 mg/mL is reported" {
-                                let s =
-                                    [| solutionRule "granisetron" (range mgPerMl (1N / 2N) (1N / 10N)) |]
-                                    |> SolutionRule.invertedRanges
-                                    |> List.map warningText
-                                    |> single
-
-                                s |> Expect.stringContains "names the generic" "granisetron"
-                                s |> Expect.stringContains "names the range" "granisetron concentration"
-                            }
-
-                            test "a concentration of 0.1 to 0.5 mg/mL is not reported" {
-                                [| solutionRule "granisetron" (range mgPerMl (1N / 10N) (1N / 2N)) |]
-                                |> SolutionRule.invertedRanges
-                                |> Expect.isEmpty "none"
-                            }
-                        ]
-
-                    testList
                         "missing diluents"
                         [
                             let parenteral = [| parenteral "NaCl 0,9%"; parenteral "glucose 5%" |]
@@ -13257,7 +13238,7 @@ module Tests =
                                 eng.Resolve Keys.ruleChecks
                                 eng.Warnings |> List.map warningText
 
-                            test "gives a warning for a rule without diluents and for each inverted range" {
+                            test "gives a warning for a rule without diluents and for an inverted dose rule range" {
                                 let ws =
                                     [| solutionRow "granisetron" [ "NaCl 0,45%" ] |]
                                     |> warnings
@@ -13266,19 +13247,15 @@ module Tests =
                                                 "paracetamol/coffeine"
                                                 [| substanceLimit "paracetamol" (range mg 500N 100N) |]
                                         |]
-                                        [| solutionRule "granisetron" (range mgPerMl (1N / 2N) (1N / 10N)) |]
+                                        [||]
 
-                                ws |> List.length |> Expect.equal "three warnings" 3
+                                ws |> List.length |> Expect.equal "two warnings" 2
                                 ws
                                 |> List.exists (String.contains "no parenteral product")
                                 |> Expect.isTrue "diluents"
                                 ws
                                 |> List.exists (String.contains "paracetamol quantity")
                                 |> Expect.isTrue "dose rule"
-
-                                ws
-                                |> List.exists (String.contains "granisetron concentration")
-                                |> Expect.isTrue "solution rule"
                             }
 
                             test "gives a warning for a dose count without a maximum" {
@@ -16175,6 +16152,161 @@ module Tests =
                 ]
 
 
+    module SolutionRuleRangeTests =
+
+        module Fixtures = DoseRuleRoundtripTests
+
+
+        let private doseRules =
+            lazy
+                (DoseRuleLoader.fromData Fixtures.rm.Value [||] Fixtures.prods.Value [||] Fixtures.data.Value
+                 |> fst)
+
+
+        /// A solution rule row for amoxicillin IV with a concentration of 1/10 to 1/2 mg/mL.
+        let private row = RuleCheckTests.solutionRow "amoxicilline" []
+
+
+        let private isAmox route (dr: DoseRule) =
+            dr.Generic |> Generic.genericName = "amoxicilline" && dr.Route = route
+
+
+        let private reasons rows =
+            match rows |> SolutionRule.refused [||] [||] [||] with
+            | Ok refused -> refused |> Array.map snd
+            | Error msgs -> failtest $"%A{msgs}"
+
+
+        let private mapped rows =
+            rows |> SolutionRule.map [||] [||] [||] |> Result.map Array.length
+
+
+        let private refusedMessage n =
+            List.filter (
+                function
+                | Warning s -> s.Contains $"%i{n} dose rules of amoxicilline are left out with it"
+                | _ -> false
+            )
+
+
+        let tests =
+            testList
+                "Solution rule ranges"
+                [
+                    for name, row, expected in
+                        [
+                            ("a negative value in the age",
+                             { row with MinAge = Some -1N },
+                             "the rule has the negative value -1 in MinAge")
+                            ("a Max of 0 in the weight",
+                             { row with MaxWeight = Some 0N },
+                             "the rule has the value 0 in MaxWeight")
+                            ("a Min above the Max in the gestational age",
+                             { row with
+                                 MinGestAge = Some 200N
+                                 MaxGestAge = Some 100N
+                             },
+                             "the rule has MinGestAge 200 greater than MaxGestAge 100")
+                            ("a Max of 0 in the dose",
+                             { row with MaxDose = Some 0N },
+                             "the rule has the value 0 in MaxDose")
+                            ("a negative value in the volume",
+                             { row with MinVol = Some -1N },
+                             "the rule has the negative value -1 in MinVol")
+                            ("a Max of 0 in the volume per adjust",
+                             { row with MaxVolAdj = Some 0N },
+                             "the rule has the value 0 in MaxVolAdj")
+                            ("a Min above the Max in the dose fraction",
+                             { row with
+                                 MinPerc = Some 2N
+                                 MaxPerc = Some 1N
+                             },
+                             "the rule has MinPerc 2 greater than MaxPerc 1")
+                            ("a Max of 0 in the drip rate",
+                             { row with MaxDrip = Some 0N },
+                             "the rule has the value 0 in MaxDrip")
+                            ("a negative value in Volumes",
+                             { row with Volumes = [| -5N; 50N |] },
+                             "the rule has the negative value -5 in Volumes")
+                            ("a Max of 0 in the quantity",
+                             { row with MaxQty = Some 0N },
+                             "the row for amoxicilline has the value 0 in MaxQty")
+                            ("a negative value in the quantity per adjust",
+                             { row with MinQtyAdj = Some -1N },
+                             "the row for amoxicilline has the negative value -1 in MinQtyAdj")
+                            ("a Min above the Max in the concentration",
+                             { row with MinConc = Some 1N },
+                             "the row for amoxicilline has MinConc 1 greater than MaxConc 1/2")
+                            ("a negative value in Quantities",
+                             { row with Quantities = [| -1N; 2N |] },
+                             "the row for amoxicilline has the negative value -1 in Quantities")
+                        ] do
+                        test $"a solution rule with %s{name} is refused, with its reason" {
+                            [| row |] |> reasons |> Expect.equal "refused" [| [ expected ] |]
+                            [| row |] |> mapped |> Expect.equal "not mapped" (Ok 0)
+                        }
+
+                    test "a dilution limit problem is checked for each row of a rule" {
+                        [|
+                            row
+                            { row with
+                                Substance = "other"
+                                MinConc = None
+                                MaxConc = Some 0N
+                            }
+                        |]
+                        |> reasons
+                        |> Expect.equal "refused" [| [ "the row for other has the value 0 in MaxConc" ] |]
+                    }
+
+                    test "a rule range that every row shares gives a single reason" {
+                        let row = { row with MaxVol = Some 0N }
+
+                        [| row; { row with Substance = "other" } |]
+                        |> reasons
+                        |> Expect.equal "one reason" [| [ "the rule has the value 0 in MaxVol" ] |]
+                    }
+
+                    test "a refused rule leaves the other rules of the sheet" {
+                        [| { row with MaxVol = Some 0N }; { row with Route = "ORAAL" } |]
+                        |> mapped
+                        |> Expect.equal "the other rule is mapped" (Ok 1)
+                    }
+
+                    for name, row in
+                        [
+                            "a Min of 0", { row with MinConc = Some 0N }
+                            "a Min equal to the Max", { row with MinConc = Some(1N / 2N) }
+                            "a Min of 0 in the volume", { row with MinVol = Some 0N }
+                        ] do
+                        test $"a solution rule with %s{name} loads" {
+                            [| row |] |> reasons |> Expect.isEmpty "not refused"
+                            [| row |] |> mapped |> Expect.equal "mapped" (Ok 1)
+                        }
+
+                    test "a refused solution rule leaves out the dose rules it applies to, with one message" {
+                        let refused =
+                            match
+                                [| { row with MaxConc = Some 0N } |]
+                                |> SolutionRule.refused Fixtures.rm.Value [||] [||]
+                            with
+                            | Ok refused -> refused
+                            | Error msgs -> failtest $"%A{msgs}"
+
+                        let n = doseRules.Value |> Array.filter (isAmox "INTRAVENEUS") |> Array.length
+                        n > 0 |> Expect.isTrue "the demo has amoxicillin IV"
+
+                        let kept, msgs = doseRules.Value |> SolutionRule.withoutRefused Fixtures.rm.Value refused
+
+                        kept
+                        |> Array.exists (isAmox "INTRAVENEUS")
+                        |> Expect.isFalse "amoxicillin IV is left out"
+                        kept |> Array.exists (isAmox "ORAAL") |> Expect.isTrue "amoxicillin oral loads"
+                        msgs |> refusedMessage n |> List.length |> Expect.equal "one message" 1
+                    }
+                ]
+
+
     module SolutionRuleColumnTests =
 
         open Informedica.GenCore.Lib.Measures
@@ -18655,6 +18787,7 @@ module Tests =
                 ConflictingLimitTests.tests
                 RepeatedTargetTests.tests
                 SolutionRuleAdjustUnitTests.tests
+                SolutionRuleRangeTests.tests
                 SolutionRuleColumnTests.tests
                 SolutionRuleAdjustUnitPairTests.tests
                 SolutionRuleAdjustUnitCheckTests.tests

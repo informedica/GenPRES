@@ -444,8 +444,10 @@ module Resources =
         // The dose rules whose orders can be prescribed on their own, without a main order.
         let standAloneDoseRules = ResourceKey.create<DoseRule[]> "standAloneDoseRules"
         let solutionRules = ResourceKey.create<SolutionRule[]> "solutionRules"
+        // The solution rules refused by the range checks, each with the reasons.
+        let refusedSolutionRules = ResourceKey.create<(SolutionRule * string list)[]> "refusedSolutionRules"
         let renalRules = ResourceKey.create<RenalRule[]> "renalRules"
-        // The renal rules refused by the unit checks, each with the reasons.
+        // The renal rules refused by the unit and the range checks, each with the reasons.
         let refusedRenalRules = ResourceKey.create<(RenalRule * string list)[]> "refusedRenalRules"
         // Checks the renal rules against the dose rules; gives only warnings.
         let renalRuleChecks = ResourceKey.create<unit> "renalRuleChecks"
@@ -677,8 +679,8 @@ module Resources =
                         filtered
                 )
 
-                // Builds the dose rules and leaves out those a refused renal rule applies to. The warnings
-                // of both steps go to ResourceState.Messages.
+                // Builds the dose rules and leaves out those a refused solution rule or a refused renal rule
+                // applies to. The warnings of all steps go to ResourceState.Messages.
                 Keys.doseRules.Name,
                 deriveWith (fun r ->
                     let drs, msgs =
@@ -689,11 +691,15 @@ module Resources =
                             (r.Get Keys.solutionRules)
                             (r.Get Keys.doseRuleData)
 
+                    let drs, solutionMsgs =
+                        drs
+                        |> SolutionRule.withoutRefused (r.Get Keys.routeMappings) (r.Get Keys.refusedSolutionRules)
+
                     let drs, renalMsgs =
                         drs
                         |> RenalRule.withoutRefused (r.Get Keys.routeMappings) (r.Get Keys.refusedRenalRules)
 
-                    drs, msgs @ renalMsgs
+                    drs, msgs @ solutionMsgs @ renalMsgs
                 )
 
                 // Leaves out the dose rules a Required link rule matches as the linked order; those orders
@@ -707,6 +713,16 @@ module Resources =
                 Keys.solutionRules.Name,
                 (fun r ->
                     SolutionRule.map
+                        (r.Get Keys.routeMappings)
+                        (r.Get Keys.parenteralMeds)
+                        (r.Get Keys.products)
+                        (r.Get Keys.solutionRuleData)
+                    |> Result.map (fun v -> box v, [])
+                )
+
+                Keys.refusedSolutionRules.Name,
+                (fun r ->
+                    SolutionRule.refused
                         (r.Get Keys.routeMappings)
                         (r.Get Keys.parenteralMeds)
                         (r.Get Keys.products)
@@ -732,7 +748,7 @@ module Resources =
                 )
 
                 // Reported -> ResourceState.Messages:
-                // - a rule with a minimum above its maximum
+                // - a dose rule with a minimum above its maximum
                 // - a solution rule whose diluents match no parenteral product
                 // - a solution rule without diluents whose concentration limit allows no strength of its products
                 // - a solution rule whose dose count has no maximum and no maximum on the preparation
@@ -774,7 +790,6 @@ module Resources =
                        |> SolutionRule.diluentsThatAreComponents (r.Get Keys.routeMappings) (r.Get Keys.doseRules))
                     @ (r.Get Keys.doseRules |> DoseRule.invertedRanges)
                     @ (r.Get Keys.doseRules |> DoseRule.divisibleWarnings)
-                    @ (r.Get Keys.solutionRules |> SolutionRule.invertedRanges)
                     @ (r.Get Keys.solutionRules |> SolutionRule.openDoseCounts)
                     @ (r.Get Keys.solutionRules |> SolutionRule.repeatedTargets)
                     @ (r.Get Keys.solutionRules
