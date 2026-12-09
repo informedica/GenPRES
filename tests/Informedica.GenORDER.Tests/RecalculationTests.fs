@@ -13,7 +13,26 @@ open Expecto.Flip
 
 module Fixture =
 
+    module ValueRange = Informedica.GenSolver.Lib.Variable.ValueRange
+    module Minimum = ValueRange.Minimum
+    module Maximum = ValueRange.Maximum
+    module Increment = ValueRange.Increment
+    module ValueSet = ValueRange.ValueSet
+
+
     let logger = DataUpdateFixtures.logger
+
+
+    /// Returns the minimum, increment, maximum and values of the constraints in base units, so that the same limit in
+    /// another unit compares equal.
+    let inBaseUnits cs =
+        let min, incr, max, vs = cs |> Constraints.get
+        let withBase (incl, vu) = incl, vu |> ValueUnit.getBaseValue
+
+        min |> Option.map (Minimum.toBoolValueUnit >> withBase),
+        incr |> Option.map (Increment.toValueUnit >> ValueUnit.getBaseValue),
+        max |> Option.map (Maximum.toBoolValueUnit >> withBase),
+        vs |> Option.map (ValueSet.toValueUnit >> ValueUnit.getBaseValue)
 
     let processed = Tests.TestOrder.processed
 
@@ -441,10 +460,12 @@ let tests =
                         let after = ord |> Fixture.readjusted (ord |> Fixture.times 1N)
 
                         for before, now in List.zip (ord |> Order.toOrdVars) (after |> Order.toOrdVars) do
-                            if before.CalculatedConstraints <> now.CalculatedConstraints then
-                                $"%s{name}: %A{before |> OrderVariable.getName}"
+                            let was, is = before.CalculatedConstraints, now.CalculatedConstraints
+
+                            if was |> Fixture.inBaseUnits <> (is |> Fixture.inBaseUnits) then
+                                $"%s{name} %A{before |> OrderVariable.getName}: %s{was |> Constraints.toString} became %s{is |> Constraints.toString}"
                 ]
-                |> Expect.isEmpty "every fixture"
+                |> Expect.equal "no calculated limit changed" []
             }
 
             test "a change of height moves the per m2 dose and the amount stays" {

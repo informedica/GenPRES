@@ -369,6 +369,20 @@ module Pipeline =
                 }
             ]
 
+    [<Tests>]
+    let min_max_loop_tests =
+        testList
+            "min/max calculation without a loop"
+            [
+                test "CalcMinMax solves fenobarbital diluted with NaCl 0,9% within the loop limit" {
+                    Scenarios.fenobarbitalIvText
+                    |> TestOrder.parse
+                    |> TestOrder.toOrder
+                    |> TestOrder.solve CalcMinMax
+                    |> ignore
+                }
+            ]
+
 // Add your test modules here
 /// Component limits of a dose rule, as GenFORM gives them, holding products and no limits.
 module RuleFixtures =

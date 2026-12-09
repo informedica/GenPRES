@@ -462,8 +462,13 @@ let tests =
                     }
 
                     test "shows the rate with the rate of the substance for an order that is not per kg" {
-                        (infusionTextsOf { infusion.Value with UseAdjust = false }).Dose
-                        |> Expect.equal "the dose" "0,7 - 2,8 mL/uur = 0,14 - 0,56 mg/uur"
+                        // The same rate in either unit: which unit the solver gives depends on the order in which
+                        // it solves the equations, until #2371 fixes that
+                        [
+                            "0,7 - 2,8 mL/uur = 0,14 - 0,56 mg/uur"
+                            "0,7 - 2,8 mL/uur = 140 - 560 microg/uur"
+                        ]
+                        |> Expect.contains "the dose" (infusionTextsOf { infusion.Value with UseAdjust = false }).Dose
                     }
 
                     test "shows the rate with the rate per kg of the orderable for a scenario dosed by volume" {
