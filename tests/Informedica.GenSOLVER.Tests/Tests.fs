@@ -2585,6 +2585,32 @@ module Tests =
                                             |> show
                                             |> Expect.equal name (ValueRange.nonNegative |> show)
                                         }
+
+                                // a divisor of only 0 gives no quotient in any unit, also in ZeroUnit and without a unit
+                                for onlyMinIncrMax in [ true; false ] do
+                                    for unitName, u in
+                                        [ "ZeroUnit", ZeroUnit; "NoUnit", NoUnit; "count", Units.Count.times ] do
+                                        let name =
+                                            $"[2] / [0] in %s{unitName} raises the solver error, only min incr max %b{onlyMinIncrMax}"
+
+                                        test name {
+                                            let divisor = [| 0N |] |> ValueUnit.create u |> ValueSet.create |> ValSet
+
+                                            (fun () ->
+                                                ValueRange.calc onlyMinIncrMax (/) (list [| 2N |], divisor) |> ignore
+                                            )
+                                            |> Expect.throwsT<Exceptions.SolverException> name
+                                        }
+
+                                // an exclusive 0 is a lower bound, not a value, so a division by it calculates
+                                for onlyMinIncrMax in [ true; false ] do
+                                    let name = $"[2] / <0 ..> is <0 ..>, only min incr max %b{onlyMinIncrMax}"
+
+                                    test name {
+                                        ValueRange.calc onlyMinIncrMax (/) (list [| 2N |], ValueRange.nonZeroPositive)
+                                        |> show
+                                        |> Expect.equal name (ValueRange.nonZeroPositive |> show)
+                                    }
                             ]
 
                         testList

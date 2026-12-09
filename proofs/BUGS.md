@@ -423,7 +423,9 @@ a range from 0 gives a range without a maximum instead.
 - Fix: a division by a value set leaves out the divisor 0, so `[2; 3] / [0; 1]` is `[2; 3]`. When
   the dividend and the divisor both hold 0, the quotient is every non-negative value, because
   0 = x × 0 holds for every x. Leaving out the divisor 0 there as well gave no value and lost the
-  solution of `v2 = v0 * v1` with v1 = v2 = 0.
+  solution of `v2 = v0 * v1` with v1 = v2 = 0. A divisor of only 0 raises the empty value set
+  error, also in `ZeroUnit`, where leaving out the 0 still gives `[0]`. An exclusive 0 is the
+  minimum of a range, never a value in a value set, so a division by `<0 ..>` still calculates.
 - Code: `ValueSet.calc` and `ValueRange.calc` in `src/Informedica.GenSOLVER.Lib/Variable.fs`.
 - Tests: `Closed.GS-6 a division by a value set with 0 leaves out the divisor 0, or has no limit
   for 0 / 0`, and `a division by a value set with 0` in `tests/Informedica.GenSOLVER.Tests/Tests.fs`.

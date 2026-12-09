@@ -1203,7 +1203,15 @@ module Variable =
                     match op with
                     // a division by a range from 0 leaves out the divisor 0,
                     // so a division by a value set leaves it out too
-                    | ValueUnit.Operators.Div -> vu2 |> ValueUnit.filter ((<>) 0N)
+                    | ValueUnit.Operators.Div ->
+                        // in ZeroUnit the filter leaves the value 0, so a divisor of only 0
+                        // raises the empty value set error before the filter
+                        if vu2 |> ValueUnit.getValue |> Array.forall ((=) 0N) then
+                            "ValueSet calc cannot divide by a value set of only 0"
+                            |> Exceptions.ValueRangeEmptyValueSet
+                            |> raiseExc []
+                        else
+                            vu2 |> ValueUnit.filter ((<>) 0N)
                     | _ -> vu2
 
                 // a negative difference lies outside the domain of a value set

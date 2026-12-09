@@ -660,6 +660,14 @@ module Soundness =
                             calc onlyMinIncrMax Div (set [ 0N ]) (set [ 0N ])
                             |> str
                             |> Expect.equal "[0] / [0] is every non-negative value" (ValueRange.nonNegative |> str)
+
+                        // a divisor of only 0 in ZeroUnit raises the solver error, not a division by zero
+                        let zeroUnitZero = [| 0N |] |> ValueUnit.create ZeroUnit |> ValueSet.create |> ValSet
+
+                        for onlyMinIncrMax in [ true; false ] do
+                            (fun () -> calc onlyMinIncrMax Div (set [ 2N ]) zeroUnitZero |> ignore)
+                            |> Expect.throwsT<Exceptions.SolverException>
+                                "[2] / [0] in ZeroUnit raises the solver error"
                     }
 
                     test "R1 <0..15] * [0..8/3..> holds 0 * 8/3 = 0" {
