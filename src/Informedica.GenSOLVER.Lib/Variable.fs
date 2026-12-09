@@ -1191,13 +1191,29 @@ module Variable =
 
 
             /// <summary>
-            /// Apply a binary operator to two <c>ValueSet</c>s.
+            /// Apply a binary operator to two <c>ValueSet</c>s. A divisor of 0 gives no quotient and is left out.
             /// </summary>
             /// <param name="op">The operator to apply</param>
             /// <param name="vs1">The first <c>ValueSet</c></param>
             /// <param name="vs2">The second <c>ValueSet</c></param>
             let calc op vs1 vs2 =
                 let ValueSet vu1, ValueSet vu2 = vs1, vs2
+
+                let vu2 =
+                    match op with
+                    // a division by a range from 0 leaves out the divisor 0,
+                    // so a division by a value set leaves it out too
+                    | ValueUnit.Operators.Div ->
+                        // in ZeroUnit the filter leaves the value 0, so a divisor of only 0
+                        // raises the empty value set error before the filter
+                        if vu2 |> ValueUnit.getValue |> Array.forall ((=) 0N) then
+                            "ValueSet calc cannot divide by a value set of only 0"
+                            |> Exceptions.ValueRangeEmptyValueSet
+                            |> raiseExc []
+                        else
+                            vu2 |> ValueUnit.filter ((<>) 0N)
+                    | _ -> vu2
+
                 // a negative difference lies outside the domain of a value set
                 vu1 |> op <| vu2 |> ValueUnit.filter (fun v -> v >= 0N) |> create
 
@@ -2703,8 +2719,18 @@ module Variable =
 
                 MinMaxCalculator.calcMinMax op (min1 |> getMin) (max1 |> getMax) (min2 |> getMin) (max2 |> getMax)
 
+            // 0 = x * 0 holds for every x, so a quotient 0 / 0 puts no limit on x
+            let zeroByZero s1 s2 =
+                let hasZero s =
+                    s |> ValueSet.toValueUnit |> ValueUnit.getValue |> Array.contains 0N
+
+                match op with
+                | ValueUnit.Operators.Div -> hasZero s1 && hasZero s2
+                | _ -> false
+
             match vr1, vr2 with
             | NonNegative, NonNegative -> nonNegative
+            | ValSet s1, ValSet s2 when zeroByZero s1 s2 -> nonNegative
             | ValSet s1, ValSet s2 ->
                 let c1 = s1 |> ValueSet.count
                 let c2 = s2 |> ValueSet.count

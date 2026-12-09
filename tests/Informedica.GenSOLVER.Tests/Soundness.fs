@@ -511,18 +511,15 @@ module Soundness =
                         }
                     ]
 
-        /// An exception outside the solver exceptions: a counterexample, or GS-6 for a division by zero.
+        /// An exception outside the solver exceptions is a counterexample.
         let exceptionOutcome (sys: EquationSystem) e =
-            if e = nameof DivideByZeroException then
-                Except "GS-6"
-            else
-                Checked
-                    [
-                        {
-                            Case = $"""%s{sys.Eqs |> String.concat ", "}: raises %s{e}"""
-                            Value = 0N
-                        }
-                    ]
+            Checked
+                [
+                    {
+                        Case = $"""%s{sys.Eqs |> String.concat ", "}: raises %s{e}"""
+                        Value = 0N
+                    }
+                ]
 
 
     /// A logger that writes nothing.
@@ -652,6 +649,27 @@ module Soundness =
                             |> Expect.equal "[0] * [0..8/3..> is [0]" [ 0N ]
                     }
 
+                    test "GS-6 a division by a value set with 0 leaves out the divisor 0, or has no limit for 0 / 0" {
+                        let set brs = ValueRange.create None None None (valSet brs)
+
+                        calc false Div (set [ 2N; 3N ]) (set [ 0N; 1N ])
+                        |> Reference.members 8
+                        |> Expect.equal "[2; 3] / [0; 1] is [2; 3]" [ 2N; 3N ]
+
+                        for onlyMinIncrMax in [ true; false ] do
+                            calc onlyMinIncrMax Div (set [ 0N ]) (set [ 0N ])
+                            |> str
+                            |> Expect.equal "[0] / [0] is every non-negative value" (ValueRange.nonNegative |> str)
+
+                        // a divisor of only 0 in ZeroUnit raises the solver error, not a division by zero
+                        let zeroUnitZero = [| 0N |] |> ValueUnit.create ZeroUnit |> ValueSet.create |> ValSet
+
+                        for onlyMinIncrMax in [ true; false ] do
+                            (fun () -> calc onlyMinIncrMax Div (set [ 2N ]) zeroUnitZero |> ignore)
+                            |> Expect.throwsT<Exceptions.SolverException>
+                                "[2] / [0] in ZeroUnit raises the solver error"
+                    }
+
                     test "R1 <0..15] * [0..8/3..> holds 0 * 8/3 = 0" {
                         let x1 =
                             ValueRange.create
@@ -743,12 +761,6 @@ module Soundness =
                             let x = eqs |> range "x"
                             x |> Reference.mem 2N |> Expect.isTrue $"2 in %s{str x}"
                         | Error(_, errs) -> failtest $"%A{errs}"
-                    }
-
-                    test "GS-6 [2; 3] / [0; 1] in all values mode raises a division by zero" {
-                        Expect.throwsT<DivideByZeroException>
-                            "[2; 3] / [0; 1] raises"
-                            (fun () -> calc false Div (valSet [ 2N; 3N ]) (valSet [ 0N; 1N ]) |> ignore)
                     }
 
                     test "GS-7 v3 = v1 + v2, v4 = v3 * v2 overflows with a solution" {
