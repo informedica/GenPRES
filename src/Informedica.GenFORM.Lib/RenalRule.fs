@@ -338,22 +338,21 @@ module RenalRule =
 
 
     /// Returns a reason for each range of a renal rule, given as its rows, that has a problem, and for each
-    /// negative value in Freqs. The ranges of the rule and the frequencies are checked once for the rule, because
-    /// the rows of a rule share them; the dose ranges are checked for each row, the relative rows included.
+    /// negative value in Freqs. Every row is checked, the relative rows included. A rule range or a frequency that
+    /// several rows share gives a single reason.
     let rangeRefusals (rows: RenalRuleData[]) =
-        let first = rows |> Array.head
-
         [
-            for problem in first |> ruleRanges |> MinMax.rangeProblems do
-                $"the rule has %s{problem}"
-
-            for v in first.Frequencies |> Array.filter (fun v -> v < 0N) do
-                $"the rule has the negative value %s{v |> BigRational.toString} in Freqs"
-
             for r in rows do
+                for problem in r |> ruleRanges |> MinMax.rangeProblems do
+                    $"the rule has %s{problem}"
+
+                for v in r.Frequencies |> Array.filter (fun v -> v < 0N) do
+                    $"the rule has the negative value %s{v |> BigRational.toString} in Freqs"
+
                 for problem in r |> doseRanges |> MinMax.rangeProblems do
                     $"the row for %s{r.Substance} has %s{problem}"
         ]
+        |> List.distinct
 
 
     /// Returns the groups of the sheet, each with the reasons the unit and the range checks refuse it. A group

@@ -10307,6 +10307,38 @@ module Tests =
                             [| row |] |> mapped |> Expect.equal "mapped" (Ok 1)
                         }
 
+                    for name, wrong, expected in
+                        [
+                            ("Int without an interval unit",
+                             { renalRow with
+                                 Substance = "other"
+                                 MaxInterval = Some 0N
+                             },
+                             "the rule has the value 0 in MaxInt")
+                            ("Freqs without a frequency unit",
+                             { renalRow with
+                                 Substance = "other"
+                                 Frequencies = [| -1N |]
+                             },
+                             "the rule has the negative value -1 in Freqs")
+                        ] do
+                        test $"a problem in %s{name} of the second row refuses the rule, in either order" {
+                            [| renalRow; wrong |] |> reasons |> Expect.equal "second row" [| [ expected ] |]
+                            [| wrong; renalRow |] |> reasons |> Expect.equal "first row" [| [ expected ] |]
+                        }
+
+                    test "a rule range that every row shares gives a single reason" {
+                        let row =
+                            { renalRow with
+                                MinGFR = None
+                                MaxGFR = Some 0N
+                            }
+
+                        [| row; { row with Substance = "other" } |]
+                        |> reasons
+                        |> Expect.equal "one reason" [| [ "the rule has the value 0 in MaxGFR" ] |]
+                    }
+
                     test "a renal rule refused for its range leaves out the dose rules of its generic and route" {
                         let refused = [| { renalRow with MaxQtyAdj = Some 0N } |] |> RenalRule.refused noLogger
                         let n = doseRules.Value |> Array.filter isAmoxIV |> Array.length

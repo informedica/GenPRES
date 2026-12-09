@@ -89,12 +89,14 @@ Each step is prototyped in a script with its Expecto tests first, reviewed, and 
 
 - Move `rangeProblems` from `DoseRuleData.fs` to the `MinMax` module in `Utils.fs`. `DoseRuleData.rangeRefusals`
   calls it there; the dose rule tests (`tests/Informedica.GenFORM.Tests/Tests.fs:10224`) pass unchanged.
-- Add `RenalRule.rangeRefusals`. Each renal rule group is checked:
-  - once for the rule: the patient ranges `Age` and `GFR`, the dose interval `Int` and the values in `Freqs`. `Int`
-    is the interval between doses, not an integer: the range takes the name of the sheet columns `MinInt` and
-    `MaxInt`, so the messages name those columns, as the dose rules do. The interval and the frequencies are part
-    of the group key (`RenalRule.fs:179-187`), so every row of a rule has the same values;
-  - for each row: `Qty`, `QtyAdj`, `PerTime`, `PerTimeAdj`, `Rate` and `RateAdj`.
+- Add `RenalRule.rangeRefusals`. Each row of a renal rule group is checked:
+  - for the rule: the patient ranges `Age` and `GFR`, the dose interval `Int` and the values in `Freqs`. `Int` is
+    the interval between doses, not an integer: the range takes the name of the sheet columns `MinInt` and
+    `MaxInt`, so the messages name those columns, as the dose rules do. The rows of a rule can differ in these
+    values: the group key (`RenalRule.fs:171-188`) leaves out an interval without a unit and frequencies without a
+    unit, and truncates the GFR to an integer. Each row is therefore checked, and a reason that several rows give
+    is given once, so the refusal does not depend on the order of the rows;
+  - for the row: `Qty`, `QtyAdj`, `PerTime`, `PerTimeAdj`, `Rate` and `RateAdj`.
 
   The check covers every row, the relative rows too: a relative row holds factors in the same columns, and a factor
   of 0 in a `Max` column gives a dose maximum of 0.
