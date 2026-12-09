@@ -2742,6 +2742,9 @@ module Variable =
                 let incr =
                     let (ValueSet vs) = s
 
+                    // a set of only 0 gives an empty increment
+                    let onlyZero = vs |> ValueUnit.getValue |> Array.forall ((=) 0N)
+
                     match op, vr1 with
                     // the quotients of a value set divided by a range lie closer together
                     // as the range grows, so they have no increment
@@ -2769,6 +2772,11 @@ module Variable =
                             None
                         else
                             i |> op <| vs |> Increment.create |> Some
+                    // adding or subtracting a set of only 0 leaves the range and its increment as they are
+                    | ValueUnit.Operators.Add, _
+                    | ValueUnit.Operators.Sub, _ when onlyZero -> incr1
+                    // a product with a set of only 0 is 0, which needs no increment
+                    | ValueUnit.Operators.Mul, _ when onlyZero -> None
                     | _ -> Increment.calcOpt op incr1 (vs |> Increment.create |> Some)
 
                 create min incr max None // NOTE: need to set incr for correct min/max only calc

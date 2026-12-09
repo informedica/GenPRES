@@ -2,7 +2,7 @@
 
 GenSOLVER behavior that disagrees with the reference semantics in
 [CORRESPONDENCE.md](CORRESPONDENCE.md), and the order behavior that follows from it. Part of
-[#2300](https://github.com/informedica/GenPRES/issues/2300), phases 1 and 2. GS-5 and GS-6 are Confirmed, GS-7 is
+[#2300](https://github.com/informedica/GenPRES/issues/2300), phases 1 and 2. GS-6 is Confirmed, GS-7 is
 Awaiting ruling; `## Suspected` and `## Ruled` are empty. `## Statements`
 restates the claims of section 3.2 of
 [GenSOLVER: from orders to quantitative solutions](../docs/domain/gensolver-from-orders-to-quantitative-solutions.md#32-monotonic-domain-refinement).
@@ -42,23 +42,6 @@ lists of 8 orders, every one from the rule configuration; see "Preparation lists
 
 ## Confirmed
 
-### GS-5
-
-**A value set of only 0 combined with an increment range raises `ValueRangeEmptyIncrement`.**
-
-`ValueRange.calc` uses the values of a value set as an increment, and an increment of 0 is empty.
-In both modes `[0] + [2..2..4]` and `[2..2..4] - [0]` raise instead of giving `[2..2..4]`, and
-`[0] * [0..8/3..>` raises instead of giving `[0]`. A value set with 0 and another value, such as
-`[0; 1] + [2..2..4]`, does not raise.
-
-- Found by the properties `Equation.solve … keeps the solution and narrows` and
-  `Solver.solveAll … keeps the solution and narrows`, which count an error of a system with a
-  solution as a lost solution: 0.3% of single equations and 0.7% of systems in all values mode,
-  0.4% and 0.6% in min and max mode. The properties of `calc` count a raise as passing and miss it.
-- Test: `Falsified.GS-5 a value set [0] with an increment range raises an empty increment`.
-- In an order: none expected; an order variable holds positive values only (ruling R1).
-- Code: `ValueRange.calc` and `Increment.calc` in `src/Informedica.GenSOLVER.Lib/Variable.fs`.
-
 ### GS-6
 
 **A division by a value set with 0 raises `DivideByZeroException`.**
@@ -71,7 +54,7 @@ instead.
 - Found by the same properties: 0.5% of single equations and 1.1% of systems in all values mode,
   0.4% and 1.1% in min and max mode.
 - Test: `Falsified.GS-6 [2; 3] / [0; 1] in all values mode raises a division by zero`.
-- In an order: none expected, as for GS-5.
+- In an order: none expected; an order variable holds positive values only (ruling R1).
 - Code: `ValueSet.calc` in `src/Informedica.GenSOLVER.Lib/Variable.fs`.
 
 ## Awaiting ruling
@@ -419,6 +402,27 @@ its bounds lay within the list.
 - Tests: `Closed.GS-4 [3..14] is no subset of [1; 15]`, and `valuerange is subset of a value set` in
   `tests/Informedica.GenSOLVER.Tests/Tests.fs`. The property holds without an exception.
 
+### GS-5
+
+**A value set of only 0 combined with an increment range raises `ValueRangeEmptyIncrement`.**
+
+Issue [#2357](https://github.com/informedica/GenPRES/issues/2357). `ValueRange.calc` used the
+values of a value set as an increment, and an increment of 0 is empty. In both modes
+`[0] + [2..2..4]` and `[2..2..4] - [0]` raised instead of giving `[2..2..4]`, and
+`[0] * [0..8/3..>` raised instead of giving `[0]`. A value set with 0 and another value, such as
+`[0; 1] + [2..2..4]`, did not raise.
+
+- Found by the properties `Equation.solve … keeps the solution and narrows` and
+  `Solver.solveAll … keeps the solution and narrows`, which count an error of a system with a
+  solution as a lost solution: 0.3% of single equations and 0.7% of systems in all values mode,
+  0.4% and 0.6% in min and max mode. The properties of `calc` count a raise as passing and missed it.
+- Fix: a sum or difference with a set of only 0 keeps the increment of the range; a product with
+  a set of only 0 has no increment, and its bounds give `[0]`.
+- Code: `ValueRange.calc` in `src/Informedica.GenSOLVER.Lib/Variable.fs`.
+- Tests: `Closed.GS-5 a value set [0] with an increment range keeps the range or gives [0]`, and
+  `a value set of only 0 with an increment range` in `tests/Informedica.GenSOLVER.Tests/Tests.fs`.
+  The solve properties hold without attributing an empty increment.
+
 ### R1
 
 **A range without a minimum holds 0 for `contains` and leaves it out for `calc`.**
@@ -475,7 +479,7 @@ none proved.
   modes and `ValueRange.applyExpr` keep every result of their members (properties
   `calcIsSound`, `applyExprKeeps`). For a solve, on sampled systems in which each variable
   is defined once from variables defined before it: `Equation.solve` and `Solver.solveAll` keep the value of a known solution in every
-  variable, except GS-5, GS-6 and GS-7 (`equationSolveIsSound`, `solverIsSound`). Open for systems
+  variable, except GS-6 and GS-7 (`equationSolveIsSound`, `solverIsSound`). Open for systems
   with a variable defined through itself, such as SA-3.
 - `narrowing_statement`: a solve returns domains that are subsets of its input. `narrowing_except`:
   `ValueRange.applyExpr` adds no member (`applyExprNarrows`); `Equation.solve` and

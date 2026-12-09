@@ -489,14 +489,6 @@ module Soundness =
             if
                 has (
                     function
-                    | Exceptions.ValueRangeEmptyIncrement -> true
-                    | _ -> false
-                )
-            then
-                Some "GS-5"
-            elif
-                has (
-                    function
                     | Exceptions.ValueRangeMinOverFlow _
                     | Exceptions.ValueRangeMaxOverFlow _ -> true
                     | _ -> false
@@ -635,6 +627,31 @@ module Soundness =
                         |> Expect.isFalse "3 is no member of [1; 15]"
                     }
 
+                    test "GS-5 a value set [0] with an increment range keeps the range or gives [0]" {
+                        let range lo step hi =
+                            ValueRange.create
+                                (mg [ lo ] |> Minimum.create true |> Some)
+                                (incr [ step ])
+                                (hi |> Option.map (fun hi -> mg [ hi ] |> Maximum.create true))
+                                None
+
+                        let zero = ValueRange.create None None None (valSet [ 0N ])
+
+                        for onlyMinIncrMax in [ true; false ] do
+                            calc onlyMinIncrMax Add zero (range 2N 2N (Some 4N))
+                            |> str
+                            |> Expect.equal "[0] + [2..2..4] is [2..2..4]" (range 2N 2N (Some 4N) |> str)
+
+                            calc onlyMinIncrMax Sub (range 2N 2N (Some 4N)) zero
+                            |> str
+                            |> Expect.equal "[2..2..4] - [0] is [2..2..4]" (range 2N 2N (Some 4N) |> str)
+
+                            // the product is in mg*mg, so only its values are compared
+                            calc onlyMinIncrMax Mul zero (range 0N (8N / 3N) None)
+                            |> Reference.members 8
+                            |> Expect.equal "[0] * [0..8/3..> is [0]" [ 0N ]
+                    }
+
                     test "R1 <0..15] * [0..8/3..> holds 0 * 8/3 = 0" {
                         let x1 =
                             ValueRange.create
@@ -726,37 +743,6 @@ module Soundness =
                             let x = eqs |> range "x"
                             x |> Reference.mem 2N |> Expect.isTrue $"2 in %s{str x}"
                         | Error(_, errs) -> failtest $"%A{errs}"
-                    }
-
-                    test "GS-5 a value set [0] with an increment range raises an empty increment" {
-                        let range lo incr hi =
-                            ValueRange.create
-                                (count [ lo ] |> Minimum.create true |> Some)
-                                (count [ incr ] |> Increment.create |> Some)
-                                (hi |> Option.map (fun hi -> count [ hi ] |> Maximum.create true))
-                                None
-
-                        let isEmptyIncrement f =
-                            try
-                                f () |> ignore
-                                false
-                            with Exceptions.SolverException errs ->
-                                errs
-                                |> List.exists (
-                                    function
-                                    | Exceptions.ValueRangeEmptyIncrement -> true
-                                    | _ -> false
-                                )
-
-                        for onlyMinIncrMax in [ true; false ] do
-                            // [0] + [2..2..4] is [2..2..4]; [0] * [0..8/3..> is [0]
-                            (fun () -> calc onlyMinIncrMax Add (valSet [ 0N ]) (range 2N 2N (Some 4N)))
-                            |> isEmptyIncrement
-                            |> Expect.isTrue "[0] + [2..2..4] raises"
-
-                            (fun () -> calc onlyMinIncrMax Mul (valSet [ 0N ]) (range 0N (8N / 3N) None))
-                            |> isEmptyIncrement
-                            |> Expect.isTrue "[0] * [0..8/3..> raises"
                     }
 
                     test "GS-6 [2; 3] / [0; 1] in all values mode raises a division by zero" {

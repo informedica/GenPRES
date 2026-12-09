@@ -31,8 +31,8 @@ modes, each checking soundness and narrowing on systems with a known solution. T
 to GS-7: a range accepted as a subset of a value set, a value set of only 0 with an increment
 range, a division by a value set with 0, and an overflow error in a system with a solution. Each
 open finding has a `Falsified` test, and the properties hold except these findings. The four
-properties of phase 1 hold on every sampled case. GS-1, GS-2, GS-3, GS-4, SA-2 and R1
-are closed in [BUGS.md](BUGS.md). R1 closed with the `ValueRange` type of
+properties of phase 1 hold on every sampled case. GS-1, GS-2, GS-3, GS-4, GS-5, SA-2 and
+R1 are closed in [BUGS.md](BUGS.md). R1 closed with the `ValueRange` type of
 [#1494](https://github.com/informedica/GenPRES/issues/1494): a value range holds non-negative values
 only. Its follow-ups are upstream as well: no bound can be negative and an order variable holds
 positive values only ([#2335](https://github.com/informedica/GenPRES/issues/2335)), and the bounds
@@ -46,7 +46,7 @@ SA-3, the solver loop on a ring without increments, is closed by the termination
 cap is the termination guarantee.
 
 `## Statements` in [BUGS.md](BUGS.md) restates the claims of section 3.2: soundness and narrowing
-hold for single operations and, except GS-5 to GS-7, for solves of sampled systems without a variable
+hold for single operations and, except GS-6 and GS-7, for solves of sampled systems without a variable
 defined through itself, termination is falsified and holds within
 the loop cap, completeness is falsified, and `solved_statement`, `completeness_except` and
 `order_independence_statement` are open.
