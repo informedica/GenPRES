@@ -10,7 +10,9 @@ open Informedica.Utils.Lib
 /// (type-first convention) and so its intrinsic operator members live in the
 /// same module group as the arithmetic (calc/eqs/cmp/convertTo) they delegate
 /// to.
-type ValueUnit = | ValueUnit of BigRational[] * Unit
+type ValueUnit =
+    /// The values and the unit that the values are in.
+    | ValueUnit of BigRational[] * Unit
 
 
 /// Creates a ValueUnit, converts it between units, calculates with and compares ValueUnits with unit simplification,
@@ -49,20 +51,35 @@ module ValueUnit =
     //----------------------------------------------------------------------------
 
 
+    /// Same as Core.opToStr.
     let opToStr = Core.opToStr
 
+
+    /// Same as Core.opFromString.
     let opFromString = Core.opFromString
 
+
+    /// Same as Core.count.
     let count = Core.count
 
+
+    /// Same as Combine.createCombiUnit.
     let createCombiUnit uop = Combine.createCombiUnit uop
 
+
+    /// Same as Combine.per.
     let per u2 u1 = Combine.per u2 u1
 
+
+    /// Same as Combine.times.
     let times u2 u1 = Combine.times u2 u1
 
+
+    /// Same as Combine.plus.
     let plus u2 u1 = Combine.plus u2 u1
 
+
+    /// Same as Combine.minus.
     let minus u2 u1 = Combine.minus u2 u1
 
 
@@ -75,47 +92,110 @@ module ValueUnit =
         /// type path keeps resolving for consumers.
         type Group = Informedica.GenUnits.Lib.Group
 
+
+        /// Same as Group.unitToGroup.
         let unitToGroup = Group.unitToGroup
 
+
+        /// Same as Group.contains.
         let contains = Group.contains
 
+
+        /// Same as Group.getGroups.
         let getGroups = Group.getGroups
 
+
+        /// Same as Group.numDenom.
         let numDenom = Group.numDenom
 
+
+        /// Same as Group.eqsGroup.
         let eqsGroup = Group.eqsGroup
 
+
+        /// Same as Group.toString.
         let toString = Group.toString
 
+
+        /// Same as Group.toStringDutch.
         let toStringDutch = Group.toStringDutch
 
+
+        /// Same as Group.getGroupUnits.
         let getGroupUnits = Group.getGroupUnits
 
+
+        /// Same as Group.getUnitCombinations.
         let getUnitCombinations = Group.getUnitCombinations
 
 
     /// Holds the multiplier of every unit to its base unit and converts a value between a unit and the base unit.
     module Multipliers =
 
+        /// The multiplier 0.
         let zero = 0N
+
+
+        /// The multiplier 1.
         let one = 1N
+
+
+        /// The multiplier of a kilo unit: 1000 times the base unit.
         let kilo = 1000N
+
+
+        /// The multiplier of a deci unit: one tenth of the base unit.
         let deci = 1N / 10N
+
+
+        /// The multiplier of a centi unit: one hundredth of the base unit.
         let centi = deci / 10N
+
+
+        /// The multiplier of a milli unit: one thousandth of the base unit.
         let milli = 1N / kilo
+
+
+        /// The multiplier of a micro unit: one millionth of the base unit.
         let micro = milli / kilo
+
+
+        /// The multiplier of a nano unit: one billionth of the base unit.
         let nano = micro / kilo
 
+
+        /// The multiplier of a second, the base unit of time.
         let second = 1N
+
+
+        /// The multiplier of a minute: 60 seconds.
         let minute = 60N * second
+
+
+        /// The multiplier of an hour: 60 minutes.
         let hour = 60N * minute
+
+
+        /// The multiplier of a day: 24 hours.
         let day = 24N * hour
+
+
+        /// The multiplier of a week: 7 days.
         let week = 7N * day
+
+
+        /// The multiplier of a year: 365.25 days.
         let year = (365N + (1N / 4N)) * day
+
+
+        /// The multiplier of a month: one twelfth of a year.
         let month = year / 12N
+
 
         /// Returns the value v as a basevalue using multiplier m
         let inline toBase m v = v * m
+
+
         /// Returns the value v as a unitvalue using multiplier m
         let inline toUnit m v = v / m
 
@@ -364,9 +444,11 @@ module ValueUnit =
     let isEmpty = getValue >> Array.isEmpty
 
 
+    /// Whether the unit of a ValueUnit is ZeroUnit.
     let hasZeroUnit = getUnit >> ((=) ZeroUnit)
 
 
+    /// Whether the unit of a ValueUnit is NoUnit.
     let hasNoUnit = getUnit >> ((=) NoUnit)
 
 
@@ -409,6 +491,7 @@ module ValueUnit =
     /// base value of unit u.
     /// For example u = mg v = 1 -> 1/1000
     let valueToBase u v = v |> Multipliers.toBase (u |> Multipliers.getMultiplier)
+
 
     /// Get the value of a ValueUnit as
     /// a base value.
@@ -475,6 +558,7 @@ module ValueUnit =
     //----------------------------------------------------------------------------
     // Value application functions
     //----------------------------------------------------------------------------
+
 
     /// <summary>
     /// Apply a function fValue to the Value of a ValueUnit vu
@@ -557,6 +641,8 @@ module ValueUnit =
         vals1 |> Array.indices pred
 
 
+    /// Returns a ValueUnit with the values of vu at the given indices and the unit of vu. An index outside the values
+    /// is skipped.
     let pickIndices indices vu =
         let vals = vu |> getValue
 
@@ -748,7 +834,9 @@ module ValueUnit =
     /// </remarks>
     /// <example>
     /// <code>
-    /// calc true (+) (ValueUnit ([|1N; 2N; 3N|], Mass (KiloGram 1N))) (ValueUnit ([|1N; 2N; 3N|], Mass (KiloGram 1N))) =
+    /// calc true (+)
+    ///     (ValueUnit ([|1N; 2N; 3N|], Mass (KiloGram 1N)))
+    ///     (ValueUnit ([|1N; 2N; 3N|], Mass (KiloGram 1N))) =
     /// ValueUnit ([|2N; 3N; 4N; 5N; 6N|], Mass (KiloGram 1N))
     /// </code>
     /// </example>
@@ -903,14 +991,18 @@ module ValueUnit =
     /// Check if Value is zero
     let isZero = getValue >> Array.forall ((=) 0N)
 
+
     /// Check if Value is > 0
     let gtZero = getValue >> Array.forall ((<) 0N)
+
 
     /// Check if Value >= 0
     let gteZero = getValue >> Array.forall ((<=) 0N)
 
+
     /// Check if Value < 0
     let stZero = getValue >> Array.forall ((>) 0N)
+
 
     /// Check if Value <= 0
     let steZero = getValue >> Array.forall ((>=) 0N)
@@ -1184,6 +1276,9 @@ module ValueUnit =
     let valueCount = getValue >> Array.length
 
 
+    /// Returns candidates reduced to the smallest value that is at least the single target value, or to the largest
+    /// value when none is. Returns candidates unchanged when candidates is empty, is not in the group of the target, or
+    /// when the target does not have exactly one value.
     let pickNearestHigherElseLower (target: ValueUnit) (candidates: ValueUnit) =
         if candidates |> isEmpty then
             candidates
@@ -1241,6 +1336,7 @@ module ValueUnit =
     /// </example>
     let unitToReadableDutchString u = u |> Units.toString None None false Units.Dutch Units.Short
 
+
     /// <summary>
     /// Get the user readable string version of a unit in Dutch short format
     /// without unit group annotation (i.e., without brackets) and a wrapper w
@@ -1260,7 +1356,9 @@ module ValueUnit =
     /// <summary>
     /// Get the user readable string version of a ValueUnit
     /// </summary>
-    /// <param name="hasGroup">When true, includes the unit group in brackets (e.g., "[Mass]"); when false, omits it</param>
+    /// <param name="hasGroup">
+    /// When true, includes the unit group in brackets (e.g., "[Mass]"); when false, omits it
+    /// </param>
     /// <param name="brf">The function to turn a BigRational into a string</param>
     /// <param name="loc">The localization to use</param>
     /// <param name="verb">The verbosity to use</param>
@@ -1292,20 +1390,24 @@ module ValueUnit =
     /// </summary>
     let toStringDutchShort = toString true BigRational.toString Units.Dutch Units.Short
 
+
     /// <summary>
     /// Get the user readable string version in Dutch with verbosity long and group annotation
     /// </summary>
     let toStringDutchLong = toString true BigRational.toString Units.Dutch Units.Long
+
 
     /// <summary>
     /// Get the user readable string version in English with verbosity short and group annotation
     /// </summary>
     let toStringEngShort = toString true BigRational.toString Units.English Units.Short
 
+
     /// <summary>
     /// Get the user readable string version in English with verbosity long and group annotation
     /// </summary>
     let toStringEngLong = toString true BigRational.toString Units.English Units.Long
+
 
     /// <summary>
     /// Get the user readable string version in Dutch with verbosity short,
@@ -1313,11 +1415,13 @@ module ValueUnit =
     /// </summary>
     let toStringDecimalDutchShort = toString true (BigRational.formatDecimal string) Units.Dutch Units.Short
 
+
     /// <summary>
     /// Get the user readable string version in Dutch with verbosity long,
     /// value as decimal, and group annotation
     /// </summary>
     let toStringDecimalDutchLong = toString true (BigRational.formatDecimal string) Units.Dutch Units.Long
+
 
     /// <summary>
     /// Get the user readable string version in English with verbosity short,
@@ -1325,12 +1429,14 @@ module ValueUnit =
     /// </summary>
     let toStringDecimalEngShort = toString true (BigRational.formatDecimal string) Units.English Units.Short
 
+
     /// <summary>
     /// Get the user readable string version in English with verbosity short,
     /// value as decimal, without group annotation
     /// </summary>
     let toStringDecimalEngShortWithoutGroup =
         toString false (BigRational.formatDecimal string) Units.English Units.Short
+
 
     /// <summary>
     /// Get the user readable string version in English with verbosity long,
@@ -1438,6 +1544,7 @@ module ValueUnit =
         | FParsec.CharParsers.Failure(s, err, _) -> $"{s} with error: {err}" |> Result.Error
 
 
+    /// Returns the sorted values in the base unit and the long name of the group of the unit as text.
     let toToken vu =
         let b = vu |> toBase
 
@@ -1454,23 +1561,53 @@ module ValueUnit =
         // `type ValueUnit with static member (*)` intrinsic extension).
         // Distinct symbols (*? /? +? -?) avoid shadowing the built-in
         // numeric operators; consumers `open ...ValueUnit.Operators`.
+        /// Multiplies two ValueUnits and simplifies the unit.
         let inline ( *? ) vu1 vu2 = calc true (*) vu1 vu2
 
+
+        /// Divides two ValueUnits and simplifies the unit.
         let inline (/?) vu1 vu2 = calc true (/) vu1 vu2
 
+
+        /// Adds every value of the first ValueUnit to every value of the second and keeps the distinct sums, in the
+        /// unit of the second. Raises an ArgumentException for units of different groups, unless one is ZeroUnit.
         let inline (+?) vu1 vu2 = calc true (+) vu1 vu2
 
+
+        /// Subtracts every value of the second ValueUnit from every value of the first and keeps the distinct
+        /// differences, in the unit of the second. Raises an ArgumentException for units of different groups, unless
+        /// one is ZeroUnit.
         let inline (-?) vu1 vu2 = calc true (-) vu1 vu2
 
+
+        /// Returns true when two ValueUnits have the same distinct values in the base unit. Raises an ArgumentException
+        /// for units of different groups, unless a unit is NoUnit or ZeroUnit.
         let inline (=?) vu1 vu2 = eqs vu1 vu2
 
+
+        /// Returns true when every value of the first ValueUnit is greater than every value of the second, and when
+        /// either has no values. Raises an ArgumentException for units of different groups, unless a unit is NoUnit or
+        /// ZeroUnit.
         let inline (>?) vu1 vu2 = cmp (>) vu1 vu2
 
+
+        /// Returns true when every value of the first ValueUnit is smaller than every value of the second, and when
+        /// either has no values. Raises an ArgumentException for units of different groups, unless a unit is NoUnit or
+        /// ZeroUnit.
         let inline (<?) vu1 vu2 = cmp (<) vu1 vu2
 
+
+        /// Returns true when every value of the first ValueUnit is greater than or equal to every value of the second,
+        /// and when either has no values. Raises an ArgumentException for units of different groups, unless a unit is
+        /// NoUnit or ZeroUnit.
         let inline (>=?) vu1 vu2 = cmp (>=) vu1 vu2
 
+
+        /// Returns true when every value of the first ValueUnit is smaller than or equal to every value of the second,
+        /// and when either has no values. Raises an ArgumentException for units of different groups, unless a unit is
+        /// NoUnit or ZeroUnit.
         let inline (<=?) vu1 vu2 = cmp (<=) vu1 vu2
+
 
         /// <summary>
         /// Convert a ValueUnit vu to
@@ -1481,33 +1618,52 @@ module ValueUnit =
 
 
     /// Maps a ValueUnit to a Dto with the values, the unit and the group as text, and back. The mapping to a Dto gives
-    /// None for a language other than English or Dutch. The mapping back reads the unit from the Json text when the Dto
-    /// has one, and otherwise parses the unit with its group: a blank unit gives None, an unknown unit with no group or
-    /// the group General becomes a General unit, and an unknown unit with another group raises a FormatException.
+    /// None for a language text that is not the start of english or dutch. The mapping back reads the unit from the
+    /// Json text when that text is not blank, and otherwise parses the unit text with its group. It gives None when the
+    /// unit text and the group text are both blank, and raises a FormatException for a unit that does not match its
+    /// group.
     module Dto =
 
         module Group = Informedica.GenUnits.Lib.Group
 
 
+        /// A ValueUnit as values and as text of the unit, with the group, the language and the unit as Json.
         type Dto() =
+            /// The values.
             member val Value: BigRational[] = [||] with get, set
+            /// The text of the unit.
             member val Unit = "" with get, set
+            /// The text of the group of the unit.
             member val Group = "" with get, set
+            /// Whether the text of the unit is short and not long.
             member val Short = true with get, set
+            /// The language of the text of the unit.
             member val Language = "" with get, set
+            /// The unit as Json text.
             member val Json = "" with get, set
 
 
+        /// The language text that selects English.
         [<Literal>]
         let english = "english"
 
+
+        /// The language text that selects Dutch.
         [<Literal>]
         let dutch = "dutch"
 
+
+        /// Creates a Dto without values and with empty text.
         let dto () = Dto()
 
+
+        /// Returns the values and the unit text of a Dto as text.
         let toString (dto: Dto) = $"%A{dto.Value} %s{dto.Unit}"
 
+
+        /// Maps a ValueUnit to a Dto with short or long unit text in English or Dutch. The language text is trimmed and
+        /// read in any case. It selects English or Dutch when it is the start of english or dutch, so an empty or blank
+        /// text selects English. Returns None for any other language text.
         let toDto short lang vu =
             let isLang s l =
                 l |> String.trim |> String.toLower |> (fun l -> s |> String.startsWith l)
@@ -1540,12 +1696,27 @@ module ValueUnit =
                 dto |> Some
 
 
+        /// Maps a ValueUnit to a Dto with the short Dutch unit text.
         let toDtoDutchShort vu = vu |> toDto true dutch |> Option.get
+
+
+        /// Maps a ValueUnit to a Dto with the long Dutch unit text.
         let toDtoDutchLong vu = vu |> toDto false dutch |> Option.get
+
+
+        /// Maps a ValueUnit to a Dto with the short English unit text.
         let toDtoEnglishShort vu = vu |> toDto true english |> Option.get
+
+
+        /// Maps a ValueUnit to a Dto with the long English unit text.
         let toDtoEnglishLong vu = vu |> toDto false english |> Option.get
 
 
+        /// Maps a Dto to a ValueUnit with the values of the Dto. The unit comes from the Json text when that text is
+        /// not blank, and otherwise from the unit text with its group, where parts separated by a slash are combined
+        /// with per from left to right. Returns None when the unit text and the group text are both blank. Raises a
+        /// FormatException for a unit that does not match its group or has a factor of 0, and the Json reader exception
+        /// for invalid Json.
         let fromDto (dto: Dto) =
             let v = dto.Value
 
@@ -1578,22 +1749,42 @@ module ValueUnit =
 /// same operations as the distinct *? /? +? -? symbols.
 type ValueUnit with
 
+    /// Multiplies two ValueUnits.
     static member (*)(vu1, vu2) = ValueUnit.calc true (*) vu1 vu2
 
+    /// Divides two ValueUnits.
     static member (/)(vu1, vu2) = ValueUnit.calc true (/) vu1 vu2
 
+    /// Adds every value of the first ValueUnit to every value of the second and keeps the distinct sums, in the unit of
+    /// the second. Raises an ArgumentException for units of different groups, unless one is ZeroUnit.
     static member (+)(vu1, vu2) = ValueUnit.calc true (+) vu1 vu2
 
+    /// Subtracts every value of the second ValueUnit from every value of the first and keeps the distinct differences,
+    /// in the unit of the second. Raises an ArgumentException for units of different groups, unless one is ZeroUnit.
     static member (-)(vu1, vu2) = ValueUnit.calc true (-) vu1 vu2
 
+    /// Returns true when two ValueUnits have the same distinct values in the base unit. Raises an ArgumentException for
+    /// units of different groups, unless a unit is NoUnit or ZeroUnit.
     static member (=?)(vu1, vu2) = ValueUnit.eqs vu1 vu2
 
+    /// Returns true when every value of the first ValueUnit is greater than every value of the second, and when either
+    /// has no values. Raises an ArgumentException for units of different groups, unless a unit is NoUnit or ZeroUnit.
     static member (>?)(vu1, vu2) = ValueUnit.cmp (>) vu1 vu2
 
+    /// Returns true when every value of the first ValueUnit is smaller than every value of the second, and when either
+    /// has no values. Raises an ArgumentException for units of different groups, unless a unit is NoUnit or ZeroUnit.
     static member (<?)(vu1, vu2) = ValueUnit.cmp (<) vu1 vu2
 
+    /// Returns true when every value of the first ValueUnit is greater than or equal to every value of the second, and
+    /// when either has no values. Raises an ArgumentException for units of different groups, unless a unit is NoUnit or
+    /// ZeroUnit.
     static member (>=?)(vu1, vu2) = ValueUnit.cmp (>=) vu1 vu2
 
+    /// Returns true when every value of the first ValueUnit is smaller than or equal to every value of the second, and
+    /// when either has no values. Raises an ArgumentException for units of different groups, unless a unit is NoUnit or
+    /// ZeroUnit.
     static member (<=?)(vu1, vu2) = ValueUnit.cmp (<=) vu1 vu2
 
+    /// Converts a ValueUnit to the unit u by way of the base unit. The group of u is not checked, so 1 kg converted to
+    /// ml gives 1000000 ml. Returns the ValueUnit unchanged when u is NoUnit, ZeroUnit or the unit it already has.
     static member (==>)(vu, u) = vu |> ValueUnit.convertTo u

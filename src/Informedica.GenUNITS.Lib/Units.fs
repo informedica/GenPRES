@@ -9,21 +9,32 @@ open Informedica.Utils.Lib.BCL
 /// Holds the details of every known unit and creates, compares, looks up and formats units in English or Dutch.
 module Units =
 
+    /// The language of the text of a unit.
     type Localization =
+        /// English text.
         | English
+        /// Dutch text.
         | Dutch
 
 
+    /// The length of the text of a unit.
     type Verbal =
+        /// The long text, as in kilogram.
         | Long
+        /// The short text, as in kg.
         | Short
 
 
+    /// The text of a unit in English and in Dutch, in the singular and in the plural.
     type Language =
         {
+            /// The English text in the singular.
             Eng: string
+            /// The English text in the plural.
             EngPlural: string
+            /// The Dutch text in the singular.
             Dut: string
+            /// The Dutch text in the plural.
             DutchPlural: string
         }
 
@@ -48,12 +59,18 @@ module Units =
     let getEnglish (lang: Language) = lang.Eng
 
 
+    /// The details of a unit.
     type UnitDetails =
         {
+            /// The unit.
             Unit: Unit
+            /// The group of the unit.
             Group: Group
+            /// The abbreviations of the unit.
             Abbreviation: Language
+            /// The names of the unit.
             Name: Language
+            /// Other texts that the parser reads as the unit.
             Synonyms: string list
         }
 
@@ -64,6 +81,7 @@ module Units =
 
         /// create a general unit
         let toGeneral = General
+
 
         /// create a general unit with unit value = 1
         let general n =
@@ -79,14 +97,19 @@ module Units =
         /// Holds the abbreviation of the Count unit.
         module Constants =
 
+            /// The abbreviation of the Count unit.
             [<Literal>]
             let Times = "x"
+
 
         /// Create a Count unit
         let toCount = Count
 
+
         /// Create a Count unit with unit value = n
         let nTimes n = n |> Times |> toCount
+
+
         /// Create a Count unit with unit value = 1
         let times = 1N |> nTimes
 
@@ -97,18 +120,27 @@ module Units =
         /// Holds the abbreviations of the Mass units.
         module Constants =
 
+            /// The abbreviation of the kilogram.
             [<Literal>]
             let KiloGram = "kg"
 
+
+            /// The abbreviation of the gram.
             [<Literal>]
             let Gram = "g"
 
+
+            /// The abbreviation of the milligram.
             [<Literal>]
             let MilliGram = "mg"
 
+
+            /// The abbreviation of the microgram.
             [<Literal>]
             let MicroGram = "microg"
 
+
+            /// The abbreviation of the nanogram.
             [<Literal>]
             let NanoGram = "nanog"
 
@@ -116,25 +148,43 @@ module Units =
         /// Create a Mass unit
         let toMass = Mass
 
+
         /// Create a Mass unit kilogram with unit value = n
         let nKiloGram n = n |> KiloGram |> toMass
+
+
         /// Create a Mass unit gram with unit value = n
         let nGram n = n |> Gram |> toMass
+
+
         /// Create a Mass unit milligram with unit value = n
         let nMilliGram n = n |> MilliGram |> toMass
+
+
         /// Create a Mass unit microgram with unit value = n
         let nMicroGram n = n |> MicroGram |> toMass
+
+
         /// Create a Mass unit nanogram with unit value = n
         let nNanoGram n = n |> NanoGram |> toMass
 
+
         /// Create a Mass unit kilogram with unit value = 1
         let kiloGram = 1N |> nKiloGram
+
+
         /// Create a Mass unit gram with unit value = 1
         let gram = 1N |> nGram
+
+
         /// Create a Mass unit milligram with unit value = 1
         let milliGram = 1N |> nMilliGram
+
+
         /// Create a Mass unit microgram with unit value = 1
         let microGram = 1N |> nMicroGram
+
+
         /// Create a Mass unit nanogram with unit value = 1
         let nanoGram = 1N |> nNanoGram
 
@@ -145,29 +195,45 @@ module Units =
         /// Holds the abbreviations of the Distance units.
         module Constants =
 
+            /// The abbreviation of the meter.
             [<Literal>]
             let Meter = "m"
 
+
+            /// The abbreviation of the centimeter.
             [<Literal>]
             let CentiMeter = "cm"
 
+
+            /// The abbreviation of the millimeter.
             [<Literal>]
             let MilliMeter = "mm"
+
 
         /// Create a Distance unit
         let toDistance = Distance
 
+
         /// Create a Distance unit meter with unit value = n
         let nMeter n = n |> Meter |> toDistance
+
+
         /// Create a Distance unit centimeter with unit value = n
         let nCentiMeter n = n |> CentiMeter |> toDistance
+
+
         /// Create a Distance unit millimeter with unit value = n
         let nMilliMeter n = n |> MilliMeter |> toDistance
 
+
         /// Create a Distance unit meter with unit value = 1
         let meter = 1N |> nMeter
+
+
         /// Create a Distance unit centimeter with unit value = 1
         let centimeter = 1N |> nCentiMeter
+
+
         /// Create a Distance unit millimeter with unit value = 1
         let millimeter = 1N |> nMilliMeter
 
@@ -178,9 +244,12 @@ module Units =
         /// Holds the abbreviations of the Weight units.
         module Constants =
 
+            /// The abbreviation of the kilogram of body weight.
             [<Literal>]
             let KiloGram = "kg"
 
+
+            /// The abbreviation of the gram of body weight.
             [<Literal>]
             let Gram = "g"
 
@@ -188,13 +257,19 @@ module Units =
         /// Create a Weight unit
         let toWeight = Weight
 
+
         /// Create a Weight unit kilogram with unit value = n
         let nKiloGram n = n |> WeightKiloGram |> toWeight
+
+
         /// Create a Weight unit gram with unit value = n
         let nGram n = n |> WeightGram |> toWeight
 
+
         /// Create a Weight unit kilogram with unit value = 1
         let kiloGram = 1N |> nKiloGram
+
+
         /// Create a Weight unit gram with unit value = 1
         let gram = 1N |> nGram
 
@@ -206,18 +281,27 @@ module Units =
         /// Holds the abbreviations of the Volume units.
         module Constants =
 
+            /// The abbreviation of the liter.
             [<Literal>]
             let Liter = "l"
 
+
+            /// The abbreviation of the deciliter.
             [<Literal>]
             let DeciLiter = "dl"
 
+
+            /// The abbreviation of the milliliter.
             [<Literal>]
             let MilliLiter = "ml"
 
+
+            /// The abbreviation of the microliter.
             [<Literal>]
             let MicroLiter = "microL"
 
+
+            /// The abbreviation of the droplet.
             [<Literal>]
             let Droplet = "droplet"
 
@@ -225,29 +309,50 @@ module Units =
         /// Create a Volume unit
         let toVolume = Volume
 
+
         /// Create a Volume unit liter with unit value = n
         let nLiter n = n |> Liter |> toVolume
+
+
         /// Create a Volume unit deciliter with unit value = n
         let nDeciLiter n = n |> DeciLiter |> toVolume
+
+
         /// Create a Volume unit milliliter with unit value = n
         let nMilliLiter n = n |> MilliLiter |> toVolume
+
+
         /// Create a Volume unit microliter with unit value = n
         let nMicroLiter n = n |> MicroLiter |> toVolume
+
+
         /// Create a Volume unit droplet with unit value = n
         let nDroplet n = (n, 20N) |> Droplet |> toVolume
 
+
         /// Create a Volume unit liter with unit value = 1
         let liter = 1N |> nLiter
+
+
         /// Create a Volume unit deciliter with unit value = 1
         let deciLiter = 1N |> nDeciLiter
+
+
         /// Create a Volume unit milliliter with unit value = 1
         let milliLiter = 1N |> nMilliLiter
+
+
         /// Create a Volume unit microliter with unit value = 1
         let microLiter = 1N |> nMicroLiter
+
+
         /// Create a Volume unit droplet with unit value = 1
         let droplet = 1N |> nDroplet
+
+
         /// Default is 20 drops per mL, however this can vary
         let dropletWithDropsPerMl m = (1N, m) |> Droplet |> Volume
+
 
         /// Set the multiplier of a droplet unit
         let dropletSetDropsPerMl m dr =
@@ -263,24 +368,37 @@ module Units =
         /// Holds the abbreviations of the Time units.
         module Constants =
 
+            /// The abbreviation of the year.
             [<Literal>]
             let Year = "yr"
 
+
+            /// The abbreviation of the month.
             [<Literal>]
             let Month = "mo"
 
+
+            /// The abbreviation of the week.
             [<Literal>]
             let Week = "week"
 
+
+            /// The abbreviation of the day.
             [<Literal>]
             let Day = "day"
 
+
+            /// The abbreviation of the hour.
             [<Literal>]
             let Hour = "hr"
 
+
+            /// The abbreviation of the minute.
             [<Literal>]
             let Minute = "min"
 
+
+            /// The abbreviation of the second.
             [<Literal>]
             let Second = "sec"
 
@@ -288,33 +406,59 @@ module Units =
         /// Create a Time unit
         let toTime = Time
 
+
         /// Create a Time unit year with unit value = n
         let nYear n = n |> Year |> toTime
+
+
         /// Create a Time unit month with unit value = n
         let nMonth n = n |> Month |> toTime
+
+
         /// Create a Time unit week with unit value = n
         let nWeek n = n |> Week |> toTime
+
+
         /// Create a Time unit day with unit value = n
         let nDay n = n |> Day |> toTime
+
+
         /// Create a Time unit hour with unit value = n
         let nHour n = n |> Hour |> toTime
+
+
         /// Create a Time unit minute with unit value = n
         let nMinute n = n |> Minute |> toTime
+
+
         /// Create a Time unit second with unit value = n
         let nSecond n = n |> Second |> toTime
 
+
         /// Create a Time unit year with unit value = 1
         let year = 1N |> nYear
+
+
         /// Create a Time unit month with unit value = 1
         let month = 1N |> nMonth
+
+
         /// Create a Time unit week with unit value = 1
         let week = 1N |> nWeek
+
+
         /// Create a Time unit day with unit value = 1
         let day = 1N |> nDay
+
+
         /// Create a Time unit hour with unit value = 1
         let hour = 1N |> nHour
+
+
         /// Create a Time unit minute with unit value = 1
         let minute = 1N |> nMinute
+
+
         /// Create a Time unit second with unit value = 1
         let second = 1N |> nSecond
 
@@ -325,12 +469,17 @@ module Units =
         /// Holds the abbreviations of the Molar units.
         module Constants =
 
+            /// The abbreviation of the mole.
             [<Literal>]
             let Mole = "mol"
 
+
+            /// The abbreviation of the millimole.
             [<Literal>]
             let MilliMole = "mmol"
 
+
+            /// The abbreviation of the micromole.
             [<Literal>]
             let MicroMole = "micromol"
 
@@ -338,17 +487,27 @@ module Units =
         /// Create a Molar unit
         let toMolar = Molar
 
+
         /// Create a Molar unit mole with unit value = n
         let nMole n = n |> Mole |> toMolar
+
+
         /// Create a Molar unit millimole with unit value = n
         let nMilliMole n = n |> MilliMole |> toMolar
+
+
         /// Create a Molar unit micromole with unit value = n
         let nMicroMole n = n |> MicroMole |> toMolar
 
+
         /// Create a Molar unit mole with unit value = 1
         let mole = 1N |> nMole
+
+
         /// Create a Molar unit millimole with unit value = 1
         let milliMole = 1N |> nMilliMole
+
+
         /// Create a Molar unit micromole with unit value = 1
         let microMole = 1N |> nMicroMole
 
@@ -360,12 +519,17 @@ module Units =
         /// unit details abbreviate as miljIU.
         module Constants =
 
+            /// The text MIU. The unit details abbreviate the million international unit as miljIU in English.
             [<Literal>]
             let MIU = "MIU"
 
+
+            /// The English abbreviation of the international unit.
             [<Literal>]
             let IU = "IU"
 
+
+            /// The English abbreviation of the milli international unit.
             [<Literal>]
             let MilliIU = "milliIU"
 
@@ -373,18 +537,27 @@ module Units =
         /// Create a InterNational unit
         let toInterNationalUnit = International
 
+
         /// Create a InterNational unit MIU with unit value = n
         let nMIU n = n |> MIU |> toInterNationalUnit
+
+
         /// Create a InterNational unit IU with unit value = n
         let nIU n = n |> IU |> toInterNationalUnit
+
+
         /// Create a InterNational unit milliIU with unit value = n
         let nMilliIU n = n |> MilliIU |> toInterNationalUnit
 
 
         /// Create a InterNational unit MIU with unit value = 1
         let millionIU = 1N |> nMIU
+
+
         /// Create a InterNational unit IU with unit value = 1
         let iu = 1N |> nIU
+
+
         /// Create a InterNational unit milliIU with unit value = 1
         let milliIU = 1N |> nMilliIU
 
@@ -395,9 +568,12 @@ module Units =
         /// Holds the abbreviations of the Height units.
         module Constants =
 
+            /// The text m. The library neither writes nor parses it for a Height unit.
             [<Literal>]
             let Meter = "m"
 
+
+            /// The text cm. The library neither writes nor parses it for a Height unit.
             [<Literal>]
             let CentiMeter = "cm"
 
@@ -405,13 +581,19 @@ module Units =
         /// Create a Height unit
         let toHeight = Height
 
+
         /// Create a Height unit meter with unit value = n
         let nMeter n = n |> HeightMeter |> toHeight
+
+
         /// Create a Height unit centimeter with unit value = n
         let nCentiMeter n = n |> HeightCentiMeter |> toHeight
 
+
         /// Create a Height unit meter with unit value = 1
         let meter = 1N |> HeightMeter |> toHeight
+
+
         /// Create a Height unit centimeter with unit value = 1
         let centiMeter = 1N |> HeightCentiMeter |> toHeight
 
@@ -422,6 +604,7 @@ module Units =
         /// Holds the abbreviation of the body surface area unit.
         module Constants =
 
+            /// The abbreviation of the square meter.
             [<Literal>]
             let M2 = "m2"
 
@@ -429,8 +612,10 @@ module Units =
         /// Create a BSA unit
         let toBSA = BSA
 
+
         /// Create a BSA unit m2 with unit value = n
         let nM2 n = n |> M2 |> toBSA
+
 
         /// Create a BSA unit m2 with unit value = 1
         let m2 = 1N |> nM2
@@ -442,22 +627,33 @@ module Units =
         /// Holds the abbreviations of the Energy units.
         module Constants =
 
+            /// The abbreviation of the calorie.
             [<Literal>]
             let Calorie = "cal"
 
+
+            /// The abbreviation of the kilocalorie.
             [<Literal>]
             let KiloCalorie = "kCal"
 
 
+        /// Creates an Energy unit.
         let toEnergy = Energy
 
 
+        /// Creates an Energy unit calorie with the value n.
         let nCalorie n = n |> Calorie |> toEnergy
 
+
+        /// Creates an Energy unit calorie with the value 1.
         let calorie = 1N |> nCalorie
 
+
+        /// Creates an Energy unit kilocalorie with the value n.
         let nKiloCalorie n = n |> KiloCalorie |> toEnergy
 
+
+        /// Creates an Energy unit kilocalorie with the value 1.
         let kiloCalorie = 1N |> nKiloCalorie
 
 
@@ -1226,6 +1422,7 @@ module Units =
             |> List.map (fun ud -> { ud with Group = ud.Unit |> Group.unitToGroup })
 
 
+    /// Returns the value of a unit and the same unit with the value 1. Raises a NotSupportedException for a CombiUnit.
     let nUnit =
         function
         | NoUnit -> (1N, NoUnit)
@@ -1583,7 +1780,9 @@ module Units =
     /// </summary>
     /// <param name="vw">Optional unit value wrapper</param>
     /// <param name="uw">Optional unit wrapper</param>
-    /// <param name="hasGroup">When true, includes the unit group in brackets (e.g., "[Mass]"); when false, omits it</param>
+    /// <param name="hasGroup">
+    /// When true, includes the unit group in brackets (e.g., "[Mass]"); when false, omits it
+    /// </param>
     /// <param name="loc">Localization (English or Dutch)</param>
     /// <param name="verb">Verbality (Short or Long)</param>
     /// <param name="u">The unit to convert to string</param>
@@ -1684,6 +1883,7 @@ module Units =
     /// </example>
     let toStringDutchShortWithWrapper vw uw = toString (Some vw) (Some uw) true Dutch Short
 
+
     /// <summary>
     /// Turn a unit to a dutch long string with group annotation
     /// </summary>
@@ -1691,6 +1891,7 @@ module Units =
     /// toStringDutchLong (Time (Minute 1N)) = "minuut[Time]"
     /// </example>
     let toStringDutchLong = toString None None true Dutch Long
+
 
     /// <summary>
     /// Turn a unit to an english short string with group annotation
@@ -1700,6 +1901,7 @@ module Units =
     /// </example>
     let toStringEngShort = toString None None true English Short
 
+
     /// <summary>
     /// Turn a unit to an english short string without group annotation
     /// </summary>
@@ -1707,6 +1909,7 @@ module Units =
     /// toStringEngShort (Time (Day 1N)) = "day"
     /// </example>
     let toStringEngShortWithoutGroup = toString None None false English Short
+
 
     /// <summary>
     /// Turn a unit to an english long string with group annotation
@@ -1717,6 +1920,7 @@ module Units =
     let toStringEngLong = toString None None true English Long
 
 
+    /// Whether a simple unit in u1 and a simple unit in u2 have the same group, looking into combined units.
     let rec hasGroup u1 u2 =
         match u1, u2 with
         | CombiUnit(u1L, _, u1R), CombiUnit(u2L, _, u2R) ->
