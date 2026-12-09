@@ -291,6 +291,33 @@ module Mapping =
         |> Result.mapErrorSource "getFormRoutes"
 
 
+    /// Returns the dose limit ranges of a form route, each as the name of its columns without Min or Max, the min
+    /// and the max. A limit is absent when neither the dose unit nor the unit resolves.
+    let formRouteRanges (fr: FormRoute) =
+        let value = Option.bind (ValueUnit.getValue >> Array.tryExactlyOne)
+
+        [
+            "DoseQty", fr.MinDoseQty |> value, fr.MaxDoseQty |> value
+            "DoseQtyKg", fr.MinDoseQtyPerKg |> value, fr.MaxDoseQtyPerKg |> value
+        ]
+
+
+    /// Returns a reason for each dose limit range of a form route that has a problem.
+    let formRouteRefusals fr =
+        fr
+        |> formRouteRanges
+        |> MinMax.rangeProblems
+        |> List.map (fun problem -> $"the form route has %s{problem}")
+
+
+    /// Returns a label for warnings with the route, the form and the unit of the form route.
+    let formRouteLabel (fr: FormRoute) =
+        [ fr.Route; fr.Form; fr.Unit |> Units.toStringEngShortWithoutGroup ]
+        |> List.filter String.notEmpty
+        |> String.concat ", "
+        |> sprintf "form route %s"
+
+
     let filterFormRoutes routeMapping (mapping: FormRoute[]) rte form unt =
         let mapRoute = mapRoute routeMapping
 

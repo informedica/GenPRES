@@ -10121,6 +10121,8 @@ module Tests =
                                 [
                                     Keys.routeMappings.Name, ofResult (fun () -> Ok Fixtures.rm.Value)
                                     Keys.formRoutes.Name, ofResult (fun () -> Ok([||]: FormRoute[]))
+                                    Keys.refusedFormRoutes.Name,
+                                    ofResult (fun () -> Ok([||]: (FormRoute * string list)[]))
                                     Keys.products.Name, ofResult (fun () -> Ok Fixtures.prods.Value)
                                     Keys.doseRuleData.Name, ofResult (fun () -> Ok Fixtures.data.Value)
                                     Keys.solutionRules.Name, ofResult (fun () -> Ok([||]: SolutionRule[]))
@@ -16339,6 +16341,286 @@ module Tests =
                 ]
 
 
+    module FormRouteRangeTests =
+
+        open Informedica.GenForm.Lib.Resources
+
+
+        module Fixtures = DoseRuleRoundtripTests
+
+        module CC = DoseRuleToDataTests.ColumnContract
+
+
+        let private noLogger = Informedica.Logging.Lib.Logging.noOp
+
+
+        let private doseRules =
+            lazy
+                (DoseRuleLoader.fromData Fixtures.rm.Value [||] Fixtures.prods.Value [||] Fixtures.data.Value
+                 |> fst)
+
+
+        let private mg = Units.Mass.milliGram
+        let private mgPerKg = mg |> ValueUnit.per Units.Weight.kiloGram
+        let private mgOf v = Some(v |> ValueUnit.singleWithUnit mg)
+        let private mgPerKgOf v = Some(v |> ValueUnit.singleWithUnit mgPerKg)
+
+
+        let private isOf route form (dr: DoseRule) =
+            dr.Route = route && dr.Generic.Form |> PharmaceuticalForm.toString = form
+
+
+        let private productCount (dr: DoseRule) = dr.ComponentLimits |> Array.collect _.Products |> Array.length
+
+
+        /// The form unit of the products of the oral tablet dose rules of the demo: stuk.
+        let private piece =
+            lazy
+                (doseRules.Value
+                 |> Array.filter (isOf "ORAAL" "tablet")
+                 |> Array.collect (_.ComponentLimits >> Array.collect _.Products)
+                 |> Array.map _.FormUnit
+                 |> Array.distinct
+                 |> Array.exactlyOne)
+
+
+        /// A form route for an oral tablet in stuk, with a dose of 1 to 2 mg.
+        let private formRoute: FormRoute =
+            {
+                Route = "ORAAL"
+                Form = "tablet"
+                Unit = NoUnit
+                DoseUnit = mg
+                MinDoseQty = mgOf 1N
+                MaxDoseQty = mgOf 2N
+                MinDoseQtyPerKg = None
+                MaxDoseQtyPerKg = None
+                Divisibility = None
+                Timed = false
+                Reconstitute = false
+                IsSolution = false
+                Totals = false
+            }
+
+
+        let private tablet () = { formRoute with Unit = piece.Value }
+
+
+        /// Parses one form route with the given cells and returns its refusals.
+        let private parsedRefusals cells =
+            [
+                "Route"
+                "Form"
+                "Unit"
+                "DoseUnit"
+                "MinDoseQty"
+                "MaxDoseQty"
+                "MinDoseQtyKg"
+                "MaxDoseQtyKg"
+                "Divisible"
+                "Timed"
+                "Reconstitute"
+                "IsSolution"
+                "Totals"
+            ]
+            |> CC.mkSheet cells
+            |> Mapping.parseSheet (Mapping.formRouteRow CC.unitMappingFixture)
+            |> Result.map (Array.map Mapping.formRouteRefusals)
+
+
+        let private leftOut fr =
+            doseRules.Value
+            |> DoseRule.withoutRefusedFormRoutes Fixtures.rm.Value [| fr, [ "a reason" ] |]
+
+
+        let tests =
+            testList
+                "Form route ranges"
+                [
+                    for name, fr, expected in
+                        [
+                            ("a negative value in the dose",
+                             { formRoute with MinDoseQty = mgOf -1N },
+                             "the form route has the negative value -1 in MinDoseQty")
+                            ("a Max of 0 in the dose",
+                             { formRoute with
+                                 MinDoseQty = None
+                                 MaxDoseQty = mgOf 0N
+                             },
+                             "the form route has the value 0 in MaxDoseQty")
+                            ("a Min above the Max in the dose",
+                             { formRoute with MinDoseQty = mgOf 3N },
+                             "the form route has MinDoseQty 3 greater than MaxDoseQty 2")
+                            ("a negative value in the dose per kg",
+                             { formRoute with MaxDoseQtyPerKg = mgPerKgOf -1N },
+                             "the form route has the negative value -1 in MaxDoseQtyKg")
+                            ("a Max of 0 in the dose per kg",
+                             { formRoute with MaxDoseQtyPerKg = mgPerKgOf 0N },
+                             "the form route has the value 0 in MaxDoseQtyKg")
+                            ("a Min above the Max in the dose per kg",
+                             { formRoute with
+                                 MinDoseQtyPerKg = mgPerKgOf (1N / 2N)
+                                 MaxDoseQtyPerKg = mgPerKgOf (1N / 4N)
+                             },
+                             "the form route has MinDoseQtyKg 1/2 greater than MaxDoseQtyKg 1/4")
+                        ] do
+                        test $"a form route with %s{name} is refused, with its reason" {
+                            fr |> Mapping.formRouteRefusals |> Expect.equal "refused" [ expected ]
+                        }
+
+                    for name, fr in
+                        [
+                            "a Min of 0", { formRoute with MinDoseQty = mgOf 0N }
+                            "a Min equal to the Max", { formRoute with MinDoseQty = mgOf 2N }
+                            "no limits",
+                            { formRoute with
+                                MinDoseQty = None
+                                MaxDoseQty = None
+                            }
+                        ] do
+                        test $"a form route with %s{name} loads" {
+                            fr |> Mapping.formRouteRefusals |> Expect.isEmpty "not refused"
+                        }
+
+                    test "a parsed form route with a unit but without a dose unit and a bad limit is refused" {
+                        [ "Route", "ORAAL"; "Form", "tablet"; "Unit", "mg"; "MaxDoseQty", "0" ]
+                        |> parsedRefusals
+                        |> Expect.equal "refused" (Ok [| [ "the form route has the value 0 in MaxDoseQty" ] |])
+                    }
+
+                    test "a parsed form route with a dose unit and a bad limit per kg is refused" {
+                        [ "Route", "ORAAL"; "Form", "tablet"; "DoseUnit", "mg"; "MinDoseQtyKg", "-2" ]
+                        |> parsedRefusals
+                        |> Expect.equal
+                            "refused"
+                            (Ok [| [ "the form route has the negative value -2 in MinDoseQtyKg" ] |])
+                    }
+
+                    test "a parsed form route with a Min of 0 loads" {
+                        [
+                            "Route", "ORAAL"
+                            "Form", "tablet"
+                            "Unit", "mg"
+                            "MinDoseQty", "0"
+                            "MaxDoseQty", "1"
+                        ]
+                        |> parsedRefusals
+                        |> Expect.equal "not refused" (Ok [| [] |])
+                    }
+
+                    test
+                        "a refused form route leaves out the dose rules of its route, form and form unit, with one message" {
+                        let n = doseRules.Value |> Array.filter (isOf "ORAAL" "tablet") |> Array.length
+                        n > 0 |> Expect.isTrue "the demo has oral tablets"
+
+                        let kept, msgs = leftOut (tablet ())
+
+                        kept
+                        |> Array.exists (isOf "ORAAL" "tablet")
+                        |> Expect.isFalse "the oral tablets are left out"
+                        kept |> Array.length |> Expect.equal "only those" (doseRules.Value.Length - n)
+
+                        msgs
+                        |> Expect.equal
+                            "one message"
+                            [
+                                Warning
+                                    $"the form route ORAAL, tablet, stuk is left out: a reason; %i{n} dose rules are left out with it, until the sheet is fixed"
+                            ]
+                    }
+
+                    test "a refused form route leaves the dose rules of another form" {
+                        let kept, _ = leftOut (tablet ())
+
+                        kept
+                        |> Array.exists (isOf "ORAAL" "tablet met gereguleerde afgifte")
+                        |> Expect.isTrue "the oral modified release tablets load"
+                    }
+
+                    test "a refused form route leaves the dose rules of another route" {
+                        let kept, _ = leftOut { tablet () with Form = "zetpil" }
+
+                        kept
+                        |> Array.exists (isOf "RECTAAL" "zetpil")
+                        |> Expect.isTrue "the suppositories load"
+                    }
+
+                    // The products of a dose rule give no single form unit when there are several, even with the
+                    // same unit, so such a dose rule matches a form route of any unit, as addFormLimits matches it.
+                    test "a refused form route leaves the dose rules of another form unit with a single product" {
+                        let tablets = doseRules.Value |> Array.filter (isOf "ORAAL" "tablet")
+                        let single = tablets |> Array.filter (productCount >> (=) 1) |> Array.length
+                        single > 0 |> Expect.isTrue "the demo has oral tablets with a single product"
+
+                        let kept, _ = leftOut { tablet () with Unit = Units.Volume.milliLiter }
+
+                        kept
+                        |> Array.filter (isOf "ORAAL" "tablet")
+                        |> Array.forall (productCount >> (=) 1)
+                        |> Expect.isTrue "only the tablets with a single product load"
+
+                        kept
+                        |> Array.length
+                        |> Expect.equal "the others load" (doseRules.Value.Length - (tablets.Length - single))
+                    }
+
+                    test "a refused form route leaves out no dose rule without a form" {
+                        let kept, _ =
+                            leftOut
+                                { formRoute with
+                                    Route = "INTRAVENEUS"
+                                    Form = ""
+                                }
+
+                        kept
+                        |> Array.exists (isOf "INTRAVENEUS" "")
+                        |> Expect.isTrue "the dose rules without a form load"
+                    }
+
+                    test "through the registry a refused form route is gone from the form routes and the dose rules" {
+                        let refused =
+                            { tablet () with
+                                MinDoseQty = None
+                                MaxDoseQty = mgOf 0N
+                            }
+                        let valid = { tablet () with Form = "zetpil" }
+                        let defaults = defaultRegistry noLogger ""
+
+                        let reg =
+                            Map
+                                [
+                                    Keys.routeMappings.Name, ofResult (fun () -> Ok Fixtures.rm.Value)
+                                    Keys.formRouteData.Name, ofResult (fun () -> Ok [| refused; valid |])
+                                    Keys.products.Name, ofResult (fun () -> Ok Fixtures.prods.Value)
+                                    Keys.doseRuleData.Name, ofResult (fun () -> Ok Fixtures.data.Value)
+                                    Keys.solutionRules.Name, ofResult (fun () -> Ok([||]: SolutionRule[]))
+                                    Keys.refusedSolutionRules.Name,
+                                    ofResult (fun () -> Ok([||]: (SolutionRule * string list)[]))
+                                    Keys.refusedRenalRules.Name,
+                                    ofResult (fun () -> Ok([||]: (RenalRule * string list)[]))
+                                    for key in
+                                        [ Keys.formRoutes.Name; Keys.refusedFormRoutes.Name; Keys.doseRules.Name ] do
+                                        key, defaults[key]
+                                ]
+
+                        let eng = LoadEngine reg
+                        eng.ForceAll()
+
+                        eng.Resolve Keys.formRoutes
+                        |> Expect.equal "only the valid form route" [| valid |]
+
+                        eng.Resolve Keys.refusedFormRoutes
+                        |> Expect.equal
+                            "the refused form route"
+                            [| refused, [ "the form route has the value 0 in MaxDoseQty" ] |]
+
+                        eng.Resolve Keys.doseRules
+                        |> Array.exists (isOf "ORAAL" "tablet")
+                        |> Expect.isFalse "no oral tablet dose rule"
+                    }
+                ]
+
+
     module SolutionRuleColumnTests =
 
         open Informedica.GenCore.Lib.Measures
@@ -18820,6 +19102,7 @@ module Tests =
                 RepeatedTargetTests.tests
                 SolutionRuleAdjustUnitTests.tests
                 SolutionRuleRangeTests.tests
+                FormRouteRangeTests.tests
                 SolutionRuleColumnTests.tests
                 SolutionRuleAdjustUnitPairTests.tests
                 SolutionRuleAdjustUnitCheckTests.tests

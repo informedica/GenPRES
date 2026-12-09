@@ -400,7 +400,12 @@ module Resources =
         let unitMappings = ResourceKey.create<UnitMapping[]> "unitMappings"
         let routeMappings = ResourceKey.create<RouteMapping[]> "routeMappings"
         let validForms = ResourceKey.create<string[]> "validForms"
+        // The form routes as written, those refused by the range checks included.
+        let formRouteData = ResourceKey.create<FormRoute[]> "formRouteData"
+        // The form routes without those refused by the range checks.
         let formRoutes = ResourceKey.create<FormRoute[]> "formRoutes"
+        // The form routes refused by the range checks, each with the reasons.
+        let refusedFormRoutes = ResourceKey.create<(FormRoute * string list)[]> "refusedFormRoutes"
         let formularyProducts = ResourceKey.create<FormularyProduct[]> "formularyProducts"
 
         let genPresProducts =
@@ -521,10 +526,26 @@ module Resources =
                 Keys.routeMappings.Name, ofResult (fun () -> Mapping.getRouteMapping dataUrlId)
                 Keys.validForms.Name, ofResult (fun () -> Mapping.getValidForms dataUrlId)
 
-                Keys.formRoutes.Name,
+                Keys.formRouteData.Name,
                 (fun r ->
                     Mapping.getFormRoutes dataUrlId (r.Get Keys.unitMappings)
                     |> Result.map (fun v -> box v, [])
+                )
+
+                Keys.formRoutes.Name,
+                derive (fun r ->
+                    r.Get Keys.formRouteData
+                    |> Array.filter (Mapping.formRouteRefusals >> List.isEmpty)
+                )
+
+                Keys.refusedFormRoutes.Name,
+                derive (fun r ->
+                    r.Get Keys.formRouteData
+                    |> Array.choose (fun fr ->
+                        match fr |> Mapping.formRouteRefusals with
+                        | [] -> None
+                        | reasons -> Some(fr, reasons)
+                    )
                 )
 
                 Keys.formularyProducts.Name, ofResult (fun () -> Product.getFormularyProducts dataUrlId)
@@ -679,8 +700,8 @@ module Resources =
                         filtered
                 )
 
-                // Builds the dose rules and leaves out those a refused solution rule or a refused renal rule
-                // applies to. The warnings of all steps go to ResourceState.Messages.
+                // Builds the dose rules and leaves out those a refused solution rule, a refused renal rule or a
+                // refused form route applies to. The warnings of all steps go to ResourceState.Messages.
                 Keys.doseRules.Name,
                 deriveWith (fun r ->
                     let drs, msgs =
@@ -699,7 +720,11 @@ module Resources =
                         drs
                         |> RenalRule.withoutRefused (r.Get Keys.routeMappings) (r.Get Keys.refusedRenalRules)
 
-                    drs, msgs @ solutionMsgs @ renalMsgs
+                    let drs, formRouteMsgs =
+                        drs
+                        |> DoseRule.withoutRefusedFormRoutes (r.Get Keys.routeMappings) (r.Get Keys.refusedFormRoutes)
+
+                    drs, msgs @ solutionMsgs @ renalMsgs @ formRouteMsgs
                 )
 
                 // Leaves out the dose rules a Required link rule matches as the linked order; those orders
