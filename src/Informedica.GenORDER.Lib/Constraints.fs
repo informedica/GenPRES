@@ -331,9 +331,17 @@ module Constraints =
     let getValues (cs: Constraints) = cs.Values
 
 
-    /// Sets the values the order variable may take. None or an empty ValueUnit removes the values.
+    /// Sets the values the order variable may take, without the value 0. None, an empty ValueUnit or a ValueUnit
+    /// with only the value 0 removes the values.
     let setValues vu (cs: Constraints) =
-        { cs with Values = vu |> Option.filter (ValueUnit.isEmpty >> not) |> Option.map ValueSet.create }
+        // the check comes before the filter, because the filter leaves the value 0 in ZeroUnit, the unit of a
+        // ValueUnit of only 0 without a unit
+        let vs =
+            vu
+            |> Option.filter (ValueUnit.getValue >> Array.exists ((<>) 0N))
+            |> Option.map (ValueUnit.filter ((<>) 0N) >> ValueSet.create)
+
+        { cs with Values = vs }
 
 
     /// Sets the increment between the values the order variable may take. None or an empty ValueUnit

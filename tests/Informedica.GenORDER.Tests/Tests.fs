@@ -1932,6 +1932,36 @@ module ConstraintsTests =
                     |> Expect.isNone "None constrains nothing"
                 }
 
+                test "setValues leaves out the value 0" {
+                    full
+                    |> Constraints.setValues (Some(ValueUnit.create mg [| 0N; 1N; 2N |]))
+                    |> Constraints.getValues
+                    |> Option.map (ValueSet.toValueUnit >> ValueUnit.getValue)
+                    |> Expect.equal "the values are 1 and 2" (Some [| 1N; 2N |])
+                }
+
+                test "setValues keeps values without 0 unchanged" {
+                    full
+                    |> Constraints.setValues (Some(ValueUnit.create mg [| 1N; 2N; 3N |]))
+                    |> Constraints.getValues
+                    |> Option.map (ValueSet.toValueUnit >> ValueUnit.getValue)
+                    |> Expect.equal "the values are 1, 2 and 3" (Some [| 1N; 2N; 3N |])
+                }
+
+                test "setValues of only the value 0 is no value set" {
+                    full
+                    |> Constraints.setValues (Some(0N |> ValueUnit.singleWithUnit mg))
+                    |> Constraints.getValues
+                    |> Expect.isNone "only the value 0 constrains nothing"
+                }
+
+                test "setValues of only the value 0 without a unit is no value set" {
+                    full
+                    |> Constraints.setValues (Some(0N |> ValueUnit.singleWithUnit NoUnit))
+                    |> Constraints.getValues
+                    |> Expect.isNone "only the value 0 constrains nothing"
+                }
+
                 test "setMin leaves the other three alone" {
                     let cs = full |> Constraints.setMin false (Some two)
 
