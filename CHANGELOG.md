@@ -1,5 +1,5 @@
 ---
-last_commit_released: 2e4190e465c1862a9c64f8319284291c0ca8267d
+last_commit_released: c6ee9151b6c42c371af5e371d188db4ca830284e
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,25 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.72 - 2026-12-09
+
+### 🐞 Bug Fixes
+
+* *(genform)* Refuse renal rules with invalid ranges ([521a6983](https://github.com/informedica/GenPRES/commit/521a698393e7b17eabb6bfc73bb9258a0cf5caf2))
+* *(genform)* Check renal rule ranges on every row ([bbdc5661](https://github.com/informedica/GenPRES/commit/bbdc56611f60b15571618e87d7b8f972344ad3d0))
+* *(genform)* Refuse solution rules with invalid ranges ([21076015](https://github.com/informedica/GenPRES/commit/21076015ae721eecded48adc96447e50e9bbbbcf))
+* *(genform)* Match rule departments and locations ignoring case ([8ec52021](https://github.com/informedica/GenPRES/commit/8ec52021efe84e788701ec8ba47c9ef59775b8d8))
+* *(genform)* Refuse form routes with invalid ranges ([78a816e7](https://github.com/informedica/GenPRES/commit/78a816e7e648b2346b74c87f3aab1dea57d8bd2d))
+* *(genorder)* Leave out the value 0 in setValues ([ed88767e](https://github.com/informedica/GenPRES/commit/ed88767e021d754c0672f775769700503e91b634))
+* *(genorder)* Keep per-concentration logs apart ([43c7df3f](https://github.com/informedica/GenPRES/commit/43c7df3fa1bb3b57462c3789a77e5037159b818a))
+* *(gensolver)* Check a range against a value set ([a6e60936](https://github.com/informedica/GenPRES/commit/a6e60936547cb962e89ee77c95ba19b5ff01a855))
+* *(gensolver)* Handle a value set of only 0 in calc ([16fe7c50](https://github.com/informedica/GenPRES/commit/16fe7c507b6b4e44087447154d3b2fa709c8be17))
+* *(gensolver)* Handle a divisor 0 in a value set ([8620a682](https://github.com/informedica/GenPRES/commit/8620a6828294c8f0eaeda5adc44a2105fcc3baa0))
+* *(gensolver)* Refuse a divisor of only 0 in ZeroUnit ([e95af975](https://github.com/informedica/GenPRES/commit/e95af975ee8a26c3047d4a516d973dbf98d61caf))
+* *(gensolver)* Drop increment priority in min/max sort ([4d4ec7e1](https://github.com/informedica/GenPRES/commit/4d4ec7e1155245ae50e137c82f69524ac8dfd30c))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/2e4190e465c1862a9c64f8319284291c0ca8267d..c6ee9151b6c42c371af5e371d188db4ca830284e)</small></strong>
 
 ## 0.1.2-alpha.71 - 2026-12-08
 
