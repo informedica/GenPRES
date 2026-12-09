@@ -197,7 +197,7 @@ module Utils =
 
 
     /// Creates a range from a pair of optional values, tests an optional value against a range, formats a range and
-    /// reports inverted ranges.
+    /// reports inverted ranges and the problems of the ranges of a rule.
     module MinMax =
 
         open Informedica.GenUnits.Lib
@@ -290,3 +290,27 @@ module Utils =
                     |> Some
                 | _ -> None
             )
+
+
+        /// Returns what is wrong with each of the ranges: a negative value, a max of 0, or a min greater than the
+        /// max. A range is the name of its columns without Min or Max, the min and the max. A min of 0 and a min
+        /// equal to the max are valid.
+        let rangeProblems ranges =
+            [
+                for range, min, max in ranges do
+                    for column, value in [ ($"Min%s{range}", min); ($"Max%s{range}", max) ] do
+                        match value with
+                        | Some v when v < 0N -> $"the negative value %s{v |> BigRational.toString} in %s{column}"
+                        | _ -> ()
+
+                    if max = Some 0N then
+                        $"the value 0 in Max%s{range}"
+
+                    match min, max with
+                    | Some mn, Some mx when mn > mx ->
+                        let mn = mn |> BigRational.toString
+                        let mx = mx |> BigRational.toString
+
+                        $"Min%s{range} %s{mn} greater than Max%s{range} %s{mx}"
+                    | _ -> ()
+            ]

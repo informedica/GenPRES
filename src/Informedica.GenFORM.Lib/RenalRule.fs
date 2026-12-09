@@ -313,13 +313,58 @@ module RenalRule =
         ]
 
 
-    /// Returns the groups of the sheet, each with the reasons the unit checks refuse it. A group that
-    /// passes has an empty list.
+    /// Returns the ranges of a renal rule, each as the name of its columns without Min or Max, the min and the max:
+    /// the age, the GFR and the interval between doses. Int names the columns MinInt and MaxInt of the interval, not
+    /// an integer.
+    let ruleRanges (r: RenalRuleData) =
+        [
+            "Age", r.MinAge, r.MaxAge
+            "GFR", r.MinGFR, r.MaxGFR
+            "Int", r.MinInterval, r.MaxInterval
+        ]
+
+
+    /// Returns the dose ranges of a row of a renal rule, each as the name of its columns without Min or Max, the
+    /// min and the max.
+    let doseRanges (r: RenalRuleData) =
+        [
+            "Qty", r.MinQty, r.MaxQty
+            "QtyAdj", r.MinQtyAdj, r.MaxQtyAdj
+            "PerTime", r.MinPerTime, r.MaxPerTime
+            "PerTimeAdj", r.MinPerTimeAdj, r.MaxPerTimeAdj
+            "Rate", r.MinRate, r.MaxRate
+            "RateAdj", r.MinRateAdj, r.MaxRateAdj
+        ]
+
+
+    /// Returns a reason for each range of a renal rule, given as its rows, that has a problem, and for each
+    /// negative value in Freqs. The ranges of the rule and the frequencies are checked once for the rule, because
+    /// the rows of a rule share them; the dose ranges are checked for each row, the relative rows included.
+    let rangeRefusals (rows: RenalRuleData[]) =
+        let first = rows |> Array.head
+
+        [
+            for problem in first |> ruleRanges |> MinMax.rangeProblems do
+                $"the rule has %s{problem}"
+
+            for v in first.Frequencies |> Array.filter (fun v -> v < 0N) do
+                $"the rule has the negative value %s{v |> BigRational.toString} in Freqs"
+
+            for r in rows do
+                for problem in r |> doseRanges |> MinMax.rangeProblems do
+                    $"the row for %s{r.Substance} has %s{problem}"
+        ]
+
+
+    /// Returns the groups of the sheet, each with the reasons the unit and the range checks refuse it. A group
+    /// that passes has an empty list.
     let checkedGroups data =
-        data |> groups |> Array.map (fun grp -> grp, grp |> snd |> unitRefusals)
+        data
+        |> groups
+        |> Array.map (fun grp -> grp, [ yield! grp |> snd |> unitRefusals; yield! grp |> snd |> rangeRefusals ])
 
 
-    /// The renal rules of the sheet, without those refused by the unit checks.
+    /// The renal rules of the sheet, without those refused by the unit and the range checks.
     let map logger (data: RenalRuleData[]) : Result<_, Message list> =
         data
         |> checkedGroups
@@ -328,7 +373,7 @@ module RenalRule =
         |> Ok
 
 
-    /// The renal rules refused by the unit checks, each with the reasons.
+    /// The renal rules refused by the unit and the range checks, each with the reasons.
     let refused logger (data: RenalRuleData[]) =
         data
         |> checkedGroups
