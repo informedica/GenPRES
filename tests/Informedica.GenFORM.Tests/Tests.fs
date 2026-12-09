@@ -16304,6 +16304,38 @@ module Tests =
                         kept |> Array.exists (isAmox "ORAAL") |> Expect.isTrue "amoxicillin oral loads"
                         msgs |> refusedMessage n |> List.length |> Expect.equal "one message" 1
                     }
+
+                    test "a refused solution rule leaves out the dose rules of its department in other capitals" {
+                        let refused =
+                            match
+                                [|
+                                    { row with
+                                        MaxConc = Some 0N
+                                        Department = Some " ick "
+                                    }
+                                |]
+                                |> SolutionRule.refused Fixtures.rm.Value [||] [||]
+                            with
+                            | Ok refused -> refused
+                            | Error msgs -> failtest $"%A{msgs}"
+
+                        let withDepartment dep (dr: DoseRule) =
+                            { dr with PatientCategory = { dr.PatientCategory with Department = Some dep } }
+
+                        let amoxIV = doseRules.Value |> Array.filter (isAmox "INTRAVENEUS")
+
+                        let kept, _ =
+                            [|
+                                yield! amoxIV |> Array.map (withDepartment "ICK")
+                                yield! amoxIV |> Array.map (withDepartment "NICU")
+                            |]
+                            |> SolutionRule.withoutRefused Fixtures.rm.Value refused
+
+                        kept
+                        |> Array.map _.PatientCategory.Department
+                        |> Array.distinct
+                        |> Expect.equal "only the other department is kept" [| Some "NICU" |]
+                    }
                 ]
 
 
