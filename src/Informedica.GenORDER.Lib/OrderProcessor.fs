@@ -6,6 +6,7 @@ namespace Informedica.GenOrder.Lib
 /// order with no messages.
 module OrderProcessor =
 
+    open System.Collections.Concurrent
     open Informedica.Utils.Lib
     open Order
 
@@ -22,6 +23,10 @@ module OrderProcessor =
     module Dose = Orderable.Dose
     module Increment = Informedica.GenSolver.Lib.Variable.ValueRange.Increment
     module Variable = Informedica.GenSolver.Lib.Variable
+
+
+    /// The logger of the logging library, named here so that a copy of a logger can set its Log function.
+    type Logger = Informedica.Logging.Lib.Logger
 
 
     /// Returns the order unchanged. Logs a warning for ComponentInStock, which is not implemented;
@@ -1620,8 +1625,16 @@ module OrderProcessor =
             | Ok effs ->
                 let setBack = OrderEffect.setBackNames ord effs
                 let setsBack (ovar: OrderVariable) = setBack |> Set.contains ovar.Variable.Name
-                let runOne o =
-                    o |> OrderEffect.run caps logger (effs |> OrderEffect.forConcentration o)
+                let runOne log o =
+                    o |> OrderEffect.run caps log (effs |> OrderEffect.forConcentration o)
+
+                let logInto (events: ConcurrentQueue<_>) =
+                    { logger with
+                        Logger.Log =
+                            fun e ->
+                                if logger.Enabled e.Level then
+                                    events.Enqueue e
+                    }
 
                 let runWhole () =
                     ord
@@ -1631,9 +1644,21 @@ module OrderProcessor =
                 let waiting = ord |> waitingRateNames
 
                 match ord |> splitPerConcentration maxConcentrations setsBack with
-                | [ o ] -> o |> runOne |> Result.mapError (fun (_, f) -> ord, f)
+                | [ o ] -> o |> runOne logger |> Result.mapError (fun (_, f) -> ord, f)
                 | ords ->
-                    let results = ords |> List.toArray |> Array.Parallel.map runOne |> Array.toList
+                    // Each run logs into its own queue, and the queues are passed on to the logger in split order after
+                    // the runs, also when a run throws, so the events of the runs do not interleave. A queue is used
+                    // because one run can log from parallel searches.
+                    let runs = ords |> List.toArray |> Array.map (fun o -> o, ConcurrentQueue())
+
+                    let results =
+                        try
+                            runs
+                            |> Array.Parallel.map (fun (o, events) -> o |> runOne (logInto events))
+                            |> Array.toList
+                        finally
+                            for _, events in runs do
+                                events |> Seq.iter logger.Log
 
                     match results |> List.choose Result.toOption with
                     | [] -> results |> List.head |> Result.mapError (fun (_, f) -> ord, f)
