@@ -2368,6 +2368,194 @@ Components:
 """
 
 
+/// Fenobarbital intravenous for a child of 17 kg, diluted with NaCl 0,9%: four concentrations and a dilution
+/// limit of 0.1 to 0.5 mg/mL. The min/max calculation of this order loops when equations with increments
+/// get priority in the solver queue.
+let fenobarbitalIvText =
+    """
+Id: 588ab694-0ba9-417f-94f5-b39871734fb2
+Name: fenobarbital
+Route: INTRAVENEUS
+OrderType: DiscontinuousOrder
+Adjust:
+  Value:
+    - "17"
+  Unit: kg
+Frequencies:
+  Value:
+    - "1"
+    - "2"
+  Unit: x/day
+Dose:
+  DoseUnit: ml
+DoseCount:
+  Min:
+    Value:
+      - "1"
+    Unit: x
+    Inclusive: true
+  Max:
+    Value:
+      - "1"
+    Unit: x
+    Inclusive: true
+Components:
+  - Name: fenobarbital
+    Form: injectievloeistof
+    Quantities:
+      Value:
+        - "1"
+      Unit: ml
+    Divisible: "10"
+    Products:
+      - Id: "104809"
+        FormQuantities:
+          Value:
+            - "1"
+          Unit: ml
+        Strengths:
+          - Substance: propyleenglycol
+            Strength:
+              Value:
+                - "350"
+              Unit: mg/ml
+          - Substance: ethanol
+            Strength:
+              Value:
+                - "255"
+              Unit: mg/ml
+          - Substance: fenobarbital
+            Strength:
+              Value:
+                - "50"
+              Unit: mg/ml
+      - Id: "104817"
+        FormQuantities:
+          Value:
+            - "1"
+          Unit: ml
+        Strengths:
+          - Substance: propyleenglycol
+            Strength:
+              Value:
+                - "363"
+              Unit: mg/ml
+          - Substance: ethanol
+            Strength:
+              Value:
+                - "240"
+              Unit: mg/ml
+          - Substance: fenobarbital
+            Strength:
+              Value:
+                - "100"
+              Unit: mg/ml
+      - Id: "139351"
+        FormQuantities:
+          Value:
+            - "1"
+          Unit: ml
+        Strengths:
+          - Substance: propyleenglycol
+            Strength:
+              Value:
+                - "363"
+              Unit: mg/ml
+          - Substance: ethanol
+            Strength:
+              Value:
+                - "240"
+              Unit: mg/ml
+          - Substance: fenobarbital
+            Strength:
+              Value:
+                - "25"
+              Unit: mg/ml
+    Substances:
+      - Name: propyleenglycol
+        Concentrations:
+          Value:
+            - "350"
+            - "363"
+          Unit: mg/ml
+      - Name: ethanol
+        Concentrations:
+          Value:
+            - "255"
+            - "240"
+          Unit: mg/ml
+      - Name: fenobarbital
+        Concentrations:
+          Value:
+            - "50"
+            - "100"
+            - "10"
+            - "25"
+          Unit: mg/ml
+        Dose:
+          DoseUnit: mg
+          AdjustUnit: kg
+          PerTimeAdjust:
+            Min:
+              Value:
+                - "3"
+              Unit: mg/kg/day
+              Inclusive: true
+            Max:
+              Value:
+                - "7"
+              Unit: mg/kg/day
+              Inclusive: true
+        Dilution:
+          Concentration:
+            Min:
+              Value:
+                - "0.1"
+              Unit: mg/ml
+              Inclusive: true
+            Max:
+              Value:
+                - "0.5"
+              Unit: mg/ml
+              Inclusive: true
+  - Name: NaCl 0,9%
+    Form: infusievloeistof
+    Quantities:
+      Value:
+        - "1"
+      Unit: ml
+    Divisible: "10"
+    Products:
+      - Id: NaCl 0,9%
+        FormQuantities:
+          Value:
+            - "1"
+          Unit: ml
+        Strengths:
+          - Substance: natrium
+            Strength:
+              Value:
+                - "0.155"
+              Unit: mmol/ml
+          - Substance: chloor
+            Strength:
+              Value:
+                - "0.155"
+              Unit: mmol/ml
+    Substances:
+      - Name: natrium
+        Concentrations:
+          Value:
+            - "0.155"
+          Unit: mmol/ml
+      - Name: chloor
+        Concentrations:
+          Value:
+            - "0.155"
+          Unit: mmol/ml
+"""
+
+
 /// The medication without any per kg or per m2 limit, so its order has no adjusted constraint.
 let absolute (med: Medication) =
     let strip =

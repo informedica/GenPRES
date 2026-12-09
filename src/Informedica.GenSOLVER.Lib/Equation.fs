@@ -114,11 +114,10 @@ module Equation =
         apply f f
 
 
-    /// <summary>
-    /// Get the count of <c>Variable</c>s in an <c>Equation</c>
-    /// </summary>
-    /// <param name="onlyMinMax">Whether only min max is used</param>
-    /// <param name="eq">The equation</param>
+    /// Returns the key the solver queue sorts an equation on, lowest first. An equation whose variables are all solved
+    /// comes last and an equation with one variable that is not solved comes first. When onlyMinMax is true, an
+    /// equation with a solved variable comes next; the other equations are sorted by the sum of the number of values of
+    /// their variables.
     let count onlyMinMax eq =
         let vars = eq |> toVars
 
@@ -131,28 +130,12 @@ module Equation =
 
             if b then
                 -100
-            else if onlyMinMax then
-                if vars |> List.length <= 1 then
-                    0
-                else
-                    let incrCount =
-                        vars
-                        |> List.skip 1
-                        |> List.filter (fun var ->
-                            // prioritize increment calculations
-                            // when only min max to avoid loops
-                            var.Values |> ValueRange.getIncr |> Option.isSome || var |> Variable.isSolved
-                        )
-                        |> List.length
-
-                    if (vars |> List.length) - incrCount = 1 then
-                        -50
-                    else if vars |> List.exists Variable.isSolved then
-                        -20
-                    else
-                        vars |> List.fold (fun (acc: int) v -> (+) (v |> Variable.count) acc) 0
+            // An increment gives no priority: two equations with increments that share a variable would then come
+            // back first after every pass and step a bound by one increment per pass
+            else if onlyMinMax && vars |> List.exists Variable.isSolved then
+                -20
             else
-                vars |> List.fold (fun (acc: int) v -> (+) (v |> Variable.count) acc) 0
+                vars |> List.sumBy Variable.count
 
 
     /// <summary>

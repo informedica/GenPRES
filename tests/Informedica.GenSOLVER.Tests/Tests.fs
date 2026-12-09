@@ -3762,6 +3762,23 @@ module Tests =
                         |> Expect.equal "the same equations" (solveWith Solver.sortQue)
                     }
 
+                    test "a solve on the minimum and maximum gives an equation with increments no priority" {
+                        let eq =
+                            [ "a = b * c" ]
+                            |> TestSolver.init
+                            |> TestSolver.setMinIncl mg "b" 1N
+                            |> TestSolver.setIncr mg "b" 1N
+                            |> TestSolver.setMaxIncl mg "b" 10N
+                            |> TestSolver.setMinIncl times "c" 1N
+                            |> TestSolver.setIncr times "c" 1N
+                            |> TestSolver.setMaxIncl times "c" 4N
+                            |> List.exactlyOne
+
+                        eq
+                        |> Equation.count true
+                        |> Expect.equal "the count of a solve on the value sets" (eq |> Equation.count false)
+                    }
+
                     for onlyMinIncrMax in [ true; false ] do
                         test
                             $"with onlyMinIncrMax %b{onlyMinIncrMax} no variable is calculated again right after it changed" {
