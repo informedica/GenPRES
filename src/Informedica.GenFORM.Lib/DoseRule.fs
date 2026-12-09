@@ -381,6 +381,25 @@ module DoseRule =
     let fromTupleInclIncl = MinMax.fromTuple Inclusive Inclusive
 
 
+    /// Returns the form routes that apply to a dose rule: those of its route, its form and the form unit of its
+    /// products. A dose rule whose products have no single form unit matches every unit, and a dose rule without a
+    /// form matches no form route.
+    let formRoutesOf routeMapping formRoutes (dr: DoseRule) =
+        if dr.Generic.Form |> PharmaceuticalForm.toString |> String.isNullOrWhiteSpace then
+            [||]
+        else
+            dr.ComponentLimits
+            |> Array.collect _.Products
+            |> Array.map _.FormUnit
+            |> Array.tryExactlyOne
+            |> Option.defaultValue NoUnit
+            |> Mapping.filterFormRoutes
+                routeMapping
+                formRoutes
+                dr.Route
+                (dr.Generic.Form |> PharmaceuticalForm.toString)
+
+
     let addFormLimits routeMapping formRoutes (dr: DoseRule) =
         let prods = dr.ComponentLimits |> Array.collect _.Products
 
@@ -398,61 +417,67 @@ module DoseRule =
             | None -> vu
             | Some m -> u |> Units.Volume.dropletSetDropsPerMl m |> ValueUnit.withValue v
 
-        if dr.Generic.Form |> PharmaceuticalForm.toString |> String.isNullOrWhiteSpace then
-            dr
-        else
-            prods
-            |> Array.map _.FormUnit
-            |> Array.tryExactlyOne
-            |> Option.defaultValue NoUnit
-            |> Mapping.filterFormRoutes
-                routeMapping
-                formRoutes
-                dr.Route
-                (dr.Generic.Form |> PharmaceuticalForm.toString)
-            |> Array.map (fun rsu ->
-                { DoseLimit.limit with
-                    DoseLimitTarget = OrderableLimitTarget
-                    Quantity =
+        dr
+        |> formRoutesOf routeMapping formRoutes
+        |> Array.map (fun rsu ->
+            { DoseLimit.limit with
+                DoseLimitTarget = OrderableLimitTarget
+                Quantity =
+                    {
+                        Min = rsu.MinDoseQty |> Option.map Limit.Inclusive
+                        Max = rsu.MaxDoseQty |> Option.map Limit.Inclusive
+                    }
+                QuantityAdjust =
+                    match dr.AdjustUnit with
+                    | Some unt when unt |> Units.eqsUnit Units.Weight.kiloGram ->
                         {
-                            Min = rsu.MinDoseQty |> Option.map Limit.Inclusive
-                            Max = rsu.MaxDoseQty |> Option.map Limit.Inclusive
+                            Min = rsu.MinDoseQtyPerKg |> Option.map Limit.Inclusive
+                            Max = rsu.MaxDoseQtyPerKg |> Option.map Limit.Inclusive
                         }
-                    QuantityAdjust =
-                        match dr.AdjustUnit with
-                        | Some unt when unt |> Units.eqsUnit Units.Weight.kiloGram ->
+                    | _ -> DoseLimit.limit.QuantityAdjust
+            }
+            |> fun dl ->
+                if droplets |> Option.isNone then
+                    dl
+                else
+                    { dl with
+                        DoseUnit =
+                            droplets
+                            |> Option.map Units.Volume.dropletWithDropsPerMl
+                            |> Option.defaultValue rsu.DoseUnit
+                        Quantity =
                             {
-                                Min = rsu.MinDoseQtyPerKg |> Option.map Limit.Inclusive
-                                Max = rsu.MaxDoseQtyPerKg |> Option.map Limit.Inclusive
+                                Min = dl.Quantity.Min |> Option.map (Limit.apply setDroplet setDroplet)
+                                Max = dl.Quantity.Max |> Option.map (Limit.apply setDroplet setDroplet)
                             }
-                        | _ -> DoseLimit.limit.QuantityAdjust
-                }
-                |> fun dl ->
-                    if droplets |> Option.isNone then
-                        dl
-                    else
-                        { dl with
-                            DoseUnit =
-                                droplets
-                                |> Option.map Units.Volume.dropletWithDropsPerMl
-                                |> Option.defaultValue rsu.DoseUnit
-                            Quantity =
-                                {
-                                    Min = dl.Quantity.Min |> Option.map (Limit.apply setDroplet setDroplet)
-                                    Max = dl.Quantity.Max |> Option.map (Limit.apply setDroplet setDroplet)
-                                }
 
-                        }
-            )
-            |> Array.distinct
-            |> Array.tryExactlyOne
-            |> function
-                | None -> dr
-                | Some formLimit ->
-                    if formLimit |> DoseLimit.hasNoLimits then
-                        dr
-                    else
-                        { dr with FormLimit = Some formLimit }
+                    }
+        )
+        |> Array.distinct
+        |> Array.tryExactlyOne
+        |> function
+            | None -> dr
+            | Some formLimit ->
+                if formLimit |> DoseLimit.hasNoLimits then
+                    dr
+                else
+                    { dr with FormLimit = Some formLimit }
+
+
+    /// Returns the dose rules without those a refused form route applies to, and one warning per refused form
+    /// route. Without this, the dose rules would make orders without the settings of the form route.
+    let withoutRefusedFormRoutes routeMapping (refused: (FormRoute * string list)[]) (doseRules: DoseRule[]) =
+        let applies fr dr = dr |> formRoutesOf routeMapping [| fr |] |> Array.isEmpty |> not
+
+        doseRules
+        |> Array.filter (fun dr -> refused |> Array.exists (fun (fr, _) -> applies fr dr) |> not),
+        [
+            for fr, reasons in refused do
+                let n = doseRules |> Array.filter (applies fr) |> Array.length
+
+                Warning
+                    $"""the %s{fr |> Mapping.formRouteLabel} is left out: %s{reasons |> String.concat "; "}; %i{n} dose rules are left out with it, until the sheet is fixed"""
+        ]
 
 
     let getDoseLimits (rs: DoseRuleData[]) =
