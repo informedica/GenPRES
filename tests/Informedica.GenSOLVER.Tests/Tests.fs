@@ -2455,6 +2455,82 @@ module Tests =
                             ]
 
                         testList
+                            "a value set of only 0 with an increment range"
+                            [
+                                let times n = n |> ValueUnit.singleWithUnit Units.Count.times
+                                let list ns =
+                                    ns |> ValueUnit.withUnit Units.Count.times |> ValueSet.create |> ValSet
+                                // a range with an inclusive minimum, an increment and an optional inclusive maximum
+                                let range lo incr hi =
+                                    ValueRange.create
+                                        (lo |> times |> Minimum.create true |> Some)
+                                        (incr |> times |> Increment.create |> Some)
+                                        (hi |> Option.map (times >> Maximum.create true))
+                                        None
+
+                                let show = ValueRange.toString true
+
+                                // each case: a name, the operator, the two operands and the expected result
+                                let cases =
+                                    [
+                                        "[0] + [2..2..4] is [2..2..4]",
+                                        (+),
+                                        list [| 0N |],
+                                        range 2N 2N (Some 4N),
+                                        range 2N 2N (Some 4N)
+                                        "[2..2..4] + [0] is [2..2..4]",
+                                        (+),
+                                        range 2N 2N (Some 4N),
+                                        list [| 0N |],
+                                        range 2N 2N (Some 4N)
+                                        "[0] + [2..2..> is [2..2..>",
+                                        (+),
+                                        list [| 0N |],
+                                        range 2N 2N None,
+                                        range 2N 2N None
+                                        "[2..2..4] - [0] is [2..2..4]",
+                                        (-),
+                                        range 2N 2N (Some 4N),
+                                        list [| 0N |],
+                                        range 2N 2N (Some 4N)
+                                        "[0] * [0..8/3..> is [0]",
+                                        (*),
+                                        list [| 0N |],
+                                        range 0N (8N / 3N) None,
+                                        list [| 0N |]
+                                        "[2..2..4] * [0] is [0]",
+                                        (*),
+                                        range 2N 2N (Some 4N),
+                                        list [| 0N |],
+                                        list [| 0N |]
+                                        // a set with a value above 0 takes its increment from the values above 0
+                                        "[0; 1] + [2..2..4] is [2..1..5]",
+                                        (+),
+                                        list [| 0N; 1N |],
+                                        range 2N 2N (Some 4N),
+                                        range 2N 1N (Some 5N)
+                                        "[0; 3] * [2..2..4] is [0..6..12]",
+                                        (*),
+                                        list [| 0N; 3N |],
+                                        range 2N 2N (Some 4N),
+                                        range 0N 6N (Some 12N)
+                                        "[2] + [2..2..4] is [4..2..6]",
+                                        (+),
+                                        list [| 2N |],
+                                        range 2N 2N (Some 4N),
+                                        range 4N 2N (Some 6N)
+                                    ]
+
+                                for onlyMinIncrMax in [ true; false ] do
+                                    for name, op, vr1, vr2, expected in cases do
+                                        test $"%s{name}, only min incr max %b{onlyMinIncrMax}" {
+                                            ValueRange.calc onlyMinIncrMax op (vr1, vr2)
+                                            |> show
+                                            |> Expect.equal name (expected |> show)
+                                        }
+                            ]
+
+                        testList
                             "valuerange set min incr max"
                             [
                                 // a range from 0, inclusive, to a maximum

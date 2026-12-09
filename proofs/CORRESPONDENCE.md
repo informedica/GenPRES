@@ -39,21 +39,21 @@ other range raises `ValueRangeMinMaxException`.
 | applyExpr keeps the members of both ranges | `ValueRange.applyExpr` (`@<-`) | x ∈ y and x ∈ e imply x ∈ applyExpr y e | holds |
 | applyExpr adds no member | `ValueRange.applyExpr` | x ∈ applyExpr y e implies x ∈ y | holds |
 | isSubSetOf accepts members of the range only | `ValueRange.isSubSetOf` | isSubSetOf b a and x ∈ a imply x ∈ b | holds |
-| Equation.solve keeps the solution and narrows | `Equation.solve`, both modes | for a solution s with s(v) ∈ D(v) for every v: s(v) ∈ D'(v) and D'(v) ⊆ D(v) | holds except GS-5, GS-6 |
-| Solver.solveAll keeps the solution and narrows | `Solver.solveAll`, both modes | as above, for a system of 1 to 4 equations | holds except GS-5, GS-6, GS-7 |
+| Equation.solve keeps the solution and narrows | `Equation.solve`, both modes | for a solution s with s(v) ∈ D(v) for every v: s(v) ∈ D'(v) and D'(v) ⊆ D(v) | holds except GS-6 |
+| Solver.solveAll keeps the solution and narrows | `Solver.solveAll`, both modes | as above, for a system of 1 to 4 equations | holds except GS-6, GS-7 |
 
 A property holds "except F" when every counterexample it finds is attributed to finding F; a
 counterexample without an attribution fails the run. An open finding gets a `Falsified` test with a
 fixed counterexample, which fails once the finding no longer reproduces, and an attribution in the
 properties. A closed finding keeps its counterexample as a `Closed` regression test. A
 counterexample to a claim of section 3.2 is a `Falsified` test named after its `_falsified`
-statement. The open findings of the properties are GS-5 to GS-7.
+statement. The open findings of the properties are GS-6 and GS-7.
 
 A solve property generates a solution first and then a range per variable that holds its value,
 so every system it solves has a solution. An error of such a system counts as a lost solution,
 except `SolverTooManyLoops`, a stated outcome by the termination ruling. An exception outside the
-solver exceptions counts as a counterexample. Attribution: `ValueRangeEmptyIncrement` to GS-5, a
-`DivideByZeroException` to GS-6, and `ValueRangeMinOverFlow` and `ValueRangeMaxOverFlow` to GS-7.
+solver exceptions counts as a counterexample. Attribution: a `DivideByZeroException` to GS-6,
+and `ValueRangeMinOverFlow` and `ValueRangeMaxOverFlow` to GS-7.
 
 ## Simplifications
 
