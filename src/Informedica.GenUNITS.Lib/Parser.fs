@@ -206,7 +206,8 @@ module Parser =
     /// </summary>
     /// <returns>Parser of Unit, unit</returns>
     /// <example>
-    /// "mg/kg[Weight]" |> run parseUnit -> Success: CombiUnit (Mass (MilliGram 1N), OpPer, Weight (WeightKiloGram 1N)) <br/>
+    /// "mg/kg[Weight]" |> run parseUnit ->
+    /// Success: CombiUnit (Mass (MilliGram 1N), OpPer, Weight (WeightKiloGram 1N)) <br/>
     /// "stuk" |> run parseUnit -> Success: General ("stuk", 1N)
     /// </example>
     let parseUnit =

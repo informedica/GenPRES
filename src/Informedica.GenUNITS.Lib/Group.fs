@@ -11,20 +11,35 @@ open Informedica.GenUnits.Lib.Core
 /// lives at namespace level so the Group module below can shadow it
 /// (type-first convention, like List type + List module).
 type Group =
+    /// The group of NoUnit and of ZeroUnit.
     | NoGroup
+    /// The group that holds only ZeroUnit. The function unitToGroup does not return it.
     | ZeroGroup
+    /// The group of a General unit, with the name of that unit.
     | GeneralGroup of string
+    /// The group of Count units.
     | CountGroup
+    /// The group of Mass units.
     | MassGroup
+    /// The group of Distance units.
     | DistanceGroup
+    /// The group of Volume units.
     | VolumeGroup
+    /// The group of Time units.
     | TimeGroup
+    /// The group of Molar units.
     | MolarGroup
+    /// The group of International units.
     | InterNatUnitGroup
+    /// The group of Weight units.
     | WeightGroup
+    /// The group of Height units.
     | HeightGroup
+    /// The group of BSA units.
     | BSAGroup
+    /// The group of Energy units.
     | EnergyGroup
+    /// The group of a combined unit: the groups of its left and right unit and the operator between them.
     | CombiGroup of (Group * Operator * Group)
 
 
@@ -36,42 +51,67 @@ module Group =
     module Constants =
 
 
+        /// The name of the General group.
         [<Literal>]
         let General = "General"
 
+
+        /// The text NoGroup. The function Group.toString writes an empty text for the NoGroup group.
         [<Literal>]
         let NoGroup = "NoGroup"
 
+
+        /// The name of the Count group.
         [<Literal>]
         let Count = "Count"
 
+
+        /// The name of the Mass group.
         [<Literal>]
         let Mass = "Mass"
 
+
+        /// The name of the Distance group.
         [<Literal>]
         let Distance = "Distance"
 
+
+        /// The name of the Volume group.
         [<Literal>]
         let Volume = "Volume"
 
+
+        /// The name of the Time group.
         [<Literal>]
         let Time = "Time"
 
+
+        /// The name of the Molar group.
         [<Literal>]
         let Molar = "Molar"
 
+
+        /// The text InterNatUnit. The function Group.toString writes InternationalUnit for the International group.
         [<Literal>]
         let InterNatUnit = "InterNatUnit"
 
+
+        /// The name of the Weight group.
         [<Literal>]
         let Weight = "Weight"
 
+
+        /// The name of the Height group.
         [<Literal>]
         let Height = "Height"
 
+
+        /// The name of the BSA group.
         [<Literal>]
         let BSA = "BSA"
 
+
+        /// The name of the Energy group.
         [<Literal>]
         let Energy = "Energy"
 
@@ -234,6 +274,7 @@ module Group =
     let toString = toStringWithGeneralString false
 
 
+    /// Returns group g as a Dutch string. A General group gives the name it holds.
     let toStringDutch g =
         let rec str g s =
             match g with
