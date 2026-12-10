@@ -2921,6 +2921,8 @@ def main():
         return with_expected({**p, **at_end(p, month_shas[k])}, lo, ctx.closed)
 
     c = coverage_at(data, dt.datetime.max.replace(tzinfo=UTC))
+    # the files of the measured commit: a file added after it has no coverage yet, not a file without code lines
+    measured = set(git("ls-tree", "-r", "--name-only", c["sha"]).splitlines()) if c else set()
     result = {
         "ref": args.ref,
         "sha": sha,
@@ -2934,7 +2936,8 @@ def main():
             "order": order,
             "now": unit_period(last_snap, names),
             "modules": [
-                {**r, "coverage": c["files"].get(r["file"]) if c else None} for r in unit_rows_now(last_snap, names)
+                {**r, "coverage": c["files"].get(r["file"]) if c else None, "measured": r["file"] in measured}
+                for r in unit_rows_now(last_snap, names)
             ],
             "deep_limit": units.DEEP,
             "coverage": latest_coverage(c, data, names),

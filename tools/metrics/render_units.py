@@ -204,11 +204,14 @@ PERIOD_HEAD = [
 
 
 def file_coverage(c, r):
-    """The coverage cells of a shipped file: its figures, or why it has none when its library was measured."""
+    """The coverage cells of a shipped file: its figures, or why it has none when its library was measured: no test
+    loads the library, the file is newer than the measured commit, or it has no code lines."""
     if not c:
         return ["", ""]
     if r["library"] in c["unmeasured"]:
         return ["no test loads it", ""]
+    if not r.get("measured", True):
+        return ["not measured yet", ""]
     # a file of declarations only, types or a namespace, compiles to no line coverlet can count
     return coverage_cells(r["coverage"]) if r.get("coverage") else ["no code lines", ""]
 
