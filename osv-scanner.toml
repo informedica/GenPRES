@@ -1,0 +1,91 @@
+# Known vulnerabilities that osv-scanner reports in the SBOMs of a release and that have been assessed as acceptable.
+# Both scans read this file: the release-time scan in tag-release.yml and the weekly scan in sbom-scan.yml. An entry
+# keeps a finding out of the report until its ignoreUntil date, so each acceptance is assessed again at least every
+# six months. A finding that is not listed here still counts, so it keeps the tracking issue open. osv-scanner lists
+# an entry that matches no finding as an unused ignore in the job log, and such an entry can then be removed.
+#
+# Every entry below is in a package of the Ubuntu runtime base image, mcr.microsoft.com/dotnet/aspnet:10.0, with no
+# fixed version in Ubuntu when it was assessed. The container runs one process, the GenPRES server under tini. The
+# server runs no shell, starts no other program and mounts nothing. An entry names the condition that keeps the finding
+# out of reach, so a change to that condition means the entry must be assessed again.
+#
+# To add an entry, read the advisory, check the condition against the image and the server code, and give the reason.
+# A fix in Ubuntu reaches the image through a Dependabot pull request for the base image digest, after which the entry
+# shows as unused.
+
+# coreutils
+
+[[IgnoredVulns]]
+id = "UBUNTU-CVE-2016-2781"
+ignoreUntil = 2027-06-09
+reason = """chroot --userspec lets a process push input into the terminal of its parent. The container runs no chroot \
+and has no interactive terminal."""
+
+# dash
+
+[[IgnoredVulns]]
+id = "UBUNTU-CVE-2026-102473"
+ignoreUntil = 2027-06-09
+reason = """Unbounded recursion in the pattern matcher of dash needs a crafted shell script. The server runs no shell \
+and starts no other program."""
+
+[[IgnoredVulns]]
+id = "UBUNTU-CVE-2026-102474"
+ignoreUntil = 2027-06-09
+reason = """An overflow in the printf builtin of dash needs a crafted shell script. The server runs no shell and starts \
+no other program."""
+
+# dpkg and tar
+
+[[IgnoredVulns]]
+id = "UBUNTU-CVE-2026-91094"
+ignoreUntil = 2027-06-09
+reason = """Directory traversal when dpkg unpacks a source package. dpkg runs only at image build time, on packages \
+from the Ubuntu archive, and never at runtime."""
+
+[[IgnoredVulns]]
+id = "UBUNTU-CVE-2026-18477"
+ignoreUntil = 2027-06-09
+reason = """A race in incremental tar dumps needs a local attacker with write access to the directory. tar does not \
+run in the container at runtime."""
+
+[[IgnoredVulns]]
+id = "UBUNTU-CVE-2026-18508"
+ignoreUntil = 2027-06-09
+reason = """Hard link targets escape --one-top-level when tar extracts a crafted archive. tar does not run in the \
+container at runtime."""
+
+# openssl
+
+[[IgnoredVulns]]
+id = "UBUNTU-CVE-2026-120666"
+ignoreUntil = 2027-06-09
+reason = """AES-SIV ignores associated data supplied after the plaintext. .NET exposes no AES-SIV and the server code \
+does not call OpenSSL directly."""
+
+[[IgnoredVulns]]
+id = "UBUNTU-CVE-2026-121481"
+ignoreUntil = 2027-06-09
+reason = """EVP_EncodeBlock overflows only for an input close to 2 GiB. The server does not call OpenSSL directly and \
+Kestrel's default limit on a request body is about 30 MB."""
+
+[[IgnoredVulns]]
+id = "UBUNTU-CVE-2026-95690"
+ignoreUntil = 2027-06-09
+reason = """Memory use from out-of-sequence DTLS handshake fragments. .NET supports TLS over TCP only, so the server \
+never uses DTLS."""
+
+# util-linux
+
+[[IgnoredVulns]]
+id = "UBUNTU-CVE-2026-76642"
+ignoreUntil = 2027-06-09
+reason = """mount runs post-mount hooks without checking the helper's exit status, a privilege escalation for a local \
+user. The container mounts nothing at runtime and its only process already runs as root, so there is no privilege to \
+gain."""
+
+[[IgnoredVulns]]
+id = "UBUNTU-CVE-2026-78410"
+ignoreUntil = 2027-06-09
+reason = """A restricted bind mount does not pin its fstab source, a privilege escalation for a local user. The \
+container mounts nothing at runtime and its only process already runs as root, so there is no privilege to gain."""

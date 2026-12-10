@@ -198,7 +198,8 @@ jobs:
       # Same shape as buildDockerImage in Build.fs (the local `DockerBuild` target). The platform is
       # named explicitly even though it matches the runner, so a runner label that resolves to
       # another architecture fails here instead of publishing a mislabelled image.
-      #--pull makes sure that the floating part in aspnet:10.0 base is the newest one.
+      # --pull fetches the newest image for the sdk tag. The runtime base image is pinned by digest, so --pull
+      # cannot change it.
       env:
         PLATFORM: ${{ matrix.platform }}
         VERSION: ${{ needs.tag-and-release.outputs.version }}
@@ -265,8 +266,40 @@ jobs:
 
     - name: Save image
       # The tested image itself is handed on, so publish-docker-image pushes exactly what passed the
-      # checks above and nothing is built twice.
-      run: docker save "$IMAGE" | gzip > "$RUNNER_TEMP/image.tar.gz"
+      # checks above and nothing is built twice. The SBOM step reads the same tar file before it is compressed.
+      run: docker save "$IMAGE" -o "$RUNNER_TEMP/image.tar"
+
+    - name: Generate the SBOM of the image
+      # syft makes an SPDX 2.2 SBOM of the image that passed the smoke tests, which is the image publish-docker-image
+      # pushes, so the SBOM describes what ships. It lists the base image layers with their operating system packages,
+      # tini among them, the .NET runtime and the application files. syft runs from an image pinned by digest, like
+      # osv-scanner, and reads the saved image from a tar file, so it needs no access to the Docker socket.
+      # publish-sbom attaches the SBOM to the GitHub Release and scans it.
+      env:
+        ARCH: ${{ matrix.arch }}
+        VERSION: ${{ needs.tag-and-release.outputs.version }}
+        SYFT_IMAGE: >-
+          docker.io/anchore/syft:v1.57.2@sha256:e97e20b6e6d1699c60296b66ab337941724f9bd06ac279d893eda89601fc4b2a
+      run: |
+        set -euo pipefail
+        mkdir -p "$RUNNER_TEMP/image-sbom"
+        docker run --rm -e SYFT_CHECK_FOR_APP_UPDATE=false \
+          -v "$RUNNER_TEMP/image.tar":/in/image.tar:ro -v "$RUNNER_TEMP/image-sbom":/out "$SYFT_IMAGE" \
+          scan docker-archive:/in/image.tar \
+          --source-name genpres-image --source-version "$VERSION" \
+          -o "spdx-json@2.2=/out/image-$ARCH.spdx.json"
+
+    - name: Compress the image
+      run: gzip "$RUNNER_TEMP/image.tar"
+
+    - name: Upload the SBOM of the image
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: image-sbom-${{ matrix.arch }}
+        path: ${{ runner.temp }}/image-sbom/image-${{ matrix.arch }}.spdx.json
+        retention-days: 30
+        # A re-run of the job keeps the run and so the artifact name, and the new SBOM replaces the earlier one.
+        overwrite: true
 
     - name: Upload image
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -411,14 +444,21 @@ jobs:
     # publish-docker-image, so a Docker Hub failure does not leave a release without its SBOM.
     #
     # The bundle is built again from the same merge commit, so the components resolve from the same paket.lock and
-    # package-lock.json as the image; file hashes in the SBOM need not match the image byte for byte. The base image
-    # (mcr.microsoft.com/dotnet/aspnet and its Debian packages) is not covered.
-    needs: tag-and-release
+    # package-lock.json as the image, although the file hashes in the SBOM need not match the image byte for byte.
+    #
+    # build-docker-image makes an SBOM of the container image for each architecture from the image that passed the
+    # smoke tests. It lists the base image layers (mcr.microsoft.com/dotnet/aspnet, which is an Ubuntu image) and their
+    # operating system packages, tini among them. This job scans those SBOMs with the bundle SBOM, attaches them and
+    # records the base image digest in the release notes. The job needs build-docker-image rather than
+    # publish-docker-image, so a Docker Hub failure still does not hold back the release, but an image that fails its
+    # smoke test does and the release stays a draft. A manual run builds no image, so it covers the bundle only.
+    needs: [ tag-and-release, build-docker-image ]
     # A skipped needed job skips this one unless the condition says otherwise. On a release it runs only after
-    # tag-and-release succeeded; on a manual run, where tag-and-release is skipped, it runs alone.
+    # tag-and-release and build-docker-image succeeded, and on a manual run, where both are skipped, it runs alone.
     if: >-
       always() &&
-      (needs.tag-and-release.result == 'success' || github.event_name == 'workflow_dispatch')
+      ((needs.tag-and-release.result == 'success' && needs.build-docker-image.result == 'success') ||
+      github.event_name == 'workflow_dispatch')
     runs-on: ubuntu-latest
 
     permissions:
@@ -515,26 +555,43 @@ jobs:
         deploy/Informedica.GenPRES.Server.deps.json
         "$RUNNER_TEMP/sbom/_manifest/spdx_2.2/manifest.spdx.json"
 
+    - name: Download the SBOMs of the image
+      if: github.event_name != 'workflow_dispatch'
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        pattern: image-sbom-*
+        path: ${{ runner.temp }}/image-sbom
+        merge-multiple: true
+
     - name: Scan the SBOM for known vulnerabilities
       env:
         # Pinned by digest. The weekly scan in sbom-scan.yml uses the same image.
         OSV_SCANNER_IMAGE: >-
           ghcr.io/google/osv-scanner:v2.7.1@sha256:a70ffffc2bfd33482953e5d6b64c6fcdb30239717a07b0f0d3ab2859ce3e4cde
       # Findings go in the job summary and a warning because the tag and Docker image already exist. Exit code 1
-      # means findings, while other non-zero codes mean the scan failed. Use -L to read the SBOM and capture the
-      # scanner's exit code without failing the job.
+      # means findings, while other non-zero codes mean the scan failed. The step reads the SBOMs with -L and captures
+      # the scanner's exit code rather than failing the job. A release scans the image SBOMs in the same run, but a
+      # manual run has none to scan. osv-scanner.toml lists the findings assessed as acceptable, with their reasons.
       run: |
         set -uo pipefail
         sbom_dir="$RUNNER_TEMP/sbom/_manifest/spdx_2.2"
+        mounts=(-v "$sbom_dir":/sbom:ro -v "$RUNNER_TEMP":/out -v "$PWD/osv-scanner.toml":/config/osv-scanner.toml:ro)
+        args=(--config /config/osv-scanner.toml -L /sbom/manifest.spdx.json)
+        if [ "$GITHUB_EVENT_NAME" != workflow_dispatch ]; then
+          mounts+=(-v "$RUNNER_TEMP/image-sbom":/image-sbom:ro)
+          for file in "$RUNNER_TEMP"/image-sbom/*.spdx.json; do
+            args+=(-L "/image-sbom/$(basename "$file")")
+          done
+        fi
         status=0
-        docker run --rm -v "$sbom_dir":/sbom:ro -v "$RUNNER_TEMP":/out "$OSV_SCANNER_IMAGE" \
-          scan source -L /sbom/manifest.spdx.json --format markdown --output-file /out/osv-report.md || status=$?
+        docker run --rm "${mounts[@]}" "$OSV_SCANNER_IMAGE" \
+          scan source "${args[@]}" --format markdown --output-file /out/osv-report.md || status=$?
         if [ "$status" -gt 1 ]; then
           echo "::error::osv-scanner failed with exit code $status"
           exit 1
         fi
         {
-          echo "### Known vulnerabilities in the SBOM"
+          echo "### Known vulnerabilities in the SBOMs"
           if [ "$status" -eq 0 ]; then
             echo "None found by osv-scanner."
           else
@@ -542,7 +599,7 @@ jobs:
           fi
         } >> "$GITHUB_STEP_SUMMARY"
         if [ "$status" -eq 1 ]; then
-          echo "::warning::osv-scanner found known vulnerabilities in the SBOM, see the job summary"
+          echo "::warning::osv-scanner found known vulnerabilities in the SBOMs, see the job summary"
         fi
 
     - name: Keep the dry-run SBOM as a workflow artifact
@@ -563,13 +620,50 @@ jobs:
         TAG: ${{ needs.tag-and-release.outputs.tag }}
       # tag-and-release creates the release as a draft, because an immutable release takes no assets once it is
       # published. When this job fails, the release stays a draft. --clobber so a re-run replaces the asset rather than
-      # failing on it.
+      # failing on it. Each image SBOM is attached as genpres-<tag>.image-<arch>.spdx.json with its checksum, and
+      # sbom-scan.yml finds it through the genpres-*.spdx.json name. The release notes get the base image reference,
+      # with its digest, from the Dockerfile at the tagged commit. The step adds that section only when the notes lack
+      # it, so a re-run leaves the notes as they are.
       run: |
         set -euo pipefail
-        out="$RUNNER_TEMP/genpres-$TAG.spdx.json"
-        cp "$RUNNER_TEMP/sbom/_manifest/spdx_2.2/manifest.spdx.json" "$out"
-        (cd "$RUNNER_TEMP" && sha256sum "genpres-$TAG.spdx.json" > "genpres-$TAG.spdx.json.sha256")
-        gh release upload "$TAG" "$out" "$out.sha256" --clobber
+        pinned='^FROM mcr[.]microsoft[.]com/dotnet/aspnet:[^ ]+@sha256:[0-9a-f]{64}$'
+        base=$(grep -E "$pinned" Dockerfile | head -n 1 | cut -d' ' -f2) || true
+        if [ -z "$base" ]; then
+          echo "::error::The Dockerfile has no runtime base image pinned by digest"
+          exit 1
+        fi
+
+        cp "$RUNNER_TEMP/sbom/_manifest/spdx_2.2/manifest.spdx.json" "$RUNNER_TEMP/genpres-$TAG.spdx.json"
+        names=("genpres-$TAG.spdx.json")
+        for arch in amd64 arm64; do
+          name="genpres-$TAG.image-$arch.spdx.json"
+          cp "$RUNNER_TEMP/image-sbom/image-$arch.spdx.json" "$RUNNER_TEMP/$name"
+          names+=("$name")
+        done
+        assets=()
+        for name in "${names[@]}"; do
+          (cd "$RUNNER_TEMP" && sha256sum "$name" > "$name.sha256")
+          assets+=("$RUNNER_TEMP/$name" "$RUNNER_TEMP/$name.sha256")
+        done
+        gh release upload "$TAG" "${assets[@]}" --clobber
+
+        gh release view "$TAG" --json body --jq .body > "$RUNNER_TEMP/notes.md"
+        if ! grep -q '^### Container image$' "$RUNNER_TEMP/notes.md"; then
+          {
+            echo
+            echo '### Container image'
+            echo
+            echo "Base image: \`$base\`"
+            echo
+            echo "The SBOMs of the image per architecture are attached as \`genpres-$TAG.image-amd64.spdx.json\` and"
+            echo "\`genpres-$TAG.image-arm64.spdx.json\`."
+          } >> "$RUNNER_TEMP/notes.md"
+          gh release edit "$TAG" --notes-file "$RUNNER_TEMP/notes.md"
+        fi
+
         gh release edit "$TAG" --draft=false
-        echo "Attached \`genpres-$TAG.spdx.json\` to $TAG" >> "$GITHUB_STEP_SUMMARY"
-        echo "Published [$TAG](${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG)" >> "$GITHUB_STEP_SUMMARY"
+        {
+          echo "Attached \`genpres-$TAG.spdx.json\` and the SBOMs of the image to $TAG"
+          echo "Base image \`$base\`"
+          echo "Published [$TAG](${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG)"
+        } >> "$GITHUB_STEP_SUMMARY"
