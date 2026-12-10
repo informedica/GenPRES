@@ -156,6 +156,15 @@
 # the FAKE build script's sources; Build.fsproj stays in the root so bare `dotnet run` finds it
 !/build/
 !/scripts/
+# the code health metrics tool; its output and caches in out/, the Python caches and the regenerable
+# pickles of its validation scripts stay ignored
+!/tools/
+!/tools/metrics/
+!/tools/metrics/**
+/tools/metrics/out/
+/tools/metrics/**/__pycache__/
+/tools/metrics/**/*.pkl
+/tools/metrics/**/.DS_Store
 # the findings baseline of scripts/CheckCodeStyle.fsx
 !/scripts/CheckCodeStyle.baseline.tsv
 !/src/

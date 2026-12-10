@@ -144,6 +144,9 @@ A new package is noted here with the library that takes it and what for.
 - **The system time zone database** (tzdata), in the server: `GENPRES_TIME_ZONE`, default
   `Europe/Amsterdam`, is looked up in it at the start, and a host without the zone refuses to
   start. The Debian-based `aspnet` runtime image ships it; an Alpine or chiseled image may not.
+- **Python 3 and the GitHub CLI** (`gh`), for the code health metrics tool in `tools/metrics/` only: it uses
+  the Python standard library and reads the pull requests, issues, build logs and CI artifacts through `gh`. Nothing in the build,
+  the tests or the application needs either.
 
 ## Code Formatting (Pre-Commit Hook)
 
