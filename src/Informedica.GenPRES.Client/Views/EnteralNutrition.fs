@@ -88,7 +88,8 @@ module EnteralNutrition =
             |> Option.map (fun p -> $"%s{p |> Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 2} %%")
             |> Option.defaultValue ""
 
-        let feedingPercentageDisplay = slot.FixedDisplay "percentage (%)" feedingPercentage
+        let percentageLabel = Terms.``Nutrition Feeding Percentage`` |> getTerm "percentage"
+        let feedingPercentageDisplay = slot.FixedDisplay $"%s{percentageLabel} (%%)" feedingPercentage
 
         let name =
             JSX.jsx

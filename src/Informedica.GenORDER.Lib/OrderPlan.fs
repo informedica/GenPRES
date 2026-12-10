@@ -348,9 +348,14 @@ module OrderPlan =
                 | _ -> None
             )
 
+        // the unit of the dose that Totals.getDosePerTime reads for the schedule of the order
         let hasGroup group (ord: Order) =
-            ord.Orderable.Dose.PerTime
-            |> OrderVariable.PerTime.toOrdVar
+            match ord.Schedule with
+            | Schedule.Continuous _ -> ord.Orderable.Dose.Rate |> OrderVariable.Rate.toOrdVar
+            | Schedule.Timed _
+            | Schedule.Discontinuous _ -> ord.Orderable.Dose.PerTime |> OrderVariable.PerTime.toOrdVar
+            | Schedule.Once
+            | Schedule.OnceTimed _ -> ord.Orderable.Dose.Quantity |> OrderVariable.Quantity.toOrdVar
             |> OrderVariable.getVar
             |> Variable.getUnit
             |> Option.exists (Units.hasGroup group)

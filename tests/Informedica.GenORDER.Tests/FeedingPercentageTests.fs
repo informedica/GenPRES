@@ -45,6 +45,23 @@ module Fixtures =
         }
 
 
+    /// A continuous oral order of a liquid in mL with the rate in mL per hour.
+    let continuous name rate =
+        { medication name Units.Volume.milliLiter 1N 1N with
+            OrderType = ContinuousOrder
+            Frequencies = None
+            Dose =
+                { DoseLimit.limit with
+                    DoseLimitTarget = OrderableLimitTarget
+                    Rate =
+                        rate
+                        |> ValueUnit.singleWithUnit (Units.Volume.milliLiter |> ValueUnit.per Units.Time.hour)
+                        |> MinMax.createExact
+                }
+                |> Some
+        }
+
+
     /// Calculates the order of a medication to single values.
     let solved med =
         let run cmd ord =
@@ -65,6 +82,10 @@ module Fixtures =
 
     /// A liquid of 4 x 3 mL a day, 12 mL a day.
     let liquid = lazy (medication "drank" Units.Volume.milliLiter 3N 4N |> solved)
+
+
+    /// A liquid of 0.5 mL an hour, 12 mL a day.
+    let drip = lazy (continuous "sondevoeding" (1N / 2N) |> solved)
 
 
     /// A plan context with the id that holds the order as its single scenario, with the order id orderId.
@@ -102,6 +123,15 @@ let tests =
                 |]
                 |> OrderPlan.feedingPercentagesOver
                 |> Expect.equal "the percentage of the liquid" [| "o-l", 7.5m |]
+            }
+
+            test "a continuous liquid of 12 mL a day in a feeding of 160 mL a day is 7.5 mL per dL" {
+                [|
+                    feeding.Value |> contextOf "c-f" "o-f"
+                    drip.Value |> linkedOf "c-d" "o-d" "c-f"
+                |]
+                |> OrderPlan.feedingPercentagesOver
+                |> Expect.equal "the percentage of the continuous liquid" [| "o-d", 7.5m |]
             }
 
             test "two supplements of one feeding each have their own percentage" {
