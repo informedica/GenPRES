@@ -1,0 +1,24 @@
+# Dependabot updates only the container base image here. The Dockerfile pins the runtime image by digest, and
+# Dependabot opens a pull request when the digest of the tag changes, so a reviewer sees the new runtime before it ships.
+#
+# The sdk stage is left out because it is a build stage that does not ship, and its tag matches the SDK patch in
+# global.json, which a Dependabot tag bump would break. A new major version of the runtime is left out too, as the
+# server targets one .NET version and does not start on the next. Dependabot names a docker dependency by its image
+# path without the registry, so the names below have no mcr.microsoft.com part.
+#
+# Security updates of the client's npm packages are set in the repository settings and need no entry here.
+version: 2
+updates:
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      - dependency-name: dotnet/sdk
+      - dependency-name: dotnet/aspnet
+        update-types: [ "version-update:semver-major" ]
+    labels:
+      - dependencies
+      - mdr
+    commit-message:
+      prefix: "build(docker)"

@@ -1,8 +1,10 @@
 name: SBOM vulnerability scan
 
 # Scans each GitHub Release SBOM weekly. SBOMs do not change, but advisory databases do, so vulnerabilities published
-# after a release can appear here even if the release-time scan in tag-release.yml didn't find any. Releases without a
-# genpres-<tag>.spdx.json asset are skipped.
+# after a release can appear here even if the release-time scan in tag-release.yml didn't find any. A release has the SBOM
+# of its bundle, genpres-<tag>.spdx.json, and newer releases also have an SBOM of the container image for each
+# architecture, genpres-<tag>.image-<arch>.spdx.json. The name pattern below matches all of them, and they share one
+# tracking issue. Releases without such an asset are skipped.
 #
 # Findings appear in the job summary and a tracking issue that this workflow creates, updates and closes. The scan is
 # report-only and fails only if osv-scanner itself fails.
@@ -43,6 +45,13 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
+    - name: Check out the list of accepted findings
+      # Only osv-scanner.toml is needed, so the checkout leaves out the rest of the repository.
+      uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      with:
+        sparse-checkout: osv-scanner.toml
+        sparse-checkout-cone-mode: false
+
     - name: Download the SBOMs of the releases
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -62,7 +71,8 @@ jobs:
     - name: Scan the SBOMs
       id: scan
       # Exit code 1 means findings and other non-zero codes mean the scan failed. The result is none, clean, or found,
-      # and the shell reads the exit code instead of propagating it.
+      # and the shell reads the exit code instead of propagating it. osv-scanner.toml lists the findings assessed as
+      # acceptable, with their reasons.
       run: |
         set -uo pipefail
         files=(sboms/*.spdx.json)
@@ -71,12 +81,13 @@ jobs:
           echo "result=none" >> "$GITHUB_OUTPUT"
           exit 0
         fi
-        args=()
+        args=(--config /config/osv-scanner.toml)
         for file in "${files[@]}"; do
           args+=(-L "/sboms/$(basename "$file")")
         done
         status=0
-        docker run --rm -v "$PWD/sboms":/sboms:ro -v "$RUNNER_TEMP":/out "$OSV_SCANNER_IMAGE" \
+        docker run --rm -v "$PWD/sboms":/sboms:ro -v "$RUNNER_TEMP":/out \
+          -v "$PWD/osv-scanner.toml":/config/osv-scanner.toml:ro "$OSV_SCANNER_IMAGE" \
           scan source "${args[@]}" --format markdown --output-file /out/osv-report.md || status=$?
         if [ "$status" -gt 1 ]; then
           echo "::error::osv-scanner failed with exit code $status"
