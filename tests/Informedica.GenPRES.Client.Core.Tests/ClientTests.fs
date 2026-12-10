@@ -1421,6 +1421,62 @@ let slotViewTests =
                 |> Expect.equal "paracetamol, the feeding, BMF" (Some [| "o-c-1"; "o-feeding"; "o-bmf" |])
             }
 
+            test "the totals query gives a slot its slot id and links its offers turned on to the slot" {
+                withSlots [ "s-1", narrowed feeding [| bmf |] ]
+                |> after (ClientMsg.Lanes(LanesMsg.Slot("s-1", OrderContextMsg.TurnOfferOn 0)))
+                |> Client.totalsQuery
+                // the first context is the paracetamol of the order plan, which keeps its own id and link
+                |> Option.map (fun q ->
+                    q.OrderContexts
+                    |> Array.tail
+                    |> Array.map (fun c -> c.Scenarios[0].Order.Id, c.Id, c.LinkedTo)
+                )
+                |> Expect.equal
+                    "the feeding as s-1, BMF linked to s-1"
+                    (Some [| ("o-feeding", "s-1", None); ("o-bmf", "", Some "s-1") |])
+            }
+
+            test "the percentage of a linked order comes from the combined totals the server answered" {
+                let reply: Reply<TotalsAnswer> =
+                    {
+                        Response =
+                            {
+                                Totals = Totals.empty
+                                RemainingVolume = None
+                                FeedingPercentages =
+                                    [|
+                                        {
+                                            OrderId = "o-bmf"
+                                            Percentage = 4.4m
+                                        }
+                                    |]
+                            }
+                        Notice = None
+                    }
+                let slots = withSlots [ "s-1", narrowed feeding [| bmf |] ]
+
+                slots
+                |> Client.nutritionFeedingPercentage "o-bmf"
+                |> Expect.isNone "no percentage before the answer"
+
+                let asked =
+                    slots
+                    |> after (ClientMsg.Loader(LoaderMsg.QueryTotals(Client.totalsQuery slots)))
+                let number = asked.Loader.TotalsQueryNumber
+
+                let landed =
+                    asked
+                    |> after (ClientMsg.Loader(LoaderMsg.Landed(Landing.Totals(number, None, Ok reply))))
+
+                landed
+                |> Client.nutritionFeedingPercentage "o-bmf"
+                |> Expect.equal "the percentage of BMF" (Some 4.4m)
+
+                landed
+                |> Client.nutritionFeedingPercentage "o-feeding"
+                |> Expect.isNone "no percentage for the feeding"
+            }
+
             test "without a narrowed slot the nutrition page shows the plan's own totals" {
                 let state = withSlots [ "s-1", answeredWith OrderViewCommand.ClearAllFilterProperty twoFeedings [||] ]
 
@@ -1451,6 +1507,7 @@ let slotViewTests =
                             {
                                 Totals = combined
                                 RemainingVolume = Some remaining
+                                FeedingPercentages = [||]
                             }
                         Notice = None
                     }
@@ -1492,6 +1549,7 @@ let slotViewTests =
                             {
                                 Totals = Totals.empty
                                 RemainingVolume = None
+                                FeedingPercentages = [||]
                             }
                         Notice = None
                     }
@@ -2049,6 +2107,7 @@ let partTotalsTests =
                             {
                                 Totals = Totals.empty
                                 RemainingVolume = None
+                                FeedingPercentages = [||]
                             }
                         Notice = None
                     }

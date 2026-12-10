@@ -515,6 +515,66 @@ module Tests =
                 ]
 
 
+    module FeedingPercentageTests =
+
+        open Calculations.FeedingPercentage
+
+
+        /// Rounds a value to a number of decimals.
+        let roundTo (n: int) (x: decimal<'u>) : decimal<'u> =
+            Math.Round(decimal x, n) |> LanguagePrimitives.DecimalWithMeasure
+
+
+        let tests =
+            testList
+                "FeedingPercentage"
+                [
+                    testList
+                        "percentage"
+                        [
+                            test "4 gram in 57.6 mL is 6.94 gram per dL" {
+                                4m<gram>
+                                |> percentage 57.6m<mL>
+                                |> Option.map (roundTo 2)
+                                |> Expect.equal "the percentage" (Some 6.94m<gram / dL>)
+                            }
+
+                            test "2.53 gram in 57.5 mL is 4.4 gram per dL" {
+                                2.53m<gram>
+                                |> percentage 57.5m<mL>
+                                |> Expect.equal "the percentage" (Some 4.4m<gram / dL>)
+                            }
+
+                            test "3 mL in 150 mL is 2 mL per dL" {
+                                3m<mL>
+                                |> percentage 150m<mL>
+                                |> Expect.equal "the percentage" (Some 2m<mL / dL>)
+                            }
+
+                            test "5 gram in 160 mL is 3.125 gram per dL" {
+                                5m<gram>
+                                |> percentage 160m<mL>
+                                |> Expect.equal "the percentage" (Some 3.125m<gram / dL>)
+                            }
+
+                            test "0 gram in a volume is 0 gram per dL" {
+                                0m<gram>
+                                |> percentage 57.5m<mL>
+                                |> Expect.equal "the percentage" (Some 0m<gram / dL>)
+                            }
+
+                            test "a percentage in 0 mL is None" {
+                                4m<gram> |> percentage 0m<mL> |> Expect.isNone "no percentage"
+                            }
+
+                            test "a percentage in a negative volume is None" {
+                                4m<gram> |> percentage -1m<mL> |> Expect.isNone "no percentage"
+                            }
+                        ]
+
+                ]
+
+
     module MinMaxTests =
 
         module Calculator = MinMax.Calculator
@@ -4161,6 +4221,7 @@ module Tests =
         [
             CalculationTests.tests
             EmergencyTests.tests
+            FeedingPercentageTests.tests
             MinMaxTests.tests
             MinMaxTests2.tests
             MinMaxTests2.DtoTests.tests

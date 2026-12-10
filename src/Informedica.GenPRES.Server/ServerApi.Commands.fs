@@ -99,6 +99,7 @@ module OrderPlanCommand =
     open Informedica.GenPRES.Shared.Api
 
     module SharedOrderContext = Informedica.GenPRES.Shared.Models.OrderContext
+    module GenOrderPlan = Informedica.GenOrder.Lib.OrderPlan
 
     /// Reads an order plan on the date today. Returns the messages for an argumentation that is
     /// too long or an invalid plan.
@@ -286,10 +287,19 @@ module OrderPlanCommand =
     let processTotals (env: AppEnv) (query: TotalsQuery) =
         let today = env.today ()
 
-        let toAnswer (totals, remaining) : TotalsAnswer =
+        let toAnswer (pcs, (totals, remaining)) : TotalsAnswer =
             {
                 Totals = totals |> Totals.Dto.toDto |> OrderContextMapper.totalsBack
                 RemainingVolume = remaining |> Option.map (Totals.Dto.normToDto >> OrderContextMapper.normBack)
+                FeedingPercentages =
+                    pcs
+                    |> GenOrderPlan.feedingPercentagesOver
+                    |> Array.map (fun (id, pct) ->
+                        {
+                            OrderId = id
+                            Percentage = pct
+                        }
+                    )
             }
 
         Patient.overAll
@@ -299,7 +309,10 @@ module OrderPlanCommand =
                 answerWith
                     toAnswer
                     (both (Patient.parse today query.PatientData) (parseContexts today query.OrderContexts))
-                    (fun (pat, pcs) -> env.orderPlan.totals pat pcs (query.Norms |> toNorms))
+                    (fun (pat, pcs) ->
+                        env.orderPlan.totals pat pcs (query.Norms |> toNorms)
+                        |> AsyncResult.map (fun answer -> pcs, answer)
+                    )
             )
 
 

@@ -629,6 +629,7 @@ type private Projection(state: State, dispatch: Msg -> unit) =
 
         member _.Totals = Client.nutritionTotals state
         member _.RemainingVolume = Client.nutritionRemainingVolume state
+        member _.FeedingPercentage orderId = Client.nutritionFeedingPercentage orderId state
         member _.VolumeCorrectionWaits = Client.volumeCorrectionWaits state
         member _.ParenteralNutritionOrders = Client.parenteralNutritionOrders state
         member _.TotalsQuery = Client.totalsQuery state

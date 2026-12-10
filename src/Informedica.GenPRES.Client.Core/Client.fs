@@ -137,14 +137,21 @@ module Client =
 
     /// Returns the order contexts of each nutrition slot that counts in the totals: the slot narrowed to a single
     /// order, followed by its linked orders that are turned on. A slot uses the context of its last response, not
-    /// the context shown during a request.
+    /// the context shown during a request. The slot context gets the slot id as its id, and each linked order is
+    /// linked to it, so the server can calculate the percentage of a linked order against the slot.
     let slotTotalsContexts (state: ClientState) =
         state.Lanes.Slots
-        |> List.map snd
-        |> List.choose (fun slot ->
+        |> List.choose (fun (slotId, slot) ->
             match slot |> OrderContextState.workbenchContext with
             | Some ctx when ctx |> Models.OrderContext.contribution |> Option.isSome ->
-                Some(Array.append [| ctx |] (slot |> OrderContextState.linkedTurnedOn))
+                let main = { ctx with Id = slotId }
+
+                let linked =
+                    slot
+                    |> OrderContextState.linkedTurnedOn
+                    |> Array.map (fun c -> { c with LinkedTo = Some slotId })
+
+                Some(Array.append [| main |] linked)
             | _ -> None
         )
 
@@ -330,6 +337,20 @@ module Client =
         match state.Loader.Totals with
         | Resolved answer
         | Refreshing answer -> answer.RemainingVolume
+        | HasNotStartedYet
+        | InProgress -> None
+
+
+    /// Returns the percentage of the linked order with the order id against the feeding volume of its main
+    /// order, from the combined totals of the nutrition page, also while they are asked again; None while they are
+    /// not loaded and when the server gave no percentage for the order.
+    let nutritionFeedingPercentage orderId (state: ClientState) =
+        match state.Loader.Totals with
+        | Resolved answer
+        | Refreshing answer ->
+            answer.FeedingPercentages
+            |> Array.tryFind (fun fp -> fp.OrderId = orderId)
+            |> Option.map _.Percentage
         | HasNotStartedYet
         | InProgress -> None
 

@@ -802,6 +802,7 @@ module TotalsFixtures =
         {
             Totals = someTotals
             RemainingVolume = None
+            FeedingPercentages = [||]
         }
 
 

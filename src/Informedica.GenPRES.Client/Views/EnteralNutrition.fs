@@ -28,9 +28,9 @@ module EnteralNutrition =
     open NutritionSlot
 
 
-    /// Shows one supplement offer that is switched on: its name, then the frequency, the dose and the dose
-    /// per time in the columns of the feeding, a reset button and a remove button that switches it off. It has no
-    /// filters, because the link rule sets the composition, indication and dose type, and a nutrition
+    /// Shows one supplement offer that is switched on: its name, then the frequency, the dose and the percentage
+    /// against the feeding volume in the columns of the feeding, a reset button and a remove button that switches it
+    /// off. It has no filters, because the link rule sets the composition, indication and dose type, and a nutrition
     /// order has no form to select.
     [<JSX.Component>]
     let private OfferView
@@ -80,6 +80,16 @@ module EnteralNutrition =
                 minHeight = 40
             |}
 
+        // the percentage of the supplement against the feeding volume of the slot, as the server calculated it
+        let feedingPercentage =
+            props.offer.Context
+            |> OrderContext.contribution
+            |> Option.bind (fun sc -> props.nutrition.FeedingPercentage sc.Order.Id)
+            |> Option.map (fun p -> $"%s{p |> Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 2} %%")
+            |> Option.defaultValue ""
+
+        let feedingPercentageDisplay = slot.FixedDisplay "percentage (%)" feedingPercentage
+
         let name =
             JSX.jsx
                 $"""
@@ -98,7 +108,7 @@ module EnteralNutrition =
         import Stack from '@mui/material/Stack';
         <Stack direction="column" spacing={1}>
             {slot.ScenarioNotice}
-            {fieldRow name slot.FrequencyControl slot.DoseQuantityControl slot.DosePerTimeAdjustDisplay actions}
+            {fieldRow name slot.FrequencyControl slot.DoseQuantityControl feedingPercentageDisplay actions}
         </Stack>
         """
 

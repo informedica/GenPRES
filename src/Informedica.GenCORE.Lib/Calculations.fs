@@ -676,3 +676,23 @@ module Calculations =
                         |> calc Formula.CardioversionByWeight Intervention.Cardioversion
                     | None -> ()
                 ]
+
+
+    /// Calculates the percentage of an enteral supplement against the feeding volume it is mixed into. The percentage
+    /// is the amount per 100 mL of feeding, which is the amount per dL: gram per dL for a powder, a mass percentage,
+    /// and mL per dL for a liquid, a volume percentage. The volume the supplement adds is not counted.
+    module FeedingPercentage =
+
+
+        /// The number of mL in a dL.
+        let mLPerDL = 100m<mL / dL>
+
+
+        /// Returns the percentage per dL of an amount of a supplement in a feeding volume in mL: 4 gram in 57.6 mL
+        /// gives 6.94 gram per dL, and 3 mL in 150 mL gives 2 mL per dL. Returns None when the volume is zero or
+        /// negative.
+        let percentage (volume: decimal<mL>) (amount: decimal<'u>) : decimal<'u / dL> option =
+            if volume <= 0m<mL> then
+                None
+            else
+                Some(amount / volume * mLPerDL)

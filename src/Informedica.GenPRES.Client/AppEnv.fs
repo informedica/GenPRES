@@ -113,6 +113,9 @@ type INutrition =
     abstract Totals: Totals option
     /// The volume that is left within the volume norm for the combined totals; None while they are not loaded.
     abstract RemainingVolume: TotalNorm option
+    /// The percentage of the linked order with the order id against the feeding volume of its main order;
+    /// None while the combined totals are not loaded and when the server gave none.
+    abstract FeedingPercentage: orderId: string -> decimal option
     /// Whether a volume correction waits: while the combined totals are being asked or any request runs.
     abstract VolumeCorrectionWaits: bool
     /// Each slot settled on a parenteral nutrition order that is not being prescribed, with that order.
