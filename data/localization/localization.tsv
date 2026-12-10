@@ -285,6 +285,7 @@ Nutrition Composition Locked	Set the dose quantity to 100% first to change the c
 Nutrition Set Dose To 100	Set to 100%	Zet op 100%	Régler sur 100 %	Auf 100 % setzen	Ajustar al 100 %	Imposta al 100%
 Nutrition Intake Caption	dose quantity as a percentage of the total	toedien hoeveelheid als percentage van totaal	quantité administrée en pourcentage du total	verabreichte Menge als Prozentsatz der Gesamtmenge	cantidad administrada como porcentaje del total	quantità somministrata come percentuale del totale
 Nutrition Share Of Total	{0}% of total	{0}% van totaal	{0} % du total	{0} % der Gesamtmenge	{0} % del total	{0}% del totale
+Nutrition Feeding Percentage	percentage	percentage	pourcentage	Prozentsatz	porcentaje	percentuale
 Totals Within Norm	Within the norm	Binnen de norm	Dans la norme	Innerhalb der Norm	Dentro de la norma	Entro la norma
 Totals Below Norm	Too low	Te laag	Trop bas	Zu niedrig	Demasiado bajo	Troppo basso
 Totals Above Norm	Too high	Te hoog	Trop élevé	Zu hoch	Demasiado alto	Troppo alto

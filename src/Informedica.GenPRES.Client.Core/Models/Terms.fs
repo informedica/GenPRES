@@ -364,6 +364,7 @@ type Terms =
     | ``Nutrition Set Dose To 100``
     | ``Nutrition Intake Caption``
     | ``Nutrition Share Of Total``
+    | ``Nutrition Feeding Percentage``
     // the label of the icon that shows the state of an intake total against its norm
     | ``Totals Within Norm``
     | ``Totals Below Norm``

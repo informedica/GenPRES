@@ -19,6 +19,7 @@
     <Compile Include="TotalsSeverityTests.fs" />
     <Compile Include="TotalsRemainingVolumeTests.fs" />
     <Compile Include="OrderPlanTests.fs" />
+    <Compile Include="FeedingPercentageTests.fs" />
     <Compile Include="OrderContextRuleTests.fs" />
     <Compile Include="StandardOrderTests.fs" />
     <Compile Include="FilterFixtures.fs" />

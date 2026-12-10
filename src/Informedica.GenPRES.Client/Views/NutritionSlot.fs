@@ -816,6 +816,8 @@ module NutritionSlot =
             DoseQuantityControl: JSX.Element
             /// The adjusted dose per time, read-only.
             DosePerTimeAdjustDisplay: JSX.Element
+            /// Builds a read-only field with a label and a value text, in the style of the dose per time.
+            FixedDisplay: string -> string -> JSX.Element
             /// The rate and the time side by side, for a timed or continuous order.
             RateControl: JSX.Element
             /// The rate field alone, at the least width of the fields, for a timed or continuous
@@ -1585,6 +1587,17 @@ module NutritionSlot =
             FrequencyControl = frequencyControl
             DoseQuantityControl = doseQtyControl
             DosePerTimeAdjustDisplay = dosePerTimeAdjDisplay
+            FixedDisplay =
+                fun label value ->
+                    display
+                        false
+                        label
+                        None
+                        ignore
+                        ViewHelpers.noSteps
+                        ViewHelpers.noMark
+                        selectMinWidth
+                        [| ("value", value) |]
             RateControl = rateControl
             RateField = rateField props.fieldMinWidth
             TimeDisplay = timeDisplay props.fieldMinWidth

@@ -448,14 +448,28 @@ module Api =
         }
 
 
-    /// The answer to a totals query: the totals, and the volume that is left within the volume norm while the
-    /// orders are below the minimum of the norm.
+    /// The percentage of a linked order, such as a supplement, against the feeding volume of its main order: gram per
+    /// 100 mL for a powder, mL per 100 mL for a liquid.
+    type FeedingPercentage =
+        {
+            /// The id of the linked order
+            OrderId: string
+            /// The grams or mL of the linked order per 100 mL of the feeding volume of its main order
+            Percentage: decimal
+        }
+
+
+    /// The answer to a totals query: the totals, the volume that is left within the volume norm while the
+    /// orders are below the minimum of the norm, and the percentage of each linked order.
     type TotalsAnswer =
         {
             Totals: Totals
             /// Each bound of the volume norm minus the volume of the orders; None when the orders reach the
             /// minimum of the norm and when the norm has no minimum
             RemainingVolume: TotalNorm option
+            /// The percentage of each linked order whose main order is in the query; none for a linked order without a
+            /// single amount in gram or mL, or without a main order with a single feeding volume
+            FeedingPercentages: FeedingPercentage[]
         }
 
 
