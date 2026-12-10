@@ -514,9 +514,20 @@ module Types =
         | Custom
 
 
+    /// The kind of a total, by the column of its Totals row with an x.
+    [<RequireQualifiedAccess>]
+    type TotalKind =
+        /// Volume, energy, carbohydrate, protein and fat
+        | Macronutrient
+        /// An electrolyte, a mineral or a vitamin, such as sodium, iron or vitamin D
+        | Micronutrient
+        /// An excipient, such as ethanol or propylene glycol
+        | Excipient
+
+
     /// A total as the text block of its value and the text block of its norm, the state of the total against the
-    /// norm, and where the norm comes from. The kind of the value block is the severity of the total: Warning when
-    /// the state is below, above or outside the norm.
+    /// norm, where the norm comes from and the kind of the total. The kind of the value block is the severity of the
+    /// total: Warning when the state is below, above or outside the norm.
     type IntakeTotal =
         {
             /// The norm per kg per time the total is checked against
@@ -528,6 +539,8 @@ module Types =
             State: TotalState
             /// Whether the norm is the standard norm of the Totals sheet or a custom norm
             Source: NormSource
+            /// The kind of the total, by the column of its Totals row with an x
+            Kind: TotalKind
         }
 
 

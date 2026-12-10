@@ -245,6 +245,7 @@ module IntakePolicyTests =
                                 NormText = Valid [||]
                                 State = state
                                 Source = NormSource.Standard
+                                Kind = TotalKind.Macronutrient
                             }
 
                         let above = { empty with Volume = Some(total TotalState.AboveNorm) }

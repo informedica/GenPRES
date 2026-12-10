@@ -304,7 +304,8 @@ module Totals =
     /// Returns the total with its state against the bounds of its Totals row: the total per kg per time against
     /// MinPerTimeAdj and MaxPerTimeAdj in perKgUnit, and the total per time against MinPerTime and MaxPerTime in
     /// perTimeUnit. The value is a Warning block when the total is below, above or outside the norm; the norm is a
-    /// Valid block. The total carries the norm per kg per time of the row and the source of that norm.
+    /// Valid block. The total carries the norm per kg per time of the row, the source of that norm and the kind of the
+    /// row.
     let toTotal source (row: TotalsData) perTimeUnit perKgUnit perTime perKg value norm =
         let state =
             combineStates
@@ -328,6 +329,7 @@ module Totals =
             NormText = Valid norm
             State = state
             Source = source
+            Kind = row.Kind
         }
 
 
@@ -483,9 +485,9 @@ module Totals =
     /// norms with the name of the row, or else against the standard norm of the row, and per time against the
     /// row. The total has a custom norm when the norm in norms differs from the standard norm.
     /// Only the orders whose route and form are marked Totals in the FormRoute rows count. A total that lies
-    /// partly outside the bounds of its Totals row is a Warning block. Without an order that counts, every
-    /// total whose Totals row for the patient is marked as a nutrition total is 0. Every total is None without a
-    /// weight, or when the gestational age is required and not given.
+    /// partly outside the bounds of its Totals row is a Warning block. A total whose Totals row for the patient is a
+    /// macronutrient row is 0 when no order that counts holds its substance; any other total is None then. Every
+    /// total is None without a weight, or when the gestational age is required and not given.
     let getTotals routeMapping formRoutes totals norms age wght gestAge ords =
         match gestAgeOrTerm age gestAge with
         | None -> empty
@@ -513,16 +515,17 @@ module Totals =
                         let perTimeUnit = fu |> ValueUnit.per tu
                         let perKgUnit = fu |> ValueUnit.per Units.Weight.kiloGram |> ValueUnit.per tu
 
-                        // calc gives nothing without an order that counts, so a nutrition total is set to 0 to be
-                        // checked against its norm
-                        if ords |> Array.isEmpty && t.IsNutrition && wght.IsSome then
+                        // calc gives the volume in mL whatever the unit of the volume row, so the totals are
+                        // converted to the units of their row
+                        match calc t.Name fu tu with
+                        // calc gives nothing when no order that counts holds the substance, so a macronutrient total
+                        // is set to 0 to be checked against its norm
+                        | [||] when t.Kind = TotalKind.Macronutrient && wght.IsSome ->
                             [|
                                 t.Name, (t, source, perTimeUnit, perKgUnit, zero perTimeUnit, zero perKgUnit)
                             |]
-                        else
-                            // calc gives the volume in mL whatever the unit of the volume row, so the totals are
-                            // converted to the units of their row
-                            calc t.Name fu tu
+                        | totals ->
+                            totals
                             |> Array.map (fun (n, perTime, perKg) ->
                                 n,
                                 (t,
@@ -612,6 +615,8 @@ module Totals =
                 Norm: NormDto
                 /// True for a custom norm, false for the standard norm
                 Custom: bool
+                /// The kind of the total as text
+                Kind: string
             }
 
 
@@ -636,6 +641,24 @@ module Totals =
             | s -> Error(DtoError.UnknownTotalState s)
 
 
+        /// Returns the text of a total kind, as the Dto stores it.
+        let kindToString =
+            function
+            | TotalKind.Macronutrient -> "macronutrient"
+            | TotalKind.Micronutrient -> "micronutrient"
+            | TotalKind.Excipient -> "excipient"
+
+
+        /// Returns the total kind of its text, or DtoError.UnknownTotalKind for an unknown text, also for an empty or
+        /// a null text.
+        let kindFromString =
+            function
+            | "macronutrient" -> Ok TotalKind.Macronutrient
+            | "micronutrient" -> Ok TotalKind.Micronutrient
+            | "excipient" -> Ok TotalKind.Excipient
+            | s -> Error(DtoError.UnknownTotalKind s)
+
+
         /// Maps a total to its Dto.
         let totalToDto (t: IntakeTotal) =
             {
@@ -644,16 +667,18 @@ module Totals =
                 State = t.State |> stateToString
                 Norm = t.Norm |> normToDto
                 Custom = t.Source = NormSource.Custom
+                Kind = t.Kind |> kindToString
             }
 
 
         /// Reads a total from its Dto: UnknownTextKind for a block of an unknown kind, UnknownTotalState for an
-        /// unknown state.
+        /// unknown state, UnknownTotalKind for an unknown total kind.
         let totalFromDto (dto: TotalDto) =
             result {
                 let! value = dto.Value |> TextBlock.Dto.fromDto
                 let! normText = dto.NormText |> TextBlock.Dto.fromDto
                 let! state = dto.State |> stateFromString
+                let! kind = dto.Kind |> kindFromString
 
                 let total: IntakeTotal =
                     {
@@ -666,6 +691,7 @@ module Totals =
                                 NormSource.Custom
                             else
                                 NormSource.Standard
+                        Kind = kind
                     }
 
                 return total

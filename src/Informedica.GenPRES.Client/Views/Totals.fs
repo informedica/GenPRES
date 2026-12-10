@@ -1,10 +1,10 @@
 namespace Views
 
 
-/// Shows the intake totals in up to 3 tables, with a state icon per total, and lights up a total whose value changed.
-/// A notice above the tables names the totals checked against a custom norm. Where the norms can be set, a total with
-/// a norm has an edit button that opens a dialog to set the minimum and the maximum of the norm for the patient, or to
-/// go back to the standard norm. Shows nothing on a mobile screen.
+/// Shows the intake totals in up to three tables, by kind of total, with a state icon per total, and lights up a
+/// total whose value changed. A notice above the tables names the totals checked against a custom norm. Where the
+/// norms can be set, a total with a norm has an edit button that opens a dialog to set the minimum and the maximum of
+/// the norm for the patient, or to go back to the standard norm. Shows nothing on a mobile screen.
 module Totals =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -372,6 +372,7 @@ module Totals =
         {|
             width = "1.75rem"
             paddingX = 0
+            whiteSpace = "nowrap"
         |}
 
 
@@ -411,25 +412,6 @@ module Totals =
     let private customNoticeSx = {| marginBottom = 2 |}
 
 
-    let private splitIntoColumns maxCols (arr: 'a[]) =
-        let n = arr.Length
-
-        if n = 0 then
-            [||]
-        else
-            let cols = min n maxCols
-            let colSize = (n + cols - 1) / cols
-
-            [|
-                for c in 0 .. cols - 1 do
-                    let start = c * colSize
-                    let stop = min (start + colSize - 1) (n - 1)
-
-                    if start < n then
-                        arr[start..stop]
-            |]
-
-
     // a changed value lights up, holds its colour and then fades back to the table's own background
     let private flashMs = 3000
 
@@ -437,6 +419,7 @@ module Totals =
     let private flashSx =
         createObj
             [
+                "whiteSpace" ==> "nowrap"
                 "animation" ==> $"totalsFlash %i{flashMs}ms ease-out"
                 "@keyframes totalsFlash"
                 ==> {|
@@ -447,7 +430,8 @@ module Totals =
             ]
 
 
-    let private noFlashSx = {| |}
+    // the text of a cell stays on one line
+    let private noFlashSx = {| whiteSpace = "nowrap" |}
 
 
     // the icon of the state takes only its own width, so the value and the norm keep the room of the row
@@ -455,6 +439,7 @@ module Totals =
         {|
             width = "1.5rem"
             paddingX = 0
+            whiteSpace = "nowrap"
         |}
 
 
@@ -690,7 +675,7 @@ module Totals =
                 TotalsDisplay.substanceValue props.totals name |> Array.isEmpty |> not
             )
 
-        let columns = splitIntoColumns 3 activeRows
+        let columns = activeRows |> TotalsDisplay.kindColumns props.totals
 
         let content =
             columns
@@ -823,17 +808,15 @@ module Totals =
                     paddingBottom = 2
                 |}
 
-            // each card grows to share the row, so the bar is as wide as the page content above
-            // it; a long value wraps rather than pushing the row past the container. Each card keeps
-            // its own height, so a card with one line does not grow to a card whose text wraps
+            // the cards stay on one row: each card is at least as wide as its cells on one line and grows
+            // to share the row, so the bar is as wide as the page content above it; on a screen too narrow
+            // for the cards the row scrolls. Each card keeps its own height, so a short card does not grow
+            // to a longer one
             let sxStack =
                 {|
                     alignItems = "flex-start"
-                    ``& > *`` =
-                        {|
-                            flex = 1
-                            minWidth = 0
-                        |}
+                    overflowX = "auto"
+                    ``& > *`` = {| flex = "1 0 auto" |}
                 |}
 
             JSX.jsx

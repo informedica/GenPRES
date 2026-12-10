@@ -284,7 +284,7 @@ module Pipeline =
                                 MaxPerTime = None
                                 MinPerTimeAdj = None
                                 MaxPerTimeAdj = None
-                                IsNutrition = true
+                                Kind = TotalKind.Macronutrient
                             }
                         |]
 
@@ -5608,6 +5608,7 @@ module OrderPlanDtoTests =
                             NormText = Valid ""
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
+                            Kind = TotalKind.Macronutrient
                         }
                 Energy =
                     Some
@@ -5617,6 +5618,7 @@ module OrderPlanDtoTests =
                             NormText = Valid ""
                             State = TotalState.AboveNorm
                             Source = NormSource.Standard
+                            Kind = TotalKind.Macronutrient
                         }
                 Protein = None
                 Carbohydrate = None
@@ -5629,6 +5631,7 @@ module OrderPlanDtoTests =
                             NormText = Valid ""
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
+                            Kind = TotalKind.Micronutrient
                         }
                 Potassium = None
                 Chloride = None

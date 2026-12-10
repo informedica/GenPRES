@@ -83,6 +83,7 @@ let context: OrderContext =
                             NormText = Valid [||]
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
+                            Kind = TotalKind.Macronutrient
                         }
                 Energy =
                     Some
@@ -92,6 +93,7 @@ let context: OrderContext =
                             NormText = Valid [||]
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
+                            Kind = TotalKind.Macronutrient
                         }
             }
     }
@@ -349,6 +351,7 @@ let tests =
                                 NormText = GenOrderTypes.Valid ""
                                 State = GenOrderTypes.TotalState.WithinNorm
                                 Source = GenOrderTypes.NormSource.Standard
+                                Kind = GenOrderTypes.TotalKind.Macronutrient
                             })
                 | Error e -> failtest $"no plan context: %A{e}"
             }
@@ -836,6 +839,7 @@ let totalsTests =
                                 NormText = Types.Valid "(120 - 150)"
                                 State = Types.TotalState.OutsideNorm
                                 Source = Types.NormSource.Standard
+                                Kind = GenOrderTypes.TotalKind.Macronutrient
                             }
                 }
                 |> Totals.Dto.toDto
@@ -850,6 +854,7 @@ let totalsTests =
                             NormText = Valid [| Normal "(120 - 150)" |]
                             State = TotalState.OutsideNorm
                             Source = NormSource.Standard
+                            Kind = TotalKind.Macronutrient
                         })
             }
 
@@ -864,6 +869,7 @@ let totalsTests =
                                     NormText = Valid [| Normal "(120 - 150)" |]
                                     State = TotalState.AboveNorm
                                     Source = NormSource.Standard
+                                    Kind = TotalKind.Macronutrient
                                 }
                         Energy =
                             Some
@@ -873,6 +879,7 @@ let totalsTests =
                                     NormText = Valid [||]
                                     State = TotalState.WithinNorm
                                     Source = NormSource.Standard
+                                    Kind = TotalKind.Macronutrient
                                 }
                     }
 
@@ -961,6 +968,7 @@ let totalsTests =
                         NormText = Valid [| Normal "(120 - 150)" |]
                         State = TotalState.BelowNorm
                         Source = NormSource.Standard
+                        Kind = TotalKind.Macronutrient
                     }
 
                 t
@@ -976,6 +984,7 @@ let totalsTests =
                     NormText = Valid [| Normal "(120 - 150)" |]
                     State = TotalState.AboveNorm
                     Source = NormSource.Standard
+                    Kind = TotalKind.Macronutrient
                 }
                 |> OrderContextMapper.total
                 |> _.State
@@ -990,10 +999,44 @@ let totalsTests =
                         NormText = Valid [||] |> OrderContextMapper.textBlock
                         State = "loud"
                         Custom = false
+                        Kind = "micronutrient"
                     }
 
                 (fun () -> dto |> OrderContextMapper.totalBack |> ignore)
                 |> Expect.throwsT<System.InvalidOperationException> "unknown state"
+            }
+
+            for kind in [ TotalKind.Macronutrient; TotalKind.Micronutrient; TotalKind.Excipient ] do
+                test $"a %A{kind} total reads back from its Dto with its kind" {
+                    let t =
+                        {
+                            Norm = noNorm
+                            Value = Valid [| Normal "1" |]
+                            NormText = Valid [||]
+                            State = TotalState.NoNorm
+                            Source = NormSource.Standard
+                            Kind = kind
+                        }
+
+                    t
+                    |> OrderContextMapper.total
+                    |> OrderContextMapper.totalBack
+                    |> Expect.equal "the same" t
+                }
+
+            test "an unknown kind in a Dto throws" {
+                let dto: Totals.Dto.TotalDto =
+                    {
+                        Norm = Totals.noNorm |> Totals.Dto.normToDto
+                        Value = Valid [| Normal "1" |] |> OrderContextMapper.textBlock
+                        NormText = Valid [||] |> OrderContextMapper.textBlock
+                        State = "noNorm"
+                        Custom = false
+                        Kind = "vitamin"
+                    }
+
+                (fun () -> dto |> OrderContextMapper.totalBack |> ignore)
+                |> Expect.throwsT<System.InvalidOperationException> "unknown kind"
             }
 
             test "a total that is not there stays None both ways" {
@@ -1016,6 +1059,7 @@ let totalsTests =
                         NormText = Valid [| Normal "(60,5 - 80)" |]
                         State = TotalState.WithinNorm
                         Source = NormSource.Custom
+                        Kind = TotalKind.Macronutrient
                     }
 
                 t
@@ -1032,6 +1076,7 @@ let totalsTests =
                         NormText = Valid [||] |> OrderContextMapper.textBlock
                         State = GenOrderTypes.TotalState.WithinNorm |> Totals.Dto.stateToString
                         Custom = true
+                        Kind = "micronutrient"
                     }
 
                 dto

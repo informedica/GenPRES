@@ -1,4 +1,4 @@
-/// The totals marked as nutrition totals, which are 0 before the first order that counts in the totals, and the
+/// The macronutrient totals, which are 0 while no order that counts in the totals holds their substance, and the
 /// volume that is left within the volume norm of a patient after the orders that count in the totals.
 module TotalsRemainingVolumeTests
 
@@ -29,9 +29,9 @@ let norm min max : TotalNorm =
 [<Tests>]
 let tests =
     testList
-        "nutrition totals without orders"
+        "macronutrient totals without an order that holds them"
         [
-            test "without orders a total marked as a nutrition total is 0 and below its minimum" {
+            test "without orders a macronutrient total is 0 and below its minimum" {
                 [||]
                 |> Totals.getTotals routeMapping formRoutes [| adj (Some 80N) (Some 100N) |] [||] None weight None
                 |> _.Volume
@@ -41,7 +41,7 @@ let tests =
                     (Some(TotalState.BelowNorm, Warning "#0# mL||/kg||/dag||", Valid "(80 - 100)"))
             }
 
-            test "without orders a total that is not marked as a nutrition total is not calculated" {
+            test "without orders an excipient total is not calculated" {
                 [||]
                 |> Totals.getTotals
                     routeMapping
@@ -49,7 +49,7 @@ let tests =
                     [|
                         { adj None (Some 75N) with
                             Name = "ethanol"
-                            IsNutrition = false
+                            Kind = TotalKind.Excipient
                         }
                     |]
                     [||]
@@ -67,7 +67,7 @@ let tests =
                 |> Expect.isNone "no total"
             }
 
-            test "with an order, a nutrition total without an amount is not calculated" {
+            test "with an order, a macronutrient total that no order holds is 0 and below its minimum" {
                 [| infusion.Value |]
                 |> Totals.getTotals
                     routeMapping
@@ -78,7 +78,10 @@ let tests =
                     weight
                     None
                 |> _.Protein
-                |> Expect.isNone "no total"
+                |> Option.map (fun total -> total.State, total.Value, total.NormText)
+                |> Expect.equal
+                    "0 below the norm"
+                    (Some(TotalState.BelowNorm, Warning "#0# mL||/kg||/dag||", Valid "(1 - 2)"))
             }
         ]
 

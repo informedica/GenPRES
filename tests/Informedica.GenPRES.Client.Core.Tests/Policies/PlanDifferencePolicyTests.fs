@@ -99,6 +99,7 @@ module PlanDifferencePolicyTests =
                                                 NormText = Valid [||]
                                                 State = TotalState.WithinNorm
                                                 Source = NormSource.Standard
+                                                Kind = TotalKind.Macronutrient
                                             }
                                 }
                         }

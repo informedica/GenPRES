@@ -93,27 +93,88 @@ module Mapping =
         |> Result.mapErrorSource "getUnitMapping"
 
 
-    /// Map one row of the "Totals" sheet.
+    /// Why a row of the Totals sheet is left out.
+    [<RequireQualifiedAccess>]
+    type TotalsRowError =
+        /// The row with this name has no x in IsNutr, IsMicr or IsExc
+        | NoKind of name: string
+        /// The row with this name has an x in each of these columns
+        | SeveralKinds of name: string * columns: string list
+
+
+    /// The columns of the Totals sheet that mark the kind of a total, each with the kind it marks.
+    let kindColumns =
+        [
+            "IsNutr", TotalKind.Macronutrient
+            "IsMicr", TotalKind.Micronutrient
+            "IsExc", TotalKind.Excipient
+        ]
+
+
+    /// Returns the kind of a total of the row with the name: the kind of the one column with an x, in any case.
+    /// Returns NoKind without an x and SeveralKinds with an x in more than one column.
+    let totalKind get name =
+        match kindColumns |> List.filter (fst >> get >> String.equalsCapInsens "x") with
+        | [ (_, kind) ] -> Ok kind
+        | [] -> Error(TotalsRowError.NoKind name)
+        | marked -> Error(TotalsRowError.SeveralKinds(name, marked |> List.map fst))
+
+
+    /// Map one row of the "Totals" sheet. Returns a TotalsRowError for a row without an x in exactly one of the
+    /// columns IsNutr, IsMicr and IsExc.
     let totalsRow (get: string -> string) (_: string -> float option) =
         let toBrOpt = BigRational.toBrs >> Array.tryHead
+        let name = get "Name"
 
-        {
-            Name = get "Name"
-            MinAge = get "MinAge" |> toBrOpt
-            MaxAge = get "MaxAge" |> toBrOpt
-            MinWeight = get "MinWeight" |> toBrOpt
-            MaxWeight = get "MaxWeight" |> toBrOpt
-            MinGestAge = get "MinGestAge" |> toBrOpt
-            MaxGestAge = get "MaxGestAge" |> toBrOpt
-            Unit = get "Unit" |> UnitsParse.fromString
-            Adj = get "Adj" |> UnitsParse.fromString
-            TimeUnit = get "TimeUnit" |> UnitsParse.fromString
-            MinPerTime = get "MinPerTime" |> toBrOpt
-            MaxPerTime = get "MaxPerTime" |> toBrOpt
-            MinPerTimeAdj = get "MinPerTimeAdj" |> toBrOpt
-            MaxPerTimeAdj = get "MaxPerTimeAdj" |> toBrOpt
-            IsNutrition = get "IsNutr" |> String.equalsCapInsens "x"
-        }
+        // every column is read before the kind, so a sheet without a column fails to parse whatever the marks of
+        // a row; the kind is replaced by the kind of the marks
+        let row =
+            {
+                Name = name
+                MinAge = get "MinAge" |> toBrOpt
+                MaxAge = get "MaxAge" |> toBrOpt
+                MinWeight = get "MinWeight" |> toBrOpt
+                MaxWeight = get "MaxWeight" |> toBrOpt
+                MinGestAge = get "MinGestAge" |> toBrOpt
+                MaxGestAge = get "MaxGestAge" |> toBrOpt
+                Unit = get "Unit" |> UnitsParse.fromString
+                Adj = get "Adj" |> UnitsParse.fromString
+                TimeUnit = get "TimeUnit" |> UnitsParse.fromString
+                MinPerTime = get "MinPerTime" |> toBrOpt
+                MaxPerTime = get "MaxPerTime" |> toBrOpt
+                MinPerTimeAdj = get "MinPerTimeAdj" |> toBrOpt
+                MaxPerTimeAdj = get "MaxPerTimeAdj" |> toBrOpt
+                Kind = TotalKind.Macronutrient
+            }
+
+        totalKind get name |> Result.map (fun kind -> { row with Kind = kind })
+
+
+    /// Returns the text of the warning for a row of the Totals sheet that is left out, with the number of the row in
+    /// the sheet.
+    let totalsRowErrorText row error =
+        match error with
+        | TotalsRowError.NoKind name ->
+            $"Totals, row %i{row} (%s{name}): no x in IsNutr, IsMicr or IsExc, the row is left out"
+        | TotalsRowError.SeveralKinds(name, columns) ->
+            let marked = columns |> String.concat ", "
+            $"Totals, row %i{row} (%s{name}): an x in more than one of %s{marked}, the row is left out"
+
+
+    /// Returns the valid rows of the Totals sheet, with a warning for each row that is left out. The first parsed
+    /// row is row 2 of the sheet, below the header.
+    let validTotals rows =
+        let warnings =
+            rows
+            |> Array.indexed
+            |> Array.choose (fun (i, row) ->
+                match row with
+                | Ok _ -> None
+                | Error error -> totalsRowErrorText (i + 2) error |> Warning |> Some
+            )
+            |> Array.toList
+
+        rows |> Array.choose Result.toOption, warnings
 
 
     let getTotals dataUrlId =

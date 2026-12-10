@@ -71,6 +71,7 @@ let context id category name : OrderContext =
                             NormText = Valid [||]
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
+                            Kind = TotalKind.Macronutrient
                         }
             }
     }
@@ -95,6 +96,7 @@ let plan: OrderPlan =
                             NormText = Valid [||]
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
+                            Kind = TotalKind.Macronutrient
                         }
             }
         Norms =
@@ -172,6 +174,7 @@ let tests =
                                 NormText = GenOrderTypes.Valid ""
                                 State = GenOrderTypes.TotalState.WithinNorm
                                 Source = GenOrderTypes.NormSource.Standard
+                                Kind = GenOrderTypes.TotalKind.Macronutrient
                             })
 
                     p.Norms
