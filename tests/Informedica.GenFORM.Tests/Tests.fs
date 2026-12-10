@@ -1438,6 +1438,8 @@ module DoseRuleToDataTests =
                     "MinPerTimeAdj"
                     "MaxPerTimeAdj"
                     "IsNutr"
+                    "IsMicr"
+                    "IsExc"
                 ],
                 [],
                 [],
@@ -1675,25 +1677,79 @@ module DoseRuleToDataTests =
                                     "TimeUnit", "dag"
                                     "MinPerTimeAdj", "60"
                                     "MaxPerTimeAdj", "100"
+                                    "IsNutr", "x"
                                 ]
 
                         let get c = cells |> Map.tryFind c |> Option.defaultValue ""
 
-                        let parsed = Mapping.totalsRow get (fun _ -> None)
-
-                        (parsed.MinGestAge, parsed.MaxGestAge)
-                        |> Expect.equal "259 days to no maximum" (Some 259N, None)
+                        Mapping.totalsRow get (fun _ -> None)
+                        |> Result.map (fun parsed -> parsed.MinGestAge, parsed.MaxGestAge)
+                        |> Expect.equal "259 days to no maximum" (Ok(Some 259N, None))
                     }
 
-                    test "Totals reads IsNutr as true only for an x, in any case" {
-                        let isNutr cell =
+                    for column, kind in Mapping.kindColumns do
+                        test $"Totals reads an x in %s{column} as a %A{kind}" {
+                            let get c = if c = column then "x" else ""
+
+                            Mapping.totalsRow get (fun _ -> None)
+                            |> Result.map _.Kind
+                            |> Expect.equal "the kind" (Ok kind)
+                        }
+
+                    test "Totals reads an X in capitals as a mark and another text as no mark" {
+                        let kind cell =
                             let get c = if c = "IsNutr" then cell else ""
+                            Mapping.totalsRow get (fun _ -> None) |> Result.map _.Kind
 
-                            (Mapping.totalsRow get (fun _ -> None)).IsNutrition
+                        [ "X"; "true" ]
+                        |> List.map kind
+                        |> Expect.equal
+                            "a macronutrient, then no kind"
+                            [ Ok TotalKind.Macronutrient; Error(Mapping.TotalsRowError.NoKind "") ]
+                    }
 
-                        [ "x"; "X"; "true"; "" ]
-                        |> List.map isNutr
-                        |> Expect.equal "true, true, false, false" [ true; true; false; false ]
+                    test "Totals rejects a row with an x in more than one kind column" {
+                        let get c =
+                            match c with
+                            | "Name" -> "ijzer"
+                            | "IsMicr"
+                            | "IsExc" -> "x"
+                            | _ -> ""
+
+                        Mapping.totalsRow get (fun _ -> None)
+                        |> Result.map _.Kind
+                        |> Expect.equal
+                            "several kinds"
+                            (Error(Mapping.TotalsRowError.SeveralKinds("ijzer", [ "IsMicr"; "IsExc" ])))
+                    }
+
+                    test "Totals keeps the valid rows in their order, with a warning for each row left out" {
+                        let parse cells =
+                            let get c = cells |> Map.ofList |> Map.tryFind c |> Option.defaultValue ""
+                            Mapping.totalsRow get (fun _ -> None)
+
+                        [|
+                            [ ("Name", "volume"); ("IsNutr", "x") ]
+                            [ ("Name", "vet") ]
+                            [ ("Name", "natrium"); ("IsMicr", "x") ]
+                            [ ("Name", "ijzer"); ("IsMicr", "x"); ("IsExc", "x") ]
+                            [ ("Name", "ethanol"); ("IsExc", "x") ]
+                        |]
+                        |> Array.map parse
+                        |> Mapping.validTotals
+                        |> fun (rows, warnings) -> rows |> Array.map (fun r -> r.Name, r.Kind), warnings
+                        |> Expect.equal
+                            "the rows and the warnings"
+                            ([|
+                                "volume", TotalKind.Macronutrient
+                                "natrium", TotalKind.Micronutrient
+                                "ethanol", TotalKind.Excipient
+                             |],
+                             [
+                                 Warning "Totals, row 3 (vet): no x in IsNutr, IsMicr or IsExc, the row is left out"
+                                 Warning
+                                     "Totals, row 5 (ijzer): an x in more than one of IsMicr, IsExc, the row is left out"
+                             ])
                     }
                 ]
 

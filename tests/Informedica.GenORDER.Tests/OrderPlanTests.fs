@@ -117,7 +117,7 @@ module Fixtures =
             MaxPerTime = None
             MinPerTimeAdj = min
             MaxPerTimeAdj = max
-            IsNutrition = true
+            Kind = TotalKind.Macronutrient
         }
 
 
@@ -328,6 +328,7 @@ let tests =
                                             NormText = Valid ""
                                             State = TotalState.WithinNorm
                                             Source = NormSource.Standard
+                                            Kind = TotalKind.Macronutrient
                                         }
                             }
                     }
@@ -350,6 +351,7 @@ let tests =
                                 NormText = Valid ""
                                 State = TotalState.WithinNorm
                                 Source = NormSource.Standard
+                                Kind = TotalKind.Macronutrient
                             })
                     ids p |> Expect.equal "its order follows" [| "o-drug"; "o-lipid" |]
                 | Error e -> failtest $"{e}"
@@ -473,6 +475,7 @@ let tests =
                                             NormText = Valid ""
                                             State = TotalState.WithinNorm
                                             Source = NormSource.Standard
+                                            Kind = TotalKind.Macronutrient
                                         }
                             }
                     }
@@ -499,6 +502,7 @@ let tests =
                             NormText = Valid ""
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
+                            Kind = TotalKind.Macronutrient
                         })
                 ids p |> Expect.equal "its order after the others" [| "o-drug"; "o-p" |]
 
@@ -2953,6 +2957,7 @@ let linkTests =
                                                     NormText = Valid ""
                                                     State = TotalState.AboveNorm
                                                     Source = NormSource.Standard
+                                                    Kind = TotalKind.Macronutrient
                                                 }
                                     }
                             }
@@ -2971,6 +2976,7 @@ let linkTests =
                                         NormText = Valid ""
                                         State = TotalState.AboveNorm
                                         Source = NormSource.Standard
+                                        Kind = TotalKind.Macronutrient
                                     }
                             ))
                     }
@@ -3695,7 +3701,7 @@ module TotalsOverFixtures =
             MaxPerTime = None
             MinPerTimeAdj = None
             MaxPerTimeAdj = None
-            IsNutrition = true
+            Kind = TotalKind.Macronutrient
         }
 
 

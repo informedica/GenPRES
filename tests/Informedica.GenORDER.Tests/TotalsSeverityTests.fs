@@ -119,7 +119,7 @@ module Fixtures =
             MaxPerTime = None
             MinPerTimeAdj = None
             MaxPerTimeAdj = None
-            IsNutrition = true
+            Kind = TotalKind.Macronutrient
         }
 
 
@@ -174,6 +174,7 @@ module Fixtures =
                 | Valid _ -> TotalState.WithinNorm
                 | _ -> TotalState.AboveNorm
             Source = NormSource.Standard
+            Kind = TotalKind.Macronutrient
         }
 
 
@@ -615,6 +616,7 @@ let dtoTests =
                                     }
                                 State = "withinNorm"
                                 Custom = false
+                                Kind = "micronutrient"
                             }
                 }
                 |> Totals.Dto.fromDto
@@ -639,6 +641,7 @@ let dtoTests =
                                     }
                                 State = "loud"
                                 Custom = false
+                                Kind = "micronutrient"
                             }
                 }
                 |> Totals.Dto.fromDto
@@ -664,6 +667,7 @@ let dtoTests =
                                         NormText = Valid ""
                                         State = state
                                         Source = NormSource.Standard
+                                        Kind = TotalKind.Macronutrient
                                     }
                         }
 
@@ -1088,6 +1092,7 @@ let normDtoTests =
                             NormText = Valid "(120 - 150)"
                             State = TotalState.AboveNorm
                             Source = source
+                            Kind = TotalKind.Macronutrient
                         }
 
                     t
@@ -1104,6 +1109,7 @@ let normDtoTests =
                         NormText = Valid "(min 1)"
                         State = TotalState.WithinNorm
                         Source = NormSource.Custom
+                        Kind = TotalKind.Macronutrient
                     }
 
                 t
@@ -1112,6 +1118,103 @@ let normDtoTests =
                 |> Canonical.deserialize<Totals.Dto.TotalDto>
                 |> Totals.Dto.totalFromDto
                 |> Expect.equal "the same" (Ok t)
+            }
+        ]
+
+
+// the infusion of morphine counts in the totals and holds a volume, but no fat
+let fat =
+    { volume with
+        Name = "vet"
+        Unit = Some Units.Mass.gram
+        MinPerTimeAdj = Some 1N
+        MaxPerTimeAdj = Some 3N
+    }
+
+
+let fatOf row =
+    [| infusion.Value |]
+    |> Totals.getTotals routeMapping formRoutes [| volume; row |] [||] None weight None
+    |> _.Fat
+
+
+/// The fat total of 0 of the infusion with the kind; fails the test when there is no fat total.
+let fatTotalWith kind =
+    match fat |> fatOf with
+    | Some total -> { total with Kind = kind }
+    | None -> failtest "no fat total"
+
+
+let kindTests =
+    testList
+        "the kind of a total"
+        [
+            test "a macronutrient total that no order holds is 0" {
+                fat
+                |> fatOf
+                |> Option.map (_.Value >> Order.Print.unwrap)
+                |> Expect.equal "a fat total of 0" (Some "#0# g||/kg||/dag||")
+            }
+
+            test "a macronutrient total of 0 is below a minimum of its norm and carries the norm" {
+                fat
+                |> fatOf
+                |> Option.map (fun t -> t.State, t.NormText)
+                |> Expect.equal "below the norm" (Some(TotalState.BelowNorm, Valid "(1 - 3)"))
+            }
+
+            for kind in [ TotalKind.Micronutrient; TotalKind.Excipient ] do
+                test $"a %A{kind} total that no order holds is None" {
+                    { fat with Kind = kind } |> fatOf |> Expect.isNone "no fat total"
+                }
+
+            test "a macronutrient total that an order holds keeps its calculated value" {
+                [| infusion.Value |]
+                |> Totals.getTotals routeMapping formRoutes [| volume; fat |] [||] None weight None
+                |> _.Volume
+                |> Option.map (_.Value >> Order.Print.unwrap)
+                |> Expect.equal "the volume of the infusion" (Some "#0,52# - #2,1# mL||/kg||/dag||")
+            }
+
+            for kind in [ TotalKind.Macronutrient; TotalKind.Micronutrient; TotalKind.Excipient ] do
+                test $"a total has the kind %A{kind} of its row" {
+                    [| infusion.Value |]
+                    |> Totals.getTotals routeMapping formRoutes [| { volume with Kind = kind } |] [||] None weight None
+                    |> _.Volume
+                    |> Option.map _.Kind
+                    |> Expect.equal "the kind of the row" (Some kind)
+                }
+
+            for kind in [ TotalKind.Macronutrient; TotalKind.Micronutrient; TotalKind.Excipient ] do
+                test $"a %A{kind} total reads back from its Dto" {
+                    let total = fatTotalWith kind
+
+                    total
+                    |> Totals.Dto.totalToDto
+                    |> Totals.Dto.totalFromDto
+                    |> Expect.equal "the same total" (Ok total)
+                }
+
+            test "a Dto without a kind is an error" {
+                fat
+                |> fatOf
+                |> Option.map (fun t ->
+                    { (t |> Totals.Dto.totalToDto) with Kind = "" }
+                    |> Totals.Dto.totalFromDto
+                    |> Result.map _.Kind
+                )
+                |> Expect.equal "no kind" (Some(Error(DtoError.UnknownTotalKind "")))
+            }
+
+            test "a Dto with an unknown kind is an error" {
+                fat
+                |> fatOf
+                |> Option.map (fun t ->
+                    { (t |> Totals.Dto.totalToDto) with Kind = "vitamin" }
+                    |> Totals.Dto.totalFromDto
+                    |> Result.map _.Kind
+                )
+                |> Expect.equal "unknown kind" (Some(Error(DtoError.UnknownTotalKind "vitamin")))
             }
         ]
 
@@ -1132,4 +1235,5 @@ let tests =
             totalNormTests
             normSourceTests
             normDtoTests
+            kindTests
         ]

@@ -274,6 +274,22 @@ module OrderContextMapper =
         | GenOrderTypes.TotalState.OutsideNorm -> TotalState.OutsideNorm
 
 
+    /// Maps a total kind of the contract to the total kind of GenORDER.
+    let totalKind =
+        function
+        | TotalKind.Macronutrient -> GenOrderTypes.TotalKind.Macronutrient
+        | TotalKind.Micronutrient -> GenOrderTypes.TotalKind.Micronutrient
+        | TotalKind.Excipient -> GenOrderTypes.TotalKind.Excipient
+
+
+    /// Maps a total kind of GenORDER to the total kind of the contract.
+    let totalKindBack =
+        function
+        | GenOrderTypes.TotalKind.Macronutrient -> TotalKind.Macronutrient
+        | GenOrderTypes.TotalKind.Micronutrient -> TotalKind.Micronutrient
+        | GenOrderTypes.TotalKind.Excipient -> TotalKind.Excipient
+
+
     /// Maps a norm to the norm Dto of GenORDER. A decimal bound maps to the exact BigRational.
     let norm (n: TotalNorm) : TotalsDto.NormDto =
         {
@@ -304,11 +320,12 @@ module OrderContextMapper =
             NormText = t.NormText |> textBlock
             State = t.State |> totalState |> TotalsDto.stateToString
             Custom = t.Source = NormSource.Custom
+            Kind = t.Kind |> totalKind |> TotalsDto.kindToString
         }
 
 
     /// Maps the Dto of a total to the total. Throws InvalidOperationException for a block of an unknown kind, as
-    /// textBlockBack does, and for an unknown state.
+    /// textBlockBack does, for an unknown state and for an unknown kind.
     let totalBack (dto: TotalsDto.TotalDto) : IntakeTotal =
         {
             Norm = dto.Norm |> normBack
@@ -323,6 +340,10 @@ module OrderContextMapper =
                     NormSource.Custom
                 else
                     NormSource.Standard
+            Kind =
+                match dto.Kind |> TotalsDto.kindFromString with
+                | Ok kind -> kind |> totalKindBack
+                | Error _ -> invalidOp $"The total kind '%s{dto.Kind}' is unknown"
         }
 
 
@@ -576,6 +597,7 @@ module OrderContextMapper =
         | DtoError.UnknownDoseType s -> $"Onbekend doseertype: %s{s}"
         | DtoError.UnknownTextKind s -> $"Onbekende tekstsoort: %s{s}"
         | DtoError.UnknownTotalState s -> $"Onbekende totaalstatus: %s{s}"
+        | DtoError.UnknownTotalKind s -> $"Onbekende totaalsoort: %s{s}"
         | DtoError.UnknownCategory s -> $"Onbekende categorie: %s{s}"
         | DtoError.Missing f -> $"Ontbreekt: %s{f}"
         | DtoError.Unreadable m -> $"Onleesbare tekst: %s{m}"

@@ -911,6 +911,18 @@ module Types =
         | StandardInfusions
 
 
+    /// The kind of a total, by the column of the Totals sheet with an x.
+    [<RequireQualifiedAccess>]
+    type TotalKind =
+        /// Sheet column "IsNutr": volume, energy, carbohydrate, protein and fat, which are 0 without an order that
+        /// holds them
+        | Macronutrient
+        /// Sheet column "IsMicr": an electrolyte, a mineral or a vitamin, such as sodium, iron or vitamin D
+        | Micronutrient
+        /// Sheet column "IsExc": an excipient, such as ethanol or propylene glycol
+        | Excipient
+
+
     /// Holds the record types of the sheet rows other than FormRoute, Reconstitution and Formulary: the unit and route
     /// mappings, the totals, the rule sets, the link rules and the dose rules. The module is declared after the domain
     /// types, so the domain types cannot refer to the row types.
@@ -956,7 +968,8 @@ module Types =
         /// </summary>
         /// <remarks>
         /// The resource is optional: a load failure gives an empty array and a Warning, and does not fail
-        /// the whole load (see <c>Resources.defaultRegistry</c>).
+        /// the whole load (see <c>Resources.defaultRegistry</c>). A row without an x in exactly one of the
+        /// columns IsNutr, IsMicr and IsExc is left out with a Warning.
         /// </remarks>
         type TotalsData =
             {
@@ -978,9 +991,8 @@ module Types =
                 MaxPerTime: BigRational option
                 MinPerTimeAdj: BigRational option
                 MaxPerTimeAdj: BigRational option
-                /// sheet column "IsNutr": an x marks a nutrition total, such as volume or energy, which is 0 without
-                /// an order that counts; an empty cell is any other total, such as an excipient
-                IsNutrition: bool
+                /// sheet columns "IsNutr", "IsMicr" and "IsExc": the kind of the total, by the one column with an x
+                Kind: TotalKind
             }
 
 

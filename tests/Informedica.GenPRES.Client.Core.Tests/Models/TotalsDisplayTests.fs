@@ -24,6 +24,7 @@ let private intake =
                     NormText = norm
                     State = TotalState.AboveNorm
                     Source = NormSource.Custom
+                    Kind = TotalKind.Macronutrient
                 }
         Energy =
             Some
@@ -33,8 +34,22 @@ let private intake =
                     NormText = Valid [||]
                     State = TotalState.WithinNorm
                     Source = NormSource.Standard
+                    Kind = TotalKind.Macronutrient
                 }
     }
+
+
+/// A total within its norm, with the kind.
+let totalOf kind =
+    {
+        Norm = noNorm
+        Value = valid
+        NormText = Valid [||]
+        State = TotalState.WithinNorm
+        Source = NormSource.Standard
+        Kind = kind
+    }
+    |> Some
 
 
 [<Tests>]
@@ -148,5 +163,53 @@ let tests =
 
             test "totals without a volume total are not above the norm" {
                 Totals.empty |> TotalsDisplay.volumeIsAboveNorm |> Expect.isFalse "not above"
+            }
+
+            test "a calculated total has its kind, a total that is not calculated has none" {
+                [ "volume"; "vet"; "onbekend" ]
+                |> List.map (TotalsDisplay.substanceKind intake)
+                |> Expect.equal "macronutrient, none, none" [ Some TotalKind.Macronutrient; None; None ]
+            }
+
+            test "the rows are one column per kind, the macronutrients first, each in the order of the rows" {
+                let intake =
+                    { Totals.empty with
+                        Volume = totalOf TotalKind.Macronutrient
+                        Sodium = totalOf TotalKind.Micronutrient
+                        Energy = totalOf TotalKind.Macronutrient
+                        Ethanol = totalOf TotalKind.Excipient
+                        Iron = totalOf TotalKind.Micronutrient
+                    }
+
+                [| "volume"; "natrium"; "energie"; "ethanol"; "ijzer"; "vet" |]
+                |> Array.map (fun name -> [| name; ""; "" |])
+                |> TotalsDisplay.kindColumns intake
+                |> Array.map (Array.map Array.head)
+                |> Expect.equal
+                    "three columns, fat not calculated"
+                    [| [| "volume"; "energie" |]; [| "natrium"; "ijzer" |]; [| "ethanol" |] |]
+            }
+
+            test "a kind without a row has no column" {
+                [| [| "volume"; ""; "" |] |]
+                |> TotalsDisplay.kindColumns intake
+                |> Array.map (Array.map Array.head)
+                |> Expect.equal "the macronutrient column only" [| [| "volume" |] |]
+            }
+
+            test "with two kinds, the second column is split in two, the first half the larger" {
+                let intake =
+                    { Totals.empty with
+                        Volume = totalOf TotalKind.Macronutrient
+                        Sodium = totalOf TotalKind.Micronutrient
+                        Potassium = totalOf TotalKind.Micronutrient
+                        Calcium = totalOf TotalKind.Micronutrient
+                    }
+
+                [| "volume"; "natrium"; "kalium"; "calcium" |]
+                |> Array.map (fun name -> [| name; ""; "" |])
+                |> TotalsDisplay.kindColumns intake
+                |> Array.map (Array.map Array.head)
+                |> Expect.equal "three columns" [| [| "volume" |]; [| "natrium"; "kalium" |]; [| "calcium" |] |]
             }
         ]

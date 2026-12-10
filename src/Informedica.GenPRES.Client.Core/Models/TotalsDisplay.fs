@@ -98,6 +98,28 @@ module TotalsDisplay =
         |> Option.exists (fun total -> total.Source = NormSource.Custom)
 
 
+    /// Returns the kind of the total for the substance name of a row, or None for an unknown name or a total that
+    /// is not calculated.
+    let substanceKind intake name = name |> substanceToTotal intake |> Option.map _.Kind
+
+
+    /// Returns the rows as columns, one per kind of total: the macronutrients, the micronutrients and the excipients,
+    /// each in the order of the rows. A kind without a row has no column, and a row without a calculated total is in
+    /// no column. With two columns, the second column is split in two halves, the first half the larger, so the
+    /// totals keep three columns.
+    let kindColumns intake rows =
+        let columns =
+            [| TotalKind.Macronutrient; TotalKind.Micronutrient; TotalKind.Excipient |]
+            |> Array.map (fun kind -> rows |> Array.filter (Array.head >> substanceKind intake >> (=) (Some kind)))
+            |> Array.filter (Array.isEmpty >> not)
+
+        match columns with
+        | [| first; second |] when second |> Array.length > 1 ->
+            let half = (Array.length second + 1) / 2
+            [| first; second[.. half - 1]; second[half..] |]
+        | _ -> columns
+
+
     /// Returns the substance names of the rows whose total was checked against a custom norm, in the order
     /// of the rows.
     let customSubstances intake rows =

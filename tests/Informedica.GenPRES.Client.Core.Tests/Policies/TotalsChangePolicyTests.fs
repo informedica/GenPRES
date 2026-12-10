@@ -22,6 +22,7 @@ module TotalsChangePolicyTests =
                 NormText = Valid [||]
                 State = TotalState.WithinNorm
                 Source = NormSource.Standard
+                Kind = TotalKind.Macronutrient
             }
 
 
@@ -73,6 +74,7 @@ module TotalsChangePolicyTests =
                                             NormText = Valid [||]
                                             State = TotalState.WithinNorm
                                             Source = NormSource.Standard
+                                            Kind = TotalKind.Macronutrient
                                         }
                             }
                             |> TotalsChangePolicy.changedItems totals
@@ -97,6 +99,7 @@ module TotalsChangePolicyTests =
                                             NormText = Valid [||]
                                             State = TotalState.AboveNorm
                                             Source = NormSource.Standard
+                                            Kind = TotalKind.Micronutrient
                                         }
                             }
                             |> TotalsChangePolicy.changedItems totals

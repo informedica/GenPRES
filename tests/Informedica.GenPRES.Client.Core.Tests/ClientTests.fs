@@ -1440,6 +1440,7 @@ let slotViewTests =
                                     NormText = Valid [||]
                                     State = TotalState.WithinNorm
                                     Source = NormSource.Standard
+                                    Kind = TotalKind.Macronutrient
                                 }
                     }
                 let remaining: TotalNorm = { noNorm with Min = Some 20m }

@@ -34,7 +34,7 @@ module Fixture =
             MaxPerTime = None
             MinPerTimeAdj = norm |> fst |> br
             MaxPerTimeAdj = norm |> snd |> br
-            IsNutrition = true
+            Kind = TotalKind.Macronutrient
         }
 
 

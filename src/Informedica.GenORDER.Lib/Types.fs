@@ -26,6 +26,10 @@ module Types =
     type ComponentSelection = Informedica.GenForm.Lib.Types.ComponentSelection
 
 
+    /// Type alias for TotalKind from Informedica.GenForm.Lib.Types
+    type TotalKind = Informedica.GenForm.Lib.Types.TotalKind
+
+
     /// <summary>
     /// An OrderVariable represents the combination
     /// of a Variable and Constraints
@@ -822,7 +826,8 @@ module Types =
 
 
     /// A total as the text block of its value and the text block of its norm, the state of the total against the
-    /// norm, the norm, and where the norm comes from. The name Total is taken by the order variable of a dose total.
+    /// norm, the norm, where the norm comes from and the kind of the total. The name Total is taken by the order
+    /// variable of a dose total.
     type IntakeTotal =
         {
             /// The norm per kg per time the total is checked against
@@ -835,6 +840,8 @@ module Types =
             State: TotalState
             /// Whether the norm is the standard norm of the Totals row or a custom norm
             Source: NormSource
+            /// The kind of the total, by the kind of its Totals row
+            Kind: TotalKind
         }
 
 
@@ -1226,6 +1233,8 @@ module Types =
         | UnknownTextKind of string
         /// A total state string that names no total state
         | UnknownTotalState of string
+        /// A total kind string that names no total kind
+        | UnknownTotalKind of string
         /// The order of a scenario could not be created from its Dto
         | OrderNotCreated of string
         /// An order category string that names no order category

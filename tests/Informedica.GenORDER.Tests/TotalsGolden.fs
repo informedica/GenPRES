@@ -38,7 +38,7 @@ module Reference =
             MaxPerTime = None
             MinPerTimeAdj = None
             MaxPerTimeAdj = None
-            IsNutrition = true
+            Kind = TotalKind.Micronutrient
         }
 
 
