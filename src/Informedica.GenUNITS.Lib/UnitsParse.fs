@@ -14,6 +14,7 @@ module UnitsParse =
     open Units
     open Combine
 
+    /// Whether every group named between square brackets in the text is General, also when no group is named.
     let groupIsGeneralOrNone s =
         let xs = (String.regex "[^\[\]]+(?=\])").Matches(s)
         xs |> Seq.map _.Value |> Seq.forall (String.equalsCapInsens "general")

@@ -42,7 +42,12 @@ COPY data/config data/config
 RUN dotnet run bundle
 
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0
+# The runtime base image, an Ubuntu image, is pinned by digest, so two builds of the same commit start from the same
+# runtime and operating system packages. The digest is that of the multi-architecture index, so it resolves to the
+# amd64 or the arm64 image, and the tag stays for the reader. tini below is installed at build time and its version is
+# not pinned, but the image SBOM made in tag-release.yml records the version that ships. Dependabot proposes a new
+# digest when the tag moves.
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7
 
 # Curated single version number for the whole app (server, client, libraries).
 # Sourced from the root Directory.Build.props by the caller (see the

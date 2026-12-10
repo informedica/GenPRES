@@ -142,7 +142,8 @@ module Combine =
     /// <param name="u2"></param>
     /// <param name="u1"></param>
     /// <example>
-    /// Distance (Meter 2N) |> times (Distance (Meter 3N)) = CombiUnit (Distance (Meter 2N), OpTimes, Distance (Meter 3N))
+    /// Distance (Meter 2N) |> times (Distance (Meter 3N)) =
+    /// CombiUnit (Distance (Meter 2N), OpTimes, Distance (Meter 3N))
     /// </example>
     let times u2 u1 = (u1, OpTimes, u2) |> createCombiUnit
 
