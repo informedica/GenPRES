@@ -394,6 +394,12 @@ def is_pending(detail):
     return any(r and not r.get("completedAt") for r in final_runs(detail).values())
 
 
+def needs_refresh(detail):
+    """Whether a PR is fetched again: a required build on its head commit, or on its merge commit, was still running
+    when the PR was fetched."""
+    return is_pending(detail) or build_state((detail.get("merge") or {}).get("runs", [])) == "pending"
+
+
 def compact_runs(contexts):
     """The check runs of a commit that the measures read: the builds and the lint check."""
     return [
@@ -435,10 +441,10 @@ def cached_details():
 
 def pr_details(numbers, batch=10):
     """Reviews, head-commit checks, every commit's builds and the merge commit's builds per PR, ten PRs to a GraphQL
-    query, from the cache where fetched before. A PR with a required build still running is fetched again. A PR the
-    query returns as null is left out until a later run."""
+    query, from the cache where fetched before. A PR with a required build still running on its head or merge commit is
+    fetched again. A PR the query returns as null is left out until a later run."""
     cache = load(DETAIL_FILE, {})
-    todo = sorted(n for n in numbers if str(n) not in cache or is_pending(cache[str(n)]))
+    todo = sorted(n for n in numbers if str(n) not in cache or needs_refresh(cache[str(n)]))
     owner, name = REPO_SLUG.split("/")
     for i in range(0, len(todo), batch):
         part = todo[i : i + batch]

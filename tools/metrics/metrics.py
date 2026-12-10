@@ -35,7 +35,6 @@ from collect import (
     DOSING_SHORT,
     LINT_CHECK,
     OUT,
-    REQUIRED_BUILDS,
     GhError,
     GitError,
     build_state,
@@ -1013,12 +1012,12 @@ def power_points(n1, phi, seen, k0=None, n0=None):
 
 def gating(prs, detail):
     """How the merged pull requests of the pull-request rules were let in, overall and for those that change a dosing
-    library: approved by an account other than the pull request's author, and merged after every required build on
-    the head commit had passed. The lint check counts as a required build on a pull request where it ran. Logins are
-    compared for equality only; nothing is attributed to anyone. A pull request with no required build run is
-    counted under no_build and left out of the build gate, and one with required builds still running when it was
-    read and none finished under pending, which is left out too. A pull request not green with a finished required
-    run counts as before_green whether or not another build was still running, because it was read after the merge.
+    library: approved, before the merge, by an account other than the pull request's author, and merged after every
+    required build on the head commit had passed. The lint check counts as a required build on a pull request where it
+    ran. Logins are compared for equality only; nothing is attributed to anyone. A pull request with no required build
+    run is counted under no_build and left out of the build gate, and one with required builds still running when it was
+    read and none finished under pending, which is left out too. A pull request not green with a finished required run
+    counts as before_green whether or not another build was still running, because it was read after the merge.
 
     Beside these, two views from every commit of the pull request and from the merge commit, which the cache holds
     only for a pull request fetched since 9 Dec 2026: ever_green (a commit of the pull request had all required builds
@@ -1046,11 +1045,20 @@ def gating(prs, detail):
         if not p or p["number"] not in detail:
             continue
         d, author = detail[p["number"]], (p.get("author") or {}).get("login")
-        approved = any(r.get("state") == "APPROVED" and r.get("by") and r["by"] != author for r in d["reviews"])
-        runs = [c for c in d["checks"] if c["name"] in REQUIRED_BUILDS and c.get("completedAt")]
+        approved = any(
+            r.get("state") == "APPROVED"
+            and r.get("by")
+            and r["by"] != author
+            and r.get("at")
+            and r["at"] <= p["mergedAt"]
+            for r in d["reviews"]
+        )
+        # the required builds of this PR: a retired build counts where it ran, as in final_runs
+        required = tuple(final_runs(d))
+        runs = [c for c in d["checks"] if c["name"] in required and c.get("completedAt")]
         done = runs + [c for c in d["checks"] if c["name"] == LINT_CHECK and c.get("completedAt")]
         lint = latest_runs(d["checks"], (LINT_CHECK,))[LINT_CHECK]
-        needed = REQUIRED_BUILDS + ((LINT_CHECK,) if lint else ())
+        needed = required + ((LINT_CHECK,) if lint else ())
         # every required build, and the lint check where it ran, had a green run that finished before the merge
         green = all(
             any(c["name"] == n and c["conclusion"] == "SUCCESS" and c["completedAt"] <= p["mergedAt"] for c in done)
@@ -2851,6 +2859,9 @@ def main():
     try:
         # in the order of the reads, so a failed coverage listing leaves the PR, build and issue caches refreshed
         found = collect(args.ref, since, now, args.offline)
+        # only the PRs whose merge commit is on the measured ref, so a pinned commit is not credited with later merges
+        on_ref = {landing["hash"] for landing in found["landings"]}
+        found["prs"] = {n: p for n, p in found["prs"].items() if (p.get("mergeCommit") or {}).get("oid") in on_ref}
         # the problem reports, loaded before the periods so every week, the history included, counts those opened in it
         bugs, bugs_fetched = classc.bug_issues(args.offline), classc.fetched_at()
         cov, coverage_warnings = coverage.collect(args.offline)
@@ -2863,8 +2874,9 @@ def main():
     warnings = stale_fetch(args.ref, now, last_commit, args.offline) + coverage_warnings
     # a month ends at the last full month before the branch's last commit; a week at the last full week before the
     # run, so a run on the morning the week ends counts that week whether or not anything was committed since midnight.
-    # An offline run has no fresh fetch, so it keeps to the branch's last commit
-    as_of = last_commit if args.offline else max(now, last_commit)
+    # An offline run has no fresh fetch, so it keeps to the branch's last commit. A pinned commit or a local branch
+    # also ends at its last commit, so a rerun of the same ref gives the same weeks
+    as_of = last_commit if args.offline or not tracks_remote(args.ref) else max(now, last_commit)
     week_ends = {k: hi for k, _, hi in weeks(weekly_since, as_of)}
     week_shas = {k: snapshot_sha(data, hi) for k, hi in week_ends.items()}
     month_shas = {k: snapshot_sha(data, hi) for k, _, hi in months(monthly_since, last_commit)}
