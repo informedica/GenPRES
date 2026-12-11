@@ -11,6 +11,7 @@ module OrderPlan =
     open Informedica.GenPRES.Client.Core.MachinePolicies
 
 
+    open Browser
     open Fable.Core
     open Fable.Core.JsInterop
     open Feliz
@@ -21,8 +22,14 @@ module OrderPlan =
     open OrderContextMachine
 
 
+    // the popper closes this long after the pointer has left the cell and the popper
+    let private closeDelayMs = 1000
+
+
     /// A plan table cell that steps its order: shows the text and a quantity field in a popper anchored to
-    /// the cell. A click, Enter or Space opens or closes the popper, which also has its own close button.
+    /// the cell. The popper opens when the mouse pointer moves over the cell, and closes one second after the
+    /// pointer has left both the cell and the popper. A click, a tap, Enter or Space on the cell opens or closes
+    /// the popper; a click outside the cell and the popper closes it, and the popper has its own close button.
     /// The plan view decides which cell is open, so only one is open at a time. Clicks and keys inside the
     /// cell do not reach the row, so the order dialog does not open. The popper stays mounted while closed,
     /// so a step that still counts clicks is sent after the close.
@@ -36,11 +43,17 @@ module OrderPlan =
                 isOpen: bool
                 // True when the cell cannot be opened now: it is grey, and only an open popper can be closed.
                 disabled: bool
+                onOpen: unit -> unit
                 onToggle: unit -> unit
                 onClose: unit -> unit
             |})
         =
         let anchor, setAnchor = React.useState<Browser.Types.Element option> None
+        let closeTimer = React.useRef (None: int option)
+
+        let cancelClose () =
+            closeTimer.current |> Option.iter JS.clearTimeout
+            closeTimer.current <- None
 
         let toggle (e: Browser.Types.Event) =
             e.stopPropagation ()
@@ -60,8 +73,43 @@ module OrderPlan =
 
         let stop (e: Browser.Types.Event) = e.stopPropagation ()
 
+        // a touch or a pen also sends pointer events, but only a mouse pointer can hover
+        let isMouse (e: Browser.Types.Event) = (e?pointerType: string) = "mouse"
+
+        let openOnHover (e: Browser.Types.Event) =
+            cancelClose ()
+
+            if isMouse e && not props.disabled && not props.isOpen then
+                setAnchor (Some(e.currentTarget :?> Browser.Types.Element))
+                props.onOpen ()
+
+        let keepOpen (_: Browser.Types.Event) = cancelClose ()
+
+        let closeAfterLeave (e: Browser.Types.Event) =
+            if isMouse e && props.isOpen then
+                cancelClose ()
+                closeTimer.current <- Some(JS.setTimeout props.onClose closeDelayMs)
+
         let isOpen = props.isOpen && anchor.IsSome
         let anchorEl = anchor |> Option.map box |> Option.defaultValue null
+
+        // While the popper is open, a click that reaches the document closes it. A click on the cell or in the
+        // popper, also in a menu that a field in the popper opens, stops at the cell and does not reach the
+        // document. A cell that closes drops its close timer, so the timer cannot close a cell opened after it.
+        React.useEffect (
+            (fun () ->
+                if isOpen then
+                    let closeOutside (_: Browser.Types.Event) = props.onClose ()
+                    document.addEventListener ("click", closeOutside)
+
+                    fun () ->
+                        document.removeEventListener ("click", closeOutside)
+                        cancelClose ()
+                else
+                    ignore
+            ),
+            [| box isOpen |]
+        )
 
         // a cell that can be stepped reads as a control: a light blue box with a pencil, darker
         // under the pointer and while its field is open; grey while it cannot be opened
@@ -132,10 +180,19 @@ module OrderPlan =
             tabIndex={tabIndex}
             onClick={toggle}
             onKeyDown={onKey}
+            onPointerEnter={openOnHover}
+            onPointerLeave={closeAfterLeave}
         >
             {props.text}{Mui.Icons.Edit}
             <Popper open={isOpen} anchorEl={anchorEl} placement="bottom-start" keepMounted={true} sx={popperSx}>
-                <Paper elevation={4} sx={paperSx} onClick={stop} onKeyDown={stop}>
+                <Paper
+                    elevation={4}
+                    sx={paperSx}
+                    onClick={stop}
+                    onKeyDown={stop}
+                    onPointerEnter={keepOpen}
+                    onPointerLeave={closeAfterLeave}
+                >
                     {props.field}
                     <IconButton size="small" aria-label={props.closeLabel} title={props.closeLabel} onClick={close}>
                         {Mui.Icons.Close}
@@ -354,6 +411,7 @@ module OrderPlan =
                         closeLabel = "sluiten"
                         isOpen = openCell = Some key
                         disabled = cellsRest
+                        onOpen = fun () -> setOpenCell (Some key)
                         onToggle = fun () -> setOpenCell (if openCell = Some key then None else Some key)
                         onClose = fun () -> setOpenCell None
                     |}
