@@ -33,6 +33,13 @@ module SectionFoldPolicyTests =
     let noVals = ovar None
 
 
+    /// A variable without values, with a range from 1 to 4.
+    let range =
+        let var = Order.Variable.create "test" false (Some(vu [| 1m |])) true None (Some(vu [| 4m |])) true None
+
+        Order.OrderVariable.create "test" (variable None) (variable None) var None IsNormal
+
+
     let emptyOrder = OrderFixtures.defaultFor<Order>()
 
 
@@ -267,6 +274,15 @@ module SectionFoldPolicyTests =
                             |> Expect.equal "should be one" 1
                         }
 
+                        test "a frequency with a range is shown" {
+                            let ord = order discontinuous oneVal [||]
+
+                            { ord with Schedule = { ord.Schedule with Frequency = range } }
+                            |> SectionFoldPolicy.administrationVariables
+                            |> List.contains range
+                            |> Expect.isTrue "should contain the frequency"
+                        }
+
                         test "a timed order shows the frequency, the dose quantity, the dose rate and the time" {
                             order timed oneVal [||]
                             |> SectionFoldPolicy.administrationVariables
@@ -351,6 +367,15 @@ module SectionFoldPolicyTests =
                             let itm = item "a" false oneVal
 
                             order discontinuous twoVals [| itm |]
+                            |> SectionFoldPolicy.doseAndAdministrationSolved false None (Some itm.Name)
+                            |> Expect.isFalse "should not be solved"
+                        }
+
+                        test "a frequency with a range is not solved" {
+                            let itm = item "a" false oneVal
+                            let ord = order discontinuous oneVal [| itm |]
+
+                            { ord with Schedule = { ord.Schedule with Frequency = range } }
                             |> SectionFoldPolicy.doseAndAdministrationSolved false None (Some itm.Name)
                             |> Expect.isFalse "should not be solved"
                         }

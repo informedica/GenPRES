@@ -31,6 +31,13 @@ module SectionFoldPolicy =
         ovar.Variable.Vals |> Option.exists (fun v -> v.Value |> Array.isEmpty |> not)
 
 
+    /// Whether the variable has at least one value, or a range to show when it has no values.
+    let hasValsOrRange (ovar: OrderVariable) =
+        match ovar.Variable.Vals with
+        | Some vu -> vu.Value |> Array.isEmpty |> not
+        | None -> OrderDisplay.Variable.renderValue 3 ovar.Variable <> ""
+
+
     /// The component named componentName, or the first component when the name is None. None when no component has
     /// the name.
     let selectedComponent componentName (ord: Order) =
@@ -81,19 +88,19 @@ module SectionFoldPolicy =
 
     /// The variables the administration section shows, under the conditions of its fields: the frequency for a
     /// discontinuous or timed schedule, the dose quantity for a schedule that is not continuous and the
-    /// administration time, each when it has values, and the dose rate for a continuous, timed or once-timed
+    /// administration time, each when it has values or a range, and the dose rate for a continuous, timed or once-timed
     /// schedule, also without values, because that field always shows.
     let administrationVariables (ord: Order) =
         let sch = ord.Schedule
 
         [
-            if (sch.IsDiscontinuous || sch.IsTimed) && hasVals sch.Frequency then
+            if (sch.IsDiscontinuous || sch.IsTimed) && hasValsOrRange sch.Frequency then
                 sch.Frequency
-            if not sch.IsContinuous && hasVals ord.Orderable.Dose.Quantity then
+            if not sch.IsContinuous && hasValsOrRange ord.Orderable.Dose.Quantity then
                 ord.Orderable.Dose.Quantity
             if sch.IsContinuous || sch.IsTimed || sch.IsOnceTimed then
                 ord.Orderable.Dose.Rate
-            if hasVals sch.Time then
+            if hasValsOrRange sch.Time then
                 sch.Time
         ]
 
@@ -117,12 +124,7 @@ module SectionFoldPolicy =
             | QuantityModePolicy.Mode.Selectable
             | QuantityModePolicy.Mode.Fixed -> false
 
-        // This field counts a range as one value, where the other fields count none.
-        let hasValsOrRange (ovar: OrderVariable) =
-            match ovar.Variable.Vals with
-            | Some vu -> vu.Value |> Array.isEmpty |> not
-            | None -> OrderDisplay.Variable.renderValue 3 ovar.Variable <> ""
-
+        // Unlike the other preparation fields, this field also shows a range.
         let compOrdQty =
             selectedCmp
             |> Option.filter (fun _ -> multiComponent)
