@@ -1,5 +1,5 @@
 ---
-last_commit_released: c6ee9151b6c42c371af5e371d188db4ca830284e
+last_commit_released: 55b066e769cc82c1b1562aa12d03f6a3d93b1f4f
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,22 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.73 - 2026-12-11
+
+### 🚀 Features
+
+* *(genorder)* Show the feeding percentage of a supplement ([ab26525a](https://github.com/informedica/GenPRES/commit/ab26525a3edd282c0dc88d4b21587b7a8e6be2e8))
+* *(ui)* Group the totals by kind, macronutrients first ([4d11ae89](https://github.com/informedica/GenPRES/commit/4d11ae89802547295d2deccfc651d51096bdd3ed))
+* *(ui)* Open the plan value chip popup on hover ([f898e56f](https://github.com/informedica/GenPRES/commit/f898e56fecadccdf292e62e5048c6c58a4883faf))
+* *(ui)* Fold the preparation until the dose is solved ([3d920d67](https://github.com/informedica/GenPRES/commit/3d920d678f391bec26aceead571a10ec1fac9317))
+
+### 🐞 Bug Fixes
+
+* *(genorder)* Give continuous supplements a percentage ([da3413ca](https://github.com/informedica/GenPRES/commit/da3413cadbc669bf51be277d7909a0a745b8a627))
+* *(ui)* Keep the preparation folded while a field shows a range ([782742a1](https://github.com/informedica/GenPRES/commit/782742a185c570da4dc8f8cab30be33bd0b4d381))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/c6ee9151b6c42c371af5e371d188db4ca830284e..55b066e769cc82c1b1562aa12d03f6a3d93b1f4f)</small></strong>
 
 ## 0.1.2-alpha.72 - 2026-12-09
 
