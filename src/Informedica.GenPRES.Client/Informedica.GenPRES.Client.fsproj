@@ -26,6 +26,7 @@
     <Compile Include="./Components/Notice.fs" />
     <Compile Include="./Components/PatientNotice.fs" />
     <Compile Include="./Components/SectionHeading.fs" />
+    <Compile Include="./Components/FoldButton.fs" />
     <Compile Include="./Components/ValueChip.fs" />
     <Compile Include="./Components/TotalIcon.fs" />
     <Compile Include="./Components/TotalStateIcon.fs" />

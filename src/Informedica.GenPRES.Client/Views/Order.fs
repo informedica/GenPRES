@@ -670,204 +670,52 @@ module Order =
                 | None -> Some 0
                 | Some i -> Some i
 
-        let showDosingDivider =
-            match shownOrder with
-            | None -> false
-            | Some ord ->
-                let hasSubstIndx = substIndx.IsSome && itms |> Array.length > 0
+        let dosingVariables =
+            shownOrder
+            |> Option.map (SectionFoldPolicy.dosingVariables useAdjust state.SelectedComponent state.SelectedItem)
+            |> Option.defaultValue []
 
-                // Substance dose quantity: shown for a schedule that is not continuous when the item has values.
-                let hasSubstDoseQty =
-                    hasSubstIndx
-                    && ord.Schedule.IsContinuous |> not
-                    && substIndx
-                       |> Option.bind (fun i -> itms |> Array.tryItem i)
-                       |> Option.bind (fun itm ->
-                           itm.Dose.Quantity.Variable.Vals
-                           |> Option.map (fun v -> v.Value |> Array.isEmpty |> not)
-                       )
-                       |> Option.defaultValue false
-
-                // Adjusted substance dose quantity: shown for a once or once-timed schedule with an adjusted
-                // dose when the item has values.
-                let hasSubstDoseQtyAdj =
-                    hasSubstIndx
-                    && useAdjust
-                    && (ord.Schedule.IsOnce || ord.Schedule.IsOnceTimed)
-                    && substIndx
-                       |> Option.bind (fun i -> itms |> Array.tryItem i)
-                       |> Option.bind (fun itm ->
-                           itm.Dose.QuantityAdjust.Variable.Vals
-                           |> Option.map (fun v -> v.Value |> Array.isEmpty |> not)
-                       )
-                       |> Option.defaultValue false
-
-                // Substance dose per time: shown for a schedule that is not continuous when the item has values.
-                let hasSubstPerTime =
-                    hasSubstIndx
-                    && ord.Schedule.IsContinuous |> not
-                    && substIndx
-                       |> Option.bind (fun i -> itms |> Array.tryItem i)
-                       |> Option.bind (fun itm ->
-                           let vals =
-                               if useAdjust then
-                                   itm.Dose.PerTimeAdjust.Variable.Vals
-                               else
-                                   itm.Dose.PerTime.Variable.Vals
-
-                           vals |> Option.map (fun v -> v.Value |> Array.isEmpty |> not)
-                       )
-                       |> Option.defaultValue false
-
-                // Substance dose rate: shown for a continuous schedule when the item has values.
-                let hasSubstRate =
-                    hasSubstIndx
-                    && ord.Schedule.IsContinuous
-                    && substIndx
-                       |> Option.bind (fun i -> itms |> Array.tryItem i)
-                       |> Option.bind (fun itm ->
-                           let vals =
-                               if useAdjust then
-                                   itm.Dose.RateAdjust.Variable.Vals
-                               else
-                                   itm.Dose.Rate.Variable.Vals
-
-                           vals |> Option.map (fun v -> v.Value |> Array.isEmpty |> not)
-                       )
-                       |> Option.defaultValue false
-
-                hasSubstDoseQty || hasSubstDoseQtyAdj || hasSubstPerTime || hasSubstRate
+        let administrationVariables =
+            shownOrder
+            |> Option.map SectionFoldPolicy.administrationVariables
+            |> Option.defaultValue []
 
         // The variables the five preparation fields show, under the same conditions as the fields, so the
-        // heading shows exactly when a preparation field shows. A field without values and steps renders nothing.
-        let preparationVariables: OrderVariable list =
-            match shownOrder with
-            | None -> []
-            | Some ord ->
-                let multiComponent = ord.Orderable.Components |> Array.length > 1
+        // heading shows exactly when a preparation field shows.
+        let preparationVariables =
+            shownOrder
+            |> Option.map (SectionFoldPolicy.preparationVariables state.SelectedComponent state.SelectedItem)
+            |> Option.defaultValue []
 
-                let selectedCmp =
-                    ord.Orderable.Components
-                    |> Array.tryFind (fun c -> state.SelectedComponent.IsNone || c.Name = state.SelectedComponent.Value)
-
-                let hasVals (ovar: OrderVariable) =
-                    ovar.Variable.Vals |> Option.exists (fun v -> v.Value |> Array.isEmpty |> not)
-
-                let hasSteps (mode: QuantityModePolicy.Mode) =
-                    match mode with
-                    | QuantityModePolicy.Mode.Navigable
-                    | QuantityModePolicy.Mode.Stepable -> true
-                    | QuantityModePolicy.Mode.Selectable
-                    | QuantityModePolicy.Mode.Fixed -> false
-
-                // Component orderable quantity: shown for more than one component when it has values or steps.
-                // This field counts a range as one value, where the other fields count none.
-                let compOrdQty =
-                    if not multiComponent then
-                        None
-                    else
-                        selectedCmp
-                        |> Option.map _.OrderableQuantity
-                        |> Option.filter (fun ovar ->
-                            ovar |> ViewHelpers.ovarValsWithRange string 3 |> Array.isEmpty |> not
-                            || ovar
-                               |> QuantityModePolicy.decideFor QuantityModePolicy.Field.ComponentQuantity ord
-                               |> hasSteps
-                        )
-
-                // Substance component concentration of the selected item, else of the item with the name of the
-                // component: shown when it has values and more than one defined value.
-                let substCompConc =
-                    let concOf (itm: Item) =
-                        itm.ComponentConcentration
-                        |> Some
-                        |> Option.filter (fun ovar ->
-                            ovar.DefinedConstraints.Vals
-                            |> Option.exists (fun vu -> vu.Value |> Array.length > 1)
-                            && hasVals ovar
-                        )
-
-                    match substIndx |> Option.bind (fun i -> itms |> Array.tryItem i) with
-                    | Some itm -> concOf itm
-                    | None ->
-                        selectedCmp
-                        |> Option.bind (fun cmp -> cmp.Items |> Array.tryFind (fun i -> i.Name = cmp.Name))
-                        |> Option.bind concOf
-
-                // Substance orderable quantity: shown for a continuous schedule with more than one component
-                // when it has values.
-                let substOrbQty =
-                    match substIndx with
-                    | Some i when multiComponent && ord.Schedule.IsContinuous && itms |> Array.length > 0 ->
-                        itms[i].OrderableQuantity |> Some |> Option.filter hasVals
-                    | _ -> None
-
-                // Substance orderable concentration: shown for a schedule that is not continuous with more than
-                // one component when it has values.
-                let substOrbConc =
-                    match substIndx with
-                    | Some i when multiComponent && ord.Schedule.IsContinuous |> not && itms |> Array.length > 0 ->
-                        itms[i].OrderableConcentration |> Some |> Option.filter hasVals
-                    | _ -> None
-
-                // Orderable quantity: shown for more than one component when it has values.
-                let orbQty =
-                    if multiComponent then
-                        ord.Orderable.OrderableQuantity |> Some |> Option.filter hasVals
-                    else
-                        None
-
-                [ compOrdQty; substCompConc; substOrbQty; substOrbConc; orbQty ]
-                |> List.choose id
-
+        let showDosingDivider = dosingVariables |> List.isEmpty |> not
         let showPrepDivider = preparationVariables |> List.isEmpty |> not
+        let showAdminDivider = administrationVariables |> List.isEmpty |> not
 
-        // The preparation section folds to its heading when every value it shows is solved to one value.
-        // The user can open and fold it; an answer that changes the solved state applies the rule again.
-        // Another order starts with a new fold.
-        let preparationSolved = preparationVariables |> SectionFoldPolicy.allSolved
+        // The preparation section is open only when every variable of the dosing and the administration sections
+        // has a single value. The user can open and fold it; an answer that changes the solved state applies the
+        // rule again. Another order starts with a new fold.
+        let doseAndAdministrationSolved =
+            shownOrder
+            |> Option.forall (
+                SectionFoldPolicy.doseAndAdministrationSolved useAdjust state.SelectedComponent state.SelectedItem
+            )
+
         let shownOrderId = shownOrder |> Option.map _.Id |> Option.defaultValue ""
-        let fold, setFold = React.useState (SectionFoldPolicy.initial preparationSolved)
+        let fold, setFold = React.useState (SectionFoldPolicy.initial doseAndAdministrationSolved)
         let foldOrderIdRef = React.useRef shownOrderId
 
         React.useEffect (
             (fun () ->
                 if foldOrderIdRef.current <> shownOrderId then
                     foldOrderIdRef.current <- shownOrderId
-                    setFold (SectionFoldPolicy.initial preparationSolved)
+                    setFold (SectionFoldPolicy.initial doseAndAdministrationSolved)
                 else
-                    setFold (fold |> SectionFoldPolicy.observe preparationSolved)
+                    setFold (fold |> SectionFoldPolicy.observe doseAndAdministrationSolved)
             ),
-            [| box shownOrderId; box preparationSolved |]
+            [| box shownOrderId; box doseAndAdministrationSolved |]
         )
 
         let toggleFold = fun () -> setFold (fold |> SectionFoldPolicy.toggle)
-
-        let showAdminDivider =
-            match shownOrder with
-            | None -> false
-            | Some ord ->
-                // Frequency: shown when it has values.
-                let hasFrequency =
-                    ord.Schedule.Frequency.Variable.Vals
-                    |> Option.map (fun v -> v.Value |> Array.isEmpty |> not)
-                    |> Option.defaultValue false
-                // Orderable dose quantity: shown for a schedule that is not continuous when it has values.
-                let hasDoseQty =
-                    ord.Schedule.IsContinuous |> not
-                    && ord.Orderable.Dose.Quantity.Variable.Vals
-                       |> Option.map (fun v -> v.Value |> Array.isEmpty |> not)
-                       |> Option.defaultValue false
-                // Orderable dose rate: shown for a continuous, timed or once-timed schedule. The field always
-                // has a stepper, so it renders even without values.
-                let hasDoseRate = ord.Schedule.IsContinuous || ord.Schedule.IsTimed || ord.Schedule.IsOnceTimed
-                // Administration time: shown when it has values.
-                let hasTime =
-                    ord.Schedule.Time.Variable.Vals
-                    |> Option.map (fun v -> v.Value |> Array.isEmpty |> not)
-                    |> Option.defaultValue false
-
-                hasFrequency || hasDoseQty || hasDoseRate || hasTime
 
         let markOf = ViewHelpers.markOf
 
@@ -1541,34 +1389,24 @@ module Order =
                 | _ -> null
 
             // The preparation section: a heading like the other sections, with a button beside the name
-            // that opens or folds it, and its five fields below while it is open.
+            // that opens or folds it, and its five fields below while it is open. The button marks a folded
+            // section with a value still to be chosen.
             let preparationOpen = showPrepDivider && (fold |> SectionFoldPolicy.isOpen)
 
             let preparationDivider =
                 if not showPrepDivider then
                     null
                 else
-                    let icon =
-                        if preparationOpen then
-                            Mui.Icons.ExpandLessIcon
-                        else
-                            Mui.Icons.ExpandMoreIcon
-
-                    let onClick = fun _ -> toggleFold ()
-
                     let label = Terms.``Prescribe Preparation`` |> getTerm "Preparation"
 
-                    // The button gets the section name as its label, because a screen reader cannot read the
-                    // icon and the name beside it is not linked to the button.
                     let foldButton =
-                        JSX.jsx
-                            $"""
-                        import IconButton from '@mui/material/IconButton';
-
-                        <IconButton size="small" onClick={onClick} aria-label={label} aria-expanded={preparationOpen}>
-                            {icon}
-                        </IconButton>
-                        """
+                        Components.FoldButton.View
+                            {|
+                                label = label
+                                isOpen = preparationOpen
+                                pending = fold |> SectionFoldPolicy.preparationPending preparationVariables
+                                onToggle = toggleFold
+                            |}
 
                     Components.SectionHeading.View
                         {|

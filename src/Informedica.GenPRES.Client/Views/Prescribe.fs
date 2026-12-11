@@ -141,6 +141,103 @@ module Prescribe =
         """
 
 
+    /// A table row without borders, as the name row of an item of the scenario card.
+    let private tableRowSx =
+        {|
+            border = 0
+            ``& td`` = {| borderBottom = 0 |}
+        |}
+
+
+    let private labelSx =
+        {|
+            display = "flex"
+            alignItems = "center"
+            gap = 1
+        |}
+
+
+    /// Shows the preparation of a scenario as an item of the scenario card, with a button beside the name that
+    /// opens or folds the text. The item is open only when the dose and the administration of the order of the
+    /// scenario are solved; the user can open and fold it, and an answer that changes the solved state applies
+    /// the rule again. The button marks a folded item with a preparation value still to be chosen.
+    [<JSX.Component>]
+    let private PreparationItem
+        (props:
+            {|
+                icon: JSX.Element
+                label: string
+                scenario: OrderScenario
+                isMobile: bool
+            |})
+        =
+        let ord = props.scenario.Order
+
+        let solved =
+            ord
+            |> SectionFoldPolicy.doseAndAdministrationSolved props.scenario.UseAdjust None None
+
+        let fold, setFold = React.useState (SectionFoldPolicy.initial solved)
+
+        React.useEffect ((fun () -> setFold (fold |> SectionFoldPolicy.observe solved)), [| box solved |])
+
+        let isOpen = fold |> SectionFoldPolicy.isOpen
+
+        let rows =
+            if isOpen then
+                textRows props.isMobile props.scenario.Preparation
+            else
+                [||]
+
+        let pending =
+            fold
+            |> SectionFoldPolicy.preparationPending (ord |> SectionFoldPolicy.preparationVariables None None)
+
+        let toggle = fun () -> setFold (fold |> SectionFoldPolicy.toggle)
+
+        let foldButton =
+            Components.FoldButton.View
+                {|
+                    label = props.label
+                    isOpen = isOpen
+                    pending = pending
+                    onToggle = toggle
+                |}
+
+        JSX.jsx
+            $"""
+        import Box from '@mui/material/Box';
+        import ListItem from '@mui/material/ListItem';
+        import ListItemIcon from '@mui/material/ListItemIcon';
+        import Table from '@mui/material/Table';
+        import TableBody from '@mui/material/TableBody';
+        import TableCell from '@mui/material/TableCell';
+        import TableContainer from '@mui/material/TableContainer';
+        import TableRow from '@mui/material/TableRow';
+
+        <ListItem>
+            <ListItemIcon>
+                {props.icon}
+            </ListItemIcon>
+            <TableContainer sx={textTableContainerSx} >
+                <Table padding="none" size="small" sx={textTableSx} >
+                    <TableBody>
+                        <TableRow sx={tableRowSx} >
+                            <TableCell >
+                                <Box sx={labelSx} >
+                                    {props.label}
+                                    {foldButton}
+                                </Box>
+                            </TableCell>
+                        </TableRow >
+                        {rows}
+                    </TableBody>
+                </Table>
+            </TableContainer>
+        </ListItem>
+        """
+
+
     /// An order that the link rules offer with the order of the workbench: its name and dose type with a
     /// switch to turn it on. While it is on, it shows the form filter and, when it is narrowed to one
     /// scenario, its prescription. The dose is changed after prescribing, in the order dialog of the plan.
@@ -396,12 +493,6 @@ module Prescribe =
                     envOrderContext.SelectScenario(Some sc.Order.Id)
                     onClick sc
 
-                let tableRowSx =
-                    {|
-                        border = 0
-                        ``& td`` = {| borderBottom = 0 |}
-                    |}
-
                 let headerSx =
                     {|
                         backgroundColor = Mui.Styles.headerBgColor
@@ -456,6 +547,25 @@ module Prescribe =
                     </ListItem>
                     """
 
+                // Keyed by the order of the scenario, so another scenario starts by the rule again.
+                let preparation =
+                    let key = $"preparation-%s{sc.Order.Id}"
+
+                    let view =
+                        PreparationItem
+                            {|
+                                icon = Mui.Icons.Vaccines
+                                label = Terms.``Prescribe Preparation`` |> getTerm "Preparation"
+                                scenario = sc
+                                isMobile = isMobile
+                            |}
+
+                    JSX.jsx
+                        $"""
+                    import React from 'react';
+                    <React.Fragment key={key}>{view}</React.Fragment>
+                    """
+
                 let content =
                     JSX.jsx
                         $"""
@@ -467,7 +577,7 @@ module Prescribe =
                             {[|
                                  item "prescription" Mui.Icons.Notes (Terms.``Prescribe Prescription`` |> getTerm "Prescription") sc.Prescription
                                  if sc.Preparation |> Array.length > 0 then
-                                     item "preparation" Mui.Icons.Vaccines (Terms.``Prescribe Preparation`` |> getTerm "Preparation") sc.Preparation
+                                     preparation
                                  item
                                      "administration"
                                      Mui.Icons.MedicationLiquid

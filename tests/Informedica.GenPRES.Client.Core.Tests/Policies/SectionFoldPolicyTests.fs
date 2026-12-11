@@ -1,9 +1,9 @@
 namespace Informedica.GenPRES.Client.Core.Tests.Policies
 
 
-/// The fold of a section of order fields: folded once solved, open while a value is to be
-/// chosen, the user's toggle in between, and a server answer that changes the solved state
-/// dropping the toggle.
+/// The fold of the preparation: folded until the dose and the administration are solved, the user's toggle in
+/// between, and a server answer that changes the solved state dropping the toggle. Also the variables of the dosing,
+/// administration and preparation sections that the rule reads.
 module SectionFoldPolicyTests =
 
     open Informedica.GenPRES.Client.Core.Policies
@@ -12,6 +12,7 @@ module SectionFoldPolicyTests =
     open Expecto.Flip
     open Informedica.GenPRES.Shared.Types
     open Informedica.GenPRES.Shared.Models
+    open Informedica.GenPRES.Client.Core.Tests
 
 
     let vu vals =
@@ -30,6 +31,77 @@ module SectionFoldPolicyTests =
     let oneVal = ovar (Some [| 5m |])
     let twoVals = ovar (Some [| 5m; 10m |])
     let noVals = ovar None
+
+
+    /// A variable without values, with a range from 1 to 4.
+    let range =
+        let var = Order.Variable.create "test" false (Some(vu [| 1m |])) true None (Some(vu [| 4m |])) true None
+
+        Order.OrderVariable.create "test" (variable None) (variable None) var None IsNormal
+
+
+    let emptyOrder = OrderFixtures.defaultFor<Order>()
+
+
+    /// A dose with every variable v.
+    let dose v =
+        {
+            Quantity = v
+            PerTime = v
+            Rate = v
+            Total = v
+            QuantityAdjust = v
+            PerTimeAdjust = v
+            RateAdjust = v
+            TotalAdjust = v
+        }
+
+
+    /// An item named name with every dose, quantity and concentration variable v.
+    let item name additional v =
+        { OrderFixtures.defaultFor<Item>() with
+            Name = name
+            IsAdditional = additional
+            Dose = dose v
+            OrderableQuantity = v
+            OrderableConcentration = v
+            ComponentConcentration = v
+        }
+
+
+    let discontinuous = { emptyOrder.Schedule with IsDiscontinuous = true }
+    let continuous = { emptyOrder.Schedule with IsContinuous = true }
+    let timed = { emptyOrder.Schedule with IsTimed = true }
+    let once = { emptyOrder.Schedule with IsOnce = true }
+
+
+    let comp name items =
+        { OrderFixtures.defaultFor<Component>() with
+            Name = name
+            Items = items
+        }
+
+
+    /// An order with the schedule sch, every dose, frequency, time and orderable quantity variable v, and the
+    /// components.
+    let orderWith sch v comps =
+        { emptyOrder with
+            Schedule =
+                { sch with
+                    Frequency = v
+                    Time = v
+                }
+            Orderable =
+                { emptyOrder.Orderable with
+                    Dose = dose v
+                    OrderableQuantity = v
+                    Components = comps
+                }
+        }
+
+
+    /// An order with the schedule sch, every variable v, and one component of the items.
+    let order sch v items = orderWith sch v [| comp "cmp" items |]
 
 
     [<Tests>]
@@ -64,40 +136,294 @@ module SectionFoldPolicyTests =
                     ]
 
                 testList
-                    "isOpen"
+                    "selectedComponent"
                     [
-                        test "open while not solved" {
-                            SectionFoldPolicy.initial false
-                            |> SectionFoldPolicy.isOpen
-                            |> Expect.isTrue "should be open"
+                        let twoComps =
+                            orderWith
+                                discontinuous
+                                oneVal
+                                [|
+                                    comp "c1" [| item "a" false oneVal |]
+                                    comp "c2" [| item "b" false oneVal |]
+                                |]
+
+                        test "takes the named component" {
+                            twoComps
+                            |> SectionFoldPolicy.selectedComponent (Some "c2")
+                            |> Option.map _.Name
+                            |> Expect.equal "should be c2" (Some "c2")
                         }
 
-                        test "folded when solved" {
-                            SectionFoldPolicy.initial true
+                        test "takes the first component without a name" {
+                            twoComps
+                            |> SectionFoldPolicy.selectedComponent None
+                            |> Option.map _.Name
+                            |> Expect.equal "should be c1" (Some "c1")
+                        }
+
+                        test "is None for a name not found" {
+                            twoComps
+                            |> SectionFoldPolicy.selectedComponent (Some "q")
+                            |> Expect.isNone "should be none"
+                        }
+                    ]
+
+                testList
+                    "dosingItem"
+                    [
+                        test "takes the named item" {
+                            order discontinuous oneVal [| item "a" false oneVal; item "b" false oneVal |]
+                            |> SectionFoldPolicy.dosingItem None (Some "b")
+                            |> Option.map _.Name
+                            |> Expect.equal "should be b" (Some "b")
+                        }
+
+                        test "takes the first item that is not additional without a name" {
+                            order discontinuous oneVal [| item "x" true oneVal; item "a" false oneVal |]
+                            |> SectionFoldPolicy.dosingItem None None
+                            |> Option.map _.Name
+                            |> Expect.equal "should be a" (Some "a")
+                        }
+
+                        test "takes the first item for a name not found" {
+                            order discontinuous oneVal [| item "a" false oneVal |]
+                            |> SectionFoldPolicy.dosingItem None (Some "q")
+                            |> Option.map _.Name
+                            |> Expect.equal "should be a" (Some "a")
+                        }
+
+                        test "takes the item of the named component" {
+                            orderWith
+                                discontinuous
+                                oneVal
+                                [|
+                                    comp "c1" [| item "a" false oneVal |]
+                                    comp "c2" [| item "b" false oneVal |]
+                                |]
+                            |> SectionFoldPolicy.dosingItem (Some "c2") None
+                            |> Option.map _.Name
+                            |> Expect.equal "should be b" (Some "b")
+                        }
+
+                        test "is None without components" {
+                            emptyOrder
+                            |> SectionFoldPolicy.dosingItem None None
+                            |> Expect.isNone "should be none"
+                        }
+                    ]
+
+                testList
+                    "dosingVariables"
+                    [
+                        test "a discontinuous order shows the dose quantity and the dose per time" {
+                            let itm = item "a" false oneVal
+
+                            order discontinuous oneVal [| itm |]
+                            |> SectionFoldPolicy.dosingVariables false None (Some itm.Name)
+                            |> List.length
+                            |> Expect.equal "should be two" 2
+                        }
+
+                        test "a once order with an adjusted dose also shows the adjusted dose quantity" {
+                            let itm = item "a" false oneVal
+
+                            order once oneVal [| itm |]
+                            |> SectionFoldPolicy.dosingVariables true None (Some itm.Name)
+                            |> List.length
+                            |> Expect.equal "should be three" 3
+                        }
+
+                        test "a continuous order shows the dose rate alone" {
+                            let itm = item "a" false oneVal
+
+                            order continuous oneVal [| itm |]
+                            |> SectionFoldPolicy.dosingVariables false None (Some itm.Name)
+                            |> List.length
+                            |> Expect.equal "should be one" 1
+                        }
+
+                        test "a variable without values is not shown" {
+                            let itm = item "a" false noVals
+
+                            order discontinuous oneVal [| itm |]
+                            |> SectionFoldPolicy.dosingVariables false None (Some itm.Name)
+                            |> Expect.isEmpty "should be empty"
+                        }
+
+                        test "no item shows nothing" {
+                            order discontinuous oneVal [||]
+                            |> SectionFoldPolicy.dosingVariables false None None
+                            |> Expect.isEmpty "should be empty"
+                        }
+                    ]
+
+                testList
+                    "administrationVariables"
+                    [
+                        test "a discontinuous order shows the frequency, the dose quantity and the time" {
+                            order discontinuous oneVal [||]
+                            |> SectionFoldPolicy.administrationVariables
+                            |> List.length
+                            |> Expect.equal "should be three" 3
+                        }
+
+                        test "a continuous order shows the dose rate also without values" {
+                            order continuous noVals [||]
+                            |> SectionFoldPolicy.administrationVariables
+                            |> List.length
+                            |> Expect.equal "should be one" 1
+                        }
+
+                        test "a frequency with a range is shown" {
+                            let ord = order discontinuous oneVal [||]
+
+                            { ord with Schedule = { ord.Schedule with Frequency = range } }
+                            |> SectionFoldPolicy.administrationVariables
+                            |> List.contains range
+                            |> Expect.isTrue "should contain the frequency"
+                        }
+
+                        test "a timed order shows the frequency, the dose quantity, the dose rate and the time" {
+                            order timed oneVal [||]
+                            |> SectionFoldPolicy.administrationVariables
+                            |> List.length
+                            |> Expect.equal "should be four" 4
+                        }
+                    ]
+
+                testList
+                    "preparationVariables"
+                    [
+                        test "a single component shows no preparation variable without a component concentration" {
+                            order discontinuous oneVal [| item "a" false oneVal |]
+                            |> SectionFoldPolicy.preparationVariables None None
+                            |> Expect.isEmpty "should be empty"
+                        }
+
+                        test "a single component shows a component concentration with more than one defined value" {
+                            let conc =
+                                Order.OrderVariable.create
+                                    "test"
+                                    (variable (Some [| 1m; 2m |]))
+                                    (variable None)
+                                    (variable (Some [| 1m |]))
+                                    None
+                                    IsNormal
+
+                            let itm = { item "a" false oneVal with ComponentConcentration = conc }
+
+                            order discontinuous oneVal [| itm |]
+                            |> SectionFoldPolicy.preparationVariables None None
+                            |> Expect.equal "should be the concentration" [ conc ]
+                        }
+
+                        test "two components show the substance orderable concentration and the orderable quantity" {
+                            orderWith
+                                discontinuous
+                                oneVal
+                                [|
+                                    comp "c1" [| item "a" false oneVal |]
+                                    comp "c2" [| item "b" false oneVal |]
+                                |]
+                            |> SectionFoldPolicy.preparationVariables None None
+                            |> List.length
+                            |> Expect.equal "should be two" 2
+                        }
+
+                        test "two components of a continuous order show the substance orderable quantity" {
+                            orderWith
+                                continuous
+                                oneVal
+                                [|
+                                    comp "c1" [| item "a" false oneVal |]
+                                    comp "c2" [| item "b" false oneVal |]
+                                |]
+                            |> SectionFoldPolicy.preparationVariables None None
+                            |> List.length
+                            |> Expect.equal "should be two" 2
+                        }
+                    ]
+
+                testList
+                    "doseAndAdministrationSolved"
+                    [
+                        test "every value single is solved" {
+                            let itm = item "a" false oneVal
+
+                            order discontinuous oneVal [| itm |]
+                            |> SectionFoldPolicy.doseAndAdministrationSolved false None (Some itm.Name)
+                            |> Expect.isTrue "should be solved"
+                        }
+
+                        test "a dose with two values is not solved" {
+                            let itm = item "a" false twoVals
+
+                            order discontinuous oneVal [| itm |]
+                            |> SectionFoldPolicy.doseAndAdministrationSolved false None (Some itm.Name)
+                            |> Expect.isFalse "should not be solved"
+                        }
+
+                        test "an administration value with two values is not solved" {
+                            let itm = item "a" false oneVal
+
+                            order discontinuous twoVals [| itm |]
+                            |> SectionFoldPolicy.doseAndAdministrationSolved false None (Some itm.Name)
+                            |> Expect.isFalse "should not be solved"
+                        }
+
+                        test "a frequency with a range is not solved" {
+                            let itm = item "a" false oneVal
+                            let ord = order discontinuous oneVal [| itm |]
+
+                            { ord with Schedule = { ord.Schedule with Frequency = range } }
+                            |> SectionFoldPolicy.doseAndAdministrationSolved false None (Some itm.Name)
+                            |> Expect.isFalse "should not be solved"
+                        }
+
+                        test "a continuous order without a dose rate is not solved" {
+                            let itm = item "a" false oneVal
+
+                            order continuous noVals [| itm |]
+                            |> SectionFoldPolicy.doseAndAdministrationSolved false None (Some itm.Name)
+                            |> Expect.isFalse "should not be solved"
+                        }
+                    ]
+
+                testList
+                    "isOpen"
+                    [
+                        test "folded while the dose and the administration are not solved" {
+                            SectionFoldPolicy.initial false
                             |> SectionFoldPolicy.isOpen
                             |> Expect.isFalse "should be folded"
+                        }
+
+                        test "open once the dose and the administration are solved" {
+                            SectionFoldPolicy.initial true
+                            |> SectionFoldPolicy.isOpen
+                            |> Expect.isTrue "should be open"
                         }
                     ]
 
                 testList
                     "toggle"
                     [
-                        test "opens a folded section" {
-                            SectionFoldPolicy.initial true
+                        test "opens a folded preparation" {
+                            SectionFoldPolicy.initial false
                             |> SectionFoldPolicy.toggle
                             |> SectionFoldPolicy.isOpen
                             |> Expect.isTrue "should be open"
                         }
 
-                        test "folds an open section" {
-                            SectionFoldPolicy.initial false
+                        test "folds an open preparation" {
+                            SectionFoldPolicy.initial true
                             |> SectionFoldPolicy.toggle
                             |> SectionFoldPolicy.isOpen
                             |> Expect.isFalse "should be folded"
                         }
 
                         test "a second toggle undoes the first" {
-                            SectionFoldPolicy.initial true
+                            SectionFoldPolicy.initial false
                             |> SectionFoldPolicy.toggle
                             |> SectionFoldPolicy.toggle
                             |> SectionFoldPolicy.isOpen
@@ -109,28 +435,29 @@ module SectionFoldPolicyTests =
                     "observe"
                     [
                         test "an answer that keeps the solved state keeps the toggle" {
-                            SectionFoldPolicy.initial true
+                            SectionFoldPolicy.initial false
                             |> SectionFoldPolicy.toggle
-                            |> SectionFoldPolicy.observe true
+                            |> SectionFoldPolicy.observe false
                             |> SectionFoldPolicy.isOpen
                             |> Expect.isTrue "should stay open as the user said"
                         }
 
-                        test "an answer that solves the section drops the toggle and folds it" {
+                        test "an answer that solves the dose and the administration drops the toggle and opens" {
                             SectionFoldPolicy.initial false
+                            |> SectionFoldPolicy.toggle
                             |> SectionFoldPolicy.toggle
                             |> SectionFoldPolicy.observe true
                             |> SectionFoldPolicy.isOpen
-                            |> Expect.isFalse "should follow the rule and fold"
+                            |> Expect.isTrue "should follow the rule and open"
                         }
 
-                        test "an answer that unsolves the section drops the toggle and opens it" {
+                        test "an answer that unsolves the dose and the administration drops the toggle and folds" {
                             SectionFoldPolicy.initial true
                             |> SectionFoldPolicy.toggle
                             |> SectionFoldPolicy.toggle
                             |> SectionFoldPolicy.observe false
                             |> SectionFoldPolicy.isOpen
-                            |> Expect.isTrue "should follow the rule and open"
+                            |> Expect.isFalse "should follow the rule and fold"
                         }
 
                         test "an answer with the same state and no toggle changes nothing" {
@@ -146,6 +473,28 @@ module SectionFoldPolicyTests =
                             |> SectionFoldPolicy.toggle
                             |> SectionFoldPolicy.observe true
                             |> Expect.equal "should be the initial solved fold" (SectionFoldPolicy.initial true)
+                        }
+                    ]
+
+                testList
+                    "preparationPending"
+                    [
+                        test "folded with a preparation value to choose is pending" {
+                            SectionFoldPolicy.initial false
+                            |> SectionFoldPolicy.preparationPending [ oneVal; twoVals ]
+                            |> Expect.isTrue "should be pending"
+                        }
+
+                        test "folded with every preparation value single is not pending" {
+                            SectionFoldPolicy.initial false
+                            |> SectionFoldPolicy.preparationPending [ oneVal ]
+                            |> Expect.isFalse "should not be pending"
+                        }
+
+                        test "open is not pending" {
+                            SectionFoldPolicy.initial true
+                            |> SectionFoldPolicy.preparationPending [ twoVals ]
+                            |> Expect.isFalse "should not be pending"
                         }
                     ]
             ]
