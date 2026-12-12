@@ -1,5 +1,5 @@
 ---
-last_commit_released: 55b066e769cc82c1b1562aa12d03f6a3d93b1f4f
+last_commit_released: 43fdc46ad0dcdfe22e585629d868fec98ef8a323
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,16 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.74 - 2026-12-12
+
+### 🐞 Bug Fixes
+
+* *(genorder)* Make the large step ten times the small step ([24056a3f](https://github.com/informedica/GenPRES/commit/24056a3f7fc4cf9c9722ca2d072e26d062a50a9c))
+* *(genorder)* Cap the large step at ten times the small ([808e9bd4](https://github.com/informedica/GenPRES/commit/808e9bd47b83347c5e90ccb7d87cb2b9a23b1f65))
+* *(ui)* Fold the preparation when nothing is left to pick ([67b29e4a](https://github.com/informedica/GenPRES/commit/67b29e4a6680afeccb8a02fb3069f95995813879))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/55b066e769cc82c1b1562aa12d03f6a3d93b1f4f..43fdc46ad0dcdfe22e585629d868fec98ef8a323)</small></strong>
 
 ## 0.1.2-alpha.73 - 2026-12-11
 
