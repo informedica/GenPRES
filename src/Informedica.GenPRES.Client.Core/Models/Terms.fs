@@ -400,8 +400,6 @@ type Terms =
     | ``Settings Analyzing Log File``
     | ``Settings Log Analysis Report``
     | ``Settings No Report``
-    // the heading above the enteral supplements of a feeding
-    | ``Nutrition Enteral Supplements``
     // the two flush categories of the nutrition page
     | ``Nutrition Continuous Flush``
     | ``Nutrition Discontinuous Flush``

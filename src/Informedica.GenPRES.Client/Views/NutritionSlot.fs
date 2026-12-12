@@ -101,12 +101,34 @@ module NutritionSlot =
         """
 
 
+    /// The least width of a field row: the first item with the room for a severity mark, the frequency with its
+    /// inner buttons, the dose with all its buttons, the dose per time without buttons, the column of the action,
+    /// and the gaps. A narrower row stacks its items in one column.
+    let fieldRowWidth =
+        200
+        + Components.QuantityField.markWidth
+        + Components.QuantityField.fieldWidthInnerSlots
+        + Components.QuantityField.fieldWidth
+        + Components.QuantityField.fieldWidthWithoutSlots
+        + actionWidth
+        + 4 * 16
+
+
+    /// The container query that holds when a box is narrower than a field row, so the field row stacks its items.
+    let stackedQuery = $"@container (max-width: %i{fieldRowWidth - 1}px)"
+
+
+    /// The class of the box that lays out the items of a field row.
+    let fieldRowClass = "field-row"
+
+
     /// Lays out the fields of a feeding, a supplement or a flush on one row: the first item, the frequency
     /// or the rate, the dose quantity, the dose per time and an action such as the remove button, so these
     /// orders share the same columns. An action that is null leaves its column empty.
-    /// When the row is narrower than the items need, all items stack in one column; they never wrap
-    /// part of the way and never scroll sideways. A container query on the row width decides this, not
-    /// the window width. A field that has no buttons here drops the room for them.
+    /// When the row is narrower than the items need, the first item and the action share the first line and
+    /// every other item takes a full line below them; the items never wrap part of the way and never scroll
+    /// sideways. A container query on the row width decides this, not the window width. A field that has no
+    /// buttons here drops the room for them.
     let fieldRow
         (first: JSX.Element)
         (frequency: JSX.Element)
@@ -120,18 +142,8 @@ module NutritionSlot =
                 width = "100%"
             |}
 
-        // The least row width: the first item with the room for a severity mark, the frequency with its
-        // inner buttons, the dose with all its buttons, the dose per time without buttons, the column of
-        // the action, and the gaps.
-        let rowWidth =
-            200
-            + Components.QuantityField.markWidth
-            + Components.QuantityField.fieldWidthInnerSlots
-            + Components.QuantityField.fieldWidth
-            + Components.QuantityField.fieldWidthWithoutSlots
-            + actionWidth
-            + 4 * 16
-
+        // In one column the items become a grid: the first item and the action share the first line, the
+        // action centred on the first item, and every other item takes a full line below them.
         let flexSx =
             createObj
                 [
@@ -139,11 +151,25 @@ module NutritionSlot =
                     "flexWrap" ==> "nowrap"
                     "gap" ==> 2
                     "alignItems" ==> "flex-end"
-                    $"@container (max-width: %i{rowWidth - 1}px)"
-                    ==> {|
-                            flexDirection = "column"
-                            alignItems = "stretch"
-                        |}
+                    stackedQuery
+                    ==> createObj
+                            [
+                                "display" ==> "grid"
+                                "gridTemplateColumns" ==> "minmax(0, 1fr) auto"
+                                "alignItems" ==> "stretch"
+                                "& > *" ==> {| gridColumn = "1 / -1" |}
+                                "& > :first-child"
+                                ==> {|
+                                        gridColumn = "1"
+                                        gridRow = "1"
+                                    |}
+                                "& > :last-child"
+                                ==> {|
+                                        gridColumn = "2"
+                                        gridRow = "1"
+                                        alignSelf = "center"
+                                    |}
+                            ]
                 ]
 
         // The first item reserves the room for a severity mark, as the fields do, so all gaps look the
@@ -186,7 +212,7 @@ module NutritionSlot =
             $"""
         import Box from '@mui/material/Box';
         <Box sx={containerSx}>
-            <Box sx={flexSx}>
+            <Box sx={flexSx} className={fieldRowClass}>
                 <Box sx={itemSx}>
                     {first}
                 </Box>

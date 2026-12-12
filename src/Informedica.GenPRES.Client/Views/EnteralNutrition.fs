@@ -15,6 +15,7 @@ module EnteralNutrition =
     open Informedica.GenPRES.Client.Core.StateMachines
 
     open Fable.Core
+    open Fable.Core.JsInterop
     open Fable.React
     open Feliz
     open Informedica.GenPRES.Shared
@@ -26,6 +27,114 @@ module EnteralNutrition =
     open FSharp.Core
     open OrderPlanMachine
     open NutritionSlot
+
+
+    /// The distance in pixels from the left edge to the vertical line of the connector that links the supplements
+    /// to their feeding.
+    let connectorLeft = 12
+
+
+    /// The thickness in pixels of the lines of the connector.
+    let connectorWidth = 2
+
+
+    /// The length in pixels of the horizontal line from the vertical line to a supplement.
+    let connectorArm = 16
+
+
+    /// The indent in pixels of a supplement name: the horizontal line and a gap of 8 pixels.
+    let linkedIndent = connectorLeft + connectorArm + 8
+
+
+    /// The color of the connector, opaque so the lines do not darken where they overlap.
+    let connectorColor = "grey.400"
+
+
+    /// The gap in pixels between two rows of a Stack with spacing 1, which the vertical line spans to reach the
+    /// row above.
+    let rowGap = 8
+
+
+    /// The space in pixels between the feeding fields and the top of the vertical line.
+    let feedingGap = 4
+
+
+    /// The least height in pixels of the name of a supplement.
+    let nameHeight = 40
+
+
+    /// The distance in pixels from the top or bottom of the name of a supplement to its middle.
+    let nameMiddle = nameHeight / 2
+
+
+    /// The class of the box around the add button, the one linked item that is not a supplement.
+    let linkedAddClass = "linked-add"
+
+
+    /// The style of the box around one linked item: it draws the vertical line from the row above down to the item,
+    /// and at the last item the line stops at its horizontal line. In one column the fields under the name of a
+    /// supplement move right of the line.
+    let linkedItemSx =
+        createObj
+            [
+                "position" ==> "relative"
+                "&::before"
+                ==> createObj
+                        [
+                            "content" ==> "''"
+                            "position" ==> "absolute"
+                            "left" ==> $"%i{connectorLeft}px"
+                            "width" ==> $"%i{connectorWidth}px"
+                            "top" ==> $"-%i{rowGap}px"
+                            "bottom" ==> 0
+                            "bgcolor" ==> connectorColor
+                        ]
+                "&:first-child::before" ==> {| top = $"-%i{rowGap - feedingGap}px" |}
+                "&:last-child::before" ==> {| bottom = $"%i{nameMiddle}px" |}
+                $"&.%s{linkedAddClass}:last-child::before" ==> {| bottom = "50%" |}
+                stackedQuery
+                ==> createObj
+                        [
+                            $"&:last-child:not(.%s{linkedAddClass})::before"
+                            ==> {|
+                                    bottom = "auto"
+                                    height = $"%i{rowGap + nameMiddle}px"
+                                |}
+                            $"& .%s{fieldRowClass} > :not(:first-child):not(:last-child)"
+                            ==> {| paddingLeft = $"%i{linkedIndent}px" |}
+                        ]
+            ]
+
+
+    /// The style of the block of linked items: a container as wide as the field rows, so its items know when the
+    /// field rows stack.
+    let linkedBlockSx = {| containerType = "inline-size" |}
+
+
+    /// The style of the box around the notice of a supplement: it starts after the connector, so the line runs
+    /// beside it. In one column it moves below the field row, so the name of the supplement stays on top.
+    let linkedNoticeSx =
+        createObj [ "paddingLeft" ==> $"%i{linkedIndent}px"; stackedQuery ==> {| order = 1 |} ]
+
+
+    /// The style of a box that starts after the connector and draws the horizontal line at its middle.
+    let linkedArmSx =
+        createObj
+            [
+                "position" ==> "relative"
+                "paddingLeft" ==> $"%i{linkedIndent}px"
+                "&::after"
+                ==> createObj
+                        [
+                            "content" ==> "''"
+                            "position" ==> "absolute"
+                            "left" ==> $"%i{connectorLeft}px"
+                            "width" ==> $"%i{connectorArm}px"
+                            "height" ==> $"%i{connectorWidth}px"
+                            "top" ==> $"calc(50%% - %i{connectorWidth / 2}px)"
+                            "bgcolor" ==> connectorColor
+                        ]
+            ]
 
 
     /// Shows one supplement offer that is switched on: its name, then the frequency, the dose and the percentage
@@ -77,7 +186,7 @@ module EnteralNutrition =
             {|
                 display = "flex"
                 alignItems = "center"
-                minHeight = 40
+                minHeight = nameHeight
             |}
 
         // the percentage of the supplement against the feeding volume of the slot, as the server calculated it
@@ -97,18 +206,33 @@ module EnteralNutrition =
             import Box from '@mui/material/Box';
             import Typography from '@mui/material/Typography';
 
-            <Box sx={nameSx}>
-                <Typography>{OrderContextText.offerName props.offer.Context}</Typography>
+            <Box sx={linkedArmSx}>
+                <Box sx={nameSx}>
+                    <Typography>{OrderContextText.offerName props.offer.Context}</Typography>
+                </Box>
             </Box>
             """
 
         let actions = rowActions slot.ResetButton bin
 
+        let notice =
+            if isNull slot.ScenarioNotice then
+                null
+            else
+                JSX.jsx
+                    $"""
+                import Box from '@mui/material/Box';
+                <Box sx={linkedNoticeSx}>
+                    {slot.ScenarioNotice}
+                </Box>
+                """
+
+        // The gap of the Stack is a flex gap, so it stays right when the notice moves below the field row.
         JSX.jsx
             $"""
         import Stack from '@mui/material/Stack';
-        <Stack direction="column" spacing={1}>
-            {slot.ScenarioNotice}
+        <Stack direction="column" spacing={1} useFlexGap={true}>
+            {notice}
             {fieldRow name slot.FrequencyControl slot.DoseQuantityControl feedingPercentageDisplay actions}
         </Stack>
         """
@@ -211,15 +335,46 @@ module EnteralNutrition =
         let context: Global.Context = React.useContext Global.context
         let getTerm = Global.getLocalizedTerm props.localizationTerms context.Localization
 
-        let offersHeading =
-            if props.offers |> Array.isEmpty && props.addOffer.IsNone then
-                null
-            else
-                Components.SectionHeading.View
-                    {|
-                        label = Terms.``Nutrition Enteral Supplements`` |> getTerm "Enteral supplements"
-                        action = None
-                    |}
+        // The add button is the last linked item when it shows; the connector stops at the middle of the button.
+        let addItem =
+            props.addOffer
+            |> Option.map (fun add ->
+                JSX.jsx
+                    $"""
+                import Box from '@mui/material/Box';
+                <Box key="add" className={linkedAddClass} sx={linkedItemSx}>
+                    <Box sx={linkedArmSx}>
+                        {add}
+                    </Box>
+                </Box>
+                """
+            )
+            |> Option.toArray
+
+        let offerItems =
+            props.offers
+            |> Array.mapi (fun i offer ->
+                JSX.jsx
+                    $"""
+                import Box from '@mui/material/Box';
+                <Box key={i} sx={linkedItemSx}>
+                    {offer}
+                </Box>
+                """
+            )
+
+        // The supplements and the add button under the feeding, linked to it by the connector.
+        let linkedItems =
+            match Array.append offerItems addItem with
+            | [||] -> null
+            | items ->
+                JSX.jsx
+                    $"""
+                import Stack from '@mui/material/Stack';
+                <Stack direction="column" spacing={1} sx={linkedBlockSx}>
+                    {items |> unbox<seq<ReactElement>> |> React.Fragment}
+                </Stack>
+                """
 
         let details actions =
             let frequencyDoseRow =
@@ -231,9 +386,7 @@ module EnteralNutrition =
             <Stack direction={"column"} spacing={1} >
                 {frequencyDoseRow}
                 {slot.RateControl}
-                {offersHeading}
-                {props.offers |> unbox<seq<ReactElement>> |> React.Fragment}
-                {props.addOffer |> Option.defaultValue null}
+                {linkedItems}
             </Stack>
             """
 
