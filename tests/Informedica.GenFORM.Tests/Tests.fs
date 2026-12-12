@@ -390,6 +390,256 @@ module MessageContentTests =
             ]
 
 
+module MessageGroupTests =
+
+
+    open Expecto
+    open Expecto.Flip
+    open Informedica.Logging.Lib
+    open Informedica.GenForm.Lib
+
+
+    let noDoseType generic =
+        MessageContent.create MessageKind.NoDoseType [ generic; "ORAAL" ] ""
+
+
+    let noDivisible gpk label form =
+        MessageContent.create MessageKind.NoDivisible [ $"GPK %s{gpk}"; label; form ] ""
+
+
+    let minAboveMax label detail =
+        MessageContent.create MessageKind.MinimumAboveMaximum [ label ] detail
+
+
+    let text msgs = msgs |> FormLogging.MessageGroup.messagesText
+
+
+    /// The rows of a grouped text, the lines under a header.
+    let rowsOf (text: string) =
+        text.Split '\n' |> Array.toList |> List.filter _.StartsWith("    ")
+
+
+    let tests =
+        testList
+            "MessageGroup"
+            [
+                test "writes the messages of a resource load grouped" {
+                    [ Warning(noDoseType "cortison"); Warning(noDoseType "cortison") ]
+                    |> FormLogging.LoadMessages
+                    :> IMessage
+                    |> FormLogging.formatMessage
+                    |> Expect.equal "the group" "⚠ Dose rules without a dose type (2)\n    cortison   ORAAL   ×2"
+                }
+
+                testList
+                    "MessageGroup.messagesText"
+                    [
+                        test "gives an empty text for no messages" { [] |> text |> Expect.equal "empty" "" }
+
+                        test "groups by kind in the order the kinds first occur" {
+                            [
+                                Warning(noDoseType "cortison")
+                                Warning(noDivisible "117145" "ACETYLSALICYLZUUR 80MG DISP" "dispergeerbare tablet")
+                                Warning(noDoseType "aciclovir")
+                            ]
+                            |> text
+                            |> fun s -> s.Split '\n' |> Array.filter _.StartsWith("⚠") |> Array.toList
+                            |> Expect.equal
+                                "two headers with the counts"
+                                [ "⚠ Dose rules without a dose type (2)"; "⚠ Products without Divisible (1)" ]
+                        }
+
+                        test "starts the header of a group with the symbol of its level" {
+                            [
+                                Info(noDoseType "a")
+                                ErrorMsg(MessageContent.create MessageKind.LoadFailed [ "getData" ] "boom", None)
+                            ]
+                            |> text
+                            |> fun s -> s.Split '\n' |> Array.filter (_.StartsWith("    ") >> not) |> Array.toList
+                            |> Expect.equal
+                                "an information and an error header"
+                                [ "ℹ Dose rules without a dose type (1)"; ""; "✖ Loads that failed (1)" ]
+                        }
+
+                        test "sorts the rows of a group" {
+                            [ Warning(noDoseType "cortison"); Warning(noDoseType "aciclovir") ]
+                            |> text
+                            |> rowsOf
+                            |> List.map _.Trim()
+                            |> Expect.equal "aciclovir first" [ "aciclovir   ORAAL"; "cortison    ORAAL" ]
+                        }
+
+                        test "writes an exact repeat once with its count, and counts the repeats in the header" {
+                            [
+                                yield! List.replicate 9 (Warning(noDoseType "cortison"))
+                                Warning(noDoseType "aciclovir")
+                            ]
+                            |> text
+                            |> Expect.equal
+                                "the repeat with its count"
+                                ("⚠ Dose rules without a dose type (10)\n"
+                                 + "    aciclovir   ORAAL\n"
+                                 + "    cortison    ORAAL   ×9")
+                        }
+
+                        test "does not merge messages with another detail" {
+                            [ Warning(minAboveMax "a" "age"); Warning(minAboveMax "a" "weight") ]
+                            |> text
+                            |> rowsOf
+                            |> List.length
+                            |> Expect.equal "two rows" 2
+                        }
+
+                        test "aligns the details when the subjects differ in the number of fields" {
+                            [
+                                Warning(MessageContent.create MessageKind.DoseRuleLeftOut [ "a"; "ORAAL" ] "x")
+                                Warning(MessageContent.create MessageKind.DoseRuleLeftOut [ "bbb" ] "y")
+                            ]
+                            |> text
+                            |> rowsOf
+                            |> Expect.equal "one detail column" [ "    a     ORAAL   x"; "    bbb           y" ]
+                        }
+
+                        test "sorts the rows without regard to case" {
+                            [ Warning(noDoseType "NaCl 0,9%"); Warning(noDoseType "aciclovir") ]
+                            |> text
+                            |> rowsOf
+                            |> List.map (fun r -> r.Trim().Split(' ')[0])
+                            |> Expect.equal "aciclovir first" [ "aciclovir"; "NaCl" ]
+                        }
+
+                        test "shortens a long subject field to its start and its end" {
+                            let long = String.replicate 30 "a" + String.replicate 30 "b"
+
+                            [ Warning(noDoseType long) ]
+                            |> text
+                            |> rowsOf
+                            |> List.exactlyOne
+                            |> Expect.equal
+                                "the start and the end"
+                                ("    " + String.replicate 20 "a" + "…" + String.replicate 19 "b" + "   ORAAL")
+                        }
+
+                        test "keeps fields apart that differ only at the end" {
+                            let start = String.replicate 50 "a"
+
+                            [
+                                Warning(noDoseType (start + " ba.1"))
+                                Warning(noDoseType (start + " ba.4-5"))
+                            ]
+                            |> text
+                            |> rowsOf
+                            |> List.distinct
+                            |> List.length
+                            |> Expect.equal "two different rows" 2
+                        }
+
+                        test "keeps fields in full that differ only in the middle" {
+                            let a = String.replicate 25 "a" + " ZONDER " + String.replicate 25 "b"
+                            let b = String.replicate 25 "a" + " MET " + String.replicate 25 "b"
+
+                            [ Warning(noDoseType a); Warning(noDoseType b) ]
+                            |> text
+                            |> rowsOf
+                            |> List.forall (fun row -> row.Contains "ZONDER" || row.Contains "MET")
+                            |> Expect.isTrue "both rows show the part that differs"
+                        }
+
+                        test "keeps a short detail on its row, however long the row" {
+                            let long = String.replicate 40 "x"
+
+                            [
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.DoseRuleLeftOut
+                                        [ long; long; long ]
+                                        "MinTime, MaxTime"
+                                )
+                            ]
+                            |> text
+                            |> rowsOf
+                            |> List.exactlyOne
+                            |> Expect.stringEnds "the detail on the row" "   MinTime, MaxTime"
+                        }
+
+                        test "writes every detail of a group under its row when one detail is too long" {
+                            [
+                                Warning(minAboveMax "a" "age")
+                                Warning(minAboveMax "b" (String.replicate 120 "d"))
+                            ]
+                            |> text
+                            |> fun s -> s.Split '\n' |> Array.toList |> List.tail
+                            |> Expect.equal
+                                "the details under the rows"
+                                [ "    a"; "        age"; "    b"; "        " + String.replicate 120 "d" ]
+                        }
+
+                        test "writes the count before the detail, so that the details form one column" {
+                            [
+                                Warning(minAboveMax "a" "age")
+                                Warning(minAboveMax "a" "age")
+                                Warning(minAboveMax "b" "weight")
+                            ]
+                            |> text
+                            |> rowsOf
+                            |> Expect.equal "one detail column" [ "    a   ×2   age"; "    b        weight" ]
+                        }
+
+                        test "writes a detail that makes the row too long on the next line" {
+                            let detail = String.replicate 110 "d"
+
+                            [ Warning(minAboveMax "paracetamol" detail) ]
+                            |> text
+                            |> fun s -> s.Split '\n' |> Array.toList |> List.tail
+                            |> Expect.equal "the detail under the row" [ "    paracetamol"; "        " + detail ]
+                        }
+
+                        test "writes the detail of a message without subject at the row indent" {
+                            [ Warning(MessageContent.create MessageKind.EGFRBands [] "columns missing") ]
+                            |> text
+                            |> rowsOf
+                            |> Expect.equal "the detail" [ "    columns missing" ]
+                        }
+
+                        test "writes the message of the exception of an error with a blank detail as its detail" {
+                            [
+                                ErrorMsg(
+                                    MessageContent.create MessageKind.LoadFailed [ "getData" ] "",
+                                    Some(exn "no sheet")
+                                )
+                            ]
+                            |> text
+                            |> Expect.equal "the reason on the row" "✖ Loads that failed (1)\n    getData   no sheet"
+                        }
+
+                        test "separates the groups by a blank line" {
+                            [ Warning(noDoseType "a"); Warning(noDivisible "1" "b" "c") ]
+                            |> text
+                            |> Expect.stringContains "a blank line between" "ORAAL\n\n⚠"
+                        }
+
+                        testProperty "leaves out no message"
+                        <| fun (picks: (bool * string * string) list) ->
+                            let msgs =
+                                picks
+                                |> List.map (fun (isRule, subject, detail) ->
+                                    let kind =
+                                        if isRule then
+                                            MessageKind.DoseRuleLeftOut
+                                        else
+                                            MessageKind.NoDivisible
+
+                                    Warning(MessageContent.create kind [ subject |> string ] (detail |> string))
+                                )
+
+                            let groups = msgs |> FormLogging.MessageGroup.ofMessages
+
+                            (groups |> List.sumBy _.Count) = msgs.Length
+                            && (groups |> List.sumBy (_.Rows >> List.sumBy snd)) = msgs.Length
+                    ]
+            ]
+
+
 module DoseRuleProductTests =
 
 
@@ -19427,6 +19677,7 @@ module Tests =
                 ProductFilterTests.tests
                 HashIdTests.tests
                 MessageContentTests.tests
+                MessageGroupTests.tests
                 ProductIdTests.tests
                 DoseRuleProductTests.tests
                 DoseRuleToDataTests.tests

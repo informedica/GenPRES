@@ -12,14 +12,13 @@ module Api =
     type CorePatientDataResources = Informedica.GenCore.Lib.Patients.PatientDataResources
 
 
+    /// Logs the messages of a resource load as one event per level, so that the console can write each level
+    /// grouped.
     let private logGenFormMessages (logger: Logger) (provider: IResourceProvider) =
         provider.GetResourceInfo().Messages
-        |> Array.iter (fun m ->
-            match m with
-            | Info _ -> Logging.logInfo logger m
-            | Warning _ -> Logging.logWarning logger m
-            | ErrorMsg _ -> Logging.logError logger m
-        )
+        |> Array.toList
+        |> List.groupBy (FormLogging.levelContent >> fst)
+        |> List.iter (fun (level, ms) -> ms |> FormLogging.LoadMessages |> Logging.logWith level logger)
 
 
     let getCachedProviderWithDataUrlId (logger: Logger) dataUrlId : IResourceProvider =
