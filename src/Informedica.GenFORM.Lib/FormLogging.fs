@@ -11,12 +11,14 @@ module FormLogging =
     let noOp = Logging.noOp
 
 
-    let formatMessage (msg: IMessage) : string =
+    /// Returns the text of a formulary message without its level; an error with an exception gets the message of the
+    /// exception on the next line.
+    let formatMessage (msg: IMessage) =
         match msg with
         | :? Message as msg ->
             match msg with
-            | Info s -> s
-            | Warning s -> $"Warning: {s}"
-            | ErrorMsg(s, None) -> $"Error: {s}"
-            | ErrorMsg(s, Some ex) -> $"Error: {s}\nException: {ex.Message}"
+            | Info c
+            | Warning c
+            | ErrorMsg(c, None) -> c |> MessageContent.toText
+            | ErrorMsg(c, Some ex) -> $"%s{c |> MessageContent.toText}\nException: %s{ex.Message}"
         | _ -> "Unknown message type"

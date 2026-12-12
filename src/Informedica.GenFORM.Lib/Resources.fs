@@ -161,10 +161,19 @@ module Resources =
             | true, v -> v
             | _ ->
                 if not (inProgress.Add name) then
-                    raise (ResourceLoadError [ ErrorMsg($"cyclic resource dependency: {name}", None) ])
+                    raise (
+                        ResourceLoadError
+                            [ ErrorMsg(MessageContent.create MessageKind.CyclicResource [ name ] "", None) ]
+                    )
 
                 match registry.TryFind name with
-                | None -> raise (ResourceLoadError [ ErrorMsg($"resource not registered: {name}", None) ])
+                | None ->
+                    raise (
+                        ResourceLoadError
+                            [
+                                ErrorMsg(MessageContent.create MessageKind.UnregisteredResource [ name ] "", None)
+                            ]
+                    )
                 | Some loader ->
                     let start = elapsed ()
                     dependencyTimes.Push TimeSpan.Zero
@@ -228,22 +237,22 @@ module Resources =
 
     let private messageText =
         function
-        | Info s
-        | Warning s -> s
-        | ErrorMsg(s, _) -> s
+        | Info c
+        | Warning c
+        | ErrorMsg(c, _) -> c |> MessageContent.toText
 
 
-    /// Returns the message text for an error in the normal-value rows.
-    let normalValueErrorText err =
+    /// Returns the warning for an error in the normal-value rows.
+    let normalValueErrorWarning err =
         match err with
-        | CoreNormalValueError.MissingSheet sheet -> $"normal values, sheet %s{sheet}: missing"
+        | CoreNormalValueError.MissingSheet sheet -> [ sheet ], "missing"
         | CoreNormalValueError.MissingColumns(sheet, columns) ->
             let names = columns |> String.concat ", "
-            $"normal values, sheet %s{sheet}: columns missing: %s{names}"
-        | CoreNormalValueError.NotANumber(sheet, row, column) ->
-            $"normal values, sheet %s{sheet}, row %i{row}: no number in %s{column}"
+            [ sheet ], $"columns missing: %s{names}"
+        | CoreNormalValueError.NotANumber(sheet, row, column) -> [ sheet; $"row %i{row}" ], $"no number in %s{column}"
         | CoreNormalValueError.UnknownSex(sheet, row, sex) ->
-            $"normal values, sheet %s{sheet}, row %i{row}: the sex '%s{sex}' is not M or F"
+            [ sheet; $"row %i{row}" ], $"the sex '%s{sex}' is not M or F"
+        |> fun (subject, detail) -> MessageContent.create MessageKind.NormalValues subject detail
 
 
     /// Parses the normal-value tables from the rows with GenCORE. Returns None with a warning per error
@@ -255,54 +264,56 @@ module Resources =
         else
             match rows |> CoreNormalValueTables.ofRows with
             | Ok tables -> Some tables, []
-            | Error errs -> None, errs |> List.map (normalValueErrorText >> Warning)
+            | Error errs -> None, errs |> List.map (normalValueErrorWarning >> Warning)
 
 
-    /// Returns the message text for an error in the rows of the sheet of the calculation weights or heights.
-    let normalValueSheetErrorText err =
+    /// Returns the content of the error for the rows of the sheet of the calculation weights or heights.
+    let normalValueSheetError err =
         match err with
-        | CoreNormalValueSheetError.MissingSheet sheet -> $"calculation weights and heights, sheet %s{sheet}: missing"
-        | CoreNormalValueSheetError.MissingColumn(sheet, column) ->
-            $"calculation weights and heights, sheet %s{sheet}: column missing: %s{column}"
+        | CoreNormalValueSheetError.MissingSheet sheet -> [ sheet ], "missing"
+        | CoreNormalValueSheetError.MissingColumn(sheet, column) -> [ sheet ], $"column missing: %s{column}"
         | CoreNormalValueSheetError.NotAPositiveNumber(sheet, row, value) ->
-            $"calculation weights and heights, sheet %s{sheet}, row %i{row}: '%s{value}' is not a positive number"
+            [ sheet; $"row %i{row}" ], $"'%s{value}' is not a positive number"
         | CoreNormalValueSheetError.RoundsToZero(sheet, row, value) ->
-            $"calculation weights and heights, sheet %s{sheet}, row %i{row}: '%s{value}' rounds to 0"
-        | CoreNormalValueSheetError.NoValues sheet -> $"calculation weights and heights, sheet %s{sheet}: no values"
+            [ sheet; $"row %i{row}" ], $"'%s{value}' rounds to 0"
+        | CoreNormalValueSheetError.NoValues sheet -> [ sheet ], "no values"
+        |> fun (subject, detail) -> MessageContent.create MessageKind.CalculationWeightsAndHeights subject detail
 
 
-    /// Returns the message text for a problem in the sheet of the calculation weights or heights that the parse
-    /// corrects.
-    let normalValueSheetWarningText warning =
+    /// Returns the warning for a problem in the sheet of the calculation weights or heights that the parse corrects.
+    let normalValueSheetWarning warning =
         match warning with
         | CoreNormalValueSheetWarning.NotAscending(sheet, row) ->
-            $"calculation weights and heights, sheet %s{sheet}, row %i{row}: lower than a row above it, the values are sorted"
+            sheet, row, "lower than a row above it, the values are sorted"
         | CoreNormalValueSheetWarning.Duplicate(sheet, row) ->
-            $"calculation weights and heights, sheet %s{sheet}, row %i{row}: a value a row above it holds, the value is used once"
+            sheet, row, "a value a row above it holds, the value is used once"
+        |> fun (sheet, row, detail) ->
+            MessageContent.create MessageKind.CalculationWeightsAndHeights [ sheet; $"row %i{row}" ] detail
 
 
-    /// Returns the message text for a problem in the eGFR band sheet.
-    let egfrBandSheetWarningText warning =
+    /// Returns the warning for a problem in the eGFR band sheet.
+    let egfrBandSheetWarning warning =
         let sheet = CoreEGFRBandOptions.sheet
 
         match warning with
         | CoreEGFRBandSheetWarning.MissingColumns columns ->
             let names = columns |> String.concat ", "
-            $"eGFR bands, sheet %s{sheet}: columns missing: %s{names}"
+            [ sheet ], $"columns missing: %s{names}"
         | CoreEGFRBandSheetWarning.NoBand(row, minimum, maximum) ->
-            $"eGFR bands, sheet %s{sheet}, row %i{row}: the limits '%s{minimum}' to '%s{maximum}' are no band"
+            [ sheet; $"row %i{row}" ], $"the limits '%s{minimum}' to '%s{maximum}' are no band"
         | CoreEGFRBandSheetWarning.DuplicateBand row ->
-            $"eGFR bands, sheet %s{sheet}, row %i{row}: a second row for a band, the first row is used"
+            [ sheet; $"row %i{row}" ], "a second row for a band, the first row is used"
         | CoreEGFRBandSheetWarning.MissingBand band ->
             let minimum, maximum = band |> CoreEGFRBand.limits
-            $"eGFR bands, sheet %s{sheet}: no row with MinEGFR '%s{minimum}' and MaxEGFR '%s{maximum}'"
+            [ sheet ], $"no row with MinEGFR '%s{minimum}' and MaxEGFR '%s{maximum}'"
+        |> fun (subject, detail) -> MessageContent.create MessageKind.EGFRBands subject detail
 
 
     /// Parses the eGFR band options from the rows with GenCORE, with a warning for every problem. Empty rows give
     /// no options and no warning, because the failed sheet read has already warned.
     let egfrBandOptionsOf rows =
         let options, warnings = rows |> CoreEGFRBandOptions.ofRows
-        options, warnings |> List.map (egfrBandSheetWarningText >> Warning)
+        options, warnings |> List.map (egfrBandSheetWarning >> Warning)
 
 
     /// Parses the calculation weights and heights from the rows with GenCORE. Returns them with a warning for
@@ -310,8 +321,8 @@ module Resources =
     let calculationWeightsAndHeightsOf rows =
         rows
         |> CoreCalculationWeightsAndHeights.ofRows
-        |> Result.map (fun (calc, warnings) -> calc, warnings |> List.map (normalValueSheetWarningText >> Warning))
-        |> Result.mapError (List.map (fun err -> ErrorMsg(normalValueSheetErrorText err, None)))
+        |> Result.map (fun (calc, warnings) -> calc, warnings |> List.map (normalValueSheetWarning >> Warning))
+        |> Result.mapError (List.map (fun err -> ErrorMsg(normalValueSheetError err, None)))
 
 
     /// <summary>Makes a loader without dependencies whose failure does not fail the whole load.</summary>
@@ -327,7 +338,12 @@ module Resources =
         fun _ ->
             match f () with
             | Ok v -> Ok(box v, [])
-            | Error msgs -> Ok(box fallback, msgs |> List.map (fun m -> Warning $"%s{note}: %s{messageText m}"))
+            | Error msgs ->
+                let warning m =
+                    MessageContent.create MessageKind.ResourceNotLoaded [ note ] (messageText m)
+                    |> Warning
+
+                Ok(box fallback, msgs |> List.map warning)
 
 
     /// Returns the names the rules give, such as the departments or the locations: trimmed, blanks ignored,
@@ -933,7 +949,12 @@ module Resources =
                 }
         with
         | ResourceLoadError es -> Error es
-        | exn -> [ ("Failed to load resources", Some exn) |> ErrorMsg ] |> Error
+        | exn ->
+            [
+                (MessageContent.create MessageKind.LoadFailed [ "resources" ] "", Some exn)
+                |> ErrorMsg
+            ]
+            |> Error
 
 
     /// Loads every resource of the registry. Returns the errors of the first resource that fails.
@@ -1024,7 +1045,7 @@ module Resources =
             | Error msgs ->
                 msgs
                 |> List.iter (fun m ->
-                    ErrorMsg($"Failed to load resources: {messageText m}", None)
+                    ErrorMsg(MessageContent.create MessageKind.LoadFailed [ "resources" ] (messageText m), None)
                     |> Logging.logError logger
                 )
                 // Return empty state on error and cache it to prevent retry on every request

@@ -286,6 +286,7 @@ module ParenteraliaService =
 module OrderContextService =
 
     open Informedica.Utils.Lib
+    open Informedica.Utils.Lib.BCL
     open ConsoleWriter.NewLineTime
     open Informedica.GenForm.Lib
     open Informedica.GenOrder.Lib
@@ -293,10 +294,19 @@ module OrderContextService =
     open Informedica.GenPRES.Shared.Types
 
 
-    /// Joins the messages of a failed evaluation into a single error text.
+    /// Joins the messages of a failed evaluation into a single error text for the user: the detail of each message,
+    /// or its full text when the detail is blank.
     let refusal messages =
         messages
-        |> List.map (fun m -> OrderLogging.formatOrderMessage (m :> Informedica.Logging.Lib.IMessage))
+        |> List.map (fun m ->
+            match m with
+            | Message.Info c
+            | Message.Warning c
+            | Message.ErrorMsg(c, _) when c.Detail |> String.notEmpty -> c.Detail
+            | Message.Info c
+            | Message.Warning c
+            | Message.ErrorMsg(c, _) -> c |> MessageContent.toText
+        )
         |> String.concat "\n"
         |> Array.singleton
 

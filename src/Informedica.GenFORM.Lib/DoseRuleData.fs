@@ -479,57 +479,53 @@ module DoseRuleData =
         }
 
 
-    /// Returns the warnings for a dose rule row with a missing dose type, a missing schedule unit or frequency, or,
-    /// for a once timed or a timed row, a missing maximum administration time.
-    /// Checks only the schedule; the component and substance data are checked once the rows form a dose rule.
+    /// Returns the warnings for a dose rule row with a missing dose type, or with a missing schedule unit or
+    /// frequency, or, for a once timed or a timed row, a missing maximum administration time, each with the name of
+    /// the column. Checks only the schedule; the component and substance data are checked once the rows form a dose
+    /// rule.
     let validateData dd =
-        let doseType, _ = DoseType.parse dd.ScheduleData.DoseType dd.ScheduleData.DoseText
+        let s = dd.ScheduleData
+        let doseType, _ = DoseType.parse s.DoseType s.DoseText
+        let subject = [ dd.Generic.Name; dd.Route ]
 
-        let warning = $"%s{dd.Generic.Name} | %s{dd.Route} |"
+        let missingTime =
+            [
+                if s.TimeUnit |> String.isNullOrWhiteSpace then
+                    "TimeUnit"
+                if s.MaxTime |> Option.isNone then
+                    "MaxTime"
+            ]
+
+        let missingFreqs =
+            [
+                if s.Freqs.Length = 0 then
+                    "Freqs"
+                if s.FreqUnit |> String.isNullOrWhiteSpace then
+                    "FreqUnit"
+            ]
+
+        let missing = List.map (MessageContent.create MessageKind.MissingScheduleValue subject)
 
         match doseType with
-        | NoDoseType -> [ "Has no dose type" ]
+        | NoDoseType -> [ MessageContent.create MessageKind.NoDoseType subject "" ]
         | Once _ -> []
-        | OnceTimed _ ->
-            [
-                if dd.ScheduleData.TimeUnit |> String.isNullOrWhiteSpace then
-                    "TimeUnit is missing"
-                if dd.ScheduleData.MaxTime |> Option.isNone then
-                    "MaxTime is missing"
-            ]
-        | Discontinuous _ ->
-            [
-                if dd.ScheduleData.Freqs.Length = 0 then
-                    "Frequencies is empty"
-                if dd.ScheduleData.FreqUnit |> String.isNullOrWhiteSpace then
-                    "FreqUnit is missing"
-            ]
-        | Timed _ ->
-            [
-                if dd.ScheduleData.Freqs.Length = 0 then
-                    "Frequencies is empty"
-                if dd.ScheduleData.FreqUnit |> String.isNullOrWhiteSpace then
-                    "FreqUnit is missing"
-                if dd.ScheduleData.TimeUnit |> String.isNullOrWhiteSpace then
-                    "TimeUnit is missing"
-                if dd.ScheduleData.MaxTime |> Option.isNone then
-                    "MaxTime is missing"
-            ]
+        | OnceTimed _ -> missingTime |> missing
+        | Discontinuous _ -> missingFreqs |> missing
+        | Timed _ -> missingFreqs @ missingTime |> missing
         | Continuous _ ->
-
             [
-                if dd.ScheduleData.RateUnit |> String.isNullOrWhiteSpace then
-                    "RateUnit is missing"
+                if s.RateUnit |> String.isNullOrWhiteSpace then
+                    "RateUnit"
             ]
-        |> List.map (sprintf "%s %s" warning)
+            |> missing
 
 
     /// <summary>
     /// Removes rows of one dose rule with the same RowId, that is the same component and substance, and keeps the
     /// first row. Returns a warning for each RowId whose rows have different dose limits.
     /// </summary>
-    let dedupRowsByRowId (rows: DoseRuleData[]) : DoseRuleData[] * string list =
-        let warns = ResizeArray<string>()
+    let dedupRowsByRowId (rows: DoseRuleData[]) =
+        let warns = ResizeArray<MessageContent>()
 
         let deduped =
             rows
@@ -543,8 +539,11 @@ module DoseRuleData =
                     let r = grp[0]
                     let d = r.ScheduleData.DoseLimitData
 
-                    warns.Add
-                        $"duplicate dose rule row for rule %s{r.RuleId |> HashId.toString} component '%s{d.Component}' substance '%s{d.Substance}': %i{distinctLimits.Length} differing dose-limit value sets — keeping first, dropping %i{distinctLimits.Length - 1}"
+                    MessageContent.create
+                        MessageKind.DuplicateDoseRuleRow
+                        [ r.RuleId |> HashId.toString; d.Component; d.Substance ]
+                        $"%i{distinctLimits.Length} differing dose limit value sets"
+                    |> warns.Add
 
                 grp[0]
             )
@@ -599,10 +598,17 @@ module DoseRuleData =
     let hasAdjustedValue (d: DoseRuleData) = d |> hasValueIn adjustUnitColumns
 
 
-    /// Describes the dose rule of a row by generic, route, indication, source, patient and dose type,
-    /// so a sheet author can find it.
-    let describe (d: DoseRuleData) =
-        $"the dose rule %s{d.Generic.Name} %s{d.Route} %s{d.Indication} (%s{d.Source}, %s{d.PatientText}, %s{d.ScheduleData.DoseType} %s{d.ScheduleData.DoseText})"
+    /// Returns the subject fields of a warning about the dose rule of a row: the generic, route, indication, source,
+    /// patient and dose type, so a sheet author can find it.
+    let subject (d: DoseRuleData) =
+        [
+            d.Generic.Name
+            d.Route
+            d.Indication
+            d.Source
+            d.PatientText
+            $"%s{d.ScheduleData.DoseType} %s{d.ScheduleData.DoseText}".Trim()
+        ]
 
 
     /// Returns a warning for each dose rule with a row that has IsAdult and an age, with the age in days; the rule
@@ -622,7 +628,7 @@ module DoseRuleData =
                 |> List.choose id
                 |> String.concat " and "
 
-            $"%s{d |> describe} has IsAdult and %s{age}; the age range is used"
+            MessageContent.create MessageKind.AdultWithAge (d |> subject) age
         )
 
 
@@ -692,7 +698,7 @@ module DoseRuleData =
         | columns ->
             let columns = columns |> String.concat ", "
 
-            $"%s{d |> describe} has values in %s{columns}, which its dose type does not use; they are ignored"
+            MessageContent.create MessageKind.UnusedDoseTypeColumns (d |> subject) columns
             |> Some
 
 
@@ -765,7 +771,10 @@ module DoseRuleData =
             ->
             let u = u |> DoseRule.adjStr
 
-            $"%s{rows |> Array.head |> describe} has the adjust unit %s{u} but no per %s{u} value"
+            MessageContent.create
+                MessageKind.AdjustUnitWithoutValue
+                (rows |> Array.head |> subject)
+                $"adjust unit %s{u}"
             |> Some
         | _ -> None
 
@@ -905,7 +914,7 @@ module DoseRuleData =
             | outside ->
                 let values = outside |> String.concat ", "
 
-                $"%s{r |> describe} has patient values outside the limits for a patient: %s{values}"
+                MessageContent.create MessageKind.PatientValuesOutOfLimits (r |> subject) values
                 |> Some
 
 
@@ -922,7 +931,7 @@ module DoseRuleData =
                 | [] -> None
                 | reasons ->
                     let reasons = reasons |> String.concat "; "
-                    Some(id, $"%s{rows |> Array.head |> describe} is left out: %s{reasons}")
+                    Some(id, MessageContent.create MessageKind.DoseRuleLeftOut (rows |> Array.head |> subject) reasons)
             )
 
         let ids = refused |> Array.map fst |> Set.ofArray

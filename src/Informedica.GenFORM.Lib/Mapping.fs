@@ -42,7 +42,12 @@ module Mapping =
     let parseSheet apply (data: string[][]) =
         try
             match data |> Array.tryHead with
-            | None -> [ ("Sheet is empty or not found", None) |> ErrorMsg ] |> Error
+            | None ->
+                [
+                    (MessageContent.create MessageKind.DataNotRead [] "empty or not found", None)
+                    |> ErrorMsg
+                ]
+                |> Error
             | Some h ->
                 let getStringColumn = Csv.getStringColumn h
                 let getFloatOptColumn = Csv.getFloatOptionColumn h
@@ -150,15 +155,14 @@ module Mapping =
         totalKind get name |> Result.map (fun kind -> { row with Kind = kind })
 
 
-    /// Returns the text of the warning for a row of the Totals sheet that is left out, with the number of the row in
-    /// the sheet.
-    let totalsRowErrorText row error =
+    /// Returns the warning for a row of the Totals sheet that is left out, with the number of the row in the sheet.
+    let totalsRowWarning row error =
         match error with
-        | TotalsRowError.NoKind name ->
-            $"Totals, row %i{row} (%s{name}): no x in IsNutr, IsMicr or IsExc, the row is left out"
+        | TotalsRowError.NoKind name -> name, "no x in IsNutr, IsMicr or IsExc"
         | TotalsRowError.SeveralKinds(name, columns) ->
             let marked = columns |> String.concat ", "
-            $"Totals, row %i{row} (%s{name}): an x in more than one of %s{marked}, the row is left out"
+            name, $"an x in more than one of %s{marked}"
+        |> fun (name, detail) -> MessageContent.create MessageKind.TotalsRowLeftOut [ $"row %i{row}"; name ] detail
 
 
     /// Returns the valid rows of the Totals sheet, with a warning for each row that is left out. The first parsed
@@ -170,7 +174,7 @@ module Mapping =
             |> Array.choose (fun (i, row) ->
                 match row with
                 | Ok _ -> None
-                | Error error -> totalsRowErrorText (i + 2) error |> Warning |> Some
+                | Error error -> totalsRowWarning (i + 2) error |> Warning |> Some
             )
             |> Array.toList
 
@@ -240,7 +244,9 @@ module Mapping =
                 acc
                 |> Result.bind (fun rows ->
                     Web.GoogleSheets.getRowsFromSheetSync urlId sheet
-                    |> Result.mapError (fun e -> [ ErrorMsg($"sheet %s{sheet}: %s{e}", None) ])
+                    |> Result.mapError (fun e ->
+                        [ ErrorMsg(MessageContent.create MessageKind.DataNotRead [ sheet ] e, None) ]
+                    )
                     |> Result.map (fun data -> rows |> Map.add sheet data)
                 )
             )
@@ -371,12 +377,9 @@ module Mapping =
         |> List.map (fun problem -> $"the form route has %s{problem}")
 
 
-    /// Returns a label for warnings with the route, the form and the unit of the form route.
-    let formRouteLabel (fr: FormRoute) =
+    /// Returns the subject fields of a warning about a form route: the route, the form and the unit.
+    let formRouteSubject (fr: FormRoute) =
         [ fr.Route; fr.Form; fr.Unit |> Units.toStringEngShortWithoutGroup ]
-        |> List.filter String.notEmpty
-        |> String.concat ", "
-        |> sprintf "form route %s"
 
 
     let filterFormRoutes routeMapping (mapping: FormRoute[]) rte form unt =

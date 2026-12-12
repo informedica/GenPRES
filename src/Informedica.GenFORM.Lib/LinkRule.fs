@@ -91,7 +91,11 @@ module LinkRule =
             |> List.collect (fun (no, r) ->
                 match r with
                 | Ok _ -> []
-                | Error es -> es |> List.map (fun e -> ErrorMsg($"LinkRules row %i{no}: %s{e}", None))
+                | Error es ->
+                    es
+                    |> List.map (fun e ->
+                        ErrorMsg(MessageContent.create MessageKind.InvalidLinkRule [ $"row %i{no}" ] e, None)
+                    )
             )
         with
         | [] -> read |> Array.choose (snd >> Result.toOption) |> Ok
@@ -191,22 +195,28 @@ module LinkRule =
                 match r with
                 | Error _ -> ()
                 | Ok rule ->
+                    let row = $"row %i{no}"
+
                     for name, side in [ "linked", rule.Linked; "main", rule.Main ] do
                         if doseRules |> Array.exists (matchesRule side) |> not then
                             match labelsOf side with
-                            | [||] -> Warning $"LinkRules: the %s{name} side of row %i{no} matches no dose rule"
+                            | [||] -> MessageContent.create MessageKind.LinkRuleNoMatch [ row; name ] "" |> Warning
                             | labels ->
-                                let labels = labels |> String.concat ", "
-
-                                Warning
-                                    $"LinkRules: the %s{name} side of row %i{no} names %s{side.Generic}, offered as %s{labels}"
+                                MessageContent.create
+                                    MessageKind.LinkRuleOtherLabel
+                                    [ row; name; side.Generic ]
+                                    (labels |> String.concat ", ")
+                                |> Warning
 
                     if rule.Requirement = LinkRequirement.Required then
                         for d, dts in ambiguous rule.Linked do
                             let dts = dts |> Array.map DoseType.toString |> String.concat ", "
 
-                            Warning
-                                $"LinkRules: the linked side of row %i{no} is required and matches more than one dose of %s{d.Label} %s{d.Route} under %s{d.Indication}: %s{dts}"
+                            MessageContent.create
+                                MessageKind.LinkRuleAmbiguous
+                                [ row; d.Label; d.Route; d.Indication ]
+                                dts
+                            |> Warning
         ]
 
 

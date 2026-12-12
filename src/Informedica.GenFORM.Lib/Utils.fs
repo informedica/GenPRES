@@ -26,7 +26,9 @@ module Utils =
     module Message =
 
 
-        let createExnMsg source exn = (source, Some exn) |> ErrorMsg
+        let createExnMsg source exn =
+            (MessageContent.create MessageKind.LoadFailed [ source ] "", Some exn)
+            |> ErrorMsg
 
 
     /// Creates an error result from an exception, replaces the source of error messages, and folds an array of results
@@ -45,7 +47,7 @@ module Utils =
                     match msg with
                     | Info _
                     | Warning _ -> msg
-                    | ErrorMsg(_, exn) -> (s, exn) |> ErrorMsg
+                    | ErrorMsg(c, exn) -> ({ c with Subject = s :: c.Subject }, exn) |> ErrorMsg
                 )
             )
 
