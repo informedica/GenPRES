@@ -692,27 +692,25 @@ module Order =
         let showAdminDivider = administrationVariables |> List.isEmpty |> not
 
         // The preparation section is open only when every variable of the dosing and the administration sections
-        // has a single value. The user can open and fold it; an answer that changes the solved state applies the
-        // rule again. Another order starts with a new fold.
-        let doseAndAdministrationSolved =
+        // has a single value and a preparation value is still to pick. The user can open and fold it; an answer
+        // that changes the outcome of the rule applies the rule again. Another order starts with a new fold.
+        let preparationOpens =
             shownOrder
-            |> Option.forall (
-                SectionFoldPolicy.doseAndAdministrationSolved useAdjust state.SelectedComponent state.SelectedItem
-            )
+            |> Option.exists (SectionFoldPolicy.preparationOpens useAdjust state.SelectedComponent state.SelectedItem)
 
         let shownOrderId = shownOrder |> Option.map _.Id |> Option.defaultValue ""
-        let fold, setFold = React.useState (SectionFoldPolicy.initial doseAndAdministrationSolved)
+        let fold, setFold = React.useState (SectionFoldPolicy.initial preparationOpens)
         let foldOrderIdRef = React.useRef shownOrderId
 
         React.useEffect (
             (fun () ->
                 if foldOrderIdRef.current <> shownOrderId then
                     foldOrderIdRef.current <- shownOrderId
-                    setFold (SectionFoldPolicy.initial doseAndAdministrationSolved)
+                    setFold (SectionFoldPolicy.initial preparationOpens)
                 else
-                    setFold (fold |> SectionFoldPolicy.observe doseAndAdministrationSolved)
+                    setFold (fold |> SectionFoldPolicy.observe preparationOpens)
             ),
-            [| box shownOrderId; box doseAndAdministrationSolved |]
+            [| box shownOrderId; box preparationOpens |]
         )
 
         let toggleFold = fun () -> setFold (fold |> SectionFoldPolicy.toggle)

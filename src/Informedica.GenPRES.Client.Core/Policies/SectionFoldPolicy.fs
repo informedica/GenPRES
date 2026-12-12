@@ -2,7 +2,8 @@ namespace Informedica.GenPRES.Client.Core.Policies
 
 
 /// Decides whether the preparation of an order is open or folded: open only when every variable of the dosing
-/// section and of the administration section has a single value, unless the user toggled the preparation.
+/// section and of the administration section has a single value and a preparation variable has no single value,
+/// unless the user toggled the preparation.
 module SectionFoldPolicy =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -11,13 +12,13 @@ module SectionFoldPolicy =
     open Informedica.GenPRES.Shared.Models
 
 
-    /// Whether the preparation is folded: the solved state at the last server answer, and the user's toggle since.
+    /// Whether the preparation is folded: the outcome of the rule at the last server answer, and the user's toggle
+    /// since.
     type Fold =
         {
-            /// Whether every variable of the dosing section and of the administration section had a single value at
-            /// the last server answer.
-            Solved: bool
-            /// The user's last toggle since Solved changed; None uses the default, open once solved.
+            /// Whether the rule opened the preparation at the last server answer.
+            Opens: bool
+            /// The user's last toggle since Opens changed; None follows the rule.
             Override: bool option
         }
 
@@ -60,10 +61,10 @@ module SectionFoldPolicy =
         |> Option.orElse (items |> Array.tryHead)
 
 
-    /// The variables the dosing section shows for the item that dosingItem picks, under the conditions of its fields: the dose quantity
-    /// and the dose per time for a schedule that is not continuous, the adjusted dose quantity for a once or
-    /// once-timed schedule with an adjusted dose, and the dose rate for a continuous schedule. A variable without
-    /// values is not shown. Empty when there is no item.
+    /// The variables the dosing section shows for the item that dosingItem picks, under the conditions of its
+    /// fields: the dose quantity and the dose per time for a schedule that is not continuous, the adjusted dose
+    /// quantity for a once or once-timed schedule with an adjusted dose, and the dose rate for a continuous
+    /// schedule. A variable without values or a range is not shown. Empty when there is no item.
     let dosingVariables useAdjust componentName itemName (ord: Order) =
         match ord |> dosingItem componentName itemName with
         | None -> []
@@ -83,7 +84,7 @@ module SectionFoldPolicy =
                 if sch.IsContinuous then
                     if useAdjust then itm.Dose.RateAdjust else itm.Dose.Rate
             ]
-            |> List.filter hasVals
+            |> List.filter hasValsOrRange
 
 
     /// The variables the administration section shows, under the conditions of its fields: the frequency for a
@@ -184,21 +185,28 @@ module SectionFoldPolicy =
         |> allSolved
 
 
+    /// Whether the rule opens the preparation: every variable of the dosing section, for the item that dosingItem
+    /// picks, and of the administration section has a single value, and a preparation variable has no single value.
+    let preparationOpens useAdjust componentName itemName ord =
+        doseAndAdministrationSolved useAdjust componentName itemName ord
+        && not (ord |> preparationVariables componentName itemName |> allSolved)
+
+
     /// The fold of the preparation when first shown, without a user toggle.
-    let initial solved =
+    let initial opens =
         {
-            Solved = solved
+            Opens = opens
             Override = None
         }
 
 
-    /// The fold after a server answer: when Solved changes, the user's toggle is dropped and the default applies
-    /// again.
-    let observe solved fold = if solved = fold.Solved then fold else initial solved
+    /// The fold after a server answer: when the outcome of the rule changes, the user's toggle is dropped and the
+    /// rule applies again.
+    let observe opens fold = if opens = fold.Opens then fold else initial opens
 
 
-    /// Whether the preparation is open: once the dose and the administration are solved, unless the user toggled it.
-    let isOpen fold = fold.Override |> Option.defaultValue fold.Solved
+    /// Whether the preparation is open: as the rule decides, unless the user toggled it.
+    let isOpen fold = fold.Override |> Option.defaultValue fold.Opens
 
 
     /// The fold after the user opens or folds the preparation.

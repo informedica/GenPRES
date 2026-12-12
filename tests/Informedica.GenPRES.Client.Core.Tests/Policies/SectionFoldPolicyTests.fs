@@ -1,9 +1,9 @@
 namespace Informedica.GenPRES.Client.Core.Tests.Policies
 
 
-/// The fold of the preparation: folded until the dose and the administration are solved, the user's toggle in
-/// between, and a server answer that changes the solved state dropping the toggle. Also the variables of the dosing,
-/// administration and preparation sections that the rule reads.
+/// The fold of the preparation: folded until the dose and the administration are solved and a preparation value is
+/// still to pick, the user's toggle in between, and a server answer that changes the outcome of the rule dropping the
+/// toggle. Also the variables of the dosing, administration and preparation sections that the rule reads.
 module SectionFoldPolicyTests =
 
     open Informedica.GenPRES.Client.Core.Policies
@@ -102,6 +102,32 @@ module SectionFoldPolicyTests =
 
     /// An order with the schedule sch, every variable v, and one component of the items.
     let order sch v items = orderWith sch v [| comp "cmp" items |]
+
+
+    /// An order of two components, every variable a single value except the dose of the dosing item, which is
+    /// doseVar, and the substance orderable concentration of the dosing item, which is prepConc.
+    let twoComponents doseVar prepConc =
+        let itm =
+            { item "a" false oneVal with
+                Dose = dose doseVar
+                OrderableConcentration = prepConc
+            }
+
+        orderWith discontinuous oneVal [| comp "c1" [| itm |]; comp "c2" [| item "b" false oneVal |] |]
+
+
+    /// The order of twoComponents with a preparation value still to pick, and the dose per time of the dosing item a
+    /// range without values.
+    let doseRange =
+        let ord = twoComponents oneVal twoVals
+        let cmp = ord.Orderable.Components[0]
+        let itm = cmp.Items[0]
+        let itm = { itm with Dose = { itm.Dose with PerTime = range } }
+
+        { ord with
+            Orderable =
+                { ord.Orderable with Components = [| { cmp with Items = [| itm |] }; ord.Orderable.Components[1] |] }
+        }
 
 
     [<Tests>]
@@ -215,6 +241,13 @@ module SectionFoldPolicyTests =
                 testList
                     "dosingVariables"
                     [
+                        test "a dose per time with a range is shown" {
+                            doseRange
+                            |> SectionFoldPolicy.dosingVariables false None None
+                            |> List.contains range
+                            |> Expect.isTrue "should show the range"
+                        }
+
                         test "a discontinuous order shows the dose quantity and the dose per time" {
                             let itm = item "a" false oneVal
 
@@ -347,6 +380,12 @@ module SectionFoldPolicyTests =
                 testList
                     "doseAndAdministrationSolved"
                     [
+                        test "a dose per time with a range is not solved" {
+                            doseRange
+                            |> SectionFoldPolicy.doseAndAdministrationSolved false None None
+                            |> Expect.isFalse "should not be solved"
+                        }
+
                         test "every value single is solved" {
                             let itm = item "a" false oneVal
 
@@ -390,15 +429,58 @@ module SectionFoldPolicyTests =
                     ]
 
                 testList
+                    "preparationOpens"
+                    [
+                        test
+                            "opens when the dose and the administration are solved and a preparation value is still to pick" {
+                            twoComponents oneVal twoVals
+                            |> SectionFoldPolicy.preparationOpens false None None
+                            |> Expect.isTrue "should open"
+                        }
+
+                        test "stays folded when the preparation is solved as well" {
+                            twoComponents oneVal oneVal
+                            |> SectionFoldPolicy.preparationOpens false None None
+                            |> Expect.isFalse "should stay folded"
+                        }
+
+                        test "stays folded while the dose is not solved" {
+                            twoComponents twoVals twoVals
+                            |> SectionFoldPolicy.preparationOpens false None None
+                            |> Expect.isFalse "should stay folded"
+                        }
+
+                        test "stays folded while the administration is not solved" {
+                            let ord = twoComponents oneVal twoVals
+
+                            { ord with Schedule = { ord.Schedule with Frequency = twoVals } }
+                            |> SectionFoldPolicy.preparationOpens false None None
+                            |> Expect.isFalse "should stay folded"
+                        }
+
+                        test "stays folded while the dose per time shows a range" {
+                            doseRange
+                            |> SectionFoldPolicy.preparationOpens false None None
+                            |> Expect.isFalse "should stay folded"
+                        }
+
+                        test "stays folded without preparation variables" {
+                            order discontinuous oneVal [| item "a" false oneVal |]
+                            |> SectionFoldPolicy.preparationOpens false None None
+                            |> Expect.isFalse "should stay folded"
+                        }
+                    ]
+
+                testList
                     "isOpen"
                     [
-                        test "folded while the dose and the administration are not solved" {
+                        test "folded while the rule does not open the preparation" {
                             SectionFoldPolicy.initial false
                             |> SectionFoldPolicy.isOpen
                             |> Expect.isFalse "should be folded"
                         }
 
-                        test "open once the dose and the administration are solved" {
+                        test "open when the rule opens the preparation" {
                             SectionFoldPolicy.initial true
                             |> SectionFoldPolicy.isOpen
                             |> Expect.isTrue "should be open"
@@ -434,7 +516,7 @@ module SectionFoldPolicyTests =
                 testList
                     "observe"
                     [
-                        test "an answer that keeps the solved state keeps the toggle" {
+                        test "an answer that keeps the outcome of the rule keeps the toggle" {
                             SectionFoldPolicy.initial false
                             |> SectionFoldPolicy.toggle
                             |> SectionFoldPolicy.observe false
@@ -442,7 +524,7 @@ module SectionFoldPolicyTests =
                             |> Expect.isTrue "should stay open as the user said"
                         }
 
-                        test "an answer that solves the dose and the administration drops the toggle and opens" {
+                        test "an answer that makes the rule open drops the toggle and opens" {
                             SectionFoldPolicy.initial false
                             |> SectionFoldPolicy.toggle
                             |> SectionFoldPolicy.toggle
@@ -451,7 +533,7 @@ module SectionFoldPolicyTests =
                             |> Expect.isTrue "should follow the rule and open"
                         }
 
-                        test "an answer that unsolves the dose and the administration drops the toggle and folds" {
+                        test "an answer that makes the rule fold drops the toggle and folds" {
                             SectionFoldPolicy.initial true
                             |> SectionFoldPolicy.toggle
                             |> SectionFoldPolicy.toggle
@@ -460,7 +542,7 @@ module SectionFoldPolicyTests =
                             |> Expect.isFalse "should follow the rule and fold"
                         }
 
-                        test "an answer with the same state and no toggle changes nothing" {
+                        test "an answer with the same outcome and no toggle changes nothing" {
                             let fold = SectionFoldPolicy.initial false
 
                             fold
@@ -468,11 +550,11 @@ module SectionFoldPolicyTests =
                             |> Expect.equal "should be the same fold" fold
                         }
 
-                        test "an answer with a changed state is the initial fold of that state" {
+                        test "an answer with a changed outcome is the initial fold of that outcome" {
                             SectionFoldPolicy.initial false
                             |> SectionFoldPolicy.toggle
                             |> SectionFoldPolicy.observe true
-                            |> Expect.equal "should be the initial solved fold" (SectionFoldPolicy.initial true)
+                            |> Expect.equal "should be the initial open fold" (SectionFoldPolicy.initial true)
                         }
                     ]
 
