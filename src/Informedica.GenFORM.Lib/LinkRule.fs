@@ -200,7 +200,9 @@ module LinkRule =
                     for name, side in [ "linked", rule.Linked; "main", rule.Main ] do
                         if doseRules |> Array.exists (matchesRule side) |> not then
                             match labelsOf side with
-                            | [||] -> MessageContent.create MessageKind.LinkRuleNoMatch [ row; name ] "" |> Warning
+                            | [||] ->
+                                MessageContent.create MessageKind.LinkRuleNoMatch [ row; name; side.Generic ] ""
+                                |> Warning
                             | labels ->
                                 MessageContent.create
                                     MessageKind.LinkRuleOtherLabel

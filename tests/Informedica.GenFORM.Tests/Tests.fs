@@ -12582,6 +12582,30 @@ module Tests =
                                 |> Expect.equal "one" 1
                             }
 
+                            test "a component with the name of the generic is left out of the subject" {
+                                let lastField name =
+                                    let dr =
+                                        withProducts [| volumeProduct "1" (Some 10N); volumeProduct "2" (Some 1N) |]
+
+                                    [|
+                                        { dr with
+                                            ComponentLimits =
+                                                dr.ComponentLimits |> Array.map (fun cl -> { cl with Name = name dr })
+                                        }
+                                    |]
+                                    |> DoseRule.disagreeingDivisibles
+                                    |> List.choose (
+                                        function
+                                        | Warning c -> c.Subject |> List.tryLast
+                                        | _ -> None
+                                    )
+
+                                (lastField (_.Generic >> Generic.toString), lastField (fun _ -> "other"))
+                                |> Expect.equal
+                                    "no field for the generic, the field for another name"
+                                    ([ "" ], [ "other" ])
+                            }
+
                             test "no dose rules give no warnings" {
                                 [||] |> DoseRule.divisibleWarnings |> Expect.isEmpty "none"
                             }
@@ -12812,6 +12836,17 @@ module Tests =
                                 s
                                 |> String.contains "no diluent"
                                 |> Expect.isFalse "does not say a diluent is missing"
+                            }
+
+                            test "a single substance with the name of the generic is left out of the detail" {
+                                [| solutionRule "zidovudine" (maxConc (5N / 2N)) |]
+                                |> undilutedWithoutAllowedStrength zidovudine
+                                |> List.choose (
+                                    function
+                                    | Warning c -> Some c.Detail
+                                    | _ -> None
+                                )
+                                |> Expect.equal "an empty detail" [ "" ]
                             }
 
                             test "a rule with a diluent gives no warning" {
@@ -13240,6 +13275,71 @@ module Tests =
 
                             test "a single rule does not compete" {
                                 [| rule day1 |] |> competing |> Expect.isEmpty "one rule"
+                            }
+
+                            let withDose max (sr: SolutionRule) =
+                                { sr with
+                                    Dose =
+                                        { MinMax.empty with
+                                            Max =
+                                                max
+                                                |> ValueUnit.singleWithUnit Units.Mass.milliGram
+                                                |> Limit.inclusive
+                                                |> Some
+                                        }
+                                }
+
+                            let withId id (sr: SolutionRule) = { sr with Id = HashId.create id }
+
+                            test "rules with different dose ranges show their dose ranges and no rule ids" {
+                                [|
+                                    rule day1 |> withDose 10N |> withId "aaaaaaaaaaaa"
+                                    rule day1 |> withDose 20N |> withId "bbbbbbbbbbbb"
+                                |]
+                                |> competing
+                                |> List.map warningText
+                                |> single
+                                |> fun text ->
+                                    (text.Contains "10 mg", text.Contains "20 mg", text.Contains "id ")
+                                    |> Expect.equal "both dose ranges, no ids" (true, true, false)
+                            }
+
+                            test "rules with equal dose ranges and other weights show no rule ids" {
+                                [|
+                                    rule day1 |> withWeight (weights 7000N 11000N) |> withId "aaaaaaaaaaaa"
+                                    rule day1 |> withWeight (weights 10000N 16000N) |> withId "bbbbbbbbbbbb"
+                                |]
+                                |> competing
+                                |> List.map warningText
+                                |> single
+                                |> String.contains "id "
+                                |> Expect.isFalse "the weights tell them apart"
+                            }
+
+                            test "rules that read the same show their rule ids" {
+                                let a = rule day1 |> withDose 10N |> withId "aaaaaaaaaaaa"
+                                let b = rule day1 |> withDose 10N |> withId "bbbbbbbbbbbb"
+
+                                [| a; b |]
+                                |> competing
+                                |> List.map warningText
+                                |> single
+                                |> fun text ->
+                                    (text.Contains(HashId.toString a.Id), text.Contains(HashId.toString b.Id))
+                                    |> Expect.equal "both ids" (true, true)
+                            }
+
+                            test "pairs that would give the same warning show their rule ids" {
+                                let a = rule day1 |> withDose 10N |> withId "aaaaaaaaaaaa"
+                                let b = rule day1 |> withDose 20N |> withId "bbbbbbbbbbbb"
+                                let c = rule day1 |> withDose 20N |> withId "cccccccccccc"
+
+                                [| a; b; c |]
+                                |> competing
+                                |> List.map warningText
+                                |> fun texts ->
+                                    (texts |> List.forall (String.contains "id "), texts |> List.distinct |> List.length)
+                                    |> Expect.equal "every warning has ids and its own text" (true, 3)
                             }
 
                             test "three rules that compete give each pair once" {
@@ -14676,7 +14776,12 @@ module Tests =
                         |> Expect.equal
                             "the main side"
                             [
-                                Warning(MessageContent.create MessageKind.LinkRuleNoMatch [ "row 3"; "main" ] "")
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.LinkRuleNoMatch
+                                        [ "row 3"; "main"; row.MainGeneric ]
+                                        ""
+                                )
                             ]
                     }
 
@@ -14701,7 +14806,12 @@ module Tests =
                         |> Expect.equal
                             "the linked side"
                             [
-                                Warning(MessageContent.create MessageKind.LinkRuleNoMatch [ "row 2"; "linked" ] "")
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.LinkRuleNoMatch
+                                        [ "row 2"; "linked"; ataluren.Generic ]
+                                        ""
+                                )
                             ]
                     }
 
