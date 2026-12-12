@@ -759,9 +759,21 @@ module OrderVariable =
 
 
     /// Returns the increment a large step moves by: the calculated increment, or ten times the calculated
-    /// increment when that is 0.1 mL or 0.1 mL/hour; None when the order variable has no calculated
-    /// increment.
+    /// increment when that is 0.1 mL or 0.1 mL/hour, but never more than ten times the defined increment;
+    /// None when the order variable has no calculated increment.
     let largeIncrement (ovar: OrderVariable) =
+        let tenTimes = 10N |> ValueUnit.singleWithUnit Units.Count.times
+
+        let tenfoldDefined =
+            ovar.DefinedConstraints
+            |> Constraints.getIncr
+            |> Option.map (fun incr -> tenTimes * (incr |> Increment.toValueUnit))
+
+        let cap incr =
+            match tenfoldDefined with
+            | Some tenfold when (incr |> Increment.toValueUnit) >? tenfold -> tenfold |> Increment.create
+            | _ -> incr
+
         let tenth u = u |> ValueUnit.singleWithValue (1N / 10N)
 
         let tenfoldIncrements =
@@ -780,10 +792,11 @@ module OrderVariable =
                 |> List.exists (fun t -> ValueUnit.eqsGroup vu t && ValueUnit.eqs vu t)
 
             if isTenfold then
-                (10N |> ValueUnit.singleWithUnit Units.Count.times) * vu |> Increment.create
+                tenTimes * vu |> Increment.create
             else
                 incr
         )
+        |> Option.map cap
 
 
     /// <summary>

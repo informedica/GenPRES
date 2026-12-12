@@ -223,8 +223,9 @@ module Types =
             CalculatedConstraints: Variable
             Variable: Variable
             /// The increment a large step moves by: the calculated increment, or ten times the
-            /// calculated increment when that is 0.1 mL or 0.1 mL/hour. Absent when the order
-            /// variable has no calculated increment.
+            /// calculated increment when that is 0.1 mL or 0.1 mL/hour, but never more than ten
+            /// times the defined increment. Absent when the order variable has no calculated
+            /// increment.
             LargeIncr: ValueUnit option
             Level: Level
         }
