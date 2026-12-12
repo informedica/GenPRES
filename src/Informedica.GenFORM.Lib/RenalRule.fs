@@ -43,7 +43,9 @@ module RenalRule =
             | _ when s |> isReplace -> Replace
             | _ when s |> String.equalsCapInsens REL -> Relative
             | _ ->
-                Warning $"{s} is not a valid dosereduction" |> Logging.logWarning logger
+                MessageContent.create MessageKind.InvalidDoseReduction [ s ] ""
+                |> Warning
+                |> Logging.logWarning logger
                 NoReduction
 
 
@@ -138,7 +140,7 @@ module RenalRule =
                 )
             |> Ok
         with exn ->
-            Result.createError "Error in RenalRule.getDetails: " exn
+            Result.createError "RenalRule.getDetails" exn
 
 
     let getData dataUrlId : Result<_, Message list> =
@@ -646,6 +648,18 @@ module RenalRule =
         | PeritonealDialysis -> true
 
 
+    /// Returns the subject fields of a warning about a renal rule: the generic, route, indication, source and renal
+    /// function, as a sheet author finds it.
+    let subject (rr: RenalRule) =
+        [
+            rr.Generic
+            rr.Route
+            rr.Indication
+            rr.Source
+            rr.RenalFunction |> RenalFunction.toString
+        ]
+
+
     /// Returns warnings for the replacing renal limits checked against the dose rules they apply to. A per kg
     /// or per m2 renal bound in another measurement than the adjust unit of the dose rule gives a warning for
     /// every renal function. For a reduced renal function, a renal maximum above the dose rule maximum gives
@@ -667,13 +681,7 @@ module RenalRule =
                             |> Array.collect _.SubstanceLimits
                             |> Array.filter (fun dl -> dl.DoseLimitTarget = rl.DoseLimitTarget) do
                             let target = dl.DoseLimitTarget |> LimitTarget.toString
-                            let rf = rr.RenalFunction |> RenalFunction.toString
-
-                            let renal =
-                                $"the renal rule %s{rr.Generic} %s{rr.Route} %s{rr.Indication} (%s{rr.Source}, %s{rf})"
-
-                            let dose =
-                                $"the dose rule %s{dr.Generic |> Generic.genericName} %s{dr.Route} %s{dr.Indication} (%s{dr.Source |> Source.toString}, %s{dr.PatientText})"
+                            let fields = (rr |> subject) @ (dr |> DoseRule.subject) @ [ dr.Source |> Source.toString ]
 
                             let otherMeasure =
                                 rl
@@ -681,8 +689,7 @@ module RenalRule =
                                 |> List.exists (fun ru -> dl.AdjustUnit |> Option.exists (sameMeasure ru >> not))
 
                             if otherMeasure then
-                                Warning
-                                    $"%s{renal} has a per kg or per m2 bound for %s{target} in another measurement than %s{dose}"
+                                MessageContent.create MessageKind.RenalAdjustMismatch fields target |> Warning
 
                             if rr.RenalFunction |> isReduced then
                                 let kinds =
@@ -699,15 +706,12 @@ module RenalRule =
 
                                 if kinds |> List.isEmpty |> not then
                                     let kinds = kinds |> String.concat ", "
-                                    Warning $"%s{renal} has a higher maximum %s{kinds} for %s{target} than %s{dose}"
+                                    MessageContent.create
+                                        MessageKind.RenalMaximumAboveDose
+                                        fields
+                                        $"%s{kinds} for %s{target}"
+                                    |> Warning
         ]
-
-
-    /// Describes a renal rule by generic, route, indication, source and renal function, as a sheet author
-    /// finds it.
-    let describe (rr: RenalRule) =
-        let rf = rr.RenalFunction |> RenalFunction.toString
-        $"the renal rule %s{rr.Generic} %s{rr.Route} %s{rr.Indication} (%s{rr.Source}, %s{rf})"
 
 
     /// Returns the dose rules without those a refused renal rule applies to, and one warning per refused
@@ -721,6 +725,9 @@ module RenalRule =
         [
             for rr, reasons in refused do
                 let n = doseRules |> Array.filter (appliesToDoseRule routeMapping rr) |> Array.length
-                Warning
-                    $"""%s{describe rr} is left out: %s{reasons |> String.concat "; "}; %i{n} dose rules of %s{rr.Generic} are left out with it, until the sheet is fixed"""
+                MessageContent.create
+                    MessageKind.RenalRuleLeftOut
+                    (rr |> subject)
+                    $"""%s{reasons |> String.concat "; "}; %i{n} dose rules of %s{rr.Generic} are left out with it, until the sheet is fixed"""
+                |> Warning
         ]

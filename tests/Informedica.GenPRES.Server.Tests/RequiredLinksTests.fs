@@ -276,7 +276,17 @@ let tests =
                         // the empty resources a failed load or reload leaves in the cache
                         (Resources.CachedResourceProvider(
                             OrderLogging.noOp,
-                            (fun () -> Error [ Message.Warning "LinkRules: Required: ja is not yes or no" ]),
+                            (fun () ->
+                                Error
+                                    [
+                                        Message.Warning(
+                                            MessageContent.create
+                                                MessageKind.InvalidLinkRule
+                                                [ "row 2" ]
+                                                "Required: ja is not yes or no"
+                                        )
+                                    ]
+                            ),
                             None
                         )
                         :> Resources.IResourceProvider)

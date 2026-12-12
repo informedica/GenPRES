@@ -255,7 +255,11 @@ let tests =
             }
 
             test "a lookup that fails gives no verdict, whichever lookup it is" {
-                let failed = Error [ Message.Info "no rules loaded" ]
+                let failed =
+                    Error
+                        [
+                            Message.Info(MessageContent.create MessageKind.LoadFailed [] "no rules loaded")
+                        ]
                 let ok = Ok(Fixture.rules ())
                 let verdict = OrderContext.rulesVerdict Fixture.logger Fixture.order.Value
 

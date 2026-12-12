@@ -334,6 +334,7 @@ module MessageContentTests =
 
     open Expecto
     open Expecto.Flip
+    open Informedica.Logging.Lib
     open Informedica.GenForm.Lib
 
 
@@ -369,6 +370,22 @@ module MessageContentTests =
                     MessageContent.create MessageKind.LoadFailed [ "" ] " "
                     |> MessageContent.toText
                     |> Expect.equal "the text" "Loads that failed"
+                }
+
+                test "formatMessage does not write the level" {
+                    MessageContent.create MessageKind.NoDoseType [ "aciclovir"; "ORAAL" ] ""
+                    |> Warning
+                    :> IMessage
+                    |> FormLogging.formatMessage
+                    |> Expect.equal "the text" "Dose rules without a dose type: aciclovir, ORAAL"
+                }
+
+                test "formatMessage writes the exception of an error after the text" {
+                    (MessageContent.create MessageKind.LoadFailed [ "getData" ] "", Some(exn "boom"))
+                    |> ErrorMsg
+                    :> IMessage
+                    |> FormLogging.formatMessage
+                    |> Expect.equal "the text and the exception" "Loads that failed: getData\nException: boom"
                 }
             ]
 
@@ -1790,9 +1807,18 @@ module DoseRuleToDataTests =
                                 "ethanol", TotalKind.Excipient
                              |],
                              [
-                                 Warning "Totals, row 3 (vet): no x in IsNutr, IsMicr or IsExc, the row is left out"
-                                 Warning
-                                     "Totals, row 5 (ijzer): an x in more than one of IsMicr, IsExc, the row is left out"
+                                 Warning(
+                                     MessageContent.create
+                                         MessageKind.TotalsRowLeftOut
+                                         [ "row 3"; "vet" ]
+                                         "no x in IsNutr, IsMicr or IsExc"
+                                 )
+                                 Warning(
+                                     MessageContent.create
+                                         MessageKind.TotalsRowLeftOut
+                                         [ "row 5"; "ijzer" ]
+                                         "an x in more than one of IsMicr, IsExc"
+                                 )
                              ])
                     }
                 ]
@@ -3111,6 +3137,7 @@ module AdultAgeTests =
                     [| row adult65 |]
                     |> DoseRuleData.adultRowsWithAge
                     |> Array.exactlyOne
+                    |> _.Detail
                     |> Expect.stringContains "the age" "the minimum age 23725 days"
                 }
 
@@ -5663,7 +5690,9 @@ module Tests =
                         |> Api.noRulesWarning
                         |> Expect.equal
                             "generic named, route and form not set"
-                            (Warning "No prescription rules for generic paracetamol, route -, form -")
+                            (Warning(
+                                MessageContent.create MessageKind.NoPrescriptionRules [ "paracetamol"; "-"; "-" ] ""
+                            ))
                     }
                 ]
 
@@ -6893,6 +6922,22 @@ module Tests =
                         [| renal (EGFR(Some 130, None)) |]
                         |> RenalRule.doseRuleWarnings [||] [| dr |]
                         |> Expect.isEmpty "no message for hyper clearance"
+                    }
+
+                    test "the warning names the source of the dose rule" {
+                        let dr = withLimit { doseLimit with PerTime = range (gram |> perDay) (Some 1N) (Some 2N) }
+
+                        [|
+                            { replace with PerTime = range (gram |> perDay) None (Some 3N) }
+                            |> renalFor dr (EGFR(Some 10, Some 30))
+                        |]
+                        |> RenalRule.doseRuleWarnings [||] [| dr |]
+                        |> List.choose (
+                            function
+                            | Warning c -> c.Subject |> List.tryLast
+                            | _ -> None
+                        )
+                        |> Expect.equal "the source last" [ dr.Source |> Source.toString ]
                     }
 
                     test "a renal rule for dialysis that raises a maximum is reported" {
@@ -8398,7 +8443,8 @@ module Tests =
 
                         match SourceLoader.fetchNKFMedicationsFrom url with
                         | Ok _ -> failtest "expected Error"
-                        | Error [ ErrorMsg(text, Some _) ] ->
+                        | Error [ ErrorMsg(content, Some _) ] ->
+                            let text = content |> MessageContent.toText
                             text |> String.contains url |> Expect.isTrue "message names the url"
 
                             text
@@ -8779,7 +8825,10 @@ module Tests =
                         let provider: IResourceProvider =
                             CachedResourceProvider(
                                 Informedica.Logging.Lib.Logging.noOp,
-                                (fun () -> Error [ ErrorMsg("no sheet", None) ]),
+                                (fun () ->
+                                    Error
+                                        [ ErrorMsg(MessageContent.create MessageKind.LoadFailed [] "no sheet", None) ]
+                                ),
                                 None
                             )
 
@@ -8829,9 +8878,19 @@ module Tests =
                             "none, three warnings"
                             (None,
                              [
-                                 Warning "normal values, sheet norm_weight, row 2: the sex 'B' is not M or F"
-                                 Warning "normal values, sheet norm_weight, row 2: no number in p3"
-                                 Warning "normal values, sheet norm_height_neo: missing"
+                                 Warning(
+                                     MessageContent.create
+                                         MessageKind.NormalValues
+                                         [ "norm_weight"; "row 2" ]
+                                         "the sex 'B' is not M or F"
+                                 )
+                                 Warning(
+                                     MessageContent.create
+                                         MessageKind.NormalValues
+                                         [ "norm_weight"; "row 2" ]
+                                         "no number in p3"
+                                 )
+                                 Warning(MessageContent.create MessageKind.NormalValues [ "norm_height_neo" ] "missing")
                              ])
                     }
 
@@ -8861,8 +8920,12 @@ module Tests =
                             (Ok(
                                 1,
                                 [
-                                    Warning
-                                        "calculation weights and heights, sheet calc_weight, row 3: a value a row above it holds, the value is used once"
+                                    Warning(
+                                        MessageContent.create
+                                            MessageKind.CalculationWeightsAndHeights
+                                            [ "calc_weight"; "row 3" ]
+                                            "a value a row above it holds, the value is used once"
+                                    )
                                 ]
                             ))
                     }
@@ -8888,7 +8951,12 @@ module Tests =
                             "three options, one warning"
                             (3,
                              [
-                                 Warning "eGFR bands, sheet egfr_bands: no row with MinEGFR '' and MaxEGFR '10'"
+                                 Warning(
+                                     MessageContent.create
+                                         MessageKind.EGFRBands
+                                         [ "egfr_bands" ]
+                                         "no row with MinEGFR '' and MaxEGFR '10'"
+                                 )
                              ])
                     }
 
@@ -8898,10 +8966,13 @@ module Tests =
 
                     test "a calculation weight that rounds to 0 is named with its row and value" {
                         CoreNormalValueSheetError.RoundsToZero("calc_weight", 2, "0.0004")
-                        |> normalValueSheetErrorText
+                        |> normalValueSheetError
                         |> Expect.equal
-                            "the text"
-                            "calculation weights and heights, sheet calc_weight, row 2: '0.0004' rounds to 0"
+                            "the content"
+                            (MessageContent.create
+                                MessageKind.CalculationWeightsAndHeights
+                                [ "calc_weight"; "row 2" ]
+                                "'0.0004' rounds to 0")
                     }
 
                     test "calculation weight and height rows that hold an error give an error for each" {
@@ -8912,8 +8983,8 @@ module Tests =
                             "two errors"
                             (Error
                                 [
-                                    "Error: calculation weights and heights, sheet calc_weight, row 2: 'x' is not a positive number"
-                                    "Error: calculation weights and heights, sheet calc_height: missing"
+                                    "Calculation weights and heights: calc_weight, row 2: 'x' is not a positive number"
+                                    "Calculation weights and heights: calc_height: missing"
                                 ])
                     }
 
@@ -9357,14 +9428,22 @@ module Tests =
 
                     test "fatal leaf error aborts the load" {
                         let k = kInt "bad"
-                        let reg = Map [ k.Name, (fun _ -> Error [ ErrorMsg("boom", None) ]) ]
+                        let reg =
+                            Map
+                                [
+                                    k.Name,
+                                    (fun _ ->
+                                        Error
+                                            [ ErrorMsg(MessageContent.create MessageKind.LoadFailed [] "boom", None) ]
+                                    )
+                                ]
 
                         let threw =
                             try
                                 LoadEngine(reg).Resolve k |> ignore
                                 false
                             with ResourceLoadError es ->
-                                es = [ ErrorMsg("boom", None) ]
+                                es = [ ErrorMsg(MessageContent.create MessageKind.LoadFailed [] "boom", None) ]
 
                         threw |> Expect.isTrue "fatal error raises ResourceLoadError"
                     }
@@ -9404,7 +9483,21 @@ module Tests =
                                     ofResultOrDefault
                                         "not loaded"
                                         -1
-                                        (fun () -> Error [ ErrorMsg("boom", None); Warning "meh" ])
+                                        (fun () ->
+                                            Error
+                                                [
+                                                    ErrorMsg(
+                                                        MessageContent.create MessageKind.LoadFailed [] "boom",
+                                                        None
+                                                    )
+                                                    Warning(
+                                                        MessageContent.create
+                                                            MessageKind.DataNotRead
+                                                            [ "Formulary" ]
+                                                            "meh"
+                                                    )
+                                                ]
+                                        )
                                 ]
 
                         let eng = LoadEngine reg
@@ -9413,8 +9506,21 @@ module Tests =
 
                         eng.Warnings
                         |> Expect.equal
-                            "each error is a Warning prefixed with the note"
-                            [ Warning "not loaded: boom"; Warning "not loaded: meh" ]
+                            "each error is a Warning with the note as the subject"
+                            [
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.ResourceNotLoaded
+                                        [ "not loaded" ]
+                                        "Loads that failed: boom"
+                                )
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.ResourceNotLoaded
+                                        [ "not loaded" ]
+                                        "Data not read: Formulary: meh"
+                                )
+                            ]
                     }
 
                     test "nkfLinkProvider degrades to FTK-only links when the fetch fails" {
@@ -9426,7 +9532,18 @@ module Tests =
                                     ofResultOrDefault
                                         "NKF links not loaded"
                                         ([]: Source.NKFMedication list)
-                                        (fun () -> Error [ ErrorMsg("kinderformularium.nl down", None) ])
+                                        (fun () ->
+                                            Error
+                                                [
+                                                    ErrorMsg(
+                                                        MessageContent.create
+                                                            MessageKind.LoadFailed
+                                                            []
+                                                            "kinderformularium.nl down",
+                                                        None
+                                                    )
+                                                ]
+                                        )
                                     Keys.nkfLinkProvider.Name,
                                     derive (fun r ->
                                         (Source.getLink Set.empty (r.Get Keys.nkfMedications): Source.LinkProvider)
@@ -9446,7 +9563,14 @@ module Tests =
                         eng.Warnings
                         |> Expect.equal
                             "outage surfaces as a Warning"
-                            [ Warning "NKF links not loaded: kinderformularium.nl down" ]
+                            [
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.ResourceNotLoaded
+                                        [ "NKF links not loaded" ]
+                                        "Loads that failed: kinderformularium.nl down"
+                                )
+                            ]
                     }
                 ]
 
@@ -9561,7 +9685,7 @@ module Tests =
 
                                 let load _ =
                                     clock.Advance(ms 7.)
-                                    Error [ ErrorMsg("boom", None) ]
+                                    Error [ ErrorMsg(MessageContent.create MessageKind.LoadFailed [] "boom", None) ]
 
                                 let reg = Map.empty |> Map.add bad.Name load
                                 let eng = LoadEngine(reg, clock.Elapsed)
@@ -9607,7 +9731,15 @@ module Tests =
             msgs
             |> List.exists (
                 function
-                | Warning s -> s.Contains text
+                | Warning w -> (w |> MessageContent.toText).Contains text
+                | _ -> false
+            )
+
+        let private hasWarningOf kind (detail: string) msgs =
+            msgs
+            |> List.exists (
+                function
+                | Warning w -> w.Kind = kind && w.Detail.Contains detail
                 | _ -> false
             )
 
@@ -9730,8 +9862,12 @@ module Tests =
                         let drs, msgs = twoRows "kg" |> fromData
 
                         drs |> Expect.isNonEmpty "loaded"
-                        msgs |> hasWarning "is left out" |> Expect.isFalse "no refusal"
-                        msgs |> hasWarning "but no per" |> Expect.isFalse "no warning"
+                        msgs
+                        |> hasWarningOf MessageKind.DoseRuleLeftOut ""
+                        |> Expect.isFalse "no refusal"
+                        msgs
+                        |> hasWarningOf MessageKind.AdjustUnitWithoutValue ""
+                        |> Expect.isFalse "no warning"
                     }
 
                     test
@@ -9761,7 +9897,7 @@ module Tests =
                         drs |> Expect.isNonEmpty "loaded"
 
                         msgs
-                        |> hasWarning "has the adjust unit kg but no per kg value"
+                        |> hasWarningOf MessageKind.AdjustUnitWithoutValue "adjust unit kg"
                         |> Expect.isTrue "warned"
                     }
 
@@ -9789,7 +9925,9 @@ module Tests =
                             |> fromData
 
                         drs |> Expect.isEmpty "left out"
-                        msgs |> hasWarning "FreqUnit is missing" |> Expect.isTrue "with a message"
+                        msgs
+                        |> hasWarningOf MessageKind.MissingScheduleValue "FreqUnit"
+                        |> Expect.isTrue "with a message"
                     }
 
                     test
@@ -9821,7 +9959,7 @@ module Tests =
                             drs |> Expect.isNonEmpty "loaded"
 
                             msgs
-                            |> hasWarning $"has values in %s{columns}, which its dose type does not use"
+                            |> hasWarningOf MessageKind.UnusedDoseTypeColumns columns
                             |> Expect.isTrue "the columns named"
                     }
 
@@ -9830,7 +9968,9 @@ module Tests =
                             let drs, msgs = [| row |] |> fromData
 
                             drs |> Expect.isNonEmpty "loaded"
-                            msgs |> hasWarning "is left out" |> Expect.isFalse "not refused"
+                            msgs
+                            |> hasWarningOf MessageKind.DoseRuleLeftOut ""
+                            |> Expect.isFalse "not refused"
                     }
 
                     test "a row without values needs no units" {
@@ -9854,7 +9994,9 @@ module Tests =
                         let drs, msgs = doseRuleData.Value |> fromData
 
                         drs |> Expect.isNonEmpty "loaded"
-                        msgs |> hasWarning "is left out" |> Expect.isFalse "none refused"
+                        msgs
+                        |> hasWarningOf MessageKind.DoseRuleLeftOut ""
+                        |> Expect.isFalse "none refused"
                     }
 
                     test "a rule with a BSA range is not selected without a height" {
@@ -10023,7 +10165,7 @@ module Tests =
         let private refusedMessage n =
             List.filter (
                 function
-                | Warning s -> s.Contains $"%i{n} dose rules of amoxicilline are left out with it"
+                | Warning w -> w.Detail.Contains $"%i{n} dose rules of amoxicilline are left out with it"
                 | _ -> false
             )
 
@@ -10149,8 +10291,12 @@ module Tests =
                         |> Expect.equal
                             "one message"
                             [
-                                Warning
-                                    $"%s{RenalRule.describe rr} is left out: the row for amoxicilline has a per kg or per m2 value without an adjust unit; %i{n} dose rules of amoxicilline are left out with it, until the sheet is fixed"
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RenalRuleLeftOut
+                                        (rr |> RenalRule.subject)
+                                        $"the row for amoxicilline has a per kg or per m2 value without an adjust unit; %i{n} dose rules of amoxicilline are left out with it, until the sheet is fixed"
+                                )
                             ]
                     }
 
@@ -10198,7 +10344,16 @@ module Tests =
                                 [
                                     Keys.renalRuleData.Name,
                                     renalRuleDataLoader (fun () ->
-                                        Error [ ErrorMsg("the renal sheet is offline", None) ]
+                                        Error
+                                            [
+                                                ErrorMsg(
+                                                    MessageContent.create
+                                                        MessageKind.LoadFailed
+                                                        []
+                                                        "the renal sheet is offline",
+                                                    None
+                                                )
+                                            ]
                                     )
                                 ]
 
@@ -10514,7 +10669,11 @@ module Tests =
 
         /// The rows that checkRules keeps and its messages, for rows that are each the base row with the given cells
         /// replaced.
-        let private checkRows rows = rows |> parse |> DoseRuleData.checkRules
+        let private checkRows rows =
+            rows
+            |> parse
+            |> DoseRuleData.checkRules
+            |> fun (rows, warnings) -> rows, warnings |> Array.map MessageContent.toText
 
         /// The rows that checkRules keeps and its messages, for the base row with the given cells replaced.
         let private check cells = [ cells ] |> checkRows
@@ -10559,7 +10718,7 @@ module Tests =
 
                                     msgs
                                     |> Array.map (fun msg ->
-                                        msg |> String.contains "is left out", msg |> String.contains reason
+                                        msg |> String.contains "left out", msg |> String.contains reason
                                     )
                                     |> Expect.equal "one message with the reason" [| true, true |]
                                 }
@@ -10649,7 +10808,11 @@ module Tests =
                                     rows |> Expect.hasLength "kept" 1
 
                                     msgs
-                                    |> Array.map (String.contains $"outside the limits for a patient: %s{value}")
+                                    |> Array.map (String.contains $"outside the limits for a patient: ")
+                                    |> Expect.equal "one warning" [| true |]
+
+                                    msgs
+                                    |> Array.map (String.contains value)
                                     |> Expect.equal "one warning with the value" [| true |]
                                 }
                         ]
@@ -10793,7 +10956,7 @@ module Tests =
                                     columns |> Expect.equal "the columns with a value" expected
 
                                     warning
-                                    |> Option.map (String.contains $"has values in %s{removed}, which")
+                                    |> Option.map (_.Detail >> String.contains removed)
                                     |> Expect.equal "the warning names the other columns" (Some true)
                                 }
 
@@ -10811,7 +10974,7 @@ module Tests =
                         |> parse
                         |> DoseRuleData.ignoreValuesNotForDoseType
                         |> snd
-                        |> Option.map (String.contains "has values in MinPerTime, MaxPerTime")
+                        |> Option.map (_.Detail >> String.contains "MinPerTime, MaxPerTime")
                         |> Expect.equal "a warning with the columns" (Some true)
                     }
 
@@ -10860,7 +11023,7 @@ module Tests =
                                     schedule
                                     |> row
                                     |> DoseRuleData.validateData
-                                    |> List.filter (String.contains "MaxTime is missing")
+                                    |> List.filter (_.Detail >> (=) "MaxTime")
                                     |> Expect.hasLength "MaxTime is missing" 1
                                 }
 
@@ -10868,7 +11031,7 @@ module Tests =
                                     ("MinTime", "10") :: schedule
                                     |> row
                                     |> DoseRuleData.validateData
-                                    |> List.filter (String.contains "MaxTime is missing")
+                                    |> List.filter (_.Detail >> (=) "MaxTime")
                                     |> Expect.hasLength "MaxTime is missing" 1
                                 }
 
@@ -10891,7 +11054,11 @@ module Tests =
                         rules |> Expect.isEmpty "left out"
 
                         msgs
-                        |> List.filter (fun msg -> $"%A{msg}" |> String.contains "MaxTime is missing")
+                        |> List.filter (
+                            function
+                            | Warning c -> c.Kind = MessageKind.MissingScheduleValue && c.Detail = "MaxTime"
+                            | _ -> false
+                        )
                         |> Expect.hasLength "one message" 1
                     }
 
@@ -11888,7 +12055,7 @@ module Tests =
 
         let warningText =
             function
-            | Warning s -> s
+            | Warning w -> w |> MessageContent.toText
             | m -> $"%A{m}"
 
 
@@ -12119,10 +12286,10 @@ module Tests =
                                 let s =
                                     [| pieceProduct "1" (Some 2N); pieceProduct "2" None |]
                                     |> divisibleWarnings
-                                    |> List.filter (String.contains "component gen")
+                                    |> List.filter (String.contains "Components with products without Divisible")
                                     |> single
 
-                                s |> Expect.stringContains "names the product" "no Divisible for product 2"
+                                s |> Expect.stringContains "names the product" "product 2"
                                 s |> Expect.stringContains "names the route" "ORAAL"
                             }
 
@@ -12390,7 +12557,7 @@ module Tests =
                                 s
                                 |> Expect.stringContains
                                     "says why"
-                                    "given undiluted, the concentration limit of zidovudine allows no strength of its products"
+                                    "Solution rules given undiluted whose concentration limit allows no strength of their products: zidovudine"
 
                                 s
                                 |> String.contains "no diluent"
@@ -12681,7 +12848,7 @@ module Tests =
 
                             test "the rule checks at load report a product without a Divisible" {
                                 ruleCheckWarnings [| withProducts [| pieceProduct "1" None |] |] [||] [||]
-                                |> List.exists (String.contains "no Divisible")
+                                |> List.exists (String.contains "without Divisible")
                                 |> Expect.isTrue "reported"
                             }
 
@@ -12991,7 +13158,18 @@ module Tests =
                                 |> SolutionRule.diluentsThatAreComponents ivRouteMapping [| withGlucose |]
                                 |> List.map warningText
                                 |> single
-                                |> Expect.stringContains "names the diluent" "the diluent gluc 30% is also a component"
+                                |> Expect.stringEnds "names the diluent" ": gluc 30%"
+                            }
+
+                            test "names the generic of the dose rule" {
+                                [| withDiluent "gluc 30%" |]
+                                |> SolutionRule.diluentsThatAreComponents ivRouteMapping [| withGlucose |]
+                                |> List.choose (
+                                    function
+                                    | Warning c -> c.Subject |> List.tryLast
+                                    | _ -> None
+                                )
+                                |> Expect.equal "the generic last" [ withGlucose.Generic |> Generic.toString ]
                             }
 
                             test "gives no warning for rules that cannot meet the same patient" {
@@ -13010,7 +13188,7 @@ module Tests =
 
                             test "the rule checks at load report the pair" {
                                 ruleCheckWarnings [| withGlucose |] [| withDiluent "gluc 30%" |] [||]
-                                |> List.exists (String.contains "is also a component")
+                                |> List.exists (String.contains "also a component of a dose rule")
                                 |> Expect.isTrue "reported"
                             }
                         ]
@@ -13038,7 +13216,7 @@ module Tests =
                                 |> single
                                 |> Expect.equal
                                     "the warning"
-                                    "the diluent gluc 10% is not marked IsDiluent in the Formulary, named by NICU mix"
+                                    "Diluents not marked IsDiluent in the Formulary: gluc 10%: named by NICU mix"
                             }
 
                             test "gives one warning for the spellings of one diluent" {
@@ -13138,7 +13316,15 @@ module Tests =
                                 let provider: IResourceProvider =
                                     CachedResourceProvider(
                                         Informedica.Logging.Lib.Logging.noOp,
-                                        (fun () -> Error [ ErrorMsg("no sheet", None) ]),
+                                        (fun () ->
+                                            Error
+                                                [
+                                                    ErrorMsg(
+                                                        MessageContent.create MessageKind.LoadFailed [] "no sheet",
+                                                        None
+                                                    )
+                                                ]
+                                        ),
                                         None
                                     )
 
@@ -13160,8 +13346,8 @@ module Tests =
                                 |> Expect.equal
                                     "one warning"
                                     [
-                                        "solution rule vancomycine, INTRAVENEUS: a maximum dose fraction without a "
-                                        + "minimum and no maximum volume, so the preparation cannot be set"
+                                        "Solution rules with a maximum dose fraction without a minimum and no maximum volume: "
+                                        + "vancomycine, INTRAVENEUS"
                                     ]
                             }
 
@@ -13737,8 +13923,12 @@ module Tests =
                         |> Expect.equal
                             "the indication"
                             [
-                                Warning
-                                    "RuleSets: ElectrolyteGlucose, no dose rule has the indication Parenterale suppletie"
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetUnknownIndication
+                                        [ "ElectrolyteGlucose"; "Parenterale suppletie" ]
+                                        ""
+                                )
                             ]
                     }
 
@@ -13748,7 +13938,12 @@ module Tests =
                         |> Expect.equal
                             "the generic"
                             [
-                                Warning "RuleSets: EnteralFeeding, no dose rule has Moedermelk under Enterale voeding"
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetUnknownGeneric
+                                        [ "EnteralFeeding"; "Enterale voeding"; "Moedermelk" ]
+                                        ""
+                                )
                             ]
                     }
 
@@ -13758,8 +13953,12 @@ module Tests =
                         |> Expect.equal
                             "the component"
                             [
-                                Warning
-                                    "RuleSets: TPN, CaCl2 10% under Neonatale Parenterale Voeding has no product in the Formulary sheet"
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetNoProduct
+                                        [ "TPN"; "Neonatale Parenterale Voeding"; "CaCl2 10%" ]
+                                        ""
+                                )
                             ]
                     }
 
@@ -13772,7 +13971,12 @@ module Tests =
                         |> Expect.equal
                             "the labels"
                             [
-                                Warning "RuleSets: TPN has more than one label: Totale Parenterale Voeding, TPN"
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetMultipleLabels
+                                        [ "TPN" ]
+                                        "Totale Parenterale Voeding, TPN"
+                                )
                             ]
                     }
 
@@ -13810,8 +14014,12 @@ module Tests =
                         |> Expect.equal
                             "the label to write"
                             [
-                                Warning
-                                    "RuleSets: EnteralFeeding, Nutrini under Enterale voeding is offered as Nutrini (Nutricia)"
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetOtherLabel
+                                        [ "EnteralFeeding"; "Enterale voeding"; "Nutrini" ]
+                                        "Nutrini (Nutricia)"
+                                )
                             ]
                     }
 
@@ -13821,8 +14029,12 @@ module Tests =
                         |> Expect.equal
                             "only Nutrini"
                             [
-                                Warning
-                                    "RuleSets: EnteralFeeding, Nutrini under Enterale voeding has no product in the Formulary sheet"
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetNoProduct
+                                        [ "EnteralFeeding"; "Enterale voeding"; "Nutrini" ]
+                                        ""
+                                )
                             ]
                     }
 
@@ -13861,7 +14073,12 @@ module Tests =
                         |> Expect.equal
                             "the warning"
                             [
-                                Warning "RuleSets: Lipid, no dose rule has the indication Parenterale vetten"
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetUnknownIndication
+                                        [ "Lipid"; "Parenterale vetten" ]
+                                        ""
+                                )
                             ]
                     }
 
@@ -13894,7 +14111,12 @@ module Tests =
                         |> Expect.equal
                             "the indication"
                             [
-                                Warning "RuleSets: TPN, no dose rule has the indication Neonatale Parenterale Voeding"
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetUnknownIndication
+                                        [ "TPN"; "Neonatale Parenterale Voeding" ]
+                                        ""
+                                )
                             ]
                     }
                 ]
@@ -14121,8 +14343,20 @@ module Tests =
                             "rows 3 and 6, the blank row counted"
                             (Error
                                 [
-                                    ErrorMsg("LinkRules row 3: DoseType: the dose type is empty", None)
-                                    ErrorMsg("LinkRules row 6: MainDoseType: a once dose is never linked", None)
+                                    ErrorMsg(
+                                        MessageContent.create
+                                            MessageKind.InvalidLinkRule
+                                            [ "row 3" ]
+                                            "DoseType: the dose type is empty",
+                                        None
+                                    )
+                                    ErrorMsg(
+                                        MessageContent.create
+                                            MessageKind.InvalidLinkRule
+                                            [ "row 6" ]
+                                            "MainDoseType: a once dose is never linked",
+                                        None
+                                    )
                                 ])
                     }
 
@@ -14191,7 +14425,9 @@ module Tests =
                         |> LinkRule.check routes doseRules
                         |> Expect.equal
                             "the main side"
-                            [ Warning "LinkRules: the main side of row 3 matches no dose rule" ]
+                            [
+                                Warning(MessageContent.create MessageKind.LinkRuleNoMatch [ "row 3"; "main" ] "")
+                            ]
                     }
 
                     test "a generic written by its name where the dose rule offers a label is told the label" {
@@ -14200,7 +14436,12 @@ module Tests =
                         |> Expect.equal
                             "the label"
                             [
-                                Warning "LinkRules: the main side of row 2 names Nutrini, offered as Nutrini (Nutricia)"
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.LinkRuleOtherLabel
+                                        [ "row 2"; "main"; "Nutrini" ]
+                                        "Nutrini (Nutricia)"
+                                )
                             ]
                     }
 
@@ -14209,7 +14450,9 @@ module Tests =
                         |> LinkRule.check routes doseRules
                         |> Expect.equal
                             "the linked side"
-                            [ Warning "LinkRules: the linked side of row 2 matches no dose rule" ]
+                            [
+                                Warning(MessageContent.create MessageKind.LinkRuleNoMatch [ "row 2"; "linked" ] "")
+                            ]
                     }
 
                     test "a refused row is left to the read" {
@@ -14224,8 +14467,12 @@ module Tests =
                         |> Expect.equal
                             "the linked side"
                             [
-                                Warning
-                                    "LinkRules: the linked side of row 3 is required and matches more than one dose of hydrocortison ORAAL under Afbouwschema week 1: discontinuous week 1 7:00 uur, discontinuous week 1 13:00 uur, discontinuous week 1 18:00 uur"
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.LinkRuleAmbiguous
+                                        [ "row 3"; "hydrocortison"; "ORAAL"; "Afbouwschema week 1" ]
+                                        "discontinuous week 1 7:00 uur, discontinuous week 1 13:00 uur, discontinuous week 1 18:00 uur"
+                                )
                             ]
                     }
 
@@ -14251,8 +14498,12 @@ module Tests =
                         |> Expect.equal
                             "the linked side"
                             [
-                                Warning
-                                    "LinkRules: the linked side of row 2 is required and matches more than one dose of hydrocortison ORAAL under Afbouwschema week 1: discontinuous week 1 7:00 uur, discontinuous week 1 13:00 uur"
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.LinkRuleAmbiguous
+                                        [ "row 2"; "hydrocortison"; "ORAAL"; "Afbouwschema week 1" ]
+                                        "discontinuous week 1 7:00 uur, discontinuous week 1 13:00 uur"
+                                )
                             ]
                     }
 
@@ -15914,14 +16165,14 @@ module Tests =
                             |> warnings (doseRule None (Some 10N))
 
                         match ws with
-                        | [ Warning text ] ->
-                            text
+                        | [ Warning c ] ->
+                            c.Kind |> Expect.equal "the kind" MessageKind.DoseOutsidePreparation
+
+                            c.Detail
                             |> Expect.stringContains "the dose range" "the dose quantity per kg max. 10"
 
-                            text
+                            c.Detail
                             |> Expect.stringContains "the preparation range" "in the preparation 18 - 22"
-
-                            text |> Expect.stringEnds "one clause" "meet for no dose count"
                         | ws -> failtest $"expected one warning, got %A{ws}"
                     }
 
@@ -16055,8 +16306,8 @@ module Tests =
                         |> Expect.equal
                             "one warning"
                             [
-                                "solution rule erytromycine, INTRAVENEUS: 2 dilution limits for the substance erytromycine, "
-                                + "an order takes only the first"
+                                "Solution rules with more than one dilution limit, an order takes the first: "
+                                + "erytromycine, INTRAVENEUS: 2 dilution limits for the substance erytromycine"
                             ]
                     }
 
@@ -16286,7 +16537,7 @@ module Tests =
         let private refusedMessage n =
             List.filter (
                 function
-                | Warning s -> s.Contains $"%i{n} dose rules of amoxicilline are left out with it"
+                | Warning w -> w.Detail.Contains $"%i{n} dose rules of amoxicilline are left out with it"
                 | _ -> false
             )
 
@@ -16624,8 +16875,12 @@ module Tests =
                         |> Expect.equal
                             "one message"
                             [
-                                Warning
-                                    $"the form route ORAAL, tablet, stuk is left out: a reason; %i{n} dose rules are left out with it, until the sheet is fixed"
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.FormRouteLeftOut
+                                        [ "ORAAL"; "tablet"; "stuk" ]
+                                        $"a reason; %i{n} dose rules are left out with it, until the sheet is fixed"
+                                )
                             ]
                     }
 
@@ -17777,8 +18032,12 @@ module Tests =
                                 |> Expect.equal
                                     "one warning that names the HPK and the GPKs"
                                     [
-                                        Warning
-                                            "solution rule morfine, INTRAVENEUS: the HPKs 21 are not trade products of the GPKs 1"
+                                        Warning(
+                                            MessageContent.create
+                                                MessageKind.TradeProductNotOfGpk
+                                                [ "morfine"; "INTRAVENEUS" ]
+                                                "HPKs 21, GPKs 1"
+                                        )
                                     ]
                             }
 
@@ -17832,8 +18091,12 @@ module Tests =
                                 |> Expect.equal
                                     "one warning that names the rule"
                                     [
-                                        Warning
-                                            $"solution rule %s{row.Generic}, %s{row.Route}: the rows of the rule give different source texts"
+                                        Warning(
+                                            MessageContent.create
+                                                MessageKind.SolutionRuleSourceTextsDiffer
+                                                [ row.Generic; row.Route ]
+                                                ""
+                                        )
                                     ]
                             }
 
@@ -17883,8 +18146,10 @@ module Tests =
                                     "one warning with each name once"
                                     [
                                         Warning(
-                                            "solution rule morfine: CombY or NonCombY names onbekend, ook onbekend, "
-                                            + "which the Formulary does not have"
+                                            MessageContent.create
+                                                MessageKind.UnknownCompatibility
+                                                [ "morfine" ]
+                                                "onbekend, ook onbekend"
                                         )
                                     ]
                             }
@@ -18046,8 +18311,7 @@ module Tests =
                                     [| doseRule (Some m2) |]
                                 |> texts
                                 |> RuleCheckTests.single
-                                |> String.contains
-                                    "the adjust unit kg differs from m2, so the solution rule does not apply"
+                                |> String.contains "kg differs from m2"
                                 |> Expect.isTrue "the adjust units in the warning"
                             }
 
@@ -18070,8 +18334,8 @@ module Tests =
                                 |> Expect.equal
                                     "one warning"
                                     [
-                                        "solution rule gen, INTRAVENEUS: a volume or a quantity per adjust without "
-                                        + "an adjust unit, so the limit is left out"
+                                        "Solution rules with a value per adjust without an adjust unit, the limit is left out: "
+                                        + "gen, INTRAVENEUS"
                                     ]
                             }
 
@@ -18104,8 +18368,7 @@ module Tests =
                                 |> Expect.equal
                                     "one warning"
                                     [
-                                        "solution rule gen, INTRAVENEUS: the rows give the adjust units kg, none, "
-                                        + "so they form separate rules"
+                                        "Solution rules whose rows give different adjust units: gen, INTRAVENEUS: kg, none"
                                     ]
                             }
 
@@ -18139,21 +18402,19 @@ module Tests =
 
                             test "a solution rule per kg for a dose rule per m2 gives the mismatch warning" {
                                 warns [| doseRule (Some m2) |] [| solutionRule (Some kg) |] [||]
-                                |> List.exists (String.contains "the adjust unit kg differs from m2")
+                                |> List.exists (String.contains "kg differs from m2")
                                 |> Expect.isTrue "the mismatch warning"
                             }
 
                             test "a row with a quantity per adjust and no adjust unit gives the missing warning" {
                                 warns [||] [||] [| row "" (Some 5N) |]
-                                |> List.exists (
-                                    String.contains "a volume or a quantity per adjust without an adjust unit"
-                                )
+                                |> List.exists (String.contains "a value per adjust without an adjust unit")
                                 |> Expect.isTrue "the missing warning"
                             }
 
                             test "rows of one rule with kg and none give the mixed warning" {
                                 warns [||] [||] [| row "kg" (Some 5N); row "" None |]
-                                |> List.exists (String.contains "the rows give the adjust units kg, none")
+                                |> List.exists (String.contains "different adjust units: gen, INTRAVENEUS: kg, none")
                                 |> Expect.isTrue "the mixed warning"
                             }
                         ]
@@ -18186,6 +18447,7 @@ module Tests =
                             }
 
                         SolutionRule.pairConflicts solRule dr
+                        |> List.map _.Detail
                         |> RuleCheckTests.single
                         |> String.contains "the dose quantity per m2"
                         |> Expect.isTrue "per m2"

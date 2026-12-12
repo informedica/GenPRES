@@ -2379,7 +2379,15 @@ let refusalTests =
                         EvaluateFixtures.pcmContext
                         |> OrderContext.UpdateOrderContext
                         |> evaluate
-                        |> Expect.equal "the message" (Error [ ErrorMsg(OrderContext.noDoseRulesMessage, None) ])
+                        |> Expect.equal
+                            "the message"
+                            (Error
+                                [
+                                    ErrorMsg(
+                                        MessageContent.create MessageKind.NoDoseRules [] OrderContext.noDoseRulesMessage,
+                                        None
+                                    )
+                                ])
                     }
                 ]
 

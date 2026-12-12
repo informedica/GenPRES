@@ -57,7 +57,7 @@ module PlanContext =
     let resolveChange (cmd: OrderContext -> OrderContext.Command) (pc: PlanContext) =
         match pc.Context |> cmd |> OrderContext.resolveChange with
         | Some(Ok(changed, asCommand)) -> Ok(asCommand, { pc with Context = changed })
-        | Some(Error e) -> Error [ ErrorMsg(e, None) ]
+        | Some(Error e) -> Error [ ErrorMsg(MessageContent.create MessageKind.InvalidChange [] e, None) ]
         | None -> Ok(cmd, pc)
 
 

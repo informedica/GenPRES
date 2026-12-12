@@ -79,21 +79,32 @@ module RuleSet =
                 match rs |> Array.map _.Label |> Array.distinct with
                 | [| _ |] -> ()
                 | labels ->
-                    Warning $"""RuleSets: %s{category} has more than one label: %s{labels |> String.concat ", "}"""
+                    MessageContent.create MessageKind.RuleSetMultipleLabels [ category ] (labels |> String.concat ", ")
+                    |> Warning
 
             for r in rows do
                 if indications |> Set.contains r.Indication |> not then
-                    Warning $"RuleSets: %s{r.Category}, no dose rule has the indication %s{r.Indication}"
+                    MessageContent.create MessageKind.RuleSetUnknownIndication [ r.Category; r.Indication ] ""
+                    |> Warning
                 elif
                     r.Generic |> String.notEmpty
                     && pairs |> Set.contains (r.Indication, r.Generic) |> not
                 then
                     match labelsOf r.Indication r.Generic with
-                    | [||] -> Warning $"RuleSets: %s{r.Category}, no dose rule has %s{r.Generic} under %s{r.Indication}"
+                    | [||] ->
+                        MessageContent.create
+                            MessageKind.RuleSetUnknownGeneric
+                            [ r.Category; r.Indication; r.Generic ]
+                            ""
+                        |> Warning
                     | labels ->
                         let labels = labels |> String.concat ", "
-                        Warning
-                            $"RuleSets: %s{r.Category}, %s{r.Generic} under %s{r.Indication} is offered as %s{labels}"
+
+                        MessageContent.create
+                            MessageKind.RuleSetOtherLabel
+                            [ r.Category; r.Indication; r.Generic ]
+                            labels
+                        |> Warning
 
             for category, indication in rows |> Array.map (fun r -> r.Category, r.Indication) |> Array.distinct do
                 yield!
@@ -104,8 +115,8 @@ module RuleSet =
                     |> Array.distinct
                     |> Array.filter (fun n -> products |> Set.contains (String.toLower n) |> not)
                     |> Array.map (fun n ->
-                        Warning
-                            $"RuleSets: %s{category}, %s{n} under %s{indication} has no product in the Formulary sheet"
+                        MessageContent.create MessageKind.RuleSetNoProduct [ category; indication; n ] ""
+                        |> Warning
                     )
         ]
 

@@ -189,5 +189,8 @@ module Api =
     let noRulesWarning (filter: DoseFilter) =
         let show = Option.defaultValue "-"
 
-        Warning
-            $"No prescription rules for generic %s{show filter.Generic}, route %s{show filter.Route}, form %s{show filter.Form}"
+        MessageContent.create
+            MessageKind.NoPrescriptionRules
+            [ show filter.Generic; show filter.Route; show filter.Form ]
+            ""
+        |> Warning

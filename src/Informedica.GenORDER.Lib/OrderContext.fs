@@ -1902,7 +1902,7 @@ Scenarios: {scenarios}
         // the options is an error
         let evaluateAs asCommand wrap changed =
             changed
-            |> Result.mapError (fun e -> [ ErrorMsg(e, None) ])
+            |> Result.mapError (fun e -> [ ErrorMsg(MessageContent.create MessageKind.InvalidChange [] e, None) ])
             |> Result.bind (asCommand >> evaluateOutcome start logger provider)
             |> Result.map (Outcome.map (Command.get >> wrap))
 
@@ -2075,7 +2075,11 @@ Scenarios: {scenarios}
         | Refused(a, Refusal.NoAdjustedDose)
         // this refusal returns the context without scenarios
         | Refused(a, Refusal.NoDiluent) -> Ok a
-        | Refused _ -> Error [ ErrorMsg(noDoseRulesMessage, None) ]
+        | Refused _ ->
+            Error
+                [
+                    ErrorMsg(MessageContent.create MessageKind.NoDoseRules [] noDoseRulesMessage, None)
+                ]
 
 
     /// Evaluates a command and maps the outcome to a result with messages, see ofOutcome.

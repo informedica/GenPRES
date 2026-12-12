@@ -156,7 +156,7 @@ module SolutionRule =
                 )
             |> Ok
         with exn ->
-            Result.createError "Error in SolutionRule.getResult: " exn
+            Result.createError "SolutionRule.getResult" exn
 
 
     let getData dataUrlId =
@@ -339,8 +339,10 @@ module SolutionRule =
                 |> Array.tryHead
                 |> Option.filter (fun _ -> n > 1)
                 |> Option.map (fun r ->
-                    $"solution rule %s{r.Generic}, %s{r.Route}: %i{n} rows with different dilution limits for "
-                    + $"component '%s{r.Component}' substance '%s{r.Substance}', the first row is used"
+                    MessageContent.create
+                        MessageKind.DuplicateSolutionRuleRow
+                        [ r.Generic; r.Route; r.Component; r.Substance ]
+                        $"%i{n} rows"
                 )
             )
             |> Array.toList
@@ -762,9 +764,9 @@ module SolutionRule =
         |> Result.map (Array.map (fun solRule -> solRule, refusals |> Map.find solRule.Id))
 
 
-    /// Returns a label for warnings with the generic, form, route, indication, patient category
-    /// (with the department) and dose type of the rule, as they appear in the sheet.
-    let label (solRule: SolutionRule) =
+    /// Returns the subject fields of a warning about a solution rule: the generic, form, route, indication, patient
+    /// category (with the department) and dose type of the rule, as they appear in the sheet.
+    let subject (solRule: SolutionRule) =
         [
             solRule.Generic
             solRule.Form |> Option.defaultValue ""
@@ -773,9 +775,6 @@ module SolutionRule =
             solRule.PatientCategory |> PatientCategory.toString
             solRule.DoseType |> DoseType.toString
         ]
-        |> List.filter String.notEmpty
-        |> String.concat ", "
-        |> sprintf "solution rule %s"
 
 
     /// One warning per component or substance with more than one dilution limit in a solution rule.
@@ -791,8 +790,10 @@ module SolutionRule =
             |> List.map (fun ((kind, _), dls) ->
                 let name = dls |> List.head |> _.DilutionLimitTarget |> DilutionTarget.toString
 
-                $"%s{solRule |> label}: %i{dls |> List.length} dilution limits for the %s{kind} %s{name}, "
-                + "an order takes only the first"
+                MessageContent.create
+                    MessageKind.MultipleDilutionLimits
+                    (solRule |> subject)
+                    $"%i{dls |> List.length} dilution limits for the %s{kind} %s{name}"
             )
         )
         |> List.distinct
@@ -828,10 +829,7 @@ module SolutionRule =
             && sl.VolumeAdjust.Max |> Option.isNone
             && solRule.DilutionLimits |> Array.exists boundsPreparation |> not
         )
-        |> Array.map (fun solRule ->
-            $"%s{solRule |> label}: a maximum dose fraction without a minimum and no maximum volume, "
-            + "so the preparation cannot be set"
-        )
+        |> Array.map (fun solRule -> MessageContent.create MessageKind.DoseFractionWithoutLimit (solRule |> subject) "")
         |> Array.toList
         |> List.distinct
         |> List.map Warning
@@ -842,12 +840,12 @@ module SolutionRule =
     let rowsByRuleKeyFields data = data |> Array.groupBy ruleKeyFields |> Array.map snd
 
 
-    /// Maps rows together to solution rules and returns the warning label of the first solution rule; None when the
-    /// rows map to no solution rule. Rows with the same rule key fields and a dose range in different units map to
-    /// more than one solution rule.
-    let warningLabelOfRows parenteral rows =
+    /// Maps rows together to solution rules and returns the subject fields of a warning about the first solution
+    /// rule; None when the rows map to no solution rule. Rows with the same rule key fields and a dose range in
+    /// different units map to more than one solution rule.
+    let subjectOfRows parenteral rows =
         match rows |> map [||] parenteral [||] with
-        | Ok rules -> rules |> Array.tryHead |> Option.map label
+        | Ok rules -> rules |> Array.tryHead |> Option.map subject
         | Error _ -> None
 
 
@@ -867,9 +865,10 @@ module SolutionRule =
                 |> String.concat "|"
 
             rows
-            |> warningLabelOfRows parenteral
-            |> Option.map (fun warningLabel ->
-                Warning $"%s{warningLabel}: no parenteral product matches the diluents %s{diluents}"
+            |> subjectOfRows parenteral
+            |> Option.map (fun subject ->
+                MessageContent.create MessageKind.NoProductForDiluents subject diluents
+                |> Warning
             )
         )
         |> Array.toList
@@ -882,9 +881,9 @@ module SolutionRule =
         |> rowsByRuleKeyFields
         |> Array.filter (Array.exists (fun r -> r |> isDiluentRow && r |> diluentProducts parenteral |> Array.isEmpty))
         |> Array.choose (
-            warningLabelOfRows parenteral
-            >> Option.map (fun warningLabel ->
-                Warning $"%s{warningLabel}: a diluent row but no diluent, so the diluent row limits nothing"
+            subjectOfRows parenteral
+            >> Option.map (fun subject ->
+                MessageContent.create MessageKind.DiluentRowWithoutDiluent subject "" |> Warning
             )
         )
         |> Array.toList
@@ -905,12 +904,10 @@ module SolutionRule =
             Array.exists (fun r -> r |> hasLimitPerAdjust && r.AdjustUnit |> Units.adjustUnit |> Option.isNone)
         )
         |> Array.choose (
-            warningLabelOfRows parenteral
-            >> Option.map (fun warningLabel ->
-                Warning(
-                    $"%s{warningLabel}: a volume or a quantity per adjust without an adjust unit, "
-                    + "so the limit is left out"
-                )
+            subjectOfRows parenteral
+            >> Option.map (fun subject ->
+                MessageContent.create MessageKind.AdjustValueWithoutAdjustUnit subject ""
+                |> Warning
             )
         )
         |> Array.toList
@@ -945,9 +942,10 @@ module SolutionRule =
                     |> String.concat ", "
 
                 rows
-                |> warningLabelOfRows parenteral
-                |> Option.map (fun warningLabel ->
-                    Warning $"%s{warningLabel}: the rows give the adjust units %s{text}, so they form separate rules"
+                |> subjectOfRows parenteral
+                |> Option.map (fun subject ->
+                    MessageContent.create MessageKind.SolutionRuleAdjustUnitsDiffer subject text
+                    |> Warning
                 )
             else
                 None
@@ -963,8 +961,8 @@ module SolutionRule =
         |> Array.groupBy _.RuleId
         |> Array.filter (snd >> Array.distinctBy _.SourceText >> Array.length >> (<) 1)
         |> Array.map (fun (_, rs) ->
-            Warning
-                $"solution rule %s{rs[0].Generic}, %s{rs[0].Route}: the rows of the rule give different source texts"
+            MessageContent.create MessageKind.SolutionRuleSourceTextsDiffer [ rs[0].Generic; rs[0].Route ] ""
+            |> Warning
         )
         |> Array.toList
 
@@ -1007,8 +1005,11 @@ module SolutionRule =
                     |> Array.filter (appliesToDoseRule routeMapping solRule)
                     |> Array.length
 
-                Warning
-                    $"""the %s{solRule |> label} is left out: %s{reasons |> String.concat "; "}; %i{n} dose rules of %s{solRule.Generic} are left out with it, until the sheet is fixed"""
+                MessageContent.create
+                    MessageKind.SolutionRuleLeftOut
+                    (solRule |> subject)
+                    $"""%s{reasons |> String.concat "; "}; %i{n} dose rules of %s{solRule.Generic} are left out with it, until the sheet is fixed"""
+                |> Warning
         ]
 
 
@@ -1055,9 +1056,10 @@ module SolutionRule =
             |> Array.toList
             |> List.filter (fun dr -> canShareDoseRule routeMapping dr solRule && adjustUnitsMatch dr solRule |> not)
             |> List.map (fun dr ->
-                $"%s{solRule |> label} and %s{dr |> DoseRule.label}: the adjust unit "
-                + $"%s{solRule.AdjustUnit |> DoseRule.adjStr} differs from "
-                + $"%s{dr.AdjustUnit |> DoseRule.adjStr}, so the solution rule does not apply"
+                MessageContent.create
+                    MessageKind.SolutionRuleAdjustUnitMismatch
+                    ((solRule |> subject) @ (dr |> DoseRule.subject))
+                    $"%s{solRule.AdjustUnit |> DoseRule.adjStr} differs from %s{dr.AdjustUnit |> DoseRule.adjStr}"
             )
         )
         |> List.distinct
@@ -1236,9 +1238,10 @@ module SolutionRule =
         )
         |> List.filter (fun (_, _, dose, prep) -> noDoseCountMeets count dose prep)
         |> List.map (fun (name, kind, dose, prep) ->
-            $"%s{solRule |> label} and %s{dr |> DoseRule.label}, component %s{name}: "
-            + $"the dose %s{kind} %s{dose |> rangeText} and the %s{kind} in the preparation "
-            + $"%s{prep |> rangeText} meet for no dose count"
+            MessageContent.create
+                MessageKind.DoseOutsidePreparation
+                ((solRule |> subject) @ (dr |> DoseRule.subject) @ [ name ])
+                $"the dose %s{kind} %s{dose |> rangeText} and the %s{kind} in the preparation %s{prep |> rangeText}"
         )
 
 
@@ -1270,8 +1273,7 @@ module SolutionRule =
         |> Array.map (fun dr ->
             let names = dr.ComponentLimits |> Array.map _.Name |> String.concat ", "
 
-            $"%s{dr |> DoseRule.label}: no limits, and no solution rule limits every component (%s{names}), "
-            + "so the dose rule is left out"
+            MessageContent.create MessageKind.NoComponentLimits (dr |> DoseRule.subject) names
         )
         |> Array.toList
         |> List.distinct
@@ -1301,8 +1303,7 @@ module SolutionRule =
             && doseRules |> Array.exists (appliesToBoth a b)
         )
         |> Array.map (fun (a, b) ->
-            $"%s{a |> label} and %s{b |> label}: both apply to one dose rule and one patient, "
-            + "so each gives its own scenario"
+            MessageContent.create MessageKind.OverlappingSolutionRules ((a |> subject) @ (b |> subject)) ""
         )
         |> Array.toList
         |> List.distinct
@@ -1330,8 +1331,9 @@ module SolutionRule =
                         | dils ->
                             let names = dils |> String.concat ", "
 
-                            $"%s{solRule |> label}: the diluent %s{names} is also a component of a dose rule of "
-                            + $"%s{dr.Generic |> Generic.toString}, so the solution rule is not applied to that dose rule"
+                            let fields = (solRule |> subject) @ [ dr.Generic |> Generic.toString ]
+
+                            MessageContent.create MessageKind.DiluentIsComponent fields names
         ]
         |> List.distinct
         |> List.map Warning
@@ -1357,7 +1359,8 @@ module SolutionRule =
         |> Array.map (fun (_, xs) ->
             let dil = xs |> Array.head |> fst
             let generics = xs |> Array.map snd |> Array.distinct |> String.concat ", "
-            Warning $"the diluent %s{dil} is not marked IsDiluent in the Formulary, named by %s{generics}"
+            MessageContent.create MessageKind.DiluentNotMarked [ dil ] $"named by %s{generics}"
+            |> Warning
         )
         |> Array.toList
 
@@ -1383,8 +1386,11 @@ module SolutionRule =
                 let gpks = gpks |> String.concat ", "
                 let hpks = hpks |> String.concat ", "
 
-                Warning
-                    $"solution rule %s{r.Generic}, %s{r.Route}: the HPKs %s{hpks} are not trade products of the GPKs %s{gpks}"
+                MessageContent.create
+                    MessageKind.TradeProductNotOfGpk
+                    [ r.Generic; r.Route ]
+                    $"HPKs %s{hpks}, GPKs %s{gpks}"
+                |> Warning
                 |> Some
         )
         |> Array.toList
@@ -1408,7 +1414,8 @@ module SolutionRule =
         |> Array.groupBy fst
         |> Array.map (fun (generic, xs) ->
             let names = xs |> Array.map snd |> Array.distinct |> String.concat ", "
-            Warning $"solution rule %s{generic}: CombY or NonCombY names %s{names}, which the Formulary does not have"
+            MessageContent.create MessageKind.UnknownCompatibility [ generic ] names
+            |> Warning
         )
         |> Array.toList
 
@@ -1501,8 +1508,8 @@ module SolutionRule =
             | subs ->
                 let names = subs |> String.concat ", "
 
-                Warning
-                    $"%s{solRule |> label}: given undiluted, the concentration limit of %s{names} allows no strength of its products"
+                MessageContent.create MessageKind.UndilutedNoStrength (solRule |> subject) names
+                |> Warning
                 |> Some
         )
         |> Array.distinct
@@ -1513,7 +1520,7 @@ module SolutionRule =
         try
             dataUrlId |> getData |> Result.bind (map routeMapping parenteral products)
         with exn ->
-            Result.createError "Error in SolutionRule.getResult: " exn
+            Result.createError "SolutionRule.getResult" exn
 
 
     /// Returns the solution rules that match the filter. The generic is checked only when given, the

@@ -475,8 +475,11 @@ module DoseRule =
             for fr, reasons in refused do
                 let n = doseRules |> Array.filter (applies fr) |> Array.length
 
-                Warning
-                    $"""the %s{fr |> Mapping.formRouteLabel} is left out: %s{reasons |> String.concat "; "}; %i{n} dose rules are left out with it, until the sheet is fixed"""
+                MessageContent.create
+                    MessageKind.FormRouteLeftOut
+                    (fr |> Mapping.formRouteSubject)
+                    $"""%s{reasons |> String.concat "; "}; %i{n} dose rules are left out with it, until the sheet is fixed"""
+                |> Warning
         ]
 
 
@@ -1196,9 +1199,9 @@ module DoseRule =
         |> Array.tryHead
 
 
-    /// Describes a dose rule by generic, route, indication, patient category and dose type,
-    /// so a sheet author can find it.
-    let label (dr: DoseRule) =
+    /// Returns the subject fields of a warning about a dose rule: the generic, route, indication, patient category
+    /// and dose type, so a sheet author can find it.
+    let subject (dr: DoseRule) =
         [
             dr.Generic |> Generic.toString
             dr.Route
@@ -1206,9 +1209,6 @@ module DoseRule =
             dr.PatientCategory |> PatientCategory.toString
             dr.DoseType |> DoseType.toString
         ]
-        |> List.filter String.notEmpty
-        |> String.concat ", "
-        |> sprintf "dose rule %s"
 
 
     /// Returns all ranges of a dose rule with their names: patient, schedule, form limit and component limits.
@@ -1240,7 +1240,7 @@ module DoseRule =
             dr
             |> ranges
             |> MinMax.invertedRanges
-            |> List.map (fun s -> $"%s{dr |> label}: minimum above maximum, %s{s}")
+            |> List.map (MessageContent.create MessageKind.MinimumAboveMaximum (dr |> subject))
         )
         |> List.distinct
         |> List.map Warning
@@ -1253,14 +1253,14 @@ module DoseRule =
         |> Array.collect (_.ComponentLimits >> Array.collect _.Products)
         |> Array.filter (fun p -> p.GPK |> String.notEmpty && p.Divisible |> Option.isNone)
         |> Array.distinctBy _.GPK
-        |> Array.map (fun p -> $"GPK %s{p.GPK}, %s{p.Label}, form %s{p.Form}: no Divisible")
+        |> Array.map (fun p -> MessageContent.create MessageKind.NoDivisible [ $"GPK %s{p.GPK}"; p.Label; p.Form ] "")
         |> Array.toList
         |> List.map Warning
 
 
-    /// Returns a warning for each component limit for which the check returns a message, with the dose rule and
-    /// the component. Duplicate warnings, from the dose rules per product form, are removed.
-    let componentWarnings check (rules: DoseRule[]) =
+    /// Returns a warning of a kind for each component limit for which the check returns a detail, with the dose rule
+    /// and the component as the subject. Duplicate warnings, from the dose rules per product form, are removed.
+    let componentWarnings kind check (rules: DoseRule[]) =
         rules
         |> Array.toList
         |> List.collect (fun dr ->
@@ -1269,7 +1269,7 @@ module DoseRule =
             |> List.choose (fun cl ->
                 cl
                 |> check
-                |> Option.map (fun s -> $"%s{dr |> label}, component %s{cl.Name}: %s{s}")
+                |> Option.map (MessageContent.create kind ((dr |> subject) @ [ cl.Name ]))
             )
         )
         |> List.distinct
@@ -1279,36 +1279,38 @@ module DoseRule =
     /// Returns a warning for each component limit with products both with and without a Divisible.
     let mixedDivisibles rules =
         rules
-        |> componentWarnings (fun cl ->
-            match cl.Products |> Array.partition (_.Divisible >> Option.isSome) with
-            | [||], _
-            | _, [||] -> None
-            | _, without ->
-                let labels = without |> Array.map _.Label |> String.concat ", "
-                Some $"no Divisible for %s{labels}, other products have one"
-        )
+        |> componentWarnings
+            MessageKind.ComponentWithoutDivisible
+            (fun cl ->
+                match cl.Products |> Array.partition (_.Divisible >> Option.isSome) with
+                | [||], _
+                | _, [||] -> None
+                | _, without -> without |> Array.map _.Label |> String.concat ", " |> Some
+            )
 
 
     /// Returns a warning for each component limit whose products in a volume unit have different Divisible values.
     let disagreeingDivisibles rules =
         rules
-        |> componentWarnings (fun cl ->
-            let values =
-                cl.Products
-                |> Array.filter (_.FormUnit >> ValueUnit.Group.eqsGroup Units.Volume.milliLiter)
-                |> Array.choose (fun p -> p.Divisible |> Option.map (fun d -> p.Label, d))
+        |> componentWarnings
+            MessageKind.DivisibleDiffers
+            (fun cl ->
+                let values =
+                    cl.Products
+                    |> Array.filter (_.FormUnit >> ValueUnit.Group.eqsGroup Units.Volume.milliLiter)
+                    |> Array.choose (fun p -> p.Divisible |> Option.map (fun d -> p.Label, d))
 
-            match values |> Array.distinctBy snd with
-            | [||]
-            | [| _ |] -> None
-            | _ ->
-                let shown =
-                    values
-                    |> Array.map (fun (l, d) -> $"%s{l}: %s{d |> BigRational.toStringNl}")
-                    |> String.concat ", "
+                match values |> Array.distinctBy snd with
+                | [||]
+                | [| _ |] -> None
+                | _ ->
+                    let shown =
+                        values
+                        |> Array.map (fun (l, d) -> $"%s{l}: %s{d |> BigRational.toStringNl}")
+                        |> String.concat ", "
 
-                Some $"products in a volume unit differ in Divisible, %s{shown}"
-        )
+                    Some shown
+            )
 
 
     /// Returns all warnings for the Divisible of the products in the dose rules.

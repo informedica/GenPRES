@@ -125,7 +125,7 @@ module Product =
 
     let getFormularyProducts dataUrlId =
         Web.GoogleSheets.getRowsFromSheetSync dataUrlId "Formulary"
-        |> Result.mapError (fun err -> [ err |> Warning ])
+        |> Result.mapError (fun err -> [ MessageContent.create MessageKind.DataNotRead [ "Formulary" ] err |> Warning ])
         |> Result.bind parseFormularyProducts
 
 
@@ -423,7 +423,8 @@ module Product =
                 |> Mapping.mapUnit unitMapping
                 |> function
                     | None ->
-                        ErrorMsg($"cannot map unit: {unit}", None) |> Logging.logError logger
+                        ErrorMsg(MessageContent.create MessageKind.UnknownUnit [ unit ] "", None)
+                        |> Logging.logError logger
                         None
                     | Some u ->
                         let isMolar = u |> ValueUnit.Group.eqsGroup Units.Molar.milliMole

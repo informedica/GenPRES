@@ -1022,10 +1022,11 @@ module Types =
         }
 
 
+    /// A formulary message: an information, a warning or an error with an optional exception.
     type Message =
-        | Info of string
-        | Warning of string
-        | ErrorMsg of (string * exn option)
+        | Info of MessageContent
+        | Warning of MessageContent
+        | ErrorMsg of (MessageContent * exn option)
 
         interface IMessage
 
@@ -1388,7 +1389,7 @@ module Types =
                 Products: ProductComponent[]
                 /// The warnings from grouping, such as rows with the same RowId and different dose limits.
                 /// DoseRuleLoader.fromData collects them.
-                Warnings: string list
+                Warnings: MessageContent list
             }
 
         /// <summary>

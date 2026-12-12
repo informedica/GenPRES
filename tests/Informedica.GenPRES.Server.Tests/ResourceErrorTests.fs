@@ -7,7 +7,8 @@ open Informedica.Logging.Lib
 open Informedica.GenForm.Lib
 open Informedica.GenForm.Lib.Resources
 
-let private errMsg s : Message = ErrorMsg(s, None)
+let private errMsg s : Message =
+    ErrorMsg(MessageContent.create MessageKind.LoadFailed [] s, None)
 
 /// Stub registry: every resource resolves to a typed empty value. The typed
 /// empties matter — the boxed value's runtime type must match the key's `'T`
@@ -77,10 +78,10 @@ let errorPropagationTests =
                     msgs
                     |> List.exists (fun m ->
                         match m with
-                        | ErrorMsg(s, _) -> s.Contains("Failed to load resources")
+                        | ErrorMsg(c, _) -> c.Kind = MessageKind.LoadFailed && c.Subject = [ "resources" ]
                         | _ -> false
                     )
-                    |> Expect.isTrue "should contain 'Failed to load resources' message"
+                    |> Expect.isTrue "should contain a message that the resources failed to load"
                 | Ok _ -> failtest "expected Error"
             }
         ]
@@ -131,7 +132,7 @@ let cachedProviderErrorStateTests =
                 events
                 |> Seq.exists (fun e ->
                     match e.Level, e.Message with
-                    | Level.Error, (:? Message as ErrorMsg(s, _)) -> s.Contains "load failed"
+                    | Level.Error, (:? Message as ErrorMsg(c, _)) -> c.Detail.Contains "load failed"
                     | _ -> false
                 )
                 |> Expect.isTrue "the load failure should be logged as an Error event"

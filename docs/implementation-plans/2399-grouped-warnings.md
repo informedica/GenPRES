@@ -86,12 +86,16 @@ once, so it is larger than 200 lines of shipped code; the change there is mechan
   (`Tests.fs:8857`) and `RenalRule.describe` (`Tests.fs:10109`) and change with them.
 - `DoseRuleData.validateData` names the missing column as the detail, and `dedupRowsByRowId` returns
   `MessageContent` warnings.
-- `Utils.Message.createExnMsg` (line 29) makes a `LoadFailed` message with the message of the exception as the
-  detail; replacing the source of an error puts the source first in the subject.
+- `Utils.Message.createExnMsg` (line 29) makes a `LoadFailed` message with the source as the subject and an empty
+  detail, so that the message of the exception is written once, by `formatMessage`; replacing the source of an error
+  puts the source first in the subject. The sources are bare names, such as `RenalRule.getDetails`.
 - `FormLogging.formatMessage` writes `MessageContent.toText`, without the level prefix, and the message of the
   exception of an error on the next line. `Resources.messageText` (line 229) uses `toText` too.
 - The texts of a provider that did not load (`ServerApi.Adapters.notLoaded`, line 285) come from `formatMessage`,
   so they lose the "Error:" prefix as well.
+- `OrderContextService.refusal` (`ServerApi.Services.fs`), whose text the user sees, writes the detail of each
+  message, or its full text when the detail is blank, so that no English header comes before the Dutch text of a
+  refusal.
 - Tests: the existing text expectations in GenFORM, GenORDER (`OrderPlanTests.fs`, `RuleCheckTests.fs`) and the
   server (`RequiredLinksTests.fs`, `ResourceErrorTests.fs`) check the kind and the subject or the new text. New:
   `formatMessage` writes no level and writes the exception of an error after the text.
