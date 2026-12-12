@@ -880,6 +880,148 @@ module Types =
         | NormRateAdjust of LimitTarget * ValueUnit
 
 
+    /// The kind of thing a formulary message reports. The messages of one kind and level are written as one group.
+    [<RequireQualifiedAccess>]
+    type MessageKind =
+        // dose rules
+        /// A dose rule row without a dose type.
+        | NoDoseType
+        /// A dose rule row without a schedule value its dose type needs.
+        | MissingScheduleValue
+        /// Rows of one dose rule for one component and substance with differing dose limits.
+        | DuplicateDoseRuleRow
+        /// An adult dose rule that also has an age.
+        | AdultWithAge
+        /// A dose rule with values in columns its dose type does not use.
+        | UnusedDoseTypeColumns
+        /// A dose rule with an adjust unit but no value per that unit.
+        | AdjustUnitWithoutValue
+        /// A dose rule with patient values outside the limits for a patient.
+        | PatientValuesOutOfLimits
+        /// A dose rule left out because of a problem in its rows.
+        | DoseRuleLeftOut
+        /// A dose rule with a minimum above its maximum.
+        | MinimumAboveMaximum
+        /// A form and route left out, with the dose rules for it.
+        | FormRouteLeftOut
+        // products
+        /// A product without Divisible.
+        | NoDivisible
+        /// A component of a dose rule with products without Divisible, while other products have one.
+        | ComponentWithoutDivisible
+        /// A component of a dose rule with products in a volume unit that differ in Divisible.
+        | DivisibleDiffers
+        // totals
+        /// A Totals row left out.
+        | TotalsRowLeftOut
+        // solution rules
+        /// Rows of one solution rule with different dilution limits for one component and substance.
+        | DuplicateSolutionRuleRow
+        /// A solution rule with more than one dilution limit for one target.
+        | MultipleDilutionLimits
+        /// A solution rule with a maximum dose fraction but no minimum and no maximum volume.
+        | DoseFractionWithoutLimit
+        /// A solution rule whose diluents match no parenteral product.
+        | NoProductForDiluents
+        /// A solution rule with a diluent row but no diluent.
+        | DiluentRowWithoutDiluent
+        /// A solution rule with a volume or quantity per adjust but no adjust unit.
+        | AdjustValueWithoutAdjustUnit
+        /// A solution rule whose rows give different adjust units.
+        | SolutionRuleAdjustUnitsDiffer
+        /// A solution rule whose rows give different source texts.
+        | SolutionRuleSourceTextsDiffer
+        /// A solution rule left out, with the dose rules of its generic.
+        | SolutionRuleLeftOut
+        /// A solution rule with an adjust unit other than that of a dose rule.
+        | SolutionRuleAdjustUnitMismatch
+        /// A dose and a preparation of a component that meet for no dose count.
+        | DoseOutsidePreparation
+        /// A dose rule without limits that no solution rule limits for every component.
+        | NoComponentLimits
+        /// Two solution rules that both apply to one dose rule and one patient.
+        | OverlappingSolutionRules
+        /// A diluent of a solution rule that is also a component of a dose rule.
+        | DiluentIsComponent
+        /// A diluent that is not marked IsDiluent in the Formulary.
+        | DiluentNotMarked
+        /// HPKs that are not trade products of the GPKs of a solution rule.
+        | TradeProductNotOfGpk
+        /// A CombY or NonCombY name the Formulary does not have.
+        | UnknownCompatibility
+        /// A solution rule given undiluted whose concentration limit allows no strength of its products.
+        | UndilutedNoStrength
+        // renal rules
+        /// A text that is not a valid dose reduction.
+        | InvalidDoseReduction
+        /// A renal rule left out, with the dose rules of its generic.
+        | RenalRuleLeftOut
+        /// A renal rule with a per kg or per m2 bound in another measurement than the dose rule.
+        | RenalAdjustMismatch
+        /// A renal rule with a higher maximum than the dose rule.
+        | RenalMaximumAboveDose
+        // rule sets
+        /// A rule set category with more than one label.
+        | RuleSetMultipleLabels
+        /// A rule set indication that no dose rule has.
+        | RuleSetUnknownIndication
+        /// A rule set generic that no dose rule has under the indication.
+        | RuleSetUnknownGeneric
+        /// A rule set generic that the dose rules offer under another label.
+        | RuleSetOtherLabel
+        /// A generic or component under a rule set indication without a product in the Formulary.
+        | RuleSetNoProduct
+        // link rules
+        /// A side of a link rule that matches no dose rule.
+        | LinkRuleNoMatch
+        /// A side of a link rule that the dose rules offer under another label.
+        | LinkRuleOtherLabel
+        /// A required linked side that matches more than one dose.
+        | LinkRuleAmbiguous
+        // patient data
+        /// A problem in the normal values sheets.
+        | NormalValues
+        /// A problem in the calculation weights and heights sheet.
+        | CalculationWeightsAndHeights
+        /// A problem in the eGFR bands sheet.
+        | EGFRBands
+        // loading
+        /// Data that could not be read.
+        | DataNotRead
+        /// A load that failed with an exception.
+        | LoadFailed
+        /// A resource that depends on itself through other resources.
+        | CyclicResource
+        /// A resource that is not registered.
+        | UnregisteredResource
+        /// A link rule row that cannot be parsed.
+        | InvalidLinkRule
+        /// A unit that cannot be mapped.
+        | UnknownUnit
+        /// A resource that was not loaded, so the fallback value is used.
+        | ResourceNotLoaded
+        /// A filter for which there are no prescription rules.
+        | NoPrescriptionRules
+        // order context
+        /// A filter for which no dose rules are found.
+        | NoDoseRules
+        /// A change of an order context that cannot be applied.
+        | InvalidChange
+
+
+    /// The content of a formulary message: the kind, the fields that name the subject in a fixed order per kind, and
+    /// the detail.
+    type MessageContent =
+        {
+            /// The kind of thing the message reports.
+            Kind: MessageKind
+            /// The fields that name the subject, such as the generic and the route.
+            Subject: string list
+            /// The detail; empty when the kind says it all.
+            Detail: string
+        }
+
+
     type Message =
         | Info of string
         | Warning of string

@@ -329,6 +329,50 @@ module HashIdTests =
             ]
 
 
+module MessageContentTests =
+
+
+    open Expecto
+    open Expecto.Flip
+    open Informedica.GenForm.Lib
+
+
+    let tests =
+        testList
+            "MessageContent"
+            [
+                test "toText gives the header, the subject fields and the detail" {
+                    MessageContent.create MessageKind.NoDivisible [ "paracetamol"; "tablet" ] "GPK 12345"
+                    |> MessageContent.toText
+                    |> Expect.equal "the text" "Products without Divisible: paracetamol, tablet: GPK 12345"
+                }
+
+                test "toText leaves out an empty detail" {
+                    MessageContent.create MessageKind.NoDivisible [ "paracetamol"; "tablet" ] ""
+                    |> MessageContent.toText
+                    |> Expect.equal "the text" "Products without Divisible: paracetamol, tablet"
+                }
+
+                test "toText leaves out empty subject fields" {
+                    MessageContent.create MessageKind.NoDivisible [ "paracetamol"; ""; " "; "tablet" ] "GPK 12345"
+                    |> MessageContent.toText
+                    |> Expect.equal "the text" "Products without Divisible: paracetamol, tablet: GPK 12345"
+                }
+
+                test "toText leaves out an empty subject" {
+                    MessageContent.create MessageKind.LoadFailed [] "no sheet"
+                    |> MessageContent.toText
+                    |> Expect.equal "the text" "Loads that failed: no sheet"
+                }
+
+                test "toText gives only the header without a subject and a detail" {
+                    MessageContent.create MessageKind.LoadFailed [ "" ] " "
+                    |> MessageContent.toText
+                    |> Expect.equal "the text" "Loads that failed"
+                }
+            ]
+
+
 module DoseRuleProductTests =
 
 
@@ -19120,6 +19164,7 @@ module Tests =
                 GenericLabelTests.tests
                 ProductFilterTests.tests
                 HashIdTests.tests
+                MessageContentTests.tests
                 ProductIdTests.tests
                 DoseRuleProductTests.tests
                 DoseRuleToDataTests.tests
