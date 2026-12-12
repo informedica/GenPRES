@@ -1,5 +1,5 @@
 ---
-last_commit_released: 43fdc46ad0dcdfe22e585629d868fec98ef8a323
+last_commit_released: b4929eb63e3d1a8c2f0a50dc8038ebb2fde80e43
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,20 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.75 - 2026-12-12
+
+### 🚀 Features
+
+* *(ui)* Connect enteral supplements to their feeding ([bc201ae0](https://github.com/informedica/GenPRES/commit/bc201ae04138b97d85592f79280de764371cf28b))
+* *(ui)* Move the TPN dose share into a popup ([7f88e089](https://github.com/informedica/GenPRES/commit/7f88e089245c4038f00f9640e30634c48919d327))
+
+### 🐞 Bug Fixes
+
+* *(ui)* Keep the connector clear of a supplement notice ([501ec9df](https://github.com/informedica/GenPRES/commit/501ec9dfd1c4c71d0af10824023b1ac7331d243f))
+* *(ui)* Close the dose share popup after a cancelled touch ([c684c1ec](https://github.com/informedica/GenPRES/commit/c684c1ec47e8ffe6ebea3e75ce9ac54ccd512ccc))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/43fdc46ad0dcdfe22e585629d868fec98ef8a323..b4929eb63e3d1a8c2f0a50dc8038ebb2fde80e43)</small></strong>
 
 ## 0.1.2-alpha.74 - 2026-12-12
 
