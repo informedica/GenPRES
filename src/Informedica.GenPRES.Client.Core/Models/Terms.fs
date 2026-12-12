@@ -352,7 +352,6 @@ type Terms =
     | ``Order Preparation Quantity``
     | ``Order Product Strength``
     | ``Order Total Quantity``
-    | ``Order Total Volume``
     | ``Order Loading``
     // the nutrition slot: the column headings, the hint that the composition is locked, the
     // action that sets the dose to 100% to unlock it, the caption of the intake slider and the

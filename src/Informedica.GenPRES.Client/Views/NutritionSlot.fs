@@ -20,6 +20,7 @@ module NutritionSlot =
 
     open Fable.Core
     open Fable.Core.JsInterop
+    open System.Text.RegularExpressions
     open Fable.React
     open Feliz
     open Informedica.GenPRES.Shared
@@ -852,8 +853,6 @@ module NutritionSlot =
             /// The run time of the order alone, read-only, at the least width of the fields, for a timed
             /// or continuous order.
             TimeDisplay: JSX.Element
-            /// The total volume, read-only.
-            TotalVolumeDisplay: JSX.Element
             /// The headings above the component rows.
             ComponentHeader: JSX.Element
             /// A row per component: its name, its quantity and the recommended range.
@@ -1079,11 +1078,19 @@ module NutritionSlot =
         // step would keep the rate of the partial dose for the whole.
         let isCompositionLocked = isTpn && shownOrder |> Option.exists IntakePolicy.isCompositionLocked
 
+        // The dose share as the intake slider shows it, or empty without a share. A text is compared by
+        // value, so the effect below sees a change of the share and not a new object on every render.
+        let doseShareText =
+            shownOrder
+            |> Option.bind IntakePolicy.doseShare
+            |> Option.map (Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 3)
+            |> Option.defaultValue ""
+
         // the notice of the locked composition may be dismissed; it comes back when the composition
-        // is unlocked and then locked again
+        // is locked again or the dose share changes
         let lockNoticeDismissed, setLockNoticeDismissed = React.useState false
 
-        React.useEffect ((fun () -> setLockNoticeDismissed false), [| box isCompositionLocked |])
+        React.useEffect ((fun () -> setLockNoticeDismissed false), [| box isCompositionLocked; box doseShareText |])
 
         let componentSelect = ViewHelpers.orderSelect texts true (fieldsWait || isCompositionLocked)
 
@@ -1418,21 +1425,6 @@ module NutritionSlot =
                 """
             | _ -> null
 
-        // like the component quantities, an unsolved total shows the range it can still take
-        let totalVolumeDisplay =
-            match displayOrder with
-            | Some ord ->
-                let ovar = ord.Orderable.OrderableQuantity
-
-                let totalVolumeLabel =
-                    ovar
-                    |> ViewHelpers.ovarLabel (Terms.``Order Total Volume`` |> getTerm "total volume")
-
-                ovar
-                |> ViewHelpers.ovarValsWithRange string 3
-                |> display false totalVolumeLabel None ignore ViewHelpers.noSteps (ovar |> markOf) (Some cmpQtyMinWidth)
-            | None -> null
-
         let onClickReset = fun () -> ResetOrderScenario |> dispatch
 
         let heading label =
@@ -1492,9 +1484,24 @@ module NutritionSlot =
                 """
             | None -> null
 
-        let compositionLockedText =
-            Terms.``Nutrition Composition Locked``
-            |> getTerm "Set the dose quantity to 100% first to change the composition."
+        // The text of the locked composition with the dose share in bold. The percent sign after the placeholder,
+        // with or without a space before it, is in bold with the share. A text without the placeholder is shown as
+        // it is.
+        let compositionLockedMessage =
+            let text =
+                Terms.``Nutrition Composition Locked``
+                |> getTerm "The dose quantity is {0}% of the total. Set it to 100% first to change the composition."
+
+            let m = Regex.Match(text, @"\{0\}(\s?%)?")
+
+            if m.Success then
+                let before = text.Substring(0, m.Index)
+                let share = doseShareText + m.Groups[1].Value
+                let after = text.Substring(m.Index + m.Length)
+
+                JSX.jsx $"""<>{before}<b>{share}</b>{after}</>"""
+            else
+                JSX.jsx $"""<>{text}</>"""
 
         let setDoseTo100Text = Terms.``Nutrition Set Dose To 100`` |> getTerm "Set to 100%"
 
@@ -1507,11 +1514,11 @@ module NutritionSlot =
         let compositionNotice =
             if isCompositionLocked && not lockNoticeDismissed then
                 let notice =
-                    Components.Notice.View
+                    Components.Notice.ElementView
                         {|
                             kind = Components.Notice.Kind.Info
                             title = None
-                            message = compositionLockedText
+                            message = compositionLockedMessage
                             action =
                                 Some
                                     {|
@@ -1627,7 +1634,6 @@ module NutritionSlot =
             RateControl = rateControl
             RateField = rateField props.fieldMinWidth
             TimeDisplay = timeDisplay props.fieldMinWidth
-            TotalVolumeDisplay = totalVolumeDisplay
             ComponentHeader = headerRow
             ComponentRows = componentRows
             AdministrationHeading = administrationDivider

@@ -15,16 +15,6 @@ module NutritionPartPolicyTests =
 
     let tpn = { context "c-tpn" "TPN" with Category = OrderCategory.Nutrition NutritionCategory.TPN }
 
-    let lipid =
-        { context "c-lipid" "Intralipid" with Category = OrderCategory.Nutrition NutritionCategory.Lipid }
-
-    /// An order with n components, every other field a default.
-    let withComponents n =
-        let ord = defaultFor<Order>()
-
-        { ord with Order.Orderable.Components = Array.init n (fun _ -> defaultFor<Component>()) }
-        |> Some
-
 
     [<Tests>]
     let tests =
@@ -47,24 +37,4 @@ module NutritionPartPolicyTests =
                     |> List.filter (fun part -> tpn |> holds part)
                     |> Expect.equal "TPN" [ NutritionPart.TPN ]
                 }
-
-                testList
-                    "showsTotalVolume"
-                    [
-                        test "a lipid order with a single component shows no total volume" {
-                            lipid |> showsTotalVolume (withComponents 1) |> Expect.isFalse "no total volume"
-                        }
-
-                        test "a lipid order with two components shows the total volume" {
-                            lipid |> showsTotalVolume (withComponents 2) |> Expect.isTrue "total volume"
-                        }
-
-                        test "a TPN with a single component shows the total volume" {
-                            tpn |> showsTotalVolume (withComponents 1) |> Expect.isTrue "total volume"
-                        }
-
-                        test "a slot without an order shows the total volume" {
-                            lipid |> showsTotalVolume None |> Expect.isTrue "total volume"
-                        }
-                    ]
             ]

@@ -28,6 +28,105 @@ module ParenteralNutrition =
     open OrderPlanMachine
     open NutritionSlot
 
+    /// The pointer event the slider popup reads the release position from.
+    type MouseEvent = Browser.Types.MouseEvent
+
+    /// The element type of the field and the popup that the slider popup holds a reference to.
+    type HTMLElement = Browser.Types.HTMLElement
+
+    /// The page document, on which the slider popup catches the release of a drag.
+    let document = Browser.Dom.document
+
+
+    /// The style of the dose share popup: a menu-like card, not a dark tooltip, as wide as the slider needs.
+    let sharePopupSlotProps =
+        {|
+            tooltip =
+                {|
+                    sx =
+                        {|
+                            bgcolor = "background.paper"
+                            color = "text.primary"
+                            boxShadow = 3
+                            padding = 2
+                            width = 400
+                            maxWidth = "none"
+                        |}
+                |}
+        |}
+
+
+    /// The inset of the slider in the popup. The labels of the slider marks are centred on the ends of the slider,
+    /// so the slider keeps room on both sides for half a label. The room the slider keeps on its right for the
+    /// severity mark of a field is taken away, as the popup has no fields, so the slider stands in the middle.
+    let sliderInsetSx = createObj [ "paddingX" ==> 2; "& > *" ==> {| paddingRight = 0 |} ]
+
+
+    /// Shows a field with a popup that holds a slider. The popup opens when the pointer hovers the field or the
+    /// field is clicked, and closes when the pointer leaves the field and the popup. While the slider is dragged
+    /// the popup stays open; on release it closes when the pointer is outside both.
+    [<JSX.Component>]
+    let private SliderPopup
+        (props:
+            {|
+                field: JSX.Element
+                slider: JSX.Element
+            |})
+        =
+        let isOpen, setOpen = React.useState false
+        let dragging = React.useRef false
+        let anchor = React.useElementRef ()
+        let popup = React.useElementRef ()
+
+        let handleOpen _ = setOpen true
+
+        let handleClose _ =
+            if not dragging.current then
+                setOpen false
+
+        let release (ev: MouseEvent) =
+            dragging.current <- false
+            let target = document.elementFromPoint (ev.clientX, ev.clientY)
+
+            let contains (r: IRefValue<HTMLElement option>) = r.current |> Option.exists (fun el -> el.contains target)
+
+            if not (contains anchor || contains popup) then
+                setOpen false
+
+        // The release is caught on the document, because the pointer may be anywhere when the drag ends.
+        let handlePointerDown _ =
+            dragging.current <- true
+            document?addEventListener ("pointerup", release, createObj [ "once" ==> true ])
+
+        let content =
+            JSX.jsx
+                $"""
+            import Box from '@mui/material/Box';
+            <Box ref={popup} onPointerDown={handlePointerDown} sx={sliderInsetSx}>
+                {props.slider}
+            </Box>
+            """
+
+        JSX.jsx
+            $"""
+        import Box from '@mui/material/Box';
+        import Tooltip from '@mui/material/Tooltip';
+        <Tooltip
+            title={content}
+            open={isOpen}
+            onOpen={handleOpen}
+            onClose={handleClose}
+            placement="bottom-start"
+            leaveDelay={200}
+            disableFocusListener={true}
+            slotProps={sharePopupSlotProps}
+        >
+            <Box ref={anchor} onClick={handleOpen}>
+                {props.field}
+            </Box>
+        </Tooltip>
+        """
+
 
     /// Shows one parenteral order: a heading line with the name of the order, then the composition, the dose type
     /// and the reset and remove buttons on one row, the components and the administration fields.
@@ -68,6 +167,27 @@ module ParenteralNutrition =
         let genericFilter = slot.GenericFilter
         let doseTypeFilter = slot.DoseTypeFilter
 
+        // For a TPN, the dose quantity opens a popup with the intake slider, which sets the dose as a share of
+        // the total once the TPN is composed and its dose count has a single value.
+        let doseQuantity =
+            if props.nutritionContext |> isOneOf [ NutritionCategory.TPN ] then
+                SliderPopup
+                    {|
+                        field = slot.DoseQuantityControl
+                        slider =
+                            Components.IntakeSlider.View
+                                {|
+                                    labelId = $"intake-label-%s{props.nutritionContext.Id}"
+                                    share = slot.DoseQuantityShare
+                                    disabled = not slot.CanSetDoseShare || held
+                                    onCommit = slot.SetDoseQuantityPerc
+                                    order = box slot.Order
+                                    texts = ViewHelpers.intakeSliderTexts getTerm
+                                |}
+                    |}
+            else
+                slot.DoseQuantityControl
+
         // The dose, the rate and the time in the columns of the component rows, stacked as those are.
         // The time has no buttons, so it drops the room for them.
         let administrationRow =
@@ -77,7 +197,7 @@ module ParenteralNutrition =
             <Box sx={Components.QuantityField.dropUnusedSlotsSx}>
                 <Box sx={cmpRowEndSx}>
                     <Box>
-                        {slot.DoseQuantityControl}
+                        {doseQuantity}
                     </Box>
                     <Box sx={cmpMiddleSx}>
                         {slot.RateField}
@@ -89,61 +209,6 @@ module ParenteralNutrition =
             </Box>
             """
 
-        // The share of the full intake the TPN gives, beside its total volume. The slider sets the
-        // dose once the TPN is composed and its dose count has a single value.
-        let intakeSlider =
-            if props.nutritionContext |> isOneOf [ NutritionCategory.TPN ] then
-                Components.IntakeSlider.View
-                    {|
-                        labelId = $"intake-label-%s{props.nutritionContext.Id}"
-                        share = slot.DoseQuantityShare
-                        disabled = not slot.CanSetDoseShare || held
-                        onCommit = slot.SetDoseQuantityPerc
-                        order = box slot.Order
-                        texts = ViewHelpers.intakeSliderTexts getTerm
-                    |}
-            else
-                null
-
-        // The total volume sits in the quantity column of the component rows, with the intake slider
-        // in the range column.
-        let totalVolumeRow =
-            JSX.jsx
-                $"""
-            import Box from '@mui/material/Box';
-            import Typography from '@mui/material/Typography';
-            <Box sx={cmpRowSx}>
-                <Box>
-                    <Typography variant="body1">Totaal volume</Typography>
-                </Box>
-                <Box sx={cmpMiddleSx}>
-                    <Box sx={cmpQtySx}>
-                        {slot.TotalVolumeDisplay}
-                    </Box>
-                </Box>
-                <Box>
-                    {intakeSlider}
-                </Box>
-            </Box>
-            """
-
-        // Adds room above the divider under the components. It uses padding, because the parent Stack
-        // sets the top margin and the divider line is drawn at the bottom of its box.
-        let dividerSx = {| paddingTop = 1 |}
-
-        let totalVolumeSection =
-            if props.nutritionContext |> NutritionPartPolicy.showsTotalVolume slot.Order then
-                JSX.jsx
-                    $"""
-                import Divider from '@mui/material/Divider';
-                <>
-                    <Divider sx={dividerSx} />
-                    {totalVolumeRow}
-                </>
-                """
-            else
-                null
-
         let preparationSection =
             JSX.jsx
                 $"""
@@ -151,7 +216,6 @@ module ParenteralNutrition =
                 {slot.ComponentHeader}
                 {slot.ComponentRows |> unbox<seq<ReactElement>> |> React.Fragment}
                 {slot.CompositionNotice}
-                {totalVolumeSection}
             </>
             """
 

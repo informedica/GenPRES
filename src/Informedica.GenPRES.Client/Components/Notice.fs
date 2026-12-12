@@ -42,6 +42,23 @@ module Notice =
         |}
 
 
+    /// The props of a notice whose message is an element, such as a text with a part in bold. The other props are
+    /// those of a notice with a text message.
+    type ElementProps =
+        {|
+            kind: Kind
+            title: string option
+            message: JSX.Element
+            action:
+                {|
+                    label: string
+                    onClick: unit -> unit
+                    disabled: bool
+                |} option
+            onClose: (unit -> unit) option
+        |}
+
+
     let private severityOf kind =
         match kind with
         | Kind.Success -> "success"
@@ -61,8 +78,9 @@ module Notice =
     let private noticeSx = {| width = "100%" |}
 
 
+    /// Shows a notice with an element as its message.
     [<JSX.Component>]
-    let View (props: Props) =
+    let ElementView (props: ElementProps) =
         let severity = severityOf props.kind
         let variant = variantOf props.kind
         let hasIcon = props.kind <> Kind.Empty
@@ -123,3 +141,18 @@ module Notice =
             {props.message}
         </Alert>
         """
+
+
+    /// Shows a notice with a text as its message.
+    [<JSX.Component>]
+    let View (props: Props) =
+        let message = JSX.jsx $"""<>{props.message}</>"""
+
+        ElementView
+            {|
+                kind = props.kind
+                title = props.title
+                message = message
+                action = props.action
+                onClose = props.onClose
+            |}
