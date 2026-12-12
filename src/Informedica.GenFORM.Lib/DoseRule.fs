@@ -1259,7 +1259,8 @@ module DoseRule =
 
 
     /// Returns a warning of a kind for each component limit for which the check returns a detail, with the dose rule
-    /// and the component as the subject. Duplicate warnings, from the dose rules per product form, are removed.
+    /// and the component as the subject; a component with the name of the generic is left out. Duplicate warnings,
+    /// from the dose rules per product form, are removed.
     let componentWarnings kind check (rules: DoseRule[]) =
         rules
         |> Array.toList
@@ -1267,9 +1268,16 @@ module DoseRule =
             dr.ComponentLimits
             |> Array.toList
             |> List.choose (fun cl ->
+                // A component with the name of the generic adds nothing to the subject.
+                let componentName =
+                    if cl.Name |> String.equalsCapInsens (dr.Generic |> Generic.toString) then
+                        ""
+                    else
+                        cl.Name
+
                 cl
                 |> check
-                |> Option.map (MessageContent.create kind ((dr |> subject) @ [ cl.Name ]))
+                |> Option.map (MessageContent.create kind ((dr |> subject) @ [ componentName ]))
             )
         )
         |> List.distinct

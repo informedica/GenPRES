@@ -1284,7 +1284,8 @@ module SolutionRule =
     /// patient. Ranges that overlap two by two share a common value, so checking each pair of the two
     /// solution rules and the dose rule is enough. Each solution rule gives its own scenario, so the
     /// user must choose between them. The dose range of a solution rule is not part of the matching,
-    /// so rules that differ only in dose range also compete.
+    /// so rules that differ only in dose range also compete. Each warning shows the dose range of both rules, and
+    /// their rule ids when the two rules would otherwise read the same, or when another pair gives the same warning.
     let competingRules routeMapping (doseRules: DoseRule[]) (rules: SolutionRule[]) =
         let appliesToBoth a b dr =
             a |> canMeetDoseRule routeMapping dr && b |> canMeetDoseRule routeMapping dr
@@ -1295,19 +1296,43 @@ module SolutionRule =
             |> Array.collect (fun (i, a) -> rules[i + 1 ..] |> Array.map (fun b -> a, b))
 
         // a dose rule has one generic, and the matching ignores the case of its name
-        rules
-        |> Array.groupBy (_.Generic >> String.toLower)
-        |> Array.collect (snd >> pairs)
-        |> Array.filter (fun (a, b) ->
-            PatientCategory.canShare a.PatientCategory b.PatientCategory
-            && doseRules |> Array.exists (appliesToBoth a b)
+        let overlapping =
+            rules
+            |> Array.groupBy (_.Generic >> String.toLower)
+            |> Array.collect (snd >> pairs)
+            |> Array.filter (fun (a, b) ->
+                PatientCategory.canShare a.PatientCategory b.PatientCategory
+                && doseRules |> Array.exists (appliesToBoth a b)
+            )
+            |> Array.toList
+
+        let dose (solRule: SolutionRule) = solRule.Dose |> MinMax.toString "min " "min " "max " "max "
+
+        let doseFields solRule = (solRule |> subject) @ [ dose solRule ]
+
+        let withId solRule =
+            (solRule |> doseFields) @ [ $"id %s{solRule.Id |> HashId.toString}" ]
+
+        let join fields = fields |> List.filter String.notEmpty |> String.concat ", "
+
+        // The first rule is the subject of the warning and the second rule is its detail.
+        let content fields (a, b) =
+            MessageContent.create MessageKind.OverlappingSolutionRules (a |> fields) (b |> fields |> join)
+
+        let plain = overlapping |> List.map (content doseFields)
+        let repeated = plain |> List.countBy id |> List.filter (fun (_, n) -> n > 1) |> List.map fst
+
+        // The rule ids are added when the two rules read the same, or when another pair gives the same
+        // warning, so that every warning points to its own two rules.
+        List.zip overlapping plain
+        |> List.map (fun ((a, b), msg) ->
+            let readsTheSame = (a |> doseFields |> join) = (b |> doseFields |> join)
+
+            if readsTheSame || repeated |> List.contains msg then
+                content withId (a, b) |> Warning
+            else
+                msg |> Warning
         )
-        |> Array.map (fun (a, b) ->
-            MessageContent.create MessageKind.OverlappingSolutionRules ((a |> subject) @ (b |> subject)) ""
-        )
-        |> Array.toList
-        |> List.distinct
-        |> List.map Warning
 
 
     /// The names of the diluents of the solution rule that are also components of the dose rule. An
@@ -1506,7 +1531,11 @@ module SolutionRule =
             match solRule |> substances with
             | [||] -> None
             | subs ->
-                let names = subs |> String.concat ", "
+                // A single substance with the name of the generic adds nothing to the warning.
+                let names =
+                    match subs with
+                    | [| sub |] when sub |> String.equalsCapInsens solRule.Generic -> ""
+                    | _ -> subs |> String.concat ", "
 
                 MessageContent.create MessageKind.UndilutedNoStrength (solRule |> subject) names
                 |> Warning
