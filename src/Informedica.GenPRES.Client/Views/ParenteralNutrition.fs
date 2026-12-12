@@ -38,7 +38,8 @@ module ParenteralNutrition =
     let document = Browser.Dom.document
 
 
-    /// The style of the dose share popup: a menu-like card, not a dark tooltip, as wide as the slider needs.
+    /// The style of the dose share popup: a menu-like card, not a dark tooltip, as wide as the slider needs and at
+    /// most as wide as the screen.
     let sharePopupSlotProps =
         {|
             tooltip =
@@ -49,7 +50,8 @@ module ParenteralNutrition =
                             color = "text.primary"
                             boxShadow = 3
                             padding = 2
-                            width = 400
+                            // 400 pixels, or the screen width less 16 pixels on each side on a narrow screen
+                            width = "min(400px, calc(100vw - 32px))"
                             maxWidth = "none"
                         |}
                 |}
@@ -84,7 +86,11 @@ module ParenteralNutrition =
             if not dragging.current then
                 setOpen false
 
+        // Removes the listeners of the drag that runs, if any.
+        let stopListening = React.useRef ignore
+
         let release (ev: MouseEvent) =
+            stopListening.current ()
             dragging.current <- false
             let target = document.elementFromPoint (ev.clientX, ev.clientY)
 
@@ -93,10 +99,20 @@ module ParenteralNutrition =
             if not (contains anchor || contains popup) then
                 setOpen false
 
-        // The release is caught on the document, because the pointer may be anywhere when the drag ends.
+        // The end of a drag is caught on the document, because the pointer may be anywhere when the drag ends. A
+        // touch that turns into a scroll ends with pointercancel instead of pointerup.
         let handlePointerDown _ =
+            stopListening.current ()
             dragging.current <- true
-            document?addEventListener ("pointerup", release, createObj [ "once" ==> true ])
+            document?addEventListener ("pointerup", release)
+            document?addEventListener ("pointercancel", release)
+
+            stopListening.current <-
+                fun () ->
+                    document?removeEventListener ("pointerup", release)
+                    document?removeEventListener ("pointercancel", release)
+
+        React.useEffectOnce (fun () -> fun () -> stopListening.current ())
 
         let content =
             JSX.jsx
