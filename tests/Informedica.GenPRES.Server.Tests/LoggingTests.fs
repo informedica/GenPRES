@@ -12,6 +12,11 @@ open Serilog.Parsing
 type Event = Informedica.Logging.Lib.Event
 type Level = Informedica.Logging.Lib.Level
 type IMessage = Informedica.Logging.Lib.IMessage
+type MessageKind = Informedica.GenForm.Lib.Types.MessageKind
+type FormMessage = Informedica.GenForm.Lib.Types.Message
+
+module FormLogging = Informedica.GenForm.Lib.FormLogging
+module MessageContent = Informedica.GenForm.Lib.MessageContent
 
 
 /// An order message whose text is the string given.
@@ -76,6 +81,24 @@ let textOf (line: string) =
     doc.RootElement.GetProperty("Text").GetString()
 
 
+let eventTypeOf (line: string) =
+    use doc = JsonDocument.Parse line
+    doc.RootElement.GetProperty("EventType").GetString()
+
+
+/// The warnings of a resource load for two medications without a dose type, as one event.
+let loadWarnings () =
+    [ "aciclovir"; "cortison" ]
+    |> List.map (fun generic ->
+        MessageContent.create MessageKind.NoDoseType [ generic; "ORAAL" ] ""
+        |> FormMessage.Warning
+    )
+    |> FormLogging.LoadMessages
+    :> IMessage
+    |> eventOf Level.Warning
+    |> logEventOf
+
+
 let formatTests =
     testList
         "the JSON line"
@@ -92,6 +115,39 @@ let formatTests =
                 |> logEventOf
                 |> jsonLine
                 |> Expect.equal "the line" exp
+            }
+
+            test "the messages of a resource load give one line each, with the type of the message" {
+                let lines =
+                    loadWarnings ()
+                    |> jsonLine
+                    |> fun s -> s.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+
+                lines
+                |> Array.map textOf
+                |> Expect.equal
+                    "one line per message"
+                    [|
+                        "Dose rules without a dose type: aciclovir, ORAAL"
+                        "Dose rules without a dose type: cortison, ORAAL"
+                    |]
+
+                lines
+                |> Array.map eventTypeOf
+                |> Expect.equal "the type of each message" [| "Warning"; "Warning" |]
+            }
+
+            test "the console writes the messages of a resource load grouped, with the level once" {
+                loadWarnings ()
+                |> formatWith (
+                    Logging.EventFormat.ConsoleText(Logging.EventFormat.Renderer Logging.EventFormat.formatMessage)
+                )
+                |> fun s -> s.Replace("\r\n", "\n")
+                |> Expect.equal
+                    "the group"
+                    ("19:40:03 Warning ⚠ Dose rules without a dose type (2)\n"
+                     + "    aciclovir   ORAAL\n"
+                     + "    cortison    ORAAL\n")
             }
 
             test "a blank text writes nothing" {

@@ -178,6 +178,9 @@ module SerilogBridge =
 /// Renders a log event once for all sinks, as one JSON line for the file and as readable text for the console.
 module EventFormat =
 
+    module FormLogging = Informedica.GenForm.Lib.FormLogging
+
+
     /// Renders an order, solver, GenFORM or server message as text; any other message as "cannot format".
     let formatMessage: IMessage -> string =
         MessageFormatter.create
@@ -186,7 +189,8 @@ module EventFormat =
                 Informedica.GenOrder.Lib.OrderLogging.formatOrderMessage
                 typeof<Informedica.GenSolver.Lib.Types.Logging.SolverMessage>,
                 Informedica.GenSolver.Lib.SolverLogging.formatSolverMessage
-                typeof<Informedica.GenForm.Lib.Types.Message>, Informedica.GenForm.Lib.FormLogging.formatMessage
+                typeof<Informedica.GenForm.Lib.Types.Message>, FormLogging.formatMessage
+                typeof<FormLogging.LoadMessages>, FormLogging.formatMessage
                 typeof<ServerLogging.Message>, ServerLogging.formatMessage
             ]
 
@@ -211,34 +215,48 @@ module EventFormat =
             | None -> logEvent.RenderMessage(), "LogEvent"
             | Some ev -> texts.GetValue(ev, renderEvent).Value
 
+    /// Returns the messages of an event with the messages of a resource load, and None for any other event.
+    let tryLoadMessages (logEvent: LogEvent) =
+        match logEvent |> SerilogBridge.tryEvent |> Option.map _.Message with
+        | Some(:? FormLogging.LoadMessages as FormLogging.LoadMessages ms) -> Some ms
+        | _ -> None
+
     /// Writes each event as one JSON line with the time, the level, the message type and the text.
     /// Line feeds in the text are escaped, so one event is one line. An event with a blank text writes
-    /// nothing; the order and solver formatters return a blank for the events they skip.
+    /// nothing; the order and solver formatters return a blank for the events they skip. The messages of a
+    /// resource load, one event that the console writes grouped, give one line per message.
     type JsonLines(renderer: Renderer) =
 
         interface ITextFormatter with
             member _.Format(logEvent: LogEvent, output: TextWriter) =
                 let text, typeName = renderer.Render logEvent
 
-                if text |> String.notEmpty then
-                    // the relaxed encoder keeps letters such as é and µ readable; quotes,
-                    // backslashes and control characters are still escaped
-                    let encoded =
-                        Text.Json.JsonEncodedText.Encode(
-                            text,
-                            Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
-                        )
+                let writeLine (typeName: string) (text: string) =
+                    if text |> String.notEmpty then
+                        // the relaxed encoder keeps letters such as é and µ readable; quotes,
+                        // backslashes and control characters are still escaped
+                        let encoded =
+                            Text.Json.JsonEncodedText.Encode(
+                                text,
+                                Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping
+                            )
 
-                    output.Write "{\"@t\":\""
-                    output.Write(logEvent.Timestamp.ToString "O")
-                    output.Write "\",\"@l\":\""
-                    output.Write(logEvent.Level.ToString())
-                    output.Write "\",\"EventType\":\""
-                    output.Write typeName
-                    output.Write "\",\"Text\":\""
-                    output.Write(encoded.ToString())
-                    // a line feed on every platform, so that the file is the same everywhere
-                    output.Write "\"}\n"
+                        output.Write "{\"@t\":\""
+                        output.Write(logEvent.Timestamp.ToString "O")
+                        output.Write "\",\"@l\":\""
+                        output.Write(logEvent.Level.ToString())
+                        output.Write "\",\"EventType\":\""
+                        output.Write typeName
+                        output.Write "\",\"Text\":\""
+                        output.Write(encoded.ToString())
+                        // a line feed on every platform, so that the file is the same everywhere
+                        output.Write "\"}\n"
+
+                match logEvent |> tryLoadMessages with
+                | Some ms ->
+                    ms
+                    |> List.iter (fun m -> m :> IMessage |> FormLogging.formatMessage |> writeLine (m.GetType().Name))
+                | None -> writeLine typeName text
 
     /// Readable text for the terminal a developer is watching: the time, the level, the text.
     type ConsoleText(renderer: Renderer) =

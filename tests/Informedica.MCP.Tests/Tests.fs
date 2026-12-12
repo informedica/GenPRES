@@ -20,6 +20,11 @@ module Tests =
     open Informedica.MCP.Lib
 
     type CoreEGFRBandOption = Informedica.GenCore.Lib.Patients.EGFRBandOption
+    type MessageKind = Informedica.GenForm.Lib.Types.MessageKind
+    type FormMessage = Informedica.GenForm.Lib.Types.Message
+
+    module FormLogging = Informedica.GenForm.Lib.FormLogging
+    module MessageContent = Informedica.GenForm.Lib.MessageContent
 
     let testHelloWorld =
         test "hello world test" { "Hello World" |> Expect.equal "Strings should be equal" "Hello World" }
@@ -59,6 +64,11 @@ module Tests =
         doc.RootElement.GetProperty("Text").GetString()
 
 
+    let eventTypeOf (line: string) =
+        use doc = JsonDocument.Parse line
+        doc.RootElement.GetProperty("EventType").GetString()
+
+
     /// What the production sink configuration writes to its file for the events logged.
     let fileLinesOf (events: Event list) =
         let path = Path.Combine(Path.GetTempPath(), $"genpres_mcp_test_{Guid.NewGuid():N}.log")
@@ -94,6 +104,39 @@ module Tests =
                     |> logEventOf
                     |> jsonLine
                     |> Expect.equal "the line" exp
+                }
+
+                test "the messages of a resource load give one line each, with the type of the message" {
+                    let lines =
+                        [ "aciclovir"; "cortison" ]
+                        |> List.map (fun generic ->
+                            MessageContent.create MessageKind.NoDoseType [ generic; "ORAAL" ] ""
+                            |> FormMessage.Warning
+                        )
+                        |> FormLogging.LoadMessages
+                        :> IMessage
+                        |> eventOf Level.Warning
+                        |> logEventOf
+                        |> jsonLine
+                        |> fun s -> s.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+
+                    lines
+                    |> Array.map eventTypeOf
+                    |> Expect.equal "the type of each message" [| "Warning"; "Warning" |]
+
+                    let lines = lines |> Array.map textOf
+
+                    lines
+                    |> Expect.equal
+                        "one line per message"
+                        [|
+                            "Dose rules without a dose type: aciclovir, ORAAL"
+                            "Dose rules without a dose type: cortison, ORAAL"
+                        |]
+
+                    lines
+                    |> Array.exists (fun l -> l.Contains "cannot format")
+                    |> Expect.isFalse "no line says cannot format"
                 }
 
                 test "every MCP message is rendered, not refused" {
