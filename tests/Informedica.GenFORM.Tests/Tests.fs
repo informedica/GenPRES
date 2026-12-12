@@ -6924,6 +6924,22 @@ module Tests =
                         |> Expect.isEmpty "no message for hyper clearance"
                     }
 
+                    test "the warning names the source of the dose rule" {
+                        let dr = withLimit { doseLimit with PerTime = range (gram |> perDay) (Some 1N) (Some 2N) }
+
+                        [|
+                            { replace with PerTime = range (gram |> perDay) None (Some 3N) }
+                            |> renalFor dr (EGFR(Some 10, Some 30))
+                        |]
+                        |> RenalRule.doseRuleWarnings [||] [| dr |]
+                        |> List.choose (
+                            function
+                            | Warning c -> c.Subject |> List.tryLast
+                            | _ -> None
+                        )
+                        |> Expect.equal "the source last" [ dr.Source |> Source.toString ]
+                    }
+
                     test "a renal rule for dialysis that raises a maximum is reported" {
                         let dr = withLimit { doseLimit with PerTime = range (gram |> perDay) (Some 1N) (Some 2N) }
 
@@ -13143,6 +13159,17 @@ module Tests =
                                 |> List.map warningText
                                 |> single
                                 |> Expect.stringEnds "names the diluent" ": gluc 30%"
+                            }
+
+                            test "names the generic of the dose rule" {
+                                [| withDiluent "gluc 30%" |]
+                                |> SolutionRule.diluentsThatAreComponents ivRouteMapping [| withGlucose |]
+                                |> List.choose (
+                                    function
+                                    | Warning c -> c.Subject |> List.tryLast
+                                    | _ -> None
+                                )
+                                |> Expect.equal "the generic last" [ withGlucose.Generic |> Generic.toString ]
                             }
 
                             test "gives no warning for rules that cannot meet the same patient" {

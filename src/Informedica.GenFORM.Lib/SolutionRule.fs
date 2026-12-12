@@ -1331,7 +1331,9 @@ module SolutionRule =
                         | dils ->
                             let names = dils |> String.concat ", "
 
-                            MessageContent.create MessageKind.DiluentIsComponent (solRule |> subject) names
+                            let fields = (solRule |> subject) @ [ dr.Generic |> Generic.toString ]
+
+                            MessageContent.create MessageKind.DiluentIsComponent fields names
         ]
         |> List.distinct
         |> List.map Warning

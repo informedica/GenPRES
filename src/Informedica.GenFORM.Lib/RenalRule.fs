@@ -681,7 +681,7 @@ module RenalRule =
                             |> Array.collect _.SubstanceLimits
                             |> Array.filter (fun dl -> dl.DoseLimitTarget = rl.DoseLimitTarget) do
                             let target = dl.DoseLimitTarget |> LimitTarget.toString
-                            let fields = (rr |> subject) @ (dr |> DoseRule.subject)
+                            let fields = (rr |> subject) @ (dr |> DoseRule.subject) @ [ dr.Source |> Source.toString ]
 
                             let otherMeasure =
                                 rl
