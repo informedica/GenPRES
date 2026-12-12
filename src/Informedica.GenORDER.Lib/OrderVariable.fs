@@ -758,32 +758,14 @@ module OrderVariable =
         }
 
 
-    /// Returns the increment a large step moves by: the calculated increment, or ten times the calculated
-    /// increment when that is 0.1 mL or 0.1 mL/hour; None when the order variable has no calculated
-    /// increment.
+    /// Returns the increment a large step moves by: ten times the defined increment, the increment of the
+    /// small step. Returns None when the order variable has no defined increment.
     let largeIncrement (ovar: OrderVariable) =
-        let tenth u = u |> ValueUnit.singleWithValue (1N / 10N)
+        let tenTimes = 10N |> ValueUnit.singleWithUnit Units.Count.times
 
-        let tenfoldIncrements =
-            [
-                Units.Volume.milliLiter |> tenth
-                Units.Volume.milliLiter |> ValueUnit.per Units.Time.hour |> tenth
-            ]
-
-        ovar.CalculatedConstraints
+        ovar.DefinedConstraints
         |> Constraints.getIncr
-        |> Option.map (fun incr ->
-            let vu = incr |> Increment.toValueUnit
-
-            let isTenfold =
-                tenfoldIncrements
-                |> List.exists (fun t -> ValueUnit.eqsGroup vu t && ValueUnit.eqs vu t)
-
-            if isTenfold then
-                (10N |> ValueUnit.singleWithUnit Units.Count.times) * vu |> Increment.create
-            else
-                incr
-        )
+        |> Option.map (fun incr -> tenTimes * (incr |> Increment.toValueUnit) |> Increment.create)
 
 
     /// <summary>
@@ -792,27 +774,20 @@ module OrderVariable =
     /// to the minimum when stepping up and to the maximum when stepping down, and each further step moves
     /// one increment; with only one bound, the first step goes to that bound. A decrease, or an increase
     /// from only a minimum, that falls below the floor returns the floor. The floor is the defined
-    /// increment, or the calculated increment when there is no defined increment, for a large and for a
-    /// small step. A large step from a single value moves to the next multiple of the large increment,
-    /// so that a value off those multiples comes back onto them. A large step up from only a minimum goes
-    /// to the first multiple of the large increment at or above the minimum and above zero.
+    /// increment, for a large and for a small step. A large step from a single value moves to the next
+    /// multiple of the large increment, so that a value off those multiples comes back onto them. A large
+    /// step up from only a minimum goes to the first multiple of the large increment at or above the minimum
+    /// and above zero.
     /// </summary>
     /// <param name="isStepUp">Whether the operation is an increase, otherwise decrease</param>
     /// <param name="useLarge">Whether the large increment should be used, see largeIncrement</param>
     /// <param name="n">The number of increases or decreases</param>
     /// <param name="ovar">The OrderVariable to step</param>
-    /// <returns>The OrderVariable with the stepped value, unchanged when there is no floor or increment</returns>
+    /// <returns>The OrderVariable with the stepped value, unchanged when there is no defined increment</returns>
     let step isStepUp useLarge n (ovar: OrderVariable) =
-        let floor =
-            ovar.DefinedConstraints
-            |> Constraints.getIncr
-            |> Option.orElse (ovar.CalculatedConstraints |> Constraints.getIncr)
+        let floor = ovar.DefinedConstraints |> Constraints.getIncr
 
-        let incr =
-            if useLarge then
-                ovar |> largeIncrement
-            else
-                ovar.DefinedConstraints |> Constraints.getIncr
+        let incr = if useLarge then ovar |> largeIncrement else floor
 
         match floor, incr with
         | None, _
