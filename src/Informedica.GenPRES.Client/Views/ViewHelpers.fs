@@ -361,9 +361,13 @@ module ViewHelpers =
         |> Option.map Decimal.toStringNumberNLWithoutTrailingZeros
 
 
-    /// Whether a value has a large step: the server sends a large increment, ten times the
-    /// defined increment, only for a value with a defined increment.
-    let hasLargeStep (ovar: OrderVariable) = ovar.LargeIncr |> Option.isSome
+    /// Whether the large step of a value differs from its small one: the server's large
+    /// increment, when it sends one, against the defined increment.
+    let hasLargeStep (ovar: OrderVariable) =
+        match ovar.LargeIncr |> Option.bind firstSnd, definedIncrement ovar with
+        | Some large, Some small -> large <> small
+        | Some _, None -> true
+        | None, _ -> false
 
 
     /// Builds the step function of a solved order variable. It takes the net clicks of the small step (the

@@ -342,7 +342,8 @@ module QuantityField =
         // Net click deltas accumulated from the step buttons. Drive an optimistic displayed
         // value that follows the live click count (the badge) before the server confirms.
         // Small = single-step decrease/increase (the defined increment); Large = jump
-        // decrease/increase (the server's large increment, ten times the defined one). Reset when the
+        // decrease/increase (the server's large increment, at most ten times the defined
+        // increment). Reset when the
         // underlying value changes, or when the answer to the clicks sent has landed.
         let smallDelta, setSmallDelta = React.useState 0
         let largeDelta, setLargeDelta = React.useState 0
