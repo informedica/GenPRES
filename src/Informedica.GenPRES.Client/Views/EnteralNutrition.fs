@@ -111,6 +111,12 @@ module EnteralNutrition =
     let linkedBlockSx = {| containerType = "inline-size" |}
 
 
+    /// The style of the box around the notice of a supplement: it starts after the connector, so the line runs
+    /// beside it. In one column it moves below the field row, so the name of the supplement stays on top.
+    let linkedNoticeSx =
+        createObj [ "paddingLeft" ==> $"%i{linkedIndent}px"; stackedQuery ==> {| order = 1 |} ]
+
+
     /// The style of a box that starts after the connector and draws the horizontal line at its middle.
     let linkedArmSx =
         createObj
@@ -209,11 +215,24 @@ module EnteralNutrition =
 
         let actions = rowActions slot.ResetButton bin
 
+        let notice =
+            if isNull slot.ScenarioNotice then
+                null
+            else
+                JSX.jsx
+                    $"""
+                import Box from '@mui/material/Box';
+                <Box sx={linkedNoticeSx}>
+                    {slot.ScenarioNotice}
+                </Box>
+                """
+
+        // The gap of the Stack is a flex gap, so it stays right when the notice moves below the field row.
         JSX.jsx
             $"""
         import Stack from '@mui/material/Stack';
-        <Stack direction="column" spacing={1}>
-            {slot.ScenarioNotice}
+        <Stack direction="column" spacing={1} useFlexGap={true}>
+            {notice}
             {fieldRow name slot.FrequencyControl slot.DoseQuantityControl feedingPercentageDisplay actions}
         </Stack>
         """
