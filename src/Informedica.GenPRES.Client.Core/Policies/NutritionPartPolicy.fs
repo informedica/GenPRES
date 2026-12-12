@@ -53,12 +53,3 @@ module NutritionPartPolicy =
         |> OrderContext.nutritionCategory
         |> Option.map ofCategory
         |> Option.contains part
-
-
-    /// Returns whether a parenteral slot shows the total volume of its order. An order with a single component shows
-    /// no total volume, because the total repeats the quantity of that component. A TPN keeps the total volume for
-    /// its intake slider, and a slot without an order shows it.
-    let showsTotalVolume (order: Order option) ctx =
-        ctx |> holds NutritionPart.TPN
-        || order
-           |> Option.forall (fun ord -> ord.Orderable.Components |> Array.length <> 1)
