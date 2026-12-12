@@ -158,9 +158,8 @@ module Prescribe =
 
 
     /// Shows the preparation of a scenario as an item of the scenario card, with a button beside the name that
-    /// opens or folds the text. The item is open only when the dose and the administration of the order of the
-    /// scenario are solved; the user can open and fold it, and an answer that changes the solved state applies
-    /// the rule again. The button marks a folded item with a preparation value still to be chosen.
+    /// opens or folds the text. The item starts folded and opens only when the user opens it. The button marks a
+    /// folded item with a preparation value still to be chosen.
     [<JSX.Component>]
     let private PreparationItem
         (props:
@@ -173,13 +172,7 @@ module Prescribe =
         =
         let ord = props.scenario.Order
 
-        let solved =
-            ord
-            |> SectionFoldPolicy.doseAndAdministrationSolved props.scenario.UseAdjust None None
-
-        let fold, setFold = React.useState (SectionFoldPolicy.initial solved)
-
-        React.useEffect ((fun () -> setFold (fold |> SectionFoldPolicy.observe solved)), [| box solved |])
+        let fold, setFold = React.useState (SectionFoldPolicy.initial false)
 
         let isOpen = fold |> SectionFoldPolicy.isOpen
 
