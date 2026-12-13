@@ -355,13 +355,13 @@ type Terms =
     | ``Order Product Strength``
     | ``Order Total Quantity``
     | ``Order Loading``
-    // the nutrition slot: the column headings, the hint that the composition is locked, the
-    // action that sets the dose to 100% to unlock it, the caption of the intake slider and the
-    // share of the total, with {0} the percentage
+    // the nutrition slot: the column headings, the notice of the dose share, the action that sets
+    // the dose to 100%, the caption of the intake slider and the share of the total, with {0} the
+    // percentage
     | ``Nutrition Component``
     | ``Nutrition Quantity``
     | ``Nutrition Recommended Range``
-    | ``Nutrition Composition Locked``
+    | ``Nutrition Dose Share``
     | ``Nutrition Set Dose To 100``
     | ``Nutrition Intake Caption``
     | ``Nutrition Share Of Total``
