@@ -431,12 +431,23 @@ let tests =
                 | r, t -> failtest $"rate %A{r} and time %A{t} should each hold one value"
             }
 
+            // the time constraints of the fixture are 20 to 24 uur, the rate increment 0.1 mL/uur
             for p in percentages do
-                test $"a move to %i{p}%% after the user set the rate gives the time its constraints back" {
-                    rated.Value
-                    |> perc p
-                    |> timeVar
-                    |> Expect.equal "the time should be that of a first move" (composed.Value |> perc p |> timeVar)
+                test
+                    $"a move to %i{p}%% after the user set the rate keeps the rate when the time fits, else sets the smallest rate that fits" {
+                    let moved = rated.Value |> perc p
+
+                    match moved |> value, moved |> rateValue, rated.Value |> rateValue with
+                    | Some [| dose |], Some [| rate |], Some [| userRate |] ->
+                        let fits r = dose / r >= 20N && dose / r <= 24N
+
+                        let smallest =
+                            let tenths = dose / 24N * 10N
+                            let whole = tenths.Numerator / tenths.Denominator |> BigRational.FromBigInt
+                            (if whole = tenths then whole else whole + 1N) / 10N
+
+                        rate |> Expect.equal "the rate" (if fits userRate then userRate else smallest)
+                    | d, r, u -> failtest $"dose %A{d}, rate %A{r} and user rate %A{u} should each hold one value"
                 }
 
                 test $"a move to %i{p}%% after the user set the rate keeps the order within its constraints" {
@@ -558,4 +569,235 @@ let tests =
                     (moved |> value, moved |> rateValue)
                     |> Expect.equal "the dose and the rate" (Some [| dose |], Some [| rate |])
                 }
+        ]
+
+
+/// The rate rule for a step of the dose quantity and the dose rule for a step of the dose rate on a timed order.
+[<Tests>]
+let rateRuleTests =
+    testList
+        "the rate rule and the dose rule of a step on a timed order"
+        [
+            // a step keeps the rate while the time fits, else sets the smallest rate that fits
+            for n, rate in [ 1, 124N / 5N; 50, 124N / 5N; 100, 267N / 10N; -10, 124N / 5N; -100, 92N / 5N ] do
+                test $"a dose quantity step of %+i{n} mL after the user set the rate gives the rate %A{rate}" {
+                    let cmd =
+                        if n > 0 then
+                            IncreaseOrderableDoseQuantity(n, false)
+                        else
+                            DecreaseOrderableDoseQuantity(-n, false)
+
+                    let stepped = rated.Value |> run (fun o -> ChangeProperty(o, cmd))
+
+                    stepped |> Order.isSolved |> Expect.isTrue "solved"
+                    stepped
+                    |> Order.checkConstraints false
+                    |> Expect.isEmpty "within the constraints"
+                    stepped |> rateValue |> Expect.equal "the rate" (Some [| rate |])
+                }
+
+            test "a raised rate is the smallest rate that fits: 0.1 mL/uur less puts the time over its maximum" {
+                let stepped =
+                    rated.Value
+                    |> run (fun o -> ChangeProperty(o, IncreaseOrderableDoseQuantity(100, false)))
+
+                // the time maximum of the fixture is 24 uur, the rate increment 0.1 mL/uur
+                match stepped |> value, stepped |> rateValue with
+                | Some [| dose |], Some [| rate |] ->
+                    (dose / rate <= 24N, dose / (rate - 1N / 10N) > 24N)
+                    |> Expect.equal "the rate fits, 0.1 mL/uur less does not" (true, true)
+                | _ -> failtest "the dose and the rate should have one value"
+            }
+
+            // a rate step keeps the dose while the time fits; the time constraints of the fixture are 20 to 24 uur,
+            // the rate increment 0.1 mL/uur, the dose increment 1 mL
+            let rateCmd n =
+                if n > 0 then
+                    IncreaseOrderableDoseRate(n, false)
+                else
+                    DecreaseOrderableDoseRate(-n, false)
+
+            let rateStep n = rated.Value |> run (fun o -> ChangeProperty(o, rateCmd n))
+
+            for n in [ -1; -23; 22 ] do
+                test $"a rate step of %+i{n} that keeps the time within its constraints keeps the dose" {
+                    let stepped = rateStep n
+
+                    stepped
+                    |> Order.checkConstraints false
+                    |> Expect.isEmpty "within the constraints"
+                    stepped |> value |> Expect.equal "the dose" (rated.Value |> value)
+                }
+
+            for n in [ -24; -30 ] do
+                test $"a rate step of %+i{n} past the time maximum sets the largest dose that fits" {
+                    let stepped = rateStep n
+
+                    stepped |> Order.isSolved |> Expect.isTrue "solved"
+                    stepped
+                    |> Order.checkConstraints false
+                    |> Expect.isEmpty "within the constraints"
+
+                    match stepped |> value, stepped |> rateValue with
+                    | Some [| dose |], Some [| rate |] ->
+                        (dose <= rate * 24N, dose + 1N > rate * 24N)
+                        |> Expect.equal "the dose fits 24 uur, 1 mL more does not" (true, true)
+                    | d, r -> failtest $"dose %A{d} and rate %A{r} should each hold one value"
+                }
+
+            for n in [ 23; 40 ] do
+                test $"a rate step of %+i{n} under the time minimum sets the smallest dose that fits" {
+                    let stepped = rateStep n
+
+                    stepped |> Order.isSolved |> Expect.isTrue "solved"
+                    stepped
+                    |> Order.checkConstraints false
+                    |> Expect.isEmpty "within the constraints"
+
+                    match stepped |> value, stepped |> rateValue with
+                    | Some [| dose |], Some [| rate |] ->
+                        (dose >= rate * 20N, dose - 1N < rate * 20N)
+                        |> Expect.equal "the dose fits 20 uur, 1 mL less does not" (true, true)
+                    | d, r -> failtest $"dose %A{d} and rate %A{r} should each hold one value"
+                }
+
+            // timed amfotericine B at 50 mL and 40 mL/uur, a time of 1.25 uur within 1 to 2 uur, a rate increment
+            // of 0.1 mL/uur and a dose limit of 3 to 5 mg/kg/dag
+            let amfoRated =
+                lazy
+                    (Scenarios.amfoWithNaClTwoStrengthsTimed
+                     |> Tests.TestOrder.toOrder
+                     |> OrderProcessor.OrderAction.run
+                         Order.ValueCaps.defaults
+                         OrderLogging.noOp
+                         OrderAction.CalcConstraints
+                     |> Result.bind (
+                         OrderProcessor.OrderAction.run
+                             Order.ValueCaps.defaults
+                             OrderLogging.noOp
+                             OrderAction.CalcValues
+                     )
+                     |> function
+                         | Ok ord -> ord
+                         | Error(_, f) -> invalidOp $"%A{f}"
+                     |> run (fun o -> ChangeProperty(o, SetNthOrderableDoseQuantity 0))
+                     |> run (fun o -> ChangeProperty(o, SetMedianOrderableDoseRate)))
+
+            let amfoStep n =
+                amfoRated.Value
+                |> fun o -> ChangeProperty(o, rateCmd n) |> OrderProcessor.processPipeline OrderLogging.noOp
+
+            let outsideNames ord =
+                ord
+                |> Order.checkConstraints true
+                |> List.map (_.Variable.Name >> Name.toString)
+
+            test "the timed amfotericine B starts at 50 mL and 40 mL/uur within all constraints" {
+                (amfoRated.Value |> value, amfoRated.Value |> rateValue, amfoRated.Value |> outsideNames)
+                |> Expect.equal "the dose, the rate and no variable outside" (Some [| 50N |], Some [| 40N |], [])
+            }
+
+            test "a rate step down on a medication order that keeps the time within its constraints keeps the dose" {
+                match amfoStep -100 with
+                | Ok stepped ->
+                    (stepped |> value, stepped |> rateValue)
+                    |> Expect.equal "the dose and the rate" (Some [| 50N |], Some [| 30N |])
+                | Error(_, msgs) -> failtest $"refused: %A{msgs}"
+            }
+
+            test "a rate step down on a medication order past the time maximum lowers the dose and keeps the orderable" {
+                match amfoStep -200 with
+                | Ok stepped ->
+                    (stepped |> value, stepped |> rateValue, stepped |> timeValue, stepped |> orderableValue)
+                    |> Expect.equal
+                        "the dose, the rate, the time and the orderable quantity"
+                        (Some [| 40N |], Some [| 20N |], Some [| 2N |], Some [| 50N |])
+
+                    stepped
+                    |> outsideNames
+                    |> List.exists _.EndsWith("_dos_cnt")
+                    |> Expect.isTrue "the dose count is outside its constraint, as the orderable quantity stays"
+                | Error(_, msgs) -> failtest $"refused: %A{msgs}"
+            }
+
+            test "a rate step down that lowers the dose below the dose limit leaves the dose outside its constraints" {
+                match amfoStep -300 with
+                | Ok stepped ->
+                    stepped |> value |> Expect.equal "the dose" (Some [| 20N |])
+
+                    stepped
+                    |> outsideNames
+                    |> List.exists _.EndsWith("_dos_ptm_adj")
+                    |> Expect.isTrue "the dose per kg per day is outside its constraints, so the dose is marked"
+                | Error(_, msgs) -> failtest $"refused: %A{msgs}"
+            }
+
+            test "a rate step up on a medication order past the time minimum where no dose fits is refused" {
+                amfoStep 200 |> Result.isError |> Expect.isTrue "refused"
+            }
+
+            testList
+                "the order context marks a rate step that changes the dose"
+                [
+                    let ctxOf ord =
+                        { OrderPlanTests.EvaluateFixtures.pcmContext with
+                            Scenarios = [| { OrderPlanTests.EvaluateFixtures.pcmScenario with Order = ord } |]
+                        }
+
+                    let evaluate cmd =
+                        cmd
+                        |> OrderContext.evaluate Scenarios.testStart OrderLogging.noOp (OrderPlanTests.NoRules())
+                        |> function
+                            | Ok cmd -> cmd |> OrderContext.Command.get |> _.Scenarios |> Array.exactlyOne
+                            | Error msgs -> failtest $"%A{msgs}"
+
+                    let hasNotice (sc: OrderScenario) =
+                        sc.Prescription
+                        |> Array.concat
+                        |> Array.contains (Warning OrderScenario.doseChangedNotice)
+
+                    test "a step that lowers the dose marks the scenario and shows the notice" {
+                        let sc =
+                            OrderContext.DecreaseOrderableDoseRateProperty(ctxOf amfoRated.Value, 200, false)
+                            |> evaluate
+
+                        (sc.DoseChangedToFitTime, sc |> hasNotice)
+                        |> Expect.equal "the mark and the notice" (true, true)
+                    }
+
+                    test "a step up that raises the dose marks the scenario and shows the notice" {
+                        let sc =
+                            OrderContext.IncreaseOrderableDoseRateProperty(ctxOf rated.Value, 40, false)
+                            |> evaluate
+
+                        (sc.DoseChangedToFitTime, sc |> hasNotice)
+                        |> Expect.equal "the mark and the notice" (true, true)
+                    }
+
+                    test "a step that keeps the dose does not mark the scenario" {
+                        let sc =
+                            OrderContext.DecreaseOrderableDoseRateProperty(ctxOf amfoRated.Value, 100, false)
+                            |> evaluate
+
+                        (sc.DoseChangedToFitTime, sc |> hasNotice)
+                        |> Expect.equal "no mark and no notice" (false, false)
+                    }
+
+                    test "the next command on the order removes the mark" {
+                        let lowered =
+                            OrderContext.DecreaseOrderableDoseRateProperty(ctxOf amfoRated.Value, 200, false)
+                            |> evaluate
+
+                        let next =
+                            OrderContext.IncreaseOrderableDoseRateProperty(
+                                { ctxOf lowered.Order with Scenarios = [| lowered |] },
+                                1,
+                                false
+                            )
+                            |> evaluate
+
+                        (next.DoseChangedToFitTime, next |> hasNotice)
+                        |> Expect.equal "no mark and no notice" (false, false)
+                    }
+                ]
         ]

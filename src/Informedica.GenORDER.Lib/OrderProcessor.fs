@@ -1069,6 +1069,26 @@ module OrderProcessor =
             ]
 
 
+        /// Returns the dose rate reference when the step keeps the rate and the schedule has an administration
+        /// time.
+        let stepKeptRate stepRate ord =
+            match stepRate with
+            | StepTimedDoseRate.Kept -> ord |> keptRate
+            | StepTimedDoseRate.Released -> []
+
+
+        /// Returns the effects that set the dose rate back to its defined constraints and the time to its
+        /// calculated constraints, when the step releases the rate and the schedule has an administration time.
+        let releasedRate stepRate (ord: Order) =
+            [
+                match stepRate with
+                | StepTimedDoseRate.Released when ord.Schedule |> Schedule.hasTime ->
+                    setFloor (OrderVariableReference.OrderableDose DoseProperty.Rate) SetBackTo.Defined
+                    setFloor OrderVariableReference.ScheduleTime SetBackTo.Calculated
+                | _ -> ()
+            ]
+
+
         /// The step of the frequency: keeps the dose quantity, the preparation, the rate, the order
         /// count and the invariants, so the doses per time follow the frequency.
         let scheduleFrequencyStep ord =
@@ -1085,18 +1105,18 @@ module OrderProcessor =
             ]
 
 
-        /// The step of the dose quantity: keeps the frequency, the rate, the order count, the
-        /// invariants and, with more than one component, the preparation. The dose count goes to 1
-        /// with one component, to at least 1 with more. The orderable quantity of a single component
-        /// is freed with the rest, and so keeps its increment.
-        let orderableDoseQuantityStep ord =
+        /// The step of the dose quantity: keeps the frequency, the rate unless the step releases it, the
+        /// order count, the invariants and, with more than one component, the preparation. The dose count
+        /// goes to 1 with one component, to at least 1 with more. The orderable quantity of a single
+        /// component is freed with the rest, and so keeps its increment.
+        let orderableDoseQuantityStep stepRate ord =
             let isSingle = ord |> components |> List.length = 1
 
             [
                 freeUndetermined
                     [
                         OrderVariableReference.ScheduleFrequency
-                        yield! ord |> keptRate
+                        yield! ord |> stepKeptRate stepRate
                         OrderVariableReference.OrderableOrderCount
 
                         if not isSingle then
@@ -1110,6 +1130,8 @@ module OrderProcessor =
                     setFloor OrderVariableReference.OrderableDoseCount SetBackTo.One
                 else
                     setFloor OrderVariableReference.OrderableDoseCount SetBackTo.AtLeastOne
+
+                yield! ord |> releasedRate stepRate
             ]
 
 
@@ -1158,11 +1180,11 @@ module OrderProcessor =
 
 
         /// The step of the orderable quantity of the component name: keeps the frequency, the
-        /// orderable quantities of the other components, the rate, the order count, the invariants
-        /// and, with one component, the dose quantity. The orderable quantity of the orderable goes to
-        /// its min and increment; with more than one component the dose quantity goes to its min and
-        /// increment and the dose count to 1.
-        let componentOrderableQuantityStep name ord =
+        /// orderable quantities of the other components, the rate unless the step releases it, the order
+        /// count, the invariants and, with one component, the dose quantity. The orderable quantity of the
+        /// orderable goes to its min and increment; with more than one component the dose quantity goes to
+        /// its min and increment and the dose count to 1.
+        let componentOrderableQuantityStep stepRate name ord =
             let isSingle = ord |> components |> List.length = 1
 
             [
@@ -1174,7 +1196,7 @@ module OrderProcessor =
                             if BCL.String.equalsCapInsens c name |> not then
                                 OrderVariableReference.ComponentOrderableQuantity c
 
-                        yield! ord |> keptRate
+                        yield! ord |> stepKeptRate stepRate
                         OrderVariableReference.OrderableOrderCount
 
                         if isSingle then
@@ -1189,6 +1211,8 @@ module OrderProcessor =
                 if not isSingle then
                     setFloor (OrderVariableReference.OrderableDose DoseProperty.Quantity) SetBackTo.MinIncr
                     setFloor OrderVariableReference.OrderableDoseCount SetBackTo.One
+
+                yield! ord |> releasedRate stepRate
             ]
 
 
@@ -1283,17 +1307,22 @@ module OrderProcessor =
             ]
 
 
-        /// The effects of a recipe on the order.
-        let effects recipe ord =
+        /// The effects of a recipe on the order, with a step of the dose quantity or of a component orderable
+        /// quantity treating the rate as stepRate says.
+        let effectsWith stepRate recipe ord =
             match recipe with
             | Recipe.ScheduleFrequencyStep -> ord |> scheduleFrequencyStep
-            | Recipe.OrderableDoseQuantityStep -> ord |> orderableDoseQuantityStep
+            | Recipe.OrderableDoseQuantityStep -> ord |> orderableDoseQuantityStep stepRate
             | Recipe.OrderableDoseQuantityPercentile -> ord |> orderableDoseQuantityPercentile
             | Recipe.OrderableDoseRateStep -> ord |> orderableDoseRateStep
-            | Recipe.ComponentOrderableQuantityStep c -> ord |> componentOrderableQuantityStep c
+            | Recipe.ComponentOrderableQuantityStep c -> ord |> componentOrderableQuantityStep stepRate c
             | Recipe.ReCalcDose -> ord |> reCalcDose
             | Recipe.ReCalcPerTime -> ord |> reCalcPerTime
             | Recipe.ReCalcTime -> ord |> reCalcTime
+
+
+        /// The effects of a recipe on the order; a step keeps the rate.
+        let effects recipe ord = ord |> effectsWith StepTimedDoseRate.Kept recipe
 
 
         /// Returns the recalculation recipe for the variable on the schedule of the order: Dose, Per time
@@ -1369,6 +1398,10 @@ module OrderProcessor =
             ord |> mapOrdVars OrderVariable.applyDefinedConstraints |> getsPreset
 
 
+        /// The effect that fails when the administration time lies outside its defined constraints.
+        let timeFits = OrderEffect.RequireWithinDefinedConstraints OrderVariableReference.ScheduleTime
+
+
         /// The effect that sets the dose rate to its median and solves the order for min and max, unless the dose
         /// quantity is not a single value. When the median cannot be set, the order stays as it was.
         let medianRate =
@@ -1412,6 +1445,37 @@ module OrderProcessor =
                 ]
             else
                 []
+
+
+        /// Returns the effect that sets the dose rate to rate when the time fits it, else to the smallest rate
+        /// that fits, so the time is as long as its constraints allow.
+        let rateElseSmallest rate =
+            let rte = OrderVariableReference.OrderableDose DoseProperty.Rate
+
+            OrderEffect.FirstThatSucceeds
+                [
+                    [
+                        OrderEffect.ConstrainOrderVariableRange(rte, rate)
+                        OrderEffect.SolveOrder SolveMode.MinMax
+                        timeFits
+                    ]
+                    [
+                        OrderEffect.SelectOrderVariableValue(rte, Choice.Min)
+                        OrderEffect.SolveOrder SolveMode.MinMax
+                    ]
+                ]
+
+
+        /// Returns the effects that keep the dose rate of the order when the time fits it, else set the
+        /// smallest rate that fits. Returns no effects when the rate has no single value.
+        let keepRateElseSmallest (ord: Order) =
+            match
+                ord.Orderable.Dose.Rate
+                |> OrderVariable.Rate.toOrdVar
+                |> OrderVariable.solvedValue
+            with
+            | Some rate -> [ rateElseSmallest rate ]
+            | None -> []
 
 
         /// Returns the effects of an action on the order. Returns NoSuchVariable for a reference the order
@@ -1518,17 +1582,67 @@ module OrderProcessor =
                     // A percentile changes nothing until every component orderable quantity has one value.
                     | SetCommand.WithRecipe Recipe.OrderableDoseQuantityPercentile when ord |> isComposed |> not ->
                         Ok []
-                    // A percentile is selected from the range its recipe gives. The rate of an order that got the
-                    // median preset is then set to its median, as the preset sets it.
+                    // A percentile is selected from the range its recipe gives. A timed order keeps its rate when
+                    // the time fits, else gets the smallest rate that fits. An order without a single rate that got
+                    // the median preset gets the median rate, as the preset sets it.
                     | SetCommand.WithRecipe Recipe.OrderableDoseQuantityPercentile ->
                         Ok
                             [
                                 yield! ord |> Recipe.effects Recipe.OrderableDoseQuantityPercentile
                                 OrderEffect.SelectOrderVariableValue(ovarRef, choice)
                                 yield! solve
-                                if ord |> gotPreset then
-                                    medianRate
+
+                                match ord.Schedule |> Schedule.hasTime, ord |> keepRateElseSmallest with
+                                | true, (_ :: _ as effs) -> yield! effs
+                                | _ when ord |> gotPreset -> medianRate
+                                | _ -> ()
                             ]
+                    // A step of the dose quantity on a timed order keeps the rate while the time fits, else
+                    // releases the rate and sets the smallest rate that fits.
+                    | SetCommand.WithRecipe(Recipe.OrderableDoseQuantityStep as recipe) when
+                        ord.Schedule |> Schedule.hasTime
+                        ->
+                        match
+                            ovar |> setValue (ord |> Recipe.effectsWith StepTimedDoseRate.Kept recipe),
+                            ovar |> setValue (ord |> Recipe.effectsWith StepTimedDoseRate.Released recipe)
+                        with
+                        | Ok kept, Ok released ->
+                            Ok
+                                [
+                                    OrderEffect.FirstThatSucceeds
+                                        [ kept @ [ timeFits ]; released @ (ord |> keepRateElseSmallest) ]
+                                ]
+                        | Error f, _
+                        | _, Error f -> Error f
+                    // A step of the dose rate on a timed order keeps the dose quantity while the time fits, else
+                    // gives the dose quantity its range again and selects the dose closest to the old dose, so the
+                    // dose changes by the least amount that fits the time.
+                    | SetCommand.WithRecipe(Recipe.OrderableDoseRateStep as recipe) when
+                        ord.Schedule |> Schedule.hasTime
+                        ->
+                        let qty = OrderVariableReference.OrderableDose DoseProperty.Quantity
+
+                        match
+                            ord.Orderable.Dose.Quantity
+                            |> OrderVariable.Quantity.toOrdVar
+                            |> OrderVariable.solvedValue,
+                            ovar |> setValue (ord |> Recipe.effects recipe),
+                            ovar |> setValue (ord |> Recipe.effects Recipe.OrderableDoseQuantityPercentile)
+                        with
+                        | Some dose, Ok kept, Ok released ->
+                            let closestDose =
+                                [
+                                    OrderEffect.SelectOrderVariableValue(qty, Choice.Nearest(dose, NearestSide.Closest))
+                                    OrderEffect.SolveOrder SolveMode.MinMax
+                                ]
+
+                            Ok
+                                [
+                                    OrderEffect.FirstThatSucceeds [ kept @ [ timeFits ]; released @ closestDose ]
+                                ]
+                        | None, _, _ -> ovar |> setValue (ord |> Recipe.effects recipe)
+                        | _, Error f, _
+                        | _, _, Error f -> Error f
                     | SetCommand.WithRecipe recipe -> ovar |> setValue (ord |> Recipe.effects recipe)
                     | SetCommand.ValueOnly -> ovar |> setValue []
             | OrderAction.ReCalc ovarRef ->

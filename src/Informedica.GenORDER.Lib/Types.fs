@@ -651,6 +651,16 @@ module Types =
         | ReCalcTime
 
 
+    /// How a step of a timed order treats the dose rate.
+    [<RequireQualifiedAccess>]
+    type StepTimedDoseRate =
+        /// The rate stays, so the time follows the step.
+        | Kept
+        /// The rate goes back to its defined constraints and the time to its calculated constraints, so both can
+        /// follow the step.
+        | Released
+
+
     /// What setting a variable with a choice runs.
     [<RequireQualifiedAccess>]
     type SetCommand =
@@ -928,6 +938,9 @@ module Types =
             /// Whether the order could not be calculated for the current patient data and shows the
             /// calculation for the previous patient data; the prescriber accepts or removes the order
             NotRecalculated: bool
+            /// Whether the last step of the dose rate changed the dose quantity, because the time with the old
+            /// dose quantity fell outside its constraints
+            DoseChangedToFitTime: bool
             /// Associated product identifiers
             ProductsIds: string[]
             /// The access device the solution rule of the scenario prepares for; AnyAccess when the rule
