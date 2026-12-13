@@ -3095,6 +3095,7 @@ module Variable =
     module Maximum = ValueRange.Maximum
     module Increment = ValueRange.Increment
     module ValueSet = ValueRange.ValueSet
+    module UtilsArray = Informedica.Utils.Lib.Array
 
 
     /// Create a Variable and passes
@@ -3461,6 +3462,25 @@ module Variable =
     /// above every value. The variable is kept as it is when nearestNth finds no place.
     let setNearestValueAtLeast target var =
         match var |> nearestNthAtLeast target with
+        | Some n -> var |> setNthValue n
+        | None -> var
+
+
+    /// Returns the place of the value of a variable closest to the target, the lower value when the target lies
+    /// halfway between two values. Returns None when nearestNth finds no place.
+    let nearestNthClosest target var =
+        // Rounds a number of increments to the nearest whole number; one half rounds down.
+        let round x =
+            let lower = x |> BigRational.toMaxMultipleOf 1N
+            if x - lower > 1N / 2N then lower + 1N else lower
+
+        var |> nearestNth UtilsArray.nearestIndex round target
+
+
+    /// The variable set to its value closest to the target, the lower value when the target lies halfway between
+    /// two values. The variable is kept as it is when nearestNth finds no place.
+    let setNearestValueClosest target var =
+        match var |> nearestNthClosest target with
         | Some n -> var |> setNthValue n
         | None -> var
 

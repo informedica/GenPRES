@@ -585,6 +585,7 @@ module OrderContext =
                         let floor = floor |> ValueUnit.toStringDecimalDutchShort
                         $"AtMost floor=%s{floor}"
                     | NearestSide.AtLeast -> "AtLeast"
+                    | NearestSide.Closest -> "Closest"
 
                 $"SetOrderableDoseQuantityNearestProperty target=%s{target} side=%s{side}"
             | DecreaseOrderableDoseRateProperty(_, ntimes, useCalc) ->

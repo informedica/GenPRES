@@ -4006,11 +4006,52 @@ module Tests =
                 ]
 
 
+        let closestTests =
+            let closest target var =
+                var |> Variable.setNearestValueClosest (times [| target |]) |> values
+
+            testList
+                "setNearestValueClosest"
+                [
+                    test "the closest value of a value set, the lower one halfway" {
+                        let coarse = [| 10N; 20N; 30N |] |> times |> ValueRange.createValSet |> variable
+
+                        [ 14N; 16N; 15N; 25N; 0N; 40N ]
+                        |> List.map (fun target -> coarse |> closest target)
+                        |> Expect.equal
+                            "10 for 14, 20 for 16, 10 for 15, 20 for 25, the first below, the last above"
+                            ([ 10N; 20N; 10N; 20N; 10N; 30N ] |> List.map (fun v -> Some [| v |]))
+                    }
+
+                    test "the closest value of a min, increment and max, the lower one halfway" {
+                        [ 22N / 5N; 23N / 5N; 9N / 2N; 6N; 0N; 12N ]
+                        |> List.map (fun target -> minIncrMax |> closest target)
+                        |> Expect.equal
+                            "4 for 4.4, 5 for 4.6, 4 for 4.5, 6 on 6, the min below the min, the max above the max"
+                            ([ 4N; 5N; 4N; 6N; 1N; 10N ] |> List.map (fun v -> Some [| v |]))
+                    }
+
+                    test "a variable without a number of values is kept as it is" {
+                        let var =
+                            1N
+                            |> ValueUnit.singleWithUnit Units.Count.times
+                            |> ValueRange.Minimum.create true
+                            |> Min
+                            |> variable
+
+                        var
+                        |> Variable.setNearestValueClosest (times [| 3N |])
+                        |> Expect.equal "the same variable" var
+                    }
+                ]
+
+
     [<Tests>]
     let tests =
         [
             NthValueTests.tests
             NthValueTests.nearestTests
+            NthValueTests.closestTests
             VariableTests.ValueRangeTests.IncrementTests.tests
             VariableTests.ValueRangeTests.MinimumTests.tests
             VariableTests.ValueRangeTests.MaximumTests.tests
