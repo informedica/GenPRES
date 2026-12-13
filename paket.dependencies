@@ -24,6 +24,11 @@ nuget Fable.Remoting.Giraffe
 // The pins can go when Fable.Remoting.Giraffe asks for 10.0.15 or higher, or with the move to .NET 11.
 nuget Microsoft.AspNetCore.WebUtilities ~> 10.0.15
 nuget Microsoft.Net.Http.Headers ~> 10.0.15 strategy: min
+// FSharp.SystemTextJson and Giraffe ask for System.Text.Json >= 6.0.10 and >= 8.0.6, so the lock
+// kept 10.0.7. Versions 10.0.0 to 10.0.15 have the denial of service in GHSA-jhxf-6qff-p2jg and
+// GHSA-mr7c-36pq-2g89, so the floor is set here, on 10.0 to stay on .NET 10.
+// The pin can go when both ask for 10.0.16 or higher, or with the move to .NET 11.
+nuget System.Text.Json ~> 10.0.16
 
 nuget FSharp.Data
 nuget HtmlAgilityPack 1.12.4
