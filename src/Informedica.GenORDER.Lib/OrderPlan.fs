@@ -331,7 +331,8 @@ module OrderPlan =
     /// for one dosed in a unit of volume. The amount is the orderable dose quantity of the linked order and the volume
     /// is the orderable dose quantity of the main order, both per administration. A context counts only with exactly
     /// one scenario. A linked order without a main order among the contexts, dosed in another unit, continuous or
-    /// with a continuous main order, or whose amount or main volume is not a single value, has no percentage.
+    /// with a continuous main order, or with a main order not dosed in a unit of volume, or whose amount or main
+    /// volume is not a single value, has no percentage.
     let feedingPercentagesOver (contexts: PlanContext[]) =
         // the value of a variable in the unit u when the variable holds a single value
         let singleValueIn u var =
@@ -366,10 +367,15 @@ module OrderPlan =
 
         let quantityIn u ord = ord |> doseQuantity |> Option.bind (singleValueIn u)
 
+        // the dose quantity of the main order in mL; None for a dose that is not a volume, because
+        // ValueUnit.convertTo does not check the unit group
         let feedingVolume ord =
-            ord
-            |> quantityIn Units.Volume.milliLiter
-            |> Option.map CoreConversions.milliLiterFromDecimal
+            if ord |> hasGroup Units.Volume.milliLiter then
+                ord
+                |> quantityIn Units.Volume.milliLiter
+                |> Option.map CoreConversions.milliLiterFromDecimal
+            else
+                None
 
         // the percentage is calculated with the units of measure of GenCORE and returned without them
         let percentage volume ord =

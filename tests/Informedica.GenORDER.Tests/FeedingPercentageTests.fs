@@ -80,6 +80,9 @@ module Fixtures =
     /// A feeding of 8 x 8 mL a day, 64 mL a day.
     let smallFeeding = lazy (medication "voeding" Units.Volume.milliLiter 8N 8N |> solved)
 
+    /// A main order of 8 x 20 gram a day, dosed in a unit of mass.
+    let massFeeding = lazy (medication "voeding" Units.Mass.gram 20N 8N |> solved)
+
     /// A feeding of 20 mL an hour.
     let dripFeeding = lazy (continuous "voeding" 20N |> solved)
 
@@ -165,6 +168,15 @@ let tests =
             test "a powder in a continuous feeding has no percentage" {
                 [|
                     dripFeeding.Value |> contextOf "c-f" "o-f"
+                    powder.Value |> linkedOf "c-p" "o-p" "c-f"
+                |]
+                |> OrderPlan.feedingPercentagesOver
+                |> Expect.isEmpty "no percentage"
+            }
+
+            test "a powder in a main order dosed in gram has no percentage" {
+                [|
+                    massFeeding.Value |> contextOf "c-f" "o-f"
                     powder.Value |> linkedOf "c-p" "o-p" "c-f"
                 |]
                 |> OrderPlan.feedingPercentagesOver
