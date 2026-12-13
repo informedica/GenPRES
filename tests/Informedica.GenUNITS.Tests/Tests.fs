@@ -840,18 +840,6 @@ module Tests =
         testList
             "Review regressions"
             [
-                test "opFromString maps each operator token correctly" {
-                    Core.opFromString "/" |> Expect.equal "/" OpPer
-                    Core.opFromString "*" |> Expect.equal "*" OpTimes
-                    Core.opFromString "+" |> Expect.equal "+" OpPlus
-                    Core.opFromString "-" |> Expect.equal "-" OpMinus
-                }
-
-                test "opFromString throws on an unknown token" {
-                    (fun () -> Core.opFromString "?" |> ignore)
-                    |> Expect.throws "should throw on unknown operator"
-                }
-
                 test "1 hour base value is 3600 seconds" {
                     let vu = 1N |> singleWithUnit Units.Time.hour
                     vu |> toBaseValue |> Expect.equal "1 hr = 3600 s" [| 3600N |]

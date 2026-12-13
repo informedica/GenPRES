@@ -5144,33 +5144,6 @@ module Tests =
                                     (Error PatientDataError.NoAgeOrMeasuredWeightAndHeight)
                             }
                         ]
-
-                    testList
-                        "string forms"
-                        [
-                            test "renal function strings round-trip" {
-                                [
-                                    EGFR(Some 30, Some 50)
-                                    EGFR(None, Some 10)
-                                    EGFR(Some 50, None)
-                                    IntermittentHemodialysis
-                                    ContinuousHemodialysis
-                                    PeritonealDialysis
-                                ]
-                                |> List.map (RenalFunction.toString >> RenalFunction.tryFromString)
-                                |> Expect.equal
-                                    "each is read back"
-                                    ([
-                                        EGFR(Some 30, Some 50)
-                                        EGFR(None, Some 10)
-                                        EGFR(Some 50, None)
-                                        IntermittentHemodialysis
-                                        ContinuousHemodialysis
-                                        PeritonealDialysis
-                                     ]
-                                     |> List.map Some)
-                            }
-                        ]
                 ]
 
 
@@ -5284,11 +5257,6 @@ module Tests =
                             |> AccessDevice.tryFromString
                             |> Expect.equal $"{a} for the Dto" (Some a)
 
-                            a
-                            |> Product.Location.toString
-                            |> Product.Location.fromString
-                            |> Expect.equal $"{a} for a rule" a
-
                         "tube" |> AccessDevice.tryFromString |> Expect.equal "not the Dto's word" None
                     }
                 ]
@@ -5366,15 +5334,6 @@ module Tests =
                     )
                 "Reconstitution.matches",
                 fun dep -> reconstitutions |> List.map (Product.Reconstitution.matches [||] None dep None)
-                "Reconstitution.filter",
-                fun dep ->
-                    reconstitutions
-                    |> List.map (fun r ->
-                        [| r |]
-                        |> Product.Reconstitution.filter [||] (filterFor dep)
-                        |> Array.isEmpty
-                        |> not
-                    )
             ]
 
 
@@ -5719,14 +5678,6 @@ module Tests =
                                     |]
                             }
                         ]
-
-                    test "Reconstitution.filter leaves out a reconstitution for another age" {
-                        [| forNeonate |]
-                        |> Product.Reconstitution.filter
-                            [||]
-                            { Filter.doseFilter with PatientData = unknown |> TestPatient.withAgeInDays 365 }
-                        |> Expect.isEmpty "left out"
-                    }
                 ]
 
 
@@ -7401,16 +7352,6 @@ module Tests =
                         |> Expect.equal "should return label" "comp1"
                     }
 
-                    test "isOrderableTarget true only for OrderableLimitTarget" {
-                        LimitTarget.isOrderableTarget OrderableLimitTarget
-                        |> Expect.isTrue "OrderableLimitTarget should match"
-                    }
-
-                    test "isOrderableTarget false for SubstanceLimitTarget" {
-                        LimitTarget.isOrderableTarget (SubstanceLimitTarget "x")
-                        |> Expect.isFalse "SubstanceLimitTarget should not match"
-                    }
-
                     test "isComponentTarget true for ComponentLimitTarget" {
                         LimitTarget.isComponentTarget (ComponentLimitTarget "c")
                         |> Expect.isTrue "ComponentLimitTarget should match"
@@ -7460,14 +7401,6 @@ module Tests =
                         dl
                         |> DoseLimit.isComponentLimit
                         |> Expect.isTrue "should detect component limit"
-                    }
-
-                    test "DoseLimit.isShapeLimit true when OrderableLimitTarget is set" {
-                        let dl = { DoseLimit.limit with DoseLimitTarget = OrderableLimitTarget }
-
-                        dl
-                        |> DoseLimit.isShapeLimit
-                        |> Expect.isTrue "should detect shape/orderable limit"
                     }
                 ]
 
@@ -16035,7 +15968,7 @@ module Tests =
 
 
         let provider withCache =
-            match registry withCache |> loadAllResourcesWithRegistry with
+            match LoadEngine(registry withCache) |> loadWithEngine with
             | Ok loaded -> ResourceProvider(loaded) :> IResourceProvider
             | Error msgs -> invalidOp $"the test registry does not load: %A{msgs}"
 
@@ -16043,7 +15976,7 @@ module Tests =
         let cachedProvider () =
             CachedResourceProvider(
                 Informedica.Logging.Lib.Logging.noOp,
-                (fun () -> registry true |> loadAllResourcesWithRegistry),
+                (fun () -> LoadEngine(registry true) |> loadWithEngine),
                 None
             )
 

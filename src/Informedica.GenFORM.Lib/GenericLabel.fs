@@ -25,8 +25,6 @@ module GenericLabel =
 
     let fromShorthand = Shorthand
 
-    let fromCanonical = Canonical
-
     let fromGenericForm g f = (g, f) |> GenericForm
 
     let fromGenericBrand g b = (g, b) |> GenericBrand

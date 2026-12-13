@@ -385,9 +385,6 @@ module RenalRule =
         )
 
 
-    let get logger dataUrlId : Result<_, Message list> = getData dataUrlId |> Result.bind (map logger)
-
-
     /// Whether a renal rule applies to a generic, a route, an indication and a dose type. A value
     /// that is not given, and a field the renal rule leaves blank, match every value.
     let appliesTo mapping generic route indication doseType (rr: RenalRule) =

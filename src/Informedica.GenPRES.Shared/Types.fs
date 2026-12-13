@@ -15,12 +15,6 @@ module Types =
     type cm
 
     [<Measure>]
-    type m
-
-    [<Measure>]
-    type kg
-
-    [<Measure>]
     type day
 
     [<Measure>]

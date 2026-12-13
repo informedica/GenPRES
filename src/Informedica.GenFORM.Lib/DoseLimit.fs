@@ -55,9 +55,6 @@ module DoseLimit =
     let isComponentLimit (dl: DoseLimit) = dl.DoseLimitTarget |> LimitTarget.isComponentTarget
 
 
-    let isShapeLimit (dl: DoseLimit) = dl.DoseLimitTarget |> LimitTarget.isOrderableTarget
-
-
     let getNormDose minMax =
         match minMax.Min, minMax.Max with
         | Some minLimit, Some maxLimit ->

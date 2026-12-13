@@ -36,7 +36,6 @@ BLANK-001	src/Informedica.GenORDER.Lib/Order.fs	Informedica.GenOrder.Lib.Order.O
 BLANK-001	src/Informedica.GenORDER.Lib/Order.fs	Informedica.GenOrder.Lib.Order.Orderable.Dose.Dto.dto
 BLANK-001	src/Informedica.GenORDER.Lib/OrderContext.fs	Informedica.GenOrder.Lib.OrderContext.Command
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.Dto.dto
-BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.Dto.fromDto
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.Frequency.hasConstraints
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.Frequency.isNonZeroPositive
 BLANK-001	src/Informedica.GenORDER.Lib/OrderVariable.fs	Informedica.GenOrder.Lib.OrderVariable.Frequency.setMaxValue
@@ -78,7 +77,6 @@ BLANK-001	src/Informedica.GenORDER.Lib/Totals.fs	Informedica.GenOrder.Lib.Totals
 BLANK-001	src/Informedica.GenORDER.Lib/Types.fs	Informedica.GenOrder.Lib.Types.ComponentSelection
 BLANK-001	src/Informedica.GenORDER.Lib/Types.fs	Informedica.GenOrder.Lib.Types.DilutionLimit
 BLANK-001	src/Informedica.GenORDER.Lib/Types.fs	Informedica.GenOrder.Lib.Types.DoseLimit
-BLANK-001	src/Informedica.GenORDER.Lib/Types.fs	Informedica.GenOrder.Lib.Types.PatientData
 BLANK-001	src/Informedica.GenORDER.Lib/Types.fs	Informedica.GenOrder.Lib.Types.PatientDataError
 BLANK-001	src/Informedica.GenORDER.Lib/Types.fs	Informedica.GenOrder.Lib.Types.PrescriptionRule
 BLANK-001	src/Informedica.GenORDER.Lib/Types.fs	Informedica.GenOrder.Lib.Types.Rate
@@ -358,7 +356,6 @@ DOC-001	src/Informedica.GenORDER.Lib/Order.fs	type Informedica.GenOrder.Lib.Orde
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	type Informedica.GenOrder.Lib.Order.Orderable.Item.Dto.Dto
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	type Informedica.GenOrder.Lib.Order.Orderable.Name
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	type Informedica.GenOrder.Lib.Order.Schedule.Dto.Dto
-DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Dto.cleanDose
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Dto.fromDto
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Dto.setToContinuous
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Dto.setToDiscontinuous
@@ -367,12 +364,6 @@ DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenO
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Dto.setToTimed
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Dto.toDto
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Dto.toString
-DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.OrderPropertyChange.apply
-DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.OrderPropertyChange.applyToComponents
-DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.OrderPropertyChange.applyToFrequency
-DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.OrderPropertyChange.applyToItems
-DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.OrderPropertyChange.applyToTime
-DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.OrderPropertyChange.proc
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.OrderType.map
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.OrderType.toString
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Component.Dto.fromDto
@@ -741,7 +732,6 @@ DOC-001	src/Informedica.GenORDER.Lib/Patient.fs	union case Informedica.GenOrder.
 DOC-001	src/Informedica.GenORDER.Lib/Patient.fs	union case Informedica.GenOrder.Lib.Patient.AgeParts.Age.Months
 DOC-001	src/Informedica.GenORDER.Lib/Patient.fs	union case Informedica.GenOrder.Lib.Patient.AgeParts.Age.Weeks
 DOC-001	src/Informedica.GenORDER.Lib/Patient.fs	union case Informedica.GenOrder.Lib.Patient.AgeParts.Age.Years
-DOC-001	src/Informedica.GenORDER.Lib/Patient.fs	value or function Informedica.GenOrder.Lib.Patient.getGender
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.BenzylAlcohol
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.BoricAcid
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Calcium
@@ -870,22 +860,6 @@ DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Li
 DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderCommand.SolveOrder
 DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderEquation.OrderProductEquation
 DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderEquation.OrderSumEquation
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.ComponentDose
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.ComponentOrderableConcentration
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.ComponentOrderableCount
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.ComponentOrderableQuantity
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.ComponentQuantity
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.ItemComponentConcentration
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.ItemComponentQuantity
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.ItemDose
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.ItemOrderableConcentration
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.ItemOrderableQuantity
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.OrderAdjust
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.OrderableDose
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.OrderableDoseCount
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.OrderableQuantity
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.ScheduleFrequency
-DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderPropertyChange.ScheduleTime
 DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderType.AnyOrder
 DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderType.ContinuousOrder
 DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.OrderType.DiscontinuousOrder
@@ -949,7 +923,6 @@ DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Li
 DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.TotalAdjust.TotalAdjust
 DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.ValueCap.Default
 DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.ValueCap.Larger
-DOC-001	src/Informedica.GenORDER.Lib/Utils.fs	value or function Informedica.GenOrder.Lib.Utils.Constants.GENPRES_URL_ID
 DOC-001	src/Informedica.GenORDER.Lib/Utils.fs	value or function Informedica.GenOrder.Lib.WrappedString.Name.addWith
 DOC-001	src/Informedica.GenORDER.Lib/Utils.fs	value or function Informedica.GenOrder.Lib.WrappedString.Name.concatWith
 DOC-001	src/Informedica.GenSOLVER.Lib/Equation.fs	record field Informedica.GenSolver.Lib.Equation.Dto.Dto.IsProdEq

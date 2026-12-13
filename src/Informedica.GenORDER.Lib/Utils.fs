@@ -1,38 +1,8 @@
 ﻿namespace Informedica.GenOrder.Lib
 
 
-/// Holds the name of the spreadsheet environment variable, the reader of a spreadsheet sheet and the text format of a
-/// minimum and maximum.
+/// Holds the text format of a minimum and maximum.
 module Utils =
-
-
-    open Informedica.Utils.Lib.Web
-
-
-    /// Holds the name of the environment variable GENPRES_URL_ID, which selects the Google spreadsheet.
-    module Constants =
-
-        [<Literal>]
-        let GENPRES_URL_ID = "GENPRES_URL_ID"
-
-
-    /// Reads the rows of a sheet of the Google spreadsheet that the environment variable GENPRES_URL_ID names. Returns
-    /// an empty array when the download fails and raises an InvalidOperationException when GENPRES_URL_ID is not set.
-    module Web =
-
-        open Informedica.Utils.Lib
-
-
-        /// <summary>Reads a sheet of the Google spreadsheet that GENPRES_URL_ID names.</summary>
-        /// <returns>The rows as string arrays, or an empty array when the download fails.</returns>
-        /// <exception cref="System.InvalidOperationException">When GENPRES_URL_ID is not set.</exception>
-        let getDataFromGenPres sheet =
-            Env.loadDotEnv () |> ignore
-
-            Env.getItem Constants.GENPRES_URL_ID
-            |> Option.defaultWith (fun () -> invalidOp $"{Constants.GENPRES_URL_ID} not set")
-            |> fun urlId -> GoogleSheets.getRowsFromSheetSync urlId sheet
-            |> Result.defaultValue [||]
 
 
     /// Formats a minimum and maximum as text, with the given labels for an inclusive or exclusive minimum and maximum.
@@ -49,15 +19,11 @@ module WrappedString =
     open Informedica.Utils.Lib.BCL
 
 
-    /// Creates an Id from a string, applies a function to the string of an Id and returns the string of an Id.
+    /// Creates an Id from a string and returns the string of an Id.
     module Id =
 
         /// Creates an Id from a string.
         let create s = s |> Id
-
-
-        /// Applies a function to the string of an Id and returns the result as an Id.
-        let lift f = fun (Id s) -> s |> f |> create
 
 
         /// Returns the string of an Id.

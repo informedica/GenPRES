@@ -172,8 +172,7 @@ module Utils =
         let mL = Units.Volume.milliLiter
 
 
-    /// Holds the adult age in days, creates an optional single value with a unit, and formats a ValueUnit as Dutch
-    /// text.
+    /// Holds the adult age in days and formats a ValueUnit as Dutch text.
     module ValueUnit =
 
         open Informedica.GenUnits.Lib
@@ -186,12 +185,6 @@ module Utils =
         /// The adult age of eighteen years, in days as GenCORE counts them, because the age limits in the sheets
         /// are in days.
         let ageAdult = AgeValue.eighteen |> AgeValue.getAgeInDays |> Measures.fromIntDay
-
-
-        let withOptSingleAndOptUnit u v =
-            match v, u with
-            | Some v, Some u -> v |> ValueUnit.singleWithUnit u |> Some
-            | _ -> None
 
 
         let toString prec vu =

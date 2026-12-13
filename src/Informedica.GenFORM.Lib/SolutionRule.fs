@@ -1545,13 +1545,6 @@ module SolutionRule =
         |> Array.toList
 
 
-    let get dataUrlId routeMapping (parenteral: ProductComponent[]) products : Result<_, Message list> =
-        try
-            dataUrlId |> getData |> Result.bind (map routeMapping parenteral products)
-        with exn ->
-            Result.createError "SolutionRule.getResult" exn
-
-
     /// Returns the solution rules that match the filter. The generic is checked only when given, the
     /// department only when given, and the other patient data only when set, so a lookup without patient
     /// data returns the rules of every patient. With patient data, a rule with a location matches only a

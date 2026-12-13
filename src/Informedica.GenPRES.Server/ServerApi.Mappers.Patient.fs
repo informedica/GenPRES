@@ -129,7 +129,6 @@ module Patient =
     module Measures = Informedica.GenPRES.Shared.Measures
 
     type CoreAccess = Informedica.GenCore.Lib.Patients.Access
-    type CoreGender = Informedica.GenCore.Lib.Patients.Gender
     type CoreRenalFunction = Informedica.GenCore.Lib.Patients.RenalFunction
     type CorePercentiles<'v> = Informedica.GenCore.Lib.Patients.Percentiles<'v>
     type CorePatientDataOptions = Informedica.GenCore.Lib.Patients.PatientDataOptions
@@ -589,8 +588,3 @@ module Patient =
     let ofPlan (plan: OrderPlan) =
         plan.PatientData
         :: (plan.OrderContexts |> Array.map _.PatientData |> Array.toList)
-
-
-    /// Keeps a contract patient read from the EHR only when it is an adult, has an age, or has a measured
-    /// weight and height.
-    let reading (dto: PatientData option) = dto |> Option.filter (PatientData.validate >> Result.isOk)

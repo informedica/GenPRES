@@ -957,10 +957,6 @@ module Resources =
             |> Error
 
 
-    /// Loads every resource of the registry. Returns the errors of the first resource that fails.
-    let loadAllResourcesWithRegistry registry = LoadEngine registry |> loadWithEngine
-
-
     /// Loads every resource of the default registry, and writes to the console the own time of each resource that
     /// takes at least slowResourceTime and the time of the whole load.
     let loadAllResources logger dataUrlId =

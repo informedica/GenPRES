@@ -26,44 +26,6 @@ module FileWriterAgent =
     let utf8NoBom: Encoding = UTF8Encoding(false)
 
 
-    /// Try to detect BOM-based encoding. Fallback to UTF-8 (no BOM).
-    let detectEncoding (path: string) : Encoding =
-        try
-            if File.Exists path then
-                use fs = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite ||| FileShare.Delete)
-
-                if fs.Length >= 3L then
-                    let b1 = fs.ReadByte()
-                    let b2 = fs.ReadByte()
-                    let b3 = fs.ReadByte()
-
-                    match b1, b2, b3 with
-                    // UTF-8 BOM
-                    | 0xEF, 0xBB, 0xBF -> utf8NoBom
-                    | _ ->
-                        // maybe UTF-16?
-                        fs.Position <- 0L
-
-                        if fs.Length >= 2L then
-                            let b1 = fs.ReadByte()
-                            let b2 = fs.ReadByte()
-
-                            match b1, b2 with
-                            | 0xFF, 0xFE -> Encoding.Unicode // UTF-16 LE
-                            | 0xFE, 0xFF -> Encoding.BigEndianUnicode // UTF-16 BE
-                            | _ -> utf8NoBom
-                        else
-                            utf8NoBom
-                else
-                    // short/empty file: pick UTF-8 (no BOM)
-                    utf8NoBom
-            else
-                utf8NoBom
-        with _ ->
-            // If detection fails, write UTF-8 (no BOM) to avoid BOM pollution
-            utf8NoBom
-
-
     /// Open a new StreamWriter with sharing that allows editors to truncate/replace.
     /// Always write UTF-8 without BOM to avoid hidden preambles/nonprintable characters.
     let openWriter (path: string) =

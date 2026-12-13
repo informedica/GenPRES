@@ -556,18 +556,6 @@ module AgeValue =
         Calculations.Age.ageToStringNlShort av.Years av.Months av.Weeks av.Days
 
 
-    /// Holds a getter and setter pair for the years, the months, the weeks and the days of an age.
-    module Optics =
-
-        let years = (fun (a: AgeValue) -> a.Years), (fun y (a: AgeValue) -> { a with Years = y })
-
-        let months = (fun (a: AgeValue) -> a.Months), (fun m (a: AgeValue) -> { a with Months = m })
-
-        let weeks = (fun (a: AgeValue) -> a.Weeks), (fun w (a: AgeValue) -> { a with Weeks = w })
-
-        let days = (fun (a: AgeValue) -> a.Days), (fun d (a: AgeValue) -> { a with Days = d })
-
-
     /// Gets and sets the years, months, weeks and days of an age, also as plain integers that read 0 for a missing
     /// part.
     module SetGet =
@@ -859,16 +847,6 @@ module BirthDate =
         }
         =
         y, m, d
-
-
-    /// Holds a getter and setter pair for the year, the month and the day of a birth date.
-    module Optics =
-
-        let year = (fun (ymd: BirthDate) -> ymd.Year), (fun i ymd -> { ymd with Year = i })
-
-        let month = (fun (ymd: BirthDate) -> ymd.Month), (fun i ymd -> { ymd with Month = i })
-
-        let day = (fun (ymd: BirthDate) -> ymd.Day), (fun i ymd -> { ymd with Day = i })
 
 
     /// Gets and sets the year, the month and the day of a birth date, with a unit of measure or as plain integers.

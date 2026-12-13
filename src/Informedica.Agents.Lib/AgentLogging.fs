@@ -159,29 +159,6 @@ module AgentLogging =
             { config with MaxMessages = maxMessages }
 
 
-        /// Create a configuration with a custom default level
-        let withLevel (level: Level) (config: AgentLoggerConfig) = { config with DefaultLevel = level }
-
-
-        /// Create a configuration with a custom flush interval
-        let withFlushInterval (interval: TimeSpan) (config: AgentLoggerConfig) =
-            { config with FlushInterval = interval }
-
-
-        /// Create a configuration with a custom flush threshold
-        let withFlushThreshold (threshold: int) (config: AgentLoggerConfig) = { config with FlushThreshold = threshold }
-
-
-        /// Create a configuration with a custom minimum flush interval
-        let withMinFlushInterval (interval: TimeSpan) (config: AgentLoggerConfig) =
-            { config with MinFlushInterval = interval }
-
-
-        /// Create a configuration with a custom maximum flush interval
-        let withMaxFlushInterval (interval: TimeSpan) (config: AgentLoggerConfig) =
-            { config with MaxFlushInterval = interval }
-
-
     let createAgentLogger (config: AgentLoggerConfig) =
         let cts = new CancellationTokenSource()
         let mutable isDisposed = 0L

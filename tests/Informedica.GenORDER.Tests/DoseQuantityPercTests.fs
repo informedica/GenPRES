@@ -208,7 +208,8 @@ module Fixture =
     let timeAtMin =
         lazy
             (composed.Value
-             |> Order.OrderPropertyChange.proc [ ScheduleTime OrderVariable.Time.setMinValue ]
+             |> fun ord ->
+                 { ord with Schedule = ord.Schedule |> Order.Schedule.applyToTime OrderVariable.Time.setMinValue }
              |> run SolveOrder)
 
 
@@ -237,7 +238,7 @@ module Fixture =
                     |> Rate
             }
 
-        ord |> Order.OrderPropertyChange.proc [ OrderableDose setIncr ]
+        { ord with Orderable = { ord.Orderable with Dose = ord.Orderable.Dose |> setIncr } }
 
 
     // the composed TPN with a rate step of n mL/uur, the rate set by the user after a first move

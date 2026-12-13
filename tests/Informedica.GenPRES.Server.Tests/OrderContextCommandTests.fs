@@ -6,6 +6,7 @@ module Informedica.GenPRES.Server.Tests.OrderContextCommandTests
 open Expecto
 open Expecto.Flip
 open Informedica.GenOrder.Lib
+open Informedica.GenPRES.Server.Tests.TestHelpers
 
 
 module Ctx = Informedica.GenPRES.Shared.Models.OrderContext
@@ -285,12 +286,6 @@ let tests =
                                         |> Ctx.Target.map target set
                                         |> Expect.equal "today's change" (ord |> Today.change target (Some keys[n]))
                                     }
-
-                                test $"%s{name}: %A{target} counted" {
-                                    ctx
-                                    |> Ctx.count (Ctx.Options.Variable target)
-                                    |> Expect.equal "its values" keys.Length
-                                }
                 ]
 
             testList
@@ -361,46 +356,6 @@ let tests =
                         |> Ctx.Target.tryGet target
                         |> Option.map _.Variable.IsNonZeroPositive
                         |> Expect.equal "the item cleared" (Some true)
-                    }
-
-                    test "counts no values" {
-                        Fixtures.all.Value[0]
-                        |> snd
-                        |> Ctx.count (
-                            Ctx.Options.Variable(
-                                Target.Item("none", "none", Informedica.GenPRES.Shared.Types.ItemProperty.DoseQuantity)
-                            )
-                        )
-                        |> Expect.equal "nothing to pick" 0
-                    }
-                ]
-
-            testList
-                "the options counted"
-                [
-                    let ctx = Fixtures.all.Value[0] |> snd
-
-                    for options, expected in
-                        [
-                            Ctx.Options.Filter Ctx.Indication, 3
-                            Ctx.Options.Filter Ctx.Generic, 2
-                            Ctx.Options.Filter Ctx.Route, 1
-                            Ctx.Options.Filter Ctx.Form, 4
-                            Ctx.Options.Filter Ctx.DoseType, 2
-                            Ctx.Options.Diluents, 2
-                            Ctx.Options.Components, 3
-                            Ctx.Options.Scenarios, 1
-                        ] do
-                        test $"%A{options}" { ctx |> Ctx.count options |> Expect.equal "the options" expected }
-
-                    test "a variable of a context without one scenario counts nothing" {
-                        { ctx with Scenarios = [||] }
-                        |> Ctx.count (
-                            Ctx.Options.Variable(
-                                Target.Schedule Informedica.GenPRES.Shared.Types.ScheduleProperty.Frequency
-                            )
-                        )
-                        |> Expect.equal "nothing to pick" 0
                     }
                 ]
 

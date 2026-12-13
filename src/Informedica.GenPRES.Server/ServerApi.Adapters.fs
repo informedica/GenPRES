@@ -456,25 +456,3 @@ module Adapters =
                     ))
             logger = requestLogger
         }
-
-
-    /// Makes an environment with its own launch key and stub directory, for tests and the MCP host. The server calls
-    /// makeAppEnvWith instead, so its stub pages share the key and the directory.
-    let makeAppEnv (provider: Informedica.GenForm.Lib.Resources.IResourceProvider) =
-        // Demo unless GENPRES_PROD is 1.
-        let demo =
-            Informedica.Utils.Lib.Env.getItem "GENPRES_PROD"
-            |> Option.map (fun v -> v <> "1")
-            |> Option.defaultValue true
-
-        makeAppEnvWith
-            demo
-            // no default location
-            None
-            None
-            (LocalDate.defaultZone ())
-            Session.defaultIdleLifetime
-            (LaunchSeal.newKey System.Security.Cryptography.RandomNumberGenerator.GetBytes)
-            (StubDirectory.make (fun () -> DateTime.UtcNow) PublicKey.randomId)
-            (StubMail.make ()).port
-            provider

@@ -36,14 +36,6 @@ module GenFormTools =
             MaxWeight: float option
         }
 
-    type FilterSolutionRulesInput =
-        {
-            Generic: string option
-            Form: string option
-            Route: string option
-        }
-
-
     // ── Tool output types ───────────────────────────────────────────────────
 
     type DoseRuleOutput =

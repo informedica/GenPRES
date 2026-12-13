@@ -8,6 +8,7 @@ open Informedica.GenPRES.Shared
 open Informedica.GenPRES.Shared.Types
 open Informedica.GenPRES.Shared.Models
 open ServerApi
+open Informedica.GenPRES.Server.Tests.TestHelpers
 
 
 module GenOrderTotals = Informedica.GenOrder.Lib.Totals
@@ -24,7 +25,7 @@ module Machine =
         ServerApi.Session.present now newId verify authorizeUrl state launch |> answered
 
     let callback now newId newCode codeMac redeem standing ehrPatients send state cb =
-        ServerApi.Session.callback now newId newCode codeMac redeem standing ehrPatients send state cb
+        Session.callback now newId newCode codeMac redeem standing ehrPatients send state cb
         |> answered
 
     let supplyPin now newId newSalt codeMac standing ehrPatients send attempt code pin state =

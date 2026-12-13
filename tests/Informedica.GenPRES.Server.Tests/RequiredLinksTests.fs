@@ -8,6 +8,7 @@ open Expecto.Flip
 open Informedica.GenForm.Lib
 open Informedica.GenOrder.Lib
 open OrderContextRuleTests.RequiredLinkFixtures
+open Informedica.GenPRES.Server.Tests.TestProviders
 
 
 module Fixtures =
@@ -17,7 +18,7 @@ module Fixtures =
         provider |> OrderContext.withDoseRulesOf (hydrocortison provider)
 
 
-    let sut = ServerApi.Adapters.makeAppEnv (provider sheetRows)
+    let sut = Adapters.makeAppEnv (provider sheetRows)
 
 
     let evaluated cmd pc =
@@ -157,7 +158,7 @@ module TwoForms =
     let twoForms = TwoForms() :> Resources.IResourceProvider
 
 
-    let twoFormsPort = ServerApi.Adapters.makeAppEnv twoForms
+    let twoFormsPort = Adapters.makeAppEnv twoForms
 
 
     let evaluatedOver cmd pc =
@@ -251,7 +252,7 @@ let tests =
                     }
 
                     testAsync "through the port the pick list offers 7:00, and the order of 7:00 offers 13:00 and 18:00" {
-                        let sut = ServerApi.Adapters.makeAppEnv (provider sheetRows)
+                        let sut = Adapters.makeAppEnv (provider sheetRows)
 
                         let! answer =
                             hydrocortison (provider sheetRows)

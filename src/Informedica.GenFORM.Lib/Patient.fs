@@ -48,16 +48,6 @@ module Gender =
         | AnyGender -> ""
 
 
-    /// Parses the string form of a gender. An empty string gives AnyGender, and any other string that
-    /// toString does not write gives None.
-    let tryFromString s =
-        match s |> String.toLower |> String.trim with
-        | "man" -> Some Male
-        | "vrouw" -> Some Female
-        | "" -> Some AnyGender
-        | _ -> None
-
-
     /// Maps the gender of a patient to the gender of the rules. An unknown gender matches only the rules
     /// for any gender.
     let ofPatient =
@@ -373,8 +363,8 @@ module AccessDevice =
         | _ -> None
 
 
-/// Maps the renal function of a patient to the renal function of the renal rules and converts a renal function to and
-/// from text.
+/// Maps the renal function of a patient to the renal function of the renal rules and converts a renal function to
+/// text.
 module RenalFunction =
 
     open Informedica.Utils.Lib.BCL
@@ -404,29 +394,6 @@ module RenalFunction =
         | IntermittentHemodialysis -> "intermittent-hemodialysis"
         | ContinuousHemodialysis -> "continuous-hemodialysis"
         | PeritonealDialysis -> "peritoneal-dialysis"
-
-
-    let tryFromString (s: string) =
-        let bound (b: string) =
-            match b.Trim() with
-            | "" -> Some None
-            | b ->
-                match System.Int32.TryParse b with
-                | true, n -> Some(Some n)
-                | _ -> None
-
-        match s |> String.toLower |> String.trim with
-        | "intermittent-hemodialysis" -> Some IntermittentHemodialysis
-        | "continuous-hemodialysis" -> Some ContinuousHemodialysis
-        | "peritoneal-dialysis" -> Some PeritonealDialysis
-        | s when s.StartsWith "egfr:" ->
-            match s.Split ':' with
-            | [| _; min; max |] ->
-                match bound min, bound max with
-                | Some min, Some max -> Some(EGFR(min, max))
-                | _ -> None
-            | _ -> None
-        | _ -> None
 
 
 /// Reads patient data in the terms of the rules and tests whether a patient is an adult or matches a patient category.

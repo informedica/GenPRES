@@ -14,8 +14,6 @@ module Types =
     open Informedica.GenSolver.Lib.Types
 
 
-    /// Type alias for Gender from Informedica.GenForm.Lib.Types
-    type Gender = Informedica.GenForm.Lib.Types.Gender
     /// Type alias for PatientData from Informedica.GenForm.Lib.Types
     type PatientData = Informedica.GenForm.Lib.Types.PatientData
     /// Type alias for PatientDataError from Informedica.GenCore.Lib.Patients
@@ -311,29 +309,6 @@ module Types =
     type EquationMapping =
         | ProductMapping of string list
         | SumMapping of string list
-
-
-    /// Represents different types of property changes that can be applied to an order
-    type OrderPropertyChange =
-        | OrderAdjust of (Quantity -> Quantity)
-        | ScheduleFrequency of (Frequency -> Frequency)
-        | ScheduleTime of (Time -> Time)
-
-        | OrderableQuantity of (Quantity -> Quantity)
-        | OrderableDoseCount of (Count -> Count)
-        | OrderableDose of (Dose -> Dose)
-
-        | ComponentQuantity of cmp: string * (Quantity -> Quantity)
-        | ComponentOrderableQuantity of cmp: string * (Quantity -> Quantity)
-        | ComponentOrderableCount of cmp: string * (Count -> Count)
-        | ComponentOrderableConcentration of cmp: string * (Concentration -> Concentration)
-        | ComponentDose of cmp: string * (Dose -> Dose)
-
-        | ItemComponentQuantity of cmp: string * itm: string * (Quantity -> Quantity)
-        | ItemComponentConcentration of cmp: string * itm: string * (Concentration -> Concentration)
-        | ItemOrderableQuantity of cmp: string * itm: string * (Quantity -> Quantity)
-        | ItemOrderableConcentration of cmp: string * itm: string * (Concentration -> Concentration)
-        | ItemDose of cmp: string * itm: string * (Dose -> Dose)
 
 
     /// Type alias for MinMax from Informedica.GenForm.Lib.Types
@@ -887,10 +862,6 @@ module Types =
 
     /// Type alias for DoseType from Informedica.GenForm.Lib.Types
     type DoseType = Informedica.GenForm.Lib.Types.DoseType
-
-
-    /// Type alias for NormDose from Informedica.GenForm.Lib.Types
-    type NormDose = Informedica.GenForm.Lib.Types.NormDose
 
 
     /// Type alias for ProductComponent from Informedica.GenForm.Lib.Types

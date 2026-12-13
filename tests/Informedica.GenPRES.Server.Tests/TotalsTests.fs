@@ -9,6 +9,7 @@ open Informedica.GenForm.Lib
 open Swensen.Unquote
 
 open Informedica.GenPRES.Server.Tests.TestDates
+open Informedica.GenPRES.Server.Tests.TestProviders
 
 
 module GenOrderTypes = Informedica.GenOrder.Lib.Types
@@ -102,7 +103,7 @@ let tests =
         [
             testAsync "recalculate doesn't cache totals" {
                 let spy = TotalsSpy()
-                let sut = ServerApi.Adapters.makeAppEnv spy
+                let sut = Adapters.makeAppEnv spy
                 let countBefore = spy.CallCount
 
                 let! _ = sut.orderPlan.recalculate (emptyPlan ())
@@ -115,7 +116,7 @@ let tests =
             // get that far
             testAsync "evaluateContext does not cache totals" {
                 let spy = EvaluatingTotalsSpy()
-                let sut = ServerApi.Adapters.makeAppEnv spy
+                let sut = Adapters.makeAppEnv spy
                 let countBefore = spy.CallCount
 
                 let dummyCmd = Informedica.GenOrder.Lib.OrderContext.UpdateOrderContext
@@ -127,7 +128,7 @@ let tests =
 
             testAsync "openWith recomputes the totals over the contexts opened" {
                 let spy = TotalsSpy()
-                let sut = ServerApi.Adapters.makeAppEnv spy
+                let sut = Adapters.makeAppEnv spy
                 let countBefore = spy.CallCount
 
                 let! _ = sut.orderPlan.openWith (patient ()) [||] [||]
@@ -144,7 +145,7 @@ let tests =
                         Max = Some 80N
                     }
 
-                let sut = ServerApi.Adapters.makeAppEnv (TotalsSpy())
+                let sut = Adapters.makeAppEnv (TotalsSpy())
                 let! opened = sut.orderPlan.openWith (patient ()) [||] [| norm |]
 
                 opened |> Result.map _.Norms =! Ok [| norm |]
@@ -152,7 +153,7 @@ let tests =
 
             testAsync "removeOrderContexts doesn't cache totals" {
                 let spy = TotalsSpy()
-                let sut = ServerApi.Adapters.makeAppEnv spy
+                let sut = Adapters.makeAppEnv spy
                 let countBefore = spy.CallCount
 
                 let! _ = sut.orderPlan.removeOrderContexts (emptyPlan ()) [| "dummy ID" |]
@@ -173,8 +174,8 @@ module ContextTotalsFixtures =
     /// The port over a volume row of 0.5 to 3 mL/kg/day; the infusion of 0.525 to 2.1 mL/kg/day lies within it.
     /// The provider raises on every rule read, so a total that is answered was calculated without an evaluation.
     let port () =
-        TestProviders.TotalsOnly(formRoutes, [| volumeRow (Some(1N / 2N)) (Some 3N) |])
-        |> ServerApi.Adapters.makeAppEnv
+        TotalsOnly(formRoutes, [| volumeRow (Some(1N / 2N)) (Some 3N) |])
+        |> Adapters.makeAppEnv
         |> _.orderContext
 
 

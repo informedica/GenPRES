@@ -1182,24 +1182,6 @@ module DoseRule =
             (dr.FormLimit |> Option.toArray)
 
 
-    let rec getNormDose (dr: DoseRule) =
-        dr.ComponentLimits
-        |> Array.collect _.SubstanceLimits
-        |> Array.collect (fun dl ->
-            [|
-                match dl.PerTimeAdjust |> DoseLimit.getNormDose with
-                | Some norm -> (dl.DoseLimitTarget, norm) |> NormPerTimeAdjust |> Some
-                | _ -> None
-
-                match dl.QuantityAdjust |> DoseLimit.getNormDose with
-                | Some norm -> (dl.DoseLimitTarget, norm) |> NormQuantityAdjust |> Some
-                | _ -> None
-            |]
-        )
-        |> Array.choose id
-        |> Array.tryHead
-
-
     /// Returns the subject fields of a warning about a dose rule: the generic, route, indication, patient category
     /// and dose type, so a sheet author can find it.
     let subject (dr: DoseRule) =

@@ -553,10 +553,6 @@ module OrderVariable =
         { ovar with OrderVariable.Variable.Values = ovar.Variable.Values |> zeroMinimumInUnit }
 
 
-    /// Clear the Values of the Variable of an OrderVariable
-    let clear (ovar: OrderVariable) = { ovar with Variable = ovar.Variable |> Variable.clear }
-
-
     /// Check whether the Values of the Variable of an OrderVariable
     /// are cleared, i.e., hold every non-negative value
     let isCleared (ovar: OrderVariable) = ovar.Variable |> Variable.isNonNegative
@@ -965,15 +961,6 @@ module OrderVariable =
         /// Create a new Dto for an OrderVariable
         let dto () = Dto()
 
-
-        /// Sets the minimum, increment, maximum and values of the Variable part of a Dto to None, and the
-        /// Level to IsNormal.
-        let cleanVariable (old: Dto) =
-            old.Variable.MinOpt <- None
-            old.Variable.IncrOpt <- None
-            old.Variable.MaxOpt <- None
-            old.Variable.ValsOpt <- None
-            old.Level <- IsNormal
 
         /// Create an OrderVariable from a Dto
         let fromDto (dto: Dto) =

@@ -1040,29 +1040,6 @@ module Session =
             openSession now newId ehrPatients record standing state
 
 
-    /// Handles the callback from the identity provider: runs redeem and then openAfterRedeem on one
-    /// state. A prescriber without a PIN is not refused; the launch waits until the PIN is set. A
-    /// reloaded callback gets the same answer while the enrolment exists; after that, a relaunch is
-    /// asked for.
-    let callback
-        (now: DateTime)
-        (newId: unit -> string)
-        (newCode: unit -> string)
-        (codeMac: string -> byte[])
-        (redeemCode: string -> BrowserIdentity option)
-        (standing: BrowserIdentity -> UserStanding option)
-        (ehrPatients: EhrPatientPort)
-        (send: Mail -> unit)
-        (state: State)
-        (cb: Callback)
-        : State * CallbackResult * Persist list
-        =
-        match redeem now redeemCode standing state cb with
-        | Redeemed.Answered(state, result, writes) -> state, result, writes
-        | Redeemed.Identified(record, identity, standing) ->
-            openAfterRedeem now newId newCode codeMac ehrPatients send (record, identity, standing) state
-
-
     /// Returns the enrolment of an attempt for GetSession: the name of the user and the masked mail
     /// address the code was sent to. None when the enrolment has expired or is gone.
     let findEnrolment (now: DateTime) (attempt: string) (state: State) : State * EnrolmentPending option =

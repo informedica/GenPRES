@@ -10,8 +10,8 @@ type Severity =
     | Alert
 
 
-/// Converts a severity to and from the Level and TextBlock types of the wire and returns the highest severity of
-/// several text blocks.
+/// Converts a Level of the wire to a severity and a severity to and from a TextBlock of the wire, and returns the
+/// highest severity of several text blocks.
 [<RequireQualifiedAccess>]
 module Severity =
 
@@ -26,15 +26,6 @@ module Severity =
         | IsCaution -> Severity.Caution
         | IsWarning -> Severity.Warning
         | IsAlert -> Severity.Alert
-
-
-    /// The level an order variable carries for a severity.
-    let toLevel (severity: Severity) =
-        match severity with
-        | Severity.Normal -> IsNormal
-        | Severity.Caution -> IsCaution
-        | Severity.Warning -> IsWarning
-        | Severity.Alert -> IsAlert
 
 
     /// The severity a text block carries.
