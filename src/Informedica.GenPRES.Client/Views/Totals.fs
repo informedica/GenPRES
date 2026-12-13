@@ -420,6 +420,7 @@ module Totals =
         createObj
             [
                 "whiteSpace" ==> "nowrap"
+                "paddingX" ==> 1
                 "animation" ==> $"totalsFlash %i{flashMs}ms ease-out"
                 "@keyframes totalsFlash"
                 ==> {|
@@ -430,8 +431,13 @@ module Totals =
             ]
 
 
-    // the text of a cell stays on one line
-    let private noFlashSx = {| whiteSpace = "nowrap" |}
+    // the text of a cell stays on one line; the narrow padding keeps the three cards of totals within the page
+    // content of a desktop screen
+    let private noFlashSx =
+        {|
+            whiteSpace = "nowrap"
+            paddingX = 1
+        |}
 
 
     // the icon of the state takes only its own width, so the value and the norm keep the room of the row
@@ -811,10 +817,12 @@ module Totals =
             // the cards stay on one row: each card is at least as wide as its cells on one line and grows
             // to share the row, so the bar is as wide as the page content above it; on a screen too narrow
             // for the cards the row scrolls. Each card keeps its own height, so a short card does not grow
-            // to a longer one
+            // to a longer one. The right padding equals the right padding of the page box in Pages/GenPres.fs, so
+            // the cards end where the page content above them ends
             let sxStack =
                 {|
                     alignItems = "flex-start"
+                    paddingRight = 1
                     overflowX = "auto"
                     ``& > *`` = {| flex = "1 0 auto" |}
                 |}
