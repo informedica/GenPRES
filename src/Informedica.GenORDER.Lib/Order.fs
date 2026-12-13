@@ -752,19 +752,7 @@ module Order =
                 let itemComponentConcentrationTo = concentrationTo _.ComponentConcentration
 
 
-                let itemComponentConcentrationToString = itemComponentConcentrationTo false
-
-
-                let itemComponentConcentrationToMd = itemComponentConcentrationTo true
-
-
                 let itemOrderableConcentrationTo = concentrationTo _.OrderableConcentration
-
-
-                let itemOrderableConcentrationToString = itemOrderableConcentrationTo false
-
-
-                let itemOrderableConcentrationToMd = itemOrderableConcentrationTo true
 
 
                 let quantityTo getQty md prec =
@@ -778,73 +766,25 @@ module Order =
                 let componentQuantityTo = quantityTo _.ComponentQuantity
 
 
-                let itemComponentQuantityToString = componentQuantityTo false
-
-
-                let itemComponentQuantityToMd = componentQuantityTo true
-
-
                 let orderableQuantityTo = quantityTo _.OrderableQuantity
-
-
-                let itemOrderableQuantityToString = orderableQuantityTo false
-
-
-                let itemOrderableQuantityToMd = itemOrderableConcentrationTo true
 
 
                 let itemDoseQuantityTo md prec = inf >> _.Dose >> Dose.Print.doseQuantityTo md prec
 
 
-                let itemDoseQuantityToString = itemDoseQuantityTo false 3
-
-
-                let itemDoseQuantityToMd = itemDoseQuantityTo true 3
-
-
                 let itemDoseQuantityAdjustTo md prec = inf >> _.Dose >> Dose.Print.doseQuantityAdjustTo md prec
-
-
-                let itemDoseQuantityAdjustToString = itemDoseQuantityAdjustTo false 3
-
-
-                let itemDoseQuantityAdjustToMd = itemDoseQuantityAdjustTo true 3
 
 
                 let itemDosePerTimeTo md prec = inf >> _.Dose >> Dose.Print.dosePerTimeTo md prec
 
 
-                let itemDosePerTimeToString = itemDosePerTimeTo false 3
-
-
-                let itemDosePerTimeToMd = itemDosePerTimeTo true 3
-
-
                 let itemDosePerTimeAdjustTo md prec = inf >> _.Dose >> Dose.Print.dosePerTimeAdjustTo md prec
-
-
-                let itemDosePerTimeToAdjustString = itemDosePerTimeAdjustTo false 3
-
-
-                let itemDosePerTimeAdjustToMd = itemDosePerTimeAdjustTo true 3
 
 
                 let itemDoseRateTo md prec = inf >> _.Dose >> Dose.Print.doseRateTo md prec
 
 
-                let itemDoseRateToString = itemDoseRateTo false 3
-
-
-                let itemDoseRateToMd = itemDoseRateTo true 3
-
-
                 let itemDoseRateAdjustTo md prec = inf >> _.Dose >> Dose.Print.doseRateAdjustTo md prec
-
-
-                let itemDoseRateAdjustToString = itemDoseRateAdjustTo false 3
-
-
-                let itemDoseRateAdjustToMd = itemDoseRateAdjustTo true 3
 
 
             /// Holds the serializable shape of an item and converts an item to and from the Dto.
