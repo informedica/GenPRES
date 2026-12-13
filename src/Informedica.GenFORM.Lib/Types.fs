@@ -969,7 +969,8 @@ module Types =
         | RuleSetUnknownGeneric
         /// A rule set generic that the dose rules offer under another label.
         | RuleSetOtherLabel
-        /// A generic or component under a rule set indication without a product in the Formulary.
+        /// A component of a dose rule under a rule set indication that has no product. A product must have the route
+        /// of the dose rule, and also the form, brand, GPKs and HPKs when the dose rule names them.
         | RuleSetNoProduct
         // link rules
         /// A side of a link rule that matches no dose rule.
