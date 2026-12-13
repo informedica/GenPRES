@@ -449,12 +449,12 @@ module Api =
 
 
     /// The percentage of a linked order, such as a supplement, against the feeding volume of its main order: gram per
-    /// 100 mL for a powder, mL per 100 mL for a liquid.
+    /// 100 mL for a powder, mL per 100 mL for a liquid, from the dose quantity of each order per administration.
     type FeedingPercentage =
         {
             /// The id of the linked order
             OrderId: string
-            /// The grams or mL of the linked order per 100 mL of the feeding volume of its main order
+            /// The grams or mL of a dose of the linked order per 100 mL of a dose of its main order
             Percentage: decimal
         }
 
@@ -468,7 +468,8 @@ module Api =
             /// minimum of the norm and when the norm has no minimum
             RemainingVolume: TotalNorm option
             /// The percentage of each linked order whose main order is in the query; none for a linked order without a
-            /// single amount in gram or mL, or without a main order with a single feeding volume
+            /// single dose quantity in gram or mL, without a main order with a single dose quantity in mL, or when
+            /// either order is continuous
             FeedingPercentages: FeedingPercentage[]
         }
 
