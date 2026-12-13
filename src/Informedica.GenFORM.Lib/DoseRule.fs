@@ -382,8 +382,8 @@ module DoseRule =
 
 
     /// Returns the form routes that apply to a dose rule: those of its route, its form and the form unit of its
-    /// products. A dose rule whose products have no single form unit matches every unit, and a dose rule without a
-    /// form matches no form route.
+    /// products. A dose rule whose products have more than one form unit, or no products, matches every unit, and a
+    /// dose rule without a form matches no form route.
     let formRoutesOf routeMapping formRoutes (dr: DoseRule) =
         if dr.Generic.Form |> PharmaceuticalForm.toString |> String.isNullOrWhiteSpace then
             [||]
@@ -391,6 +391,7 @@ module DoseRule =
             dr.ComponentLimits
             |> Array.collect _.Products
             |> Array.map _.FormUnit
+            |> Array.distinct
             |> Array.tryExactlyOne
             |> Option.defaultValue NoUnit
             |> Mapping.filterFormRoutes
