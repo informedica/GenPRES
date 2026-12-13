@@ -3048,6 +3048,7 @@ module EffectTests =
     open HelperTests
 
     module Effect = OrderProcessor.OrderEffect
+    module Ref = OrderProcessor.OrderVariableReference
     module ValueRange = Informedica.GenSolver.Lib.Variable.ValueRange
     module ValueSet = ValueRange.ValueSet
 
@@ -3170,7 +3171,7 @@ module EffectTests =
                     | _ -> failtest "the lowest dose at the lowest frequency solves"
                 }
 
-                test "Try keeps the order when an effect fails, else runs the effects" {
+                test "KeepOrderOnFailure keeps the order when an effect fails, else runs the effects" {
                     let ord = Scenarios.pcmDrink |> processed CalcMinMax
                     let failing =
                         [
@@ -3180,14 +3181,118 @@ module EffectTests =
                     let passing = [ OrderEffect.SetAllOrderVariableRangesBack SetBackTo.Calculated ]
 
                     ord
-                    |> run [ OrderEffect.Try failing ]
+                    |> run [ OrderEffect.KeepOrderOnFailure failing ]
                     |> Result.toOption
                     |> Expect.equal "kept" (Some ord)
 
                     ord
-                    |> run [ OrderEffect.Try passing ]
+                    |> run [ OrderEffect.KeepOrderOnFailure passing ]
                     |> Result.toOption
                     |> Expect.equal "run" (ord |> run passing |> Result.toOption)
+                }
+
+                test "FirstThatSucceeds returns the result of the first list that succeeds" {
+                    let ord = Scenarios.pcmDrink |> valued
+                    let failing = [ OrderEffect.SetOrderVariableRangeBack(missing, SetBackTo.Calculated) ]
+                    let first = [ OrderEffect.SelectOrderVariableValue(dosQty, Choice.Min) ]
+                    let second = [ OrderEffect.SelectOrderVariableValue(dosQty, Choice.Max) ]
+
+                    ord
+                    |> run second
+                    |> Result.toOption
+                    |> Expect.notEqual "the lists give different orders" (ord |> run first |> Result.toOption)
+
+                    ord
+                    |> run [ OrderEffect.FirstThatSucceeds [ failing; first; second ] ]
+                    |> Result.toOption
+                    |> Expect.equal "the first list that succeeds" (ord |> run first |> Result.toOption)
+                }
+
+                test "FirstThatSucceeds runs each list on the order as it was before the effect" {
+                    let ord = Scenarios.pcmDrink |> valued
+                    // The first list selects a value and then fails, so its selection must not reach the second list.
+                    let failing =
+                        [
+                            OrderEffect.SelectOrderVariableValue(dosQty, Choice.Min)
+                            OrderEffect.SetOrderVariableRangeBack(missing, SetBackTo.Calculated)
+                        ]
+                    let passing = [ OrderEffect.SelectOrderVariableValue(dosQty, Choice.Max) ]
+
+                    ord
+                    |> run [ OrderEffect.FirstThatSucceeds [ failing; passing ] ]
+                    |> Result.toOption
+                    |> Expect.equal
+                        "the second list on the order before the effect"
+                        (ord |> run passing |> Result.toOption)
+                }
+
+                test "FirstThatSucceeds returns the failure of the last list when every list fails" {
+                    let ord = Scenarios.pcmDrink |> processed CalcMinMax
+                    let otherMissing = OrderVariableReference.ComponentQuantity "another missing component"
+                    let setBack ovarRef =
+                        [ OrderEffect.SetOrderVariableRangeBack(ovarRef, SetBackTo.Calculated) ]
+
+                    match
+                        ord
+                        |> run [ OrderEffect.FirstThatSucceeds [ setBack missing; setBack otherMissing ] ]
+                    with
+                    | Error(o, ActionFailure.NoSuchVariable r) ->
+                        o |> Expect.equal "the order before the effect" ord
+                        r |> Expect.equal "the failure of the last list" otherMissing
+                    | _ -> failtest "no failure of the last list when every list fails"
+                }
+
+                test "RequireWithinDefinedConstraints passes an order within the constraints and fails one outside" {
+                    let ord =
+                        match
+                            Scenarios.pcmDrink
+                            |> valued
+                            |> run [ OrderEffect.SelectOrderVariableValue(dosQty, Choice.Min) ]
+                        with
+                        | Ok ord -> ord
+                        | Error(_, f) -> failtest $"%A{f}"
+
+                    ord
+                    |> run [ OrderEffect.RequireWithinDefinedConstraints dosQty ]
+                    |> Result.toOption
+                    |> Expect.equal "within, the order stays" (Some ord)
+
+                    // The defined constraints of the dose quantity move to twice its value, which the value is not in.
+                    let outside =
+                        match dosQty |> Ref.tryGet ord with
+                        | Some ovar ->
+                            match ovar |> OrderVariable.getValSetValueUnit with
+                            | Some vu ->
+                                match
+                                    ovar
+                                    |> OrderVariable.fixToValues
+                                        (fun _ -> true)
+                                        (vu |> ValueUnit.mapValues (fun v -> v * 2N))
+                                with
+                                | Some ovar -> ord |> Order.fromOrdVars [ ovar ]
+                                | None -> failtest "no constraints set"
+                            | None -> failtest "the dose quantity has no single value"
+                        | None -> failtest "no dose quantity"
+
+                    match outside |> run [ OrderEffect.RequireWithinDefinedConstraints dosQty ] with
+                    | Error(o, ActionFailure.ValueNotInRange r) ->
+                        o |> Expect.equal "the order before the effect" outside
+                        r |> Expect.equal "the dose quantity" dosQty
+                    | _ -> failtest "no failure outside the constraints"
+                }
+
+                test "setBackNames sees the set-backs within each list of a FirstThatSucceeds" {
+                    let ord = Scenarios.pcmDrink |> processed CalcMinMax
+                    let freq = OrderVariableReference.ScheduleFrequency
+                    let setBack ovarRef =
+                        OrderEffect.SetOrderVariableRangeBack(ovarRef, SetBackTo.Calculated)
+                    let expected = [ setBack dosQty; setBack freq ] |> Effect.setBackNames ord
+
+                    expected |> Set.count |> Expect.equal "two names" 2
+
+                    [ OrderEffect.FirstThatSucceeds [ [ setBack dosQty ]; [ setBack freq ] ] ]
+                    |> Effect.setBackNames ord
+                    |> Expect.equal "both set-backs" expected
                 }
 
                 test "Unless runs the effect only when no condition holds" {

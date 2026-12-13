@@ -606,7 +606,12 @@ module Types =
         /// Runs the effect only when none of the conditions holds on the order at that time.
         | Unless of OrderCondition list * OrderEffect
         /// Runs the effects in turn. When one fails, the order is returned as it was before the first effect.
-        | Try of OrderEffect list
+        | KeepOrderOnFailure of OrderEffect list
+        /// Runs the lists of effects in turn, each on the order as it was before the effect, and returns the
+        /// result of the first list that succeeds. When every list fails, the failure of the last list is returned.
+        | FirstThatSucceeds of OrderEffect list list
+        /// Fails when the variable lies outside its defined constraints, so a FirstThatSucceeds tries its next list.
+        | RequireWithinDefinedConstraints of OrderVariableReference
         /// Calculates the calculated constraints from the defined constraints by running the effects on a
         /// copy of the order, so the values of the order stay. When the effects fail, the calculated
         /// constraints stay as they are.

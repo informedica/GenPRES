@@ -783,11 +783,20 @@ module OrderProcessor =
             | _ -> Ok None
 
 
-        /// Returns the names of the variables that the effects set back.
-        let setBackNames ord effects =
+        /// Returns the names of the variables that the effects set back, also within each list of a FirstThatSucceeds.
+        let rec setBackNames ord effects =
             effects
-            |> List.choose (setsBack ord >> Result.toOption >> Option.flatten)
-            |> List.map fst
+            |> List.map (
+                function
+                | OrderEffect.FirstThatSucceeds lists -> lists |> List.map (setBackNames ord) |> Set.unionMany
+                | eff ->
+                    eff
+                    |> setsBack ord
+                    |> Result.toOption
+                    |> Option.flatten
+                    |> Option.map fst
+                    |> Option.defaultValue Set.empty
+            )
             |> Set.unionMany
 
 
@@ -886,12 +895,40 @@ module OrderProcessor =
                     |> Logging.logWarning logger
 
                     Ok ord
-            | OrderEffect.Try effects ->
+            | OrderEffect.RequireWithinDefinedConstraints ovarRef ->
+                withVar
+                    ovarRef
+                    ord
+                    (fun ovar ->
+                        if ovar |> OrderVariable.isWithinConstraints false then
+                            Ok ord
+                        else
+                            Error(ord, ActionFailure.ValueNotInRange ovarRef)
+                    )
+            | OrderEffect.FirstThatSucceeds lists ->
+                // Each list runs on the order as it was before the effect. The failure of the last list is
+                // returned when no list succeeds.
+                let rec first =
+                    function
+                    | [] -> Ok ord
+                    | [ effects ] -> ord |> run caps logger effects
+                    | effects :: rest ->
+                        match ord |> run caps logger effects with
+                        | Ok o -> Ok o
+                        | Error(_, f) ->
+                            $"FirstThatSucceeds tries the next list, the list failed: %A{f}"
+                            |> Events.OrderScenario
+                            |> Logging.logInfo logger
+
+                            first rest
+
+                first lists
+            | OrderEffect.KeepOrderOnFailure effects ->
                 match ord |> run caps logger effects with
                 | Ok o -> Ok o
                 | Error(_, f) ->
                     // The effect returns the order unchanged, so the failure is logged, not returned.
-                    $"Try kept the order, the effects failed: %A{f}"
+                    $"KeepOrderOnFailure kept the order, the effects failed: %A{f}"
                     |> Events.OrderScenario
                     |> Logging.logWarning logger
 
@@ -936,8 +973,7 @@ module OrderProcessor =
                 |> List.filter OrderVariable.hasOneValue
                 |> List.forall belongs
 
-            effs
-            |> List.map (
+            let rec adapt =
                 function
                 | OrderEffect.EnumerateOrderVariableValues(cap, rate, Some original) when
                     original |> originalBelongs |> not
@@ -945,8 +981,11 @@ module OrderProcessor =
                     OrderEffect.EnumerateOrderVariableValues(cap, rate, None)
                 | OrderEffect.EnumerateRateValues(cap, selection, Some original) when original |> originalBelongs |> not ->
                     OrderEffect.EnumerateRateValues(cap, selection, None)
+                | OrderEffect.FirstThatSucceeds lists ->
+                    lists |> List.map (List.map adapt) |> OrderEffect.FirstThatSucceeds
                 | eff -> eff
-            )
+
+            effs |> List.map adapt
 
 
     /// Decides what a choice on an order variable runs: no command, a command that sets only the value, or a recipe
@@ -1335,7 +1374,7 @@ module OrderProcessor =
         let medianRate =
             OrderEffect.Unless(
                 [ OrderCondition.DoseQuantityNotSolved ],
-                OrderEffect.Try
+                OrderEffect.KeepOrderOnFailure
                     [
                         OrderEffect.SelectOrderVariableValue(
                             OrderVariableReference.OrderableDose DoseProperty.Rate,
@@ -1367,7 +1406,7 @@ module OrderProcessor =
                         |> OrderVariableReference.ComponentOrderableQuantity
                         |> selectMedian
                     )
-                    |> OrderEffect.Try
+                    |> OrderEffect.KeepOrderOnFailure
 
                     medianRate
                 ]
@@ -1546,7 +1585,7 @@ module OrderProcessor =
                         if ord |> hasNormDose && ord |> hasAtMostTwoComponents then
                             OrderEffect.Unless(
                                 [ OrderCondition.CanSetNormDose ],
-                                OrderEffect.Try
+                                OrderEffect.KeepOrderOnFailure
                                     [ OrderEffect.EnumerateOrderVariableValues(ValueCap.Larger, rate, None) ]
                             )
 
@@ -1589,7 +1628,7 @@ module OrderProcessor =
                         OrderEffect.SetAllOrderVariableRangesBack SetBackTo.Defined
                         OrderEffect.SolveOrder SolveMode.MinMax
                         for cmp, qty in qtys do
-                            OrderEffect.Try
+                            OrderEffect.KeepOrderOnFailure
                                 [
                                     OrderEffect.ConstrainOrderVariableRange(
                                         OrderVariableReference.ComponentOrderableQuantity cmp,
