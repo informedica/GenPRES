@@ -1,5 +1,5 @@
 ---
-last_commit_released: 43fdc46ad0dcdfe22e585629d868fec98ef8a323
+last_commit_released: a3e96d825b3e3d60614072a8842037f7e34083b4
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,40 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.75 - 2026-12-13
+
+### 🚀 Features
+
+* *(client)* Change a TPN composition below a full dose ([eb1e0fbc](https://github.com/informedica/GenPRES/commit/eb1e0fbc5f86237e42ef1d40eb6648fec62a2b82))
+* *(genform)* Add the structure of a formulary message ([ddf6bdae](https://github.com/informedica/GenPRES/commit/ddf6bdae8877535b9b2d035d3fbc74322a451e88))
+* *(genform)* Give every formulary message a kind and subject ([0e14f80c](https://github.com/informedica/GenPRES/commit/0e14f80c4643d60dc17743d0c819ea63d901cecc))
+* *(genform)* Write resource load messages grouped ([03aecfa6](https://github.com/informedica/GenPRES/commit/03aecfa62372ce2559e6cfad271c0e26ab9cf97d))
+* *(genform)* Name both rules in overlap warnings ([659d98c0](https://github.com/informedica/GenPRES/commit/659d98c07b03a51d4f277954e0dfbe5cc5b0da94))
+* *(ui)* Connect enteral supplements to their feeding ([bc201ae0](https://github.com/informedica/GenPRES/commit/bc201ae04138b97d85592f79280de764371cf28b))
+* *(ui)* Move the TPN dose share into a popup ([7f88e089](https://github.com/informedica/GenPRES/commit/7f88e089245c4038f00f9640e30634c48919d327))
+
+### 🐞 Bug Fixes
+
+* *(deploy)* Keep the log files on a mounted volume ([15c294b2](https://github.com/informedica/GenPRES/commit/15c294b21efb097d0f4c8781318d9ba18eb33582))
+* *(deps)* Update System.Text.Json to 10.0.16 ([8e8b38cb](https://github.com/informedica/GenPRES/commit/8e8b38cb25683141d92e88aba986ae6c2da9e0fb))
+* *(genform)* Name the dose rule in two rule warnings ([55407469](https://github.com/informedica/GenPRES/commit/554074691da7a61c9e9b40e7ada343d62ca27c54))
+* *(genform)* Match form routes by distinct form unit ([cf4aab1e](https://github.com/informedica/GenPRES/commit/cf4aab1e3e115981cf146a9a68071fb0fb960531))
+* *(genform)* Check rule set components by route ([bd27d806](https://github.com/informedica/GenPRES/commit/bd27d8068127e87984fbf42be45131419d1446c9))
+* *(genform)* Match rule set products by exact name ([3d1b8eb7](https://github.com/informedica/GenPRES/commit/3d1b8eb7fc3fb4b64a10a6f400099e063a5e2bf8))
+* *(genorder)* Calculate supplement percentage per dose ([19d6966c](https://github.com/informedica/GenPRES/commit/19d6966cfee48a5e19ada40a7f8149cabcb68214))
+* *(genorder)* Give no percentage for a non-volume feeding ([7c2a5ac4](https://github.com/informedica/GenPRES/commit/7c2a5ac4df08e8db1d75b1d4657eaa0c0f63c994))
+* *(genorder)* Keep the time in range on a dose or rate step ([ad8b7ef5](https://github.com/informedica/GenPRES/commit/ad8b7ef539ff251c73c070c767a2087160a3dfbb))
+* *(genorder)* Say why a dose rate step is refused ([53510b58](https://github.com/informedica/GenPRES/commit/53510b58da94a39ef0d0a5b51b1a5a767268f244))
+* *(genorder)* Keep the dose share on a component step ([8c9c2fa8](https://github.com/informedica/GenPRES/commit/8c9c2fa8716b4ab923008115a121424dc9fd3fd9))
+* *(genorder)* Keep the dose share past one administration ([ceacdbd6](https://github.com/informedica/GenPRES/commit/ceacdbd63b6cb2659af1324d2548fbb141110602))
+* *(genorder)* Set the dose again after a diluent choice ([f3850859](https://github.com/informedica/GenPRES/commit/f3850859dba586ef018958df72e7206de5a27e66))
+* *(server)* Log a mail that could not be sent ([8b238f1a](https://github.com/informedica/GenPRES/commit/8b238f1a8f849c75b41adcf88be5e0fc91627c9e))
+* *(ui)* Keep the connector clear of a supplement notice ([501ec9df](https://github.com/informedica/GenPRES/commit/501ec9dfd1c4c71d0af10824023b1ac7331d243f))
+* *(ui)* Close the dose share popup after a cancelled touch ([c684c1ec](https://github.com/informedica/GenPRES/commit/c684c1ec47e8ffe6ebea3e75ce9ac54ccd512ccc))
+* *(ui)* Keep the totals cards within the page ([c399bd43](https://github.com/informedica/GenPRES/commit/c399bd4326f5bac8870cc8941095af62f243a001))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/43fdc46ad0dcdfe22e585629d868fec98ef8a323..a3e96d825b3e3d60614072a8842037f7e34083b4)</small></strong>
 
 ## 0.1.2-alpha.74 - 2026-12-12
 
