@@ -44,6 +44,8 @@ module OrderContextRefusalPolicy =
             "This change cannot be applied: the order cannot be calculated with it. The order stays as it was"
         | Terms.``Prescribe Refusal No adjusted dose`` ->
             "This change cannot be applied: the order has no dose per kg or per m2. The order stays as it was"
+        | Terms.``Prescribe Refusal No dose fits time`` ->
+            "This change cannot be applied: at this rate the time falls outside its limits and no dose fits. The order stays as it was"
         | Terms.``Prescribe Refusal Contact`` ->
             "Report this to the pharmacy or the application manager, so that the rule can be added"
         | term -> $"{term}"
@@ -73,6 +75,7 @@ module OrderContextRefusalPolicy =
         | OrderContextRefusal.NoDiluent -> Terms.``Prescribe Refusal No diluent``
         | OrderContextRefusal.NotSolved -> Terms.``Prescribe Refusal Not solved``
         | OrderContextRefusal.NoAdjustedDose -> Terms.``Prescribe Refusal No adjusted dose``
+        | OrderContextRefusal.NoDoseFitsTime -> Terms.``Prescribe Refusal No dose fits time``
 
 
     /// Whether the refusal is of a change in the dose dialog, not of the picks: the order stays as it
@@ -80,7 +83,8 @@ module OrderContextRefusalPolicy =
     let refusesChange (refusal: OrderContextRefusal) =
         match refusal with
         | OrderContextRefusal.NotSolved
-        | OrderContextRefusal.NoAdjustedDose -> true
+        | OrderContextRefusal.NoAdjustedDose
+        | OrderContextRefusal.NoDoseFitsTime -> true
         | _ -> false
 
 

@@ -1053,6 +1053,9 @@ module Types =
         /// The change sets or recalculates a dose per kg or per m2, and the order has none: no
         /// adjusted dose of the order has a limit. The order stays as it was.
         | NoAdjustedDose
+        /// A step of the dose rate puts the time outside its constraints, and no dose quantity fits the time at
+        /// the new rate. The order stays as it was.
+        | NoDoseFitsTime
 
 
     /// What an evaluation answers when it does not fail: the value evaluated, or the value as

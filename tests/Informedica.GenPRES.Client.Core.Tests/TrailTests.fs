@@ -593,6 +593,10 @@ let tests =
                 |> Trail.OrderContext.effect
                 |> Expect.equal "the change not applied, with its reason" "TellNotApplied NoAdjustedDose"
 
+                OrderContextEffect.TellNotApplied OrderContextRefusal.NoDoseFitsTime
+                |> Trail.OrderContext.effect
+                |> Expect.equal "the rate step not applied, with its reason" "TellNotApplied NoDoseFitsTime"
+
                 Alert.Alert.ChangeNotApplied OrderContextRefusal.NotSolved
                 |> Trail.Part.alert
                 |> Expect.equal "the alert, with its reason" "ChangeNotApplied NotSolved"

@@ -330,6 +330,7 @@ module OrderContextService =
         | Refusal.NoDiluent -> OrderContextRefusal.NoDiluent
         | Refusal.NotSolved -> OrderContextRefusal.NotSolved
         | Refusal.NoAdjustedDose -> OrderContextRefusal.NoAdjustedDose
+        | Refusal.NoDoseFitsTime -> OrderContextRefusal.NoDoseFitsTime
 
 
     /// Maps the plan context to the contract order context with the demo flag.

@@ -1018,6 +1018,9 @@ module Types =
         /// The change sets or recalculates a dose per kg or per m2, and the order has none. The
         /// order stays as it was.
         | NoAdjustedDose
+        /// A step of the dose rate puts the time outside its constraints, and no dose fits the time at the new
+        /// rate. The order stays as it was.
+        | NoDoseFitsTime
 
 
     /// The answer to an order context command: the evaluated context, or the context as sent with the
