@@ -51,14 +51,6 @@ module ValueUnit =
     //----------------------------------------------------------------------------
 
 
-    /// Same as Core.opToStr.
-    let opToStr = Core.opToStr
-
-
-    /// Same as Core.opFromString.
-    let opFromString = Core.opFromString
-
-
     /// Same as Core.count.
     let count = Core.count
 
@@ -115,10 +107,6 @@ module ValueUnit =
 
         /// Same as Group.toString.
         let toString = Group.toString
-
-
-        /// Same as Group.toStringDutch.
-        let toStringDutch = Group.toStringDutch
 
 
         /// Same as Group.getGroupUnits.

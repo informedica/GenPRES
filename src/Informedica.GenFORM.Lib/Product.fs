@@ -148,7 +148,7 @@ module Product =
         ]
 
 
-    /// Converts a venous access to and from the sheet codes PVL, CVL and TUBE. Any other code gives AnyAccess.
+    /// Converts a venous access to the sheet codes PVL, CVL and TUBE.
     module Location =
 
 
@@ -160,27 +160,6 @@ module Product =
             // a rule never carries a tube; the form is there so the string round-trips
             | EnteralTube -> "TUBE"
             | AnyAccess -> ""
-
-
-        /// Parses PVL, CVL or TUBE in any case into a venous access; any other string gives AnyAccess.
-        let fromString s =
-            match s with
-            | _ when s |> String.equalsCapInsens "PVL" -> PVL
-            | _ when s |> String.equalsCapInsens "CVL" -> CVL
-            | _ when s |> String.equalsCapInsens "TUBE" -> EnteralTube
-            | _ -> AnyAccess
-
-
-    /// Tells whether the FormRoute mapping marks a pharmaceutical form as a solution. A form without a mapping is not a
-    /// solution.
-    module FormRoute =
-
-
-        let isSolution (mapping: FormRoute[]) form =
-            mapping
-            |> Array.tryFind (fun sr -> sr.Form |> String.equalsCapInsens form)
-            |> Option.map _.IsSolution
-            |> Option.defaultValue false
 
 
     /// Whether a rule for a route, a location and a department applies to a setting. The route must match
@@ -306,19 +285,6 @@ module Product =
 
         /// Whether the age and the weight of a patient are in the ranges of a reconstitution.
         let matchesPatient dat r = r |> patientCategory |> PatientData.matchesAgeAndWeight dat
-
-
-        let filter routeMapping (filter: DoseFilter) (rs: Reconstitution[]) =
-            rs
-            |> Array.filter (fun r ->
-                r
-                |> matches
-                    routeMapping
-                    filter.PatientData.Location
-                    (filter.PatientData |> PatientData.department)
-                    filter.Route
-                && r |> matchesPatient filter.PatientData
-            )
 
 
     /// Creates the product reconstitution of a reconstitution rule, with the substances of the solvent.

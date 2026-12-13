@@ -151,7 +151,6 @@ let allowances =
         allowToken "src/Informedica.GenFORM.Lib/Export.fs" "Environment.CurrentDirectory" "cwd-relative export file write; moves to the adapter project (Phase 2)"
         allowToken "src/Informedica.GenFORM.Lib/Api.fs" "Async.RunSynchronously" "parallel rule filtering blocks on Async; keep pure or move to the edge (Phase 2)"
         // GenORDER.Lib
-        allowToken "src/Informedica.GenORDER.Lib/Utils.fs" "Env." "dead getDataFromGenPres reads env; delete (Phase 0)"
         allowToken "src/Informedica.GenORDER.Lib/EquationMapping.fs" "Memoization.memoize" "Permanent: memoizes a hard-coded, pure equation list"
         allowToken "src/Informedica.GenORDER.Lib/Medication.fs" "Guid.NewGuid" "ambient entropy in a constructor; becomes a `newId` parameter (Phase 4)"
     ]
@@ -217,7 +216,6 @@ let allowedConfigMentions =
     [
         "src/Informedica.Utils.Lib/AppPath.fs", "GENPRES_ROOT root resolution; leaves the core with the Utils split (Phase 2)"
         "src/Informedica.Utils.Lib/Console.fs", "GENPRES_DEBUG read inside the console writer; leaves the core with the Utils split (Phase 2)"
-        "src/Informedica.GenORDER.Lib/Utils.fs", "GENPRES_URL_ID constant used only by dead getDataFromGenPres; delete (Phase 0)"
     ]
 
 

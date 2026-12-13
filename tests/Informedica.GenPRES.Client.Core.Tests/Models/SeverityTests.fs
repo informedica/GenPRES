@@ -32,14 +32,6 @@ let tests =
                         test $"{level} is {severity}" {
                             level |> Severity.ofLevel |> Expect.equal "of the level" severity
                         }
-
-                    for level in levels do
-                        test $"{level} survives the round trip" {
-                            level
-                            |> Severity.ofLevel
-                            |> Severity.toLevel
-                            |> Expect.equal "back to the level" level
-                        }
                 ]
 
             testList

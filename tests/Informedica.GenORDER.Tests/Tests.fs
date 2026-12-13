@@ -2562,7 +2562,7 @@ module HelperTests =
                         test "every variable mapped" {
                             Scenarios.morfCont
                             |> orderOf
-                            |> Order.mapOrdVars OrderVariable.clear
+                            |> Order.mapOrdVars (fun ovar -> { ovar with Variable = ovar.Variable |> Variable.clear })
                             |> Order.toOrdVars
                             |> List.forall OrderVariable.isCleared
                             |> Expect.isTrue "every variable cleared"

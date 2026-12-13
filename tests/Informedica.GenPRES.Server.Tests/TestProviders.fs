@@ -73,3 +73,35 @@ type TotalsOnly(formRoutes: GenFormTypes.FormRoute[], totalsData: GenFormTypes.D
         member _.GetDepartments() = notRead ()
         member _.GetLocations() = notRead ()
         member _.GetResourceInfo() = notRead ()
+
+
+/// Loads every resource of the registry. Returns the errors of the first resource that fails.
+let loadAllResourcesWithRegistry registry = Resources.LoadEngine registry |> Resources.loadWithEngine
+
+
+/// The server environments the tests build.
+module Adapters =
+
+    open System.Security.Cryptography
+    open Informedica.Utils.Lib
+    open ServerApi
+
+
+    /// Makes an environment with its own launch key and stub directory; demo unless GENPRES_PROD is 1.
+    let makeAppEnv provider =
+        let demo =
+            Env.getItem "GENPRES_PROD"
+            |> Option.map (fun v -> v <> "1")
+            |> Option.defaultValue true
+
+        Adapters.makeAppEnvWith
+            demo
+            // no default location
+            None
+            None
+            (LocalDate.defaultZone ())
+            Session.defaultIdleLifetime
+            (LaunchSeal.newKey RandomNumberGenerator.GetBytes)
+            (StubDirectory.make (fun () -> DateTime.UtcNow) PublicKey.randomId)
+            (StubMail.make ()).port
+            provider

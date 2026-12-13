@@ -128,15 +128,6 @@ let doseCheckTests =
                 result.Length |> Expect.equal "sentinel dropped, one block left" 1
                 result[0] |> ctorName |> Expect.equal "Alert" "Alert"
             }
-
-            test "isFrequency detects 'frequenties' in the 4th tab field" {
-                let freqLine = tab "x" "y" "z" "frequenties 4 x per dag niet gelijk aan 6 x per dag"
-
-                let doseLine = tab "x" "y" "z" "keer dosering per dag niet in bereik"
-
-                DoseCheck.isFrequency freqLine |> Expect.isTrue "frequency"
-                DoseCheck.isFrequency doseLine |> Expect.isFalse "not frequency"
-            }
         ]
 
 

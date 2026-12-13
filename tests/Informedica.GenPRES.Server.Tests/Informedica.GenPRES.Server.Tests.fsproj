@@ -12,8 +12,10 @@
     <Compile Include="TestDates.fs" />
     <Compile Include="TestProviders.fs" />
     <Compile Include="TestTotals.fs" />
+    <Compile Include="TestHelpers.fs" />
     <Compile Include="ResourceErrorTests.fs" />
     <Compile Include="../Informedica.GenCORE.Tests/CalculationWeightsAndHeightsFixture.fs" />
+    <Compile Include="../Informedica.GenORDER.Tests/TestHelpers.fs" />
     <Compile Include="../Informedica.GenORDER.Tests/SamplePatients.fs" />
     <Compile Include="../Informedica.GenORDER.Tests/Scenarios.fs" />
     <Compile Include="../Informedica.GenORDER.Tests/FilterFixtures.fs" />

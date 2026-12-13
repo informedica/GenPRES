@@ -7,6 +7,7 @@ open Expecto.Flip
 open Informedica.GenForm.Lib
 open Informedica.GenOrder.Lib
 open OrderContextRuleTests.FeedingFixtures
+open Informedica.GenPRES.Server.Tests.TestProviders
 
 
 [<Tests>]
@@ -15,7 +16,7 @@ let tests =
         "the nutrition slot on the order context path"
         [
             testAsync "an evaluated feeding context is narrowed to the generics of its rule set" {
-                let sut = ServerApi.Adapters.makeAppEnv provider
+                let sut = Adapters.makeAppEnv provider
 
                 let! answer =
                     empty (OrderCategory.Nutrition NutritionCategory.EnteralFeeding)
@@ -27,7 +28,7 @@ let tests =
             }
 
             testAsync "the one generic and indication the narrowing leaves are chosen" {
-                let sut = ServerApi.Adapters.makeAppEnv provider
+                let sut = Adapters.makeAppEnv provider
 
                 let! answer =
                     empty (OrderCategory.Nutrition NutritionCategory.EnteralFeeding)
@@ -42,7 +43,7 @@ let tests =
 
             testAsync
                 "a refused feeding context with a generic its rules do not offer offers only the rule set's generics" {
-                let sut = ServerApi.Adapters.makeAppEnv provider
+                let sut = Adapters.makeAppEnv provider
 
                 let! answer =
                     unknownGeneric (OrderCategory.Nutrition NutritionCategory.EnteralFeeding)
@@ -56,7 +57,7 @@ let tests =
             }
 
             testAsync "a refused medication context is not narrowed" {
-                let sut = ServerApi.Adapters.makeAppEnv provider
+                let sut = Adapters.makeAppEnv provider
 
                 let! answer =
                     unknownGeneric OrderCategory.Medication
@@ -68,7 +69,7 @@ let tests =
             }
 
             testAsync "a medication context is not narrowed" {
-                let sut = ServerApi.Adapters.makeAppEnv provider
+                let sut = Adapters.makeAppEnv provider
 
                 let! answer =
                     empty OrderCategory.Medication
@@ -78,7 +79,7 @@ let tests =
             }
 
             testAsync "a category without a rule set is refused in words" {
-                let sut = ServerApi.Adapters.makeAppEnv provider
+                let sut = Adapters.makeAppEnv provider
 
                 let! answer =
                     empty (OrderCategory.Nutrition NutritionCategory.TPN)
@@ -88,7 +89,7 @@ let tests =
             }
 
             testAsync "a nutrition context the rules refuse comes back refused, its pick as sent" {
-                let sut = ServerApi.Adapters.makeAppEnv provider
+                let sut = Adapters.makeAppEnv provider
                 let feeding = empty (OrderCategory.Nutrition NutritionCategory.EnteralFeeding)
 
                 let! answer =

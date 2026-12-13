@@ -1,7 +1,7 @@
 namespace Informedica.GenForm.Lib
 
 
-/// Returns the name of a limit target and tells whether a limit target is the orderable, a component or a substance.
+/// Returns the name of a limit target and tells whether a limit target is a component or a substance.
 module LimitTarget =
 
 
@@ -25,14 +25,6 @@ module LimitTarget =
         function
         | SubstanceLimitTarget s -> s
         | _ -> ""
-
-
-    /// Checks whether the target is the orderable.
-    let isOrderableTarget target =
-        target
-        |> function
-            | OrderableLimitTarget -> true
-            | _ -> false
 
 
     /// Checks whether the target is a component.

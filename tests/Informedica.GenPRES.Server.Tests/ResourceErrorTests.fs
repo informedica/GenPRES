@@ -6,6 +6,7 @@ open Informedica.GenPRES.Shared.Models
 open Informedica.Logging.Lib
 open Informedica.GenForm.Lib
 open Informedica.GenForm.Lib.Resources
+open Informedica.GenPRES.Server.Tests.TestProviders
 
 let private errMsg s : Message =
     ErrorMsg(MessageContent.create MessageKind.LoadFailed [] s, None)
@@ -307,7 +308,7 @@ let processCmdGuardTests =
                 let provider =
                     CachedResourceProvider(Logging.noOp, (fun () -> Error [ errMsg "resources unavailable" ]), None)
 
-                let env = ServerApi.Adapters.makeAppEnv provider
+                let env = Adapters.makeAppEnv provider
 
                 let result =
                     ServerApi.Compute.bound
@@ -331,7 +332,7 @@ let processCmdGuardTests =
                 let provider =
                     CachedResourceProvider(Logging.noOp, (fun () -> Error [ errMsg "resources unavailable" ]), None)
 
-                let env = ServerApi.Adapters.makeAppEnv provider
+                let env = Adapters.makeAppEnv provider
 
                 let result =
                     ServerApi.Compute.bound
@@ -362,7 +363,7 @@ let adminReloadTests =
             test "a reload that leaves the provider unloaded answers its messages, not success" {
                 let provider = CachedResourceProvider(Logging.noOp, (fun () -> Error [ errMsg "load failed" ]), None)
 
-                let env = ServerApi.Adapters.makeAppEnv provider
+                let env = Adapters.makeAppEnv provider
 
                 match env.admin.reloadResources () |> Async.RunSynchronously with
                 | Error msgs ->

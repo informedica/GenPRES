@@ -594,18 +594,6 @@ module Order =
                 let dto () = Dto()
 
 
-                /// Clean a Dose Dto
-                let clean (dto: Dto) =
-                    dto.Quantity |> OrderVariable.Dto.cleanVariable
-                    dto.PerTime |> OrderVariable.Dto.cleanVariable
-                    dto.Rate |> OrderVariable.Dto.cleanVariable
-                    dto.Total |> OrderVariable.Dto.cleanVariable
-                    dto.QuantityAdjust |> OrderVariable.Dto.cleanVariable
-                    dto.PerTimeAdjust |> OrderVariable.Dto.cleanVariable
-                    dto.RateAdjust |> OrderVariable.Dto.cleanVariable
-                    dto.TotalAdjust |> OrderVariable.Dto.cleanVariable
-
-
         /// Creates, changes and checks an item, a substance in a component, with its quantities, concentrations and
         /// dose.
         [<RequireQualifiedAccess>]
@@ -2689,98 +2677,6 @@ module Order =
 
     /// Utility function to facilitate type inference
     let inf = apply id
-
-
-    /// Applies property changes to an order: a function on the frequency, the time, the adjust value, or a variable of
-    /// the orderable, component or item.
-    module OrderPropertyChange =
-
-
-        let applyToFrequency f ord =
-            { (ord |> inf) with Schedule = ord.Schedule |> Schedule.applyToFrequency f }
-
-
-        let applyToTime f ord =
-            { (ord |> inf) with Schedule = ord.Schedule |> Schedule.applyToTime f }
-
-
-        let applyToComponents c f ord =
-            let cmpPred =
-                fun cmp ->
-                    c |> String.isNullOrWhiteSpace
-                    || cmp |> Orderable.Component.getName |> Name.toString |> String.equalsCapInsens c
-
-            { (ord |> inf) with Orderable = ord.Orderable |> Orderable.applyToComponents cmpPred f }
-
-
-        let applyToItems c i f ord =
-            let cmpPred =
-                fun cmp ->
-                    c |> String.isNullOrWhiteSpace
-                    || cmp |> Orderable.Component.getName |> Name.toString |> String.equalsCapInsens c
-
-            let itmPred =
-                fun cmp ->
-                    i |> String.isNullOrWhiteSpace
-                    || cmp |> Orderable.Item.getName |> Name.toString |> String.equalsCapInsens i
-
-            { (ord |> inf) with
-                Orderable =
-                    ord.Orderable
-                    |> Orderable.applyToComponents cmpPred (Orderable.Component.applyToItems itmPred f)
-            }
-
-
-        let apply ord propChange =
-            match propChange with
-            | ScheduleFrequency f -> ord |> applyToFrequency f
-            | ScheduleTime f -> ord |> applyToTime f
-            | OrderAdjust f -> { ord with Adjust = ord.Adjust |> f }
-            | OrderableQuantity f ->
-                { (ord |> inf) with Order.Orderable.OrderableQuantity = ord.Orderable.OrderableQuantity |> f }
-            | OrderableDoseCount f -> { (ord |> inf) with Order.Orderable.DoseCount = ord.Orderable.DoseCount |> f }
-            | OrderableDose f -> { (ord |> inf) with Order.Orderable.Dose = ord.Orderable.Dose |> f }
-            | ComponentQuantity(s, f) ->
-                let f = fun (cmp: Component) -> { cmp with ComponentQuantity = cmp.ComponentQuantity |> f }
-
-                ord |> applyToComponents s f
-            | ComponentOrderableQuantity(s, f) ->
-                let f = fun (cmp: Component) -> { cmp with OrderableQuantity = cmp.OrderableQuantity |> f }
-
-                ord |> applyToComponents s f
-            | ComponentOrderableCount(s, f) ->
-                let f = fun (cmp: Component) -> { cmp with OrderableCount = cmp.OrderableCount |> f }
-
-                ord |> applyToComponents s f
-            | ComponentOrderableConcentration(s, f) ->
-                let f = fun (cmp: Component) -> { cmp with OrderableConcentration = cmp.OrderableConcentration |> f }
-
-                ord |> applyToComponents s f
-            | ComponentDose(s, f) ->
-                let f = fun (cmp: Component) -> { cmp with Dose = cmp.Dose |> f }
-                ord |> applyToComponents s f
-            | ItemComponentQuantity(s, i, f) ->
-                let f = fun (itm: Item) -> { itm with ComponentQuantity = itm.ComponentQuantity |> f }
-
-                ord |> applyToItems s i f
-            | ItemComponentConcentration(s, i, f) ->
-                let f = fun (itm: Item) -> { itm with ComponentConcentration = itm.ComponentConcentration |> f }
-
-                ord |> applyToItems s i f
-            | ItemOrderableQuantity(s, i, f) ->
-                let f = fun (itm: Item) -> { itm with OrderableQuantity = itm.OrderableQuantity |> f }
-
-                ord |> applyToItems s i f
-            | ItemOrderableConcentration(s, i, f) ->
-                let f = fun (itm: Item) -> { itm with OrderableConcentration = itm.OrderableConcentration |> f }
-
-                ord |> applyToItems s i f
-            | ItemDose(s, i, f) ->
-                let f = fun (itm: Item) -> { itm with Dose = itm.Dose |> f }
-                ord |> applyToItems s i f
-
-
-        let proc propChanges ord = propChanges |> List.fold apply ord
 
 
     module Variable = Informedica.GenSolver.Lib.Variable
@@ -5060,36 +4956,6 @@ module Order =
                 ]
 
             dto
-
-
-        let cleanDose (dto: Dto) =
-            dto.Duration |> OrderVariable.Dto.cleanVariable
-
-            if dto.Schedule.IsDiscontinuous || dto.Schedule.IsTimed then
-                dto.Schedule.Frequency |> OrderVariable.Dto.cleanVariable
-
-            if dto.Schedule.IsTimed then
-                dto.Schedule.Time |> OrderVariable.Dto.cleanVariable
-
-            if not dto.Schedule.IsContinuous then
-                dto.Orderable.OrderableQuantity |> OrderVariable.Dto.cleanVariable
-
-            dto.Orderable.Dose |> Dose.Dto.clean
-
-            dto.Orderable.Components
-            |> List.iter (fun c ->
-                c.OrderableQuantity |> OrderVariable.Dto.cleanVariable
-                c.OrderableConcentration |> OrderVariable.Dto.cleanVariable
-                c.OrderableCount |> OrderVariable.Dto.cleanVariable
-                c.Dose |> Dose.Dto.clean
-
-                c.Items
-                |> List.iter (fun i ->
-                    i.OrderableQuantity |> OrderVariable.Dto.cleanVariable
-                    i.OrderableConcentration |> OrderVariable.Dto.cleanVariable
-                    i.Dose |> Dose.Dto.clean
-                )
-            )
 
 
         /// <summary>

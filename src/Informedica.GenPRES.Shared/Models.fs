@@ -78,13 +78,10 @@ module Models =
             }
 
 
-        /// Creates an age from years, months, weeks and days and reads each part of an age.
+        /// Creates an age from years, months, weeks and days.
         module Age =
 
             open PatientData
-
-            let (>>=) r f = Result.bind f r
-
 
             let ageZero =
                 {
@@ -102,18 +99,6 @@ module Models =
                     Weeks = weeks |> Option.defaultValue 0<week>
                     Days = days |> Option.defaultValue 0<day>
                 }
-
-
-            let getYears { Age.Years = yrs } = yrs
-
-
-            let getMonths { Age.Months = mos } = mos
-
-
-            let getWeeks { Age.Weeks = ws } = ws
-
-
-            let getDays { Age.Days = ds } = ds
 
 
         let apply f (p: PatientData) = f p
@@ -252,29 +237,6 @@ module Models =
                 Options = None
             }
             |> Some
-
-
-        /// Sets the estimated weight and height as P3, median and P97; None clears them. The measured values do not
-        /// change.
-        let withEstimates
-            (ew: (int<gram> * int<gram> * int<gram>) option)
-            (eh: (int<cm> * int<cm> * int<cm>) option)
-            (pat: PatientData)
-            =
-            { pat with
-                Weight =
-                    { pat.Weight with
-                        EstimatedP3 = ew |> Option.map (fun (p3, _, _) -> p3)
-                        Estimated = ew |> Option.map (fun (_, m, _) -> m)
-                        EstimatedP97 = ew |> Option.map (fun (_, _, p97) -> p97)
-                    }
-                Height =
-                    { pat.Height with
-                        EstimatedP3 = eh |> Option.map (fun (p3, _, _) -> p3)
-                        Estimated = eh |> Option.map (fun (_, m, _) -> m)
-                        EstimatedP97 = eh |> Option.map (fun (_, _, p97) -> p97)
-                    }
-            }
 
 
     /// Holds the empty intervention, with every text empty and every number absent.
@@ -926,45 +888,12 @@ module Models =
                     )
 
 
-        /// What a user picks from: a filter field, the diluents, the components, the scenarios, or
-        /// the values of an order variable.
-        [<RequireQualifiedAccess>]
-        type Options =
-            | Filter of FilterField
-            | Diluents
-            | Components
-            | Scenarios
-            | Variable of Target
-
-
         /// Returns the keys of the values of a variable; empty when it has no values.
         let values (ovar: OrderVariable) =
             ovar.Variable.Vals
             |> Option.map _.Value
             |> Option.defaultValue [||]
             |> Array.map fst
-
-
-        /// Returns the number of options. For a variable it is 0 when the variable has no values or the context does
-        /// not have exactly one scenario.
-        let count options (ctx: OrderContext) =
-            match options with
-            | Options.Filter Indication -> ctx.Filter.Indications.Length
-            | Options.Filter Generic -> ctx.Filter.Generics.Length
-            | Options.Filter Route -> ctx.Filter.Routes.Length
-            | Options.Filter Form -> ctx.Filter.Forms.Length
-            | Options.Filter DoseType -> ctx.Filter.DoseTypes.Length
-            | Options.Diluents -> ctx.Filter.Diluents.Length
-            | Options.Components -> ctx.Filter.Components.Length
-            | Options.Scenarios -> ctx.Scenarios.Length
-            | Options.Variable target ->
-                match ctx.Scenarios with
-                | [| sc |] ->
-                    sc.Order
-                    |> Target.tryGet target
-                    |> Option.map (values >> Array.length)
-                    |> Option.defaultValue 0
-                | _ -> 0
 
 
         /// Returns the single scenario of the context, or an error with the number of scenarios.

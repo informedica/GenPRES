@@ -159,13 +159,14 @@ module Subject =
     /// Master's agent logger on a file, configured as the server's `getConfig` configured it.
     let master (level: Level) (path: string) : Subject =
         let agentLogger =
-            AgentLogging.AgentLoggerDefaults.config
-            |> AgentLogging.AgentLoggerDefaults.withLevel level
+            { AgentLogging.AgentLoggerDefaults.config with
+                DefaultLevel = level
+                FlushInterval = TimeSpan.FromSeconds 10.
+                MinFlushInterval = TimeSpan.FromMilliseconds 10.
+                MaxFlushInterval = TimeSpan.FromSeconds 20.
+                FlushThreshold = 100
+            }
             |> AgentLogging.AgentLoggerDefaults.withMaxMessages (Some 10_000)
-            |> AgentLogging.AgentLoggerDefaults.withFlushInterval (TimeSpan.FromSeconds 10.)
-            |> AgentLogging.AgentLoggerDefaults.withMinFlushInterval (TimeSpan.FromMilliseconds 10.)
-            |> AgentLogging.AgentLoggerDefaults.withMaxFlushInterval (TimeSpan.FromSeconds 20.)
-            |> AgentLogging.AgentLoggerDefaults.withFlushThreshold 100
             |> AgentLogging.AgentLoggerDefaults.withFormatter formatter
             |> AgentLogging.createAgentLogger
 

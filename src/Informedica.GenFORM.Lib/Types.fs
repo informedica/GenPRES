@@ -740,15 +740,6 @@ module Types =
         }
 
 
-    type ProductFilter =
-        {
-            Generic: string
-            Form: string option
-            Route: string
-            FormUnit: Unit option
-        }
-
-
     /// The components a prescriber selected.
     [<RequireQualifiedAccess>]
     type ComponentSelection =
@@ -872,12 +863,6 @@ module Types =
             /// Whether the linked order needs its main order
             Requirement: LinkRequirement
         }
-
-
-    type NormDose =
-        | NormQuantityAdjust of LimitTarget * ValueUnit
-        | NormPerTimeAdjust of LimitTarget * ValueUnit
-        | NormRateAdjust of LimitTarget * ValueUnit
 
 
     /// The kind of thing a formulary message reports. The messages of one kind and level are written as one group.

@@ -44,13 +44,6 @@ module FormularyService =
 
         // String.split here comes from Informedica.GenPRES.Shared and returns a string array.
 
-        /// True if the line is a frequency-mismatch entry emitted by Check.fs.
-        /// Expected raw shape: "{target}\t{route}\t{patientCategory}\t{message}".
-        let isFrequency (s: string) =
-            match s |> String.split "\t" with
-            | [| _; _; _; msg |] -> msg.Contains "frequenties"
-            | _ -> false
-
         /// Format a raw check line for display. singleRule drops the
         /// patient-category field when only one dose rule is in scope.
         let formatLine (singleRule: bool) (s: string) =

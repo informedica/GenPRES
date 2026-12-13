@@ -12,6 +12,7 @@ open Informedica.GenPRES.Shared.Types
 open ServerApi
 open Informedica.GenPRES.Server.Tests.StubAdapterTests
 open Informedica.GenPRES.Server.Tests.StubAdapterTests.SessionStubTests
+open Informedica.GenPRES.Server.Tests.TestHelpers
 
 module Store = Informedica.GenPRES.Server.Tests.SessionStoreTests
 

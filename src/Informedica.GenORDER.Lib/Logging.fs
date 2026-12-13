@@ -20,10 +20,6 @@ module Logging =
     let logWarning logger evt = logMessage Level.Warning logger evt
 
 
-    /// Logs an order event at the debug level.
-    let logDebug logger evt = logMessage Level.Debug logger evt
-
-
     /// Logs an order exception as an error.
     let logError (logger: Logger) (msg: Exceptions.Message) = msg |> OrderException |> Logging.logError logger
 
@@ -40,10 +36,6 @@ module Logging =
 
     /// Logs the order event that mk returns at the informative level. Calls mk only when that level is enabled.
     let logInfoLazy (logger: Logger) (mk: unit -> Events.Event) = logMessageLazy Level.Informative logger mk
-
-
-    /// Logs the order event that mk returns at the warning level. Calls mk only when that level is enabled.
-    let logWarningLazy (logger: Logger) (mk: unit -> Events.Event) = logMessageLazy Level.Warning logger mk
 
 
     /// Logs the order event that mk returns at the debug level. Calls mk only when that level is enabled.
