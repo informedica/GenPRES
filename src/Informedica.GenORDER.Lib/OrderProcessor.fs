@@ -1201,7 +1201,7 @@ module OrderProcessor =
         /// orderable quantities of the other components, the rate unless the step releases it, the order
         /// count, the invariants and, with one component, the dose quantity. The orderable quantity of the
         /// orderable goes to its min and increment; with more than one component the dose quantity goes to
-        /// its min and increment and the dose count to 1.
+        /// its min and increment and the dose count to 1, or to at least 1 when the step releases the rate.
         let componentOrderableQuantityStep stepRate name ord =
             let isSingle = ord |> components |> List.length = 1
 
@@ -1228,7 +1228,13 @@ module OrderProcessor =
 
                 if not isSingle then
                     setFloor (OrderVariableReference.OrderableDose DoseProperty.Quantity) SetBackTo.MinIncr
-                    setFloor OrderVariableReference.OrderableDoseCount SetBackTo.One
+
+                    // A step that releases the rate selects the dose share afterwards, so the dose may be a part
+                    // of the orderable quantity and the whole orderable quantity need not fit the rate and time.
+                    match stepRate with
+                    | StepTimedDoseRate.Kept -> setFloor OrderVariableReference.OrderableDoseCount SetBackTo.One
+                    | StepTimedDoseRate.Released ->
+                        setFloor OrderVariableReference.OrderableDoseCount SetBackTo.AtLeastOne
 
                 yield! ord |> releasedRate stepRate
             ]

@@ -919,6 +919,24 @@ let doseShareTests =
                     |> Expect.isLessThanOrEqual "within half a dose increment of the share"
             }
 
+            test
+                "a component step past what one administration at the rate maximum can give keeps the dose within half a dose increment of the share" {
+                // 45 mL/uur over at most 24 uur gives at most 1080 mL in one administration
+                let start = capped.Value |> perc 50
+                let stepped = start |> componentStep 10
+
+                stepped
+                |> orderableValue
+                |> Option.exists (Array.forall (fun v -> v > 1080N))
+                |> Expect.isTrue "the orderable quantity is more than 1080 mL"
+
+                stepped
+                |> distanceToShare (start |> share)
+                |> fun d ->
+                    (d, 1N / 2N)
+                    |> Expect.isLessThanOrEqual "within half a dose increment of the share"
+            }
+
             test "five component steps in a row stay within half a dose increment of the first share" {
                 let start = composed.Value |> perc 70
 
