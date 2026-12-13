@@ -152,11 +152,13 @@ module RuleSet =
 
 
     /// Checks the rows against the dose rule data and the products, and returns the warnings. A component has a
-    /// product when a product of that generic has the route of the dose rule, and the form, brand, GPKs and HPKs when
-    /// the dose rule names them, as the dose rules find their products.
-    let checkData routeMapping doseRules products rows =
+    /// product when a product has the component as its generic name, ignoring case, and has the route of the dose
+    /// rule, and the form, brand, GPKs and HPKs when the dose rule names them, as the dose rules find their products.
+    let checkData routeMapping doseRules (products: ProductComponent[]) rows =
         let hasProduct (d: DoseRuleNames) =
             products
+            // The dose rules take only the products whose generic name equals a component, ignoring case only.
+            |> Array.filter (_.Generic >> String.equalsCapInsens d.Component)
             |> Product.filter routeMapping d.Route d.Component d.Form d.Brand d.GPKs d.HPKs
             |> Array.isEmpty
             |> not

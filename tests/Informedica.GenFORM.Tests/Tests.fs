@@ -14496,6 +14496,29 @@ module Tests =
                             ]
                     }
 
+                    test
+                        "with the products, a product whose name differs from the component only by a slash or a plus is no product" {
+                        let data = { DoseRuleProductTests.mkRow "paracetamol/codeine" "" None with Indication = "Pijn" }
+
+                        let products =
+                            DoseRuleRoundtripTests.prods.Value
+                            |> Array.filter (_.Generic >> String.equalsCapInsens "paracetamol")
+                            |> Array.map (fun p -> { p with Generic = "paracetamol+codeine" })
+
+                        [| row "Pain" "Pijn" "Pijn" "" |]
+                        |> RuleSet.checkData DoseRuleRoundtripTests.rm.Value [| data |] products
+                        |> Expect.equal
+                            "the component and the route"
+                            [
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetNoProduct
+                                        [ "Pain"; "Pijn"; "paracetamol/codeine" ]
+                                        "no product for the route ORAAL"
+                                )
+                            ]
+                    }
+
                     test "with the products, a component without a product of the brand of its dose rule is a warning" {
                         let data =
                             let r = DoseRuleProductTests.mkRow "paracetamol" "" None
