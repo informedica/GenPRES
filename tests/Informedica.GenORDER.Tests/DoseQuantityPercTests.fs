@@ -172,6 +172,33 @@ module Fixture =
              |> compose)
 
 
+    // a dose rule with a dose quantity maximum of 800 mL, below the orderable quantity of the composed TPN,
+    // so a percentile of the dose quantity is not the share of the orderable quantity
+    let withDoseQuantityMax (med: Medication) =
+        let max =
+            { MinMax.empty with
+                Max =
+                    800N
+                    |> ValueUnit.singleWithUnit Units.Volume.milliLiter
+                    |> Limit.inclusive
+                    |> Some
+            }
+
+        { med with Dose = med.Dose |> Option.map (fun dl -> { dl with Quantity = max }) }
+
+
+    // the TPN with a dose quantity maximum below its orderable quantity, composed as above
+    let lowDoseMax =
+        lazy
+            (tpn
+             |> withDoseQuantityMax
+             |> Medication.toOrder Scenarios.testStart
+             |> Result.get
+             |> run CalcMinMax
+             |> run CalcValues
+             |> compose)
+
+
     // the composed TPN solved to one dose quantity by a first move
     let once = lazy (composed.Value |> perc 100)
 
@@ -286,6 +313,20 @@ let timeValue = timeVar >> Option.bind valueOf
 // the value of the orderable dose rate, when it holds one
 let rateValue (ord: Order) =
     (ord.Orderable.Dose.Rate |> OrderVariable.Rate.toOrdVar).Variable |> valueOf
+
+
+// the dose quantity divided by the orderable quantity
+let share ord =
+    match ord |> value, ord |> orderableValue with
+    | Some [| dose |], Some [| total |] -> dose / total
+    | d, t -> failtest $"dose %A{d} and orderable quantity %A{t} should each hold one value"
+
+
+// the distance of the dose quantity to the share times the orderable quantity
+let distanceToShare s ord =
+    match ord |> value, ord |> orderableValue with
+    | Some [| dose |], Some [| total |] -> abs (dose - s * total)
+    | d, t -> failtest $"dose %A{d} and orderable quantity %A{t} should each hold one value"
 
 
 let percentages = [ 10..10..100 ]
@@ -822,4 +863,91 @@ let rateRuleTests =
                         |> Expect.equal "no mark and no notice" (false, false)
                     }
                 ]
+        ]
+
+
+[<Tests>]
+let doseShareTests =
+    testList
+        "a component step on a timed order keeps the dose share"
+        [
+            let componentStep n (ord: Order) =
+                ord
+                |> run (fun o -> ChangeProperty(o, IncreaseComponentOrderableQuantity("gluc 10%", n, false)))
+
+            // the dose is within half a dose increment of 1 mL of the old dose divided by the old orderable
+            // quantity times the new one
+            for p in [ 30; 50; 70; 90 ] do
+                test
+                    $"a step of gluc 10%% at %i{p}%% keeps the dose within half a dose increment of the share of the orderable quantity" {
+                    let start = composed.Value |> perc p
+                    let stepped = start |> componentStep 1
+
+                    stepped |> Order.isSolved |> Expect.isTrue "solved"
+
+                    stepped
+                    |> Order.checkConstraints false
+                    |> Expect.isEmpty "within the constraints"
+
+                    stepped
+                    |> distanceToShare (start |> share)
+                    |> fun d ->
+                        (d, 1N / 2N)
+                        |> Expect.isLessThanOrEqual "within half a dose increment of the share"
+                }
+
+            test "a step of gluc 10% at 50% keeps the rate the user set when the time fits" {
+                rated.Value
+                |> componentStep 1
+                |> rateValue
+                |> Expect.equal "the rate" (Some [| 124N / 5N |])
+            }
+
+            test
+                "a component step on a dose quantity with a maximum below the orderable quantity keeps the dose within half a dose increment of the share" {
+                let start = lowDoseMax.Value |> perc 50
+                let stepped = start |> componentStep 10
+
+                stepped
+                |> orderableValue
+                |> Expect.notEqual "the orderable quantity changed" (start |> orderableValue)
+
+                stepped
+                |> distanceToShare (start |> share)
+                |> fun d ->
+                    (d, 1N / 2N)
+                    |> Expect.isLessThanOrEqual "within half a dose increment of the share"
+            }
+
+            test
+                "a component step past what one administration at the rate maximum can give keeps the dose within half a dose increment of the share" {
+                // 45 mL/uur over at most 24 uur gives at most 1080 mL in one administration
+                let start = capped.Value |> perc 50
+                let stepped = start |> componentStep 10
+
+                stepped
+                |> orderableValue
+                |> Option.exists (Array.forall (fun v -> v > 1080N))
+                |> Expect.isTrue "the orderable quantity is more than 1080 mL"
+
+                stepped
+                |> distanceToShare (start |> share)
+                |> fun d ->
+                    (d, 1N / 2N)
+                    |> Expect.isLessThanOrEqual "within half a dose increment of the share"
+            }
+
+            test "five component steps in a row stay within half a dose increment of the first share" {
+                let start = composed.Value |> perc 70
+
+                let distances =
+                    [ 1..5 ]
+                    |> List.scan (fun ord _ -> ord |> componentStep 10) start
+                    |> List.tail
+                    |> List.map (distanceToShare (start |> share))
+
+                distances
+                |> List.forall (fun d -> d <= 1N / 2N)
+                |> Expect.isTrue $"each step within half a dose increment of the first share: %A{distances}"
+            }
         ]

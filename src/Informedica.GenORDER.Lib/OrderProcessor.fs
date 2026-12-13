@@ -905,6 +905,24 @@ module OrderProcessor =
                         else
                             Error(ord, ActionFailure.ValueNotInRange ovarRef)
                     )
+            | OrderEffect.SelectDoseShare share ->
+                // The target is read here, because the effects of a step are made from the order before the
+                // step, which does not know the new orderable quantity.
+                match
+                    ord.Orderable.OrderableQuantity
+                    |> OrderVariable.Quantity.toOrdVar
+                    |> OrderVariable.solvedValue
+                with
+                | Some total ->
+                    let target = total |> ValueUnit.mapValues (fun v -> v * share)
+                    let qty = OrderVariableReference.OrderableDose DoseProperty.Quantity
+
+                    ord
+                    |> apply
+                        caps
+                        logger
+                        (OrderEffect.SelectOrderVariableValue(qty, Choice.Nearest(target, NearestSide.Closest)))
+                | None -> Error(ord, ActionFailure.ValueNotInRange OrderVariableReference.OrderableQuantity)
             | OrderEffect.FirstThatSucceeds lists ->
                 // Each list runs on the order as it was before the effect. The failure of the last list is
                 // returned when no list succeeds.
@@ -1183,7 +1201,7 @@ module OrderProcessor =
         /// orderable quantities of the other components, the rate unless the step releases it, the order
         /// count, the invariants and, with one component, the dose quantity. The orderable quantity of the
         /// orderable goes to its min and increment; with more than one component the dose quantity goes to
-        /// its min and increment and the dose count to 1.
+        /// its min and increment and the dose count to 1, or to at least 1 when the step releases the rate.
         let componentOrderableQuantityStep stepRate name ord =
             let isSingle = ord |> components |> List.length = 1
 
@@ -1210,7 +1228,13 @@ module OrderProcessor =
 
                 if not isSingle then
                     setFloor (OrderVariableReference.OrderableDose DoseProperty.Quantity) SetBackTo.MinIncr
-                    setFloor OrderVariableReference.OrderableDoseCount SetBackTo.One
+
+                    // A step that releases the rate selects the dose share afterwards, so the dose may be a part
+                    // of the orderable quantity and the whole orderable quantity need not fit the rate and time.
+                    match stepRate with
+                    | StepTimedDoseRate.Kept -> setFloor OrderVariableReference.OrderableDoseCount SetBackTo.One
+                    | StepTimedDoseRate.Released ->
+                        setFloor OrderVariableReference.OrderableDoseCount SetBackTo.AtLeastOne
 
                 yield! ord |> releasedRate stepRate
             ]
@@ -1375,6 +1399,10 @@ module OrderProcessor =
     /// component has several concentrations.
     module OrderAction =
 
+        open Informedica.Utils.Lib.BCL
+        open Informedica.GenUnits.Lib
+
+
         /// The smallest number of components a timed or once timed order has to get the median preset.
         let minPresetComponents = 3
 
@@ -1476,6 +1504,20 @@ module OrderProcessor =
             with
             | Some rate -> [ rateElseSmallest rate ]
             | None -> []
+
+
+        /// Returns the dose quantity divided by the orderable quantity, when both have a single value and the
+        /// orderable quantity is above 0.
+        let doseShare (ord: Order) =
+            let single q =
+                q
+                |> OrderVariable.Quantity.toOrdVar
+                |> OrderVariable.solvedValue
+                |> Option.bind (ValueUnit.getBaseValue >> Array.tryExactlyOne)
+
+            match ord.Orderable.Dose.Quantity |> single, ord.Orderable.OrderableQuantity |> single with
+            | Some dose, Some total when total > 0N -> Some(dose / total)
+            | _ -> None
 
 
         /// Returns the effects of an action on the order. Returns NoSuchVariable for a reference the order
@@ -1643,6 +1685,30 @@ module OrderProcessor =
                         | None, _, _ -> ovar |> setValue (ord |> Recipe.effects recipe)
                         | _, Error f, _
                         | _, _, Error f -> Error f
+                    // A step of a component orderable quantity on a timed order with more than one component
+                    // releases the rate, steps the component, gives the dose quantity its range again, and selects
+                    // the dose closest to the old share of the new orderable quantity. The rate is kept when the
+                    // time fits, else the smallest rate that fits is set.
+                    | SetCommand.WithRecipe(Recipe.ComponentOrderableQuantityStep _ as recipe) when
+                        ord.Schedule |> Schedule.hasTime && ord.Orderable.Components |> List.length > 1
+                        ->
+                        match ord |> doseShare with
+                        | Some share ->
+                            ovar
+                            |> setValue (ord |> Recipe.effectsWith StepTimedDoseRate.Released recipe)
+                            |> Result.map (fun step ->
+                                [
+                                    yield! step
+                                    yield! ord |> Recipe.effects Recipe.OrderableDoseQuantityPercentile
+                                    OrderEffect.SelectDoseShare share
+                                    OrderEffect.SolveOrder SolveMode.MinMax
+
+                                    match ord |> keepRateElseSmallest with
+                                    | [] when ord |> gotPreset -> medianRate
+                                    | effs -> yield! effs
+                                ]
+                            )
+                        | None -> ovar |> setValue (ord |> Recipe.effects recipe)
                     | SetCommand.WithRecipe recipe -> ovar |> setValue (ord |> Recipe.effects recipe)
                     | SetCommand.ValueOnly -> ovar |> setValue []
             | OrderAction.ReCalc ovarRef ->
