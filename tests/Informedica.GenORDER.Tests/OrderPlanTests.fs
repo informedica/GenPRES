@@ -77,6 +77,7 @@ module Fixtures =
             FitsOnlyWithoutDivisible = false
             RulesNoLongerApply = false
             NotRecalculated = false
+            DoseChangedToFitTime = false
             ProductsIds = [||]
             Access = AnyAccess
         }
@@ -611,6 +612,7 @@ module EvaluateFixtures =
             FitsOnlyWithoutDivisible = false
             RulesNoLongerApply = false
             NotRecalculated = false
+            DoseChangedToFitTime = false
             ProductsIds = [||]
             Access = AnyAccess
         }

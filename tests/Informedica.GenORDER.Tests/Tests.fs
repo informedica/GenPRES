@@ -3541,7 +3541,7 @@ module RecipeTests =
                     let doseCount med =
                         med
                         |> orderOf
-                        |> Recipes.orderableDoseQuantityStep
+                        |> Recipes.orderableDoseQuantityStep StepTimedDoseRate.Kept
                         |> List.choose (
                             function
                             | OrderEffect.SetOrderVariableRangeBack(OrderVariableReference.OrderableDoseCount, t) ->
@@ -3559,7 +3559,7 @@ module RecipeTests =
 
                     let keptTarget name =
                         ord
-                        |> Recipes.componentOrderableQuantityStep (name |> String.toUpper)
+                        |> Recipes.componentOrderableQuantityStep StepTimedDoseRate.Kept (name |> String.toUpper)
                         |> List.exists (
                             function
                             | OrderEffect.SetBackUndetermined(kept, _, _) ->
@@ -5366,6 +5366,7 @@ module DtoTests =
                 FitsOnlyWithoutDivisible = false
                 RulesNoLongerApply = false
                 NotRecalculated = false
+                DoseChangedToFitTime = false
                 ProductsIds = [| "gpk-1" |]
                 Access = AnyAccess
             }
@@ -5691,6 +5692,7 @@ module OrderPlanDtoTests =
                 FitsOnlyWithoutDivisible = false
                 RulesNoLongerApply = false
                 NotRecalculated = false
+                DoseChangedToFitTime = false
                 ProductsIds = [| "gpk-1" |]
                 Access = AnyAccess
             }

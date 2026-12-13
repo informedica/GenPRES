@@ -100,6 +100,7 @@ module OrderScenario =
             FitsOnlyWithoutDivisible = fits
             RulesNoLongerApply = false
             NotRecalculated = false
+            DoseChangedToFitTime = false
             ProductsIds = ids
             Access = AnyAccess
         }
@@ -129,6 +130,12 @@ module OrderScenario =
     /// The notice on an order that could not be calculated on the current patient data.
     let notRecalculatedNotice =
         "Deze order is niet berekend op de huidige patiëntgegevens. Beoordeel de order en verwijder deze als die niet past."
+
+
+    /// The notice on an order when a step of the dose rate changed the dose quantity to keep the time within
+    /// its constraints.
+    let doseChangedNotice =
+        "De dosis is aangepast zodat de inlooptijd binnen de grenzen blijft: beoordeel de dosis"
 
 
     /// The note on an order of a product without a Divisible.
@@ -175,6 +182,9 @@ module OrderScenario =
 
                     if sc.RulesNoLongerApply then
                         rulesNotice |> Warning
+
+                    if sc.DoseChangedToFitTime then
+                        doseChangedNotice |> Warning
 
                     yield! sc.Order |> preparationNotice sc.FitsOnlyWithoutDivisible |> Option.toArray
                 |]
@@ -397,6 +407,7 @@ module OrderScenario =
                                 RulesNoLongerApply = dto.RulesNoLongerApply
                                 // false when the field is missing from the Dto
                                 NotRecalculated = dto.NotRecalculated
+                                DoseChangedToFitTime = false
                                 ProductsIds = dto.ProductsIds |> DtoResult.orEmpty
                                 // AnyAccess when the access is missing or unknown
                                 Access =
@@ -1407,6 +1418,7 @@ Scenarios: {scenarios}
                             { sc with
                                 Order = ord
                                 ProductsIds = ord |> Order.productIds
+                                DoseChangedToFitTime = false
                             }
                             |> OrderScenario.setOrderTableFormat
                         |]
@@ -1872,6 +1884,29 @@ Scenarios: {scenarios}
         |> Option.exists (_.Order >> EquationMapping.usesAdjust >> not)
 
 
+    /// Marks the single scenario of the changed context when its dose quantity differs from the dose quantity
+    /// of the single scenario of the context before the change. Returns the changed context unchanged when
+    /// either context has no single scenario or a dose quantity without a single value.
+    let markDoseChanged (before: OrderContext) (changed: OrderContext) =
+        let dose (sc: OrderScenario) =
+            sc.Order.Orderable.Dose.Quantity
+            |> OrderVariable.Quantity.toOrdVar
+            |> OrderVariable.solvedValue
+
+        match before.Scenarios |> Array.tryExactlyOne, changed.Scenarios |> Array.tryExactlyOne with
+        | Some old, Some sc ->
+            match old |> dose, sc |> dose with
+            | Some oldDose, Some newDose when not (newDose =? oldDose) ->
+                { changed with
+                    Scenarios =
+                        [|
+                            { sc with DoseChangedToFitTime = true } |> OrderScenario.setOrderTableFormat
+                        |]
+                }
+            | _ -> changed
+        | _ -> changed
+
+
     /// Puts the command as it was sent in a refused outcome, so a value that cannot be solved leaves
     /// the order as it was before the value was set.
     let refusedAsSent sent outcome =
@@ -1981,12 +2016,12 @@ Scenarios: {scenarios}
             processPropertyCmd
                 ctx
                 (DecreaseOrderableDoseRate(ntimes, useCalc))
-                (fun ctx -> DecreaseOrderableDoseRateProperty(ctx, ntimes, useCalc))
+                (fun changed -> DecreaseOrderableDoseRateProperty(changed |> markDoseChanged ctx, ntimes, useCalc))
         | IncreaseOrderableDoseRateProperty(ctx, ntimes, useCalc) ->
             processPropertyCmd
                 ctx
                 (IncreaseOrderableDoseRate(ntimes, useCalc))
-                (fun ctx -> IncreaseOrderableDoseRateProperty(ctx, ntimes, useCalc))
+                (fun changed -> IncreaseOrderableDoseRateProperty(changed |> markDoseChanged ctx, ntimes, useCalc))
         | SetMinOrderableDoseRateProperty ctx ->
             processPropertyCmd ctx SetMinOrderableDoseRate SetMinOrderableDoseRateProperty
         | SetMaxOrderableDoseRateProperty ctx ->
