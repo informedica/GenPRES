@@ -239,6 +239,18 @@ ships only `*.demo`. `compose.yaml` forwards only the `GENPRES_*` keys. For a de
 signed order plans across a recreated container, set `GENPRES_DB_CONNECTION="Data Source=data/db/genpres.db"`
 in `.env`; `compose.yaml` mounts `./data/db` for it.
 
+**Data kept outside the container**: an update or a return to a previous version replaces the
+container, and with it everything under `/app/data` that is not on a mounted volume. `compose.yaml`
+mounts these host folders:
+
+| Host folder | Container path | What it holds |
+|---|---|---|
+| `data/db` | `/app/data/db` | The SQLite session store for test and development, when `GENPRES_DB_CONNECTION` points there; production refuses it |
+| `data/cache` | `/app/data/cache` | The `*.cache` files production reads; the image ships only `*.demo` |
+| `data/logs` | `/app/data/logs` | The log files, written when `GENPRES_LOG` is set; in production the only record of how a dose was calculated |
+
+Keep these folders when you update the deployment, and back them up with the host.
+
 **Exit codes**: the image runs `tini` as PID 1. A refused start-up (short production password,
 unknown `GENPRES_LANG`, no `GENPRES_URL_ID`) prints one message and exits `1`, a crash exits `134`,
 and `docker stop` reaches Kestrel for a graceful shutdown. Read them with `docker ps -a`.
