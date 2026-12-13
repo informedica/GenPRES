@@ -52,8 +52,8 @@ module IntakePolicy =
         ord |> isComposed && ord.Orderable.DoseCount |> singleValue |> Option.isSome
 
 
-    /// Whether the composition is locked because the dose is less than 100% of the orderable quantity.
-    let isCompositionLocked (ord: Order) = ord |> doseShare |> Option.exists (fun share -> share < 100m)
+    /// Whether the dose is less than 100% of the orderable quantity.
+    let isDoseBelowTotal (ord: Order) = ord |> doseShare |> Option.exists (fun share -> share < 100m)
 
 
     /// Decides what the slot does with an arriving TPN order, given the order and composition the move to

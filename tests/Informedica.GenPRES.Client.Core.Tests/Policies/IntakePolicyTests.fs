@@ -113,18 +113,18 @@ module IntakePolicyTests =
                     ]
 
                 testList
-                    "isCompositionLocked"
+                    "isDoseBelowTotal"
                     [
-                        test "a dose that is a part of the total locks the composition" {
+                        test "a dose that is a part of the total is below the total" {
                             tpn [ one 100m; one 900m ] (one 1000m) (one 2m) (one 500m)
-                            |> IntakePolicy.isCompositionLocked
-                            |> Expect.isTrue "should be locked"
+                            |> IntakePolicy.isDoseBelowTotal
+                            |> Expect.isTrue "should be below the total"
                         }
 
                         test "a dose of the whole total does not" {
                             started
-                            |> IntakePolicy.isCompositionLocked
-                            |> Expect.isFalse "should not be locked"
+                            |> IntakePolicy.isDoseBelowTotal
+                            |> Expect.isFalse "should not be below the total"
                         }
                     ]
 

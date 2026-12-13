@@ -868,8 +868,8 @@ module NutritionSlot =
             CanSetDoseShare: bool
             /// The dose as a percentage of the total, when both have a single value.
             DoseQuantityShare: decimal option
-            /// The notice that explains why the components are locked while the TPN dose is less than
-            /// 100% of the total.
+            /// The notice that shows the share of the total while the TPN dose is less than 100% of the
+            /// total, with an action that sets the dose to 100%.
             CompositionNotice: JSX.Element
             /// The warning shown when the order is locked in the plan, or when the rules give more than
             /// one scenario so no order can be shown.
@@ -1074,9 +1074,9 @@ module NutritionSlot =
 
         React.useEffect (startIntake, [| box ctx; box held |])
 
-        // While the TPN dose is less than 100% of the total, the composition is locked: a component
-        // step would keep the rate of the partial dose for the whole.
-        let isCompositionLocked = isTpn && shownOrder |> Option.exists IntakePolicy.isCompositionLocked
+        // While the TPN dose is less than 100% of the total, a notice shows the share and offers to set
+        // the dose to 100%.
+        let isDoseBelowTotal = isTpn && shownOrder |> Option.exists IntakePolicy.isDoseBelowTotal
 
         // The dose share as the intake slider shows it, or empty without a share. A text is compared by
         // value, so the effect below sees a change of the share and not a new object on every render.
@@ -1086,13 +1086,13 @@ module NutritionSlot =
             |> Option.map (Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 3)
             |> Option.defaultValue ""
 
-        // the notice of the locked composition may be dismissed; it comes back when the composition
-        // is locked again or the dose share changes
-        let lockNoticeDismissed, setLockNoticeDismissed = React.useState false
+        // the notice of the dose share may be dismissed; it comes back when the dose drops below the
+        // total again or the dose share changes
+        let shareNoticeDismissed, setShareNoticeDismissed = React.useState false
 
-        React.useEffect ((fun () -> setLockNoticeDismissed false), [| box isCompositionLocked; box doseShareText |])
+        React.useEffect ((fun () -> setShareNoticeDismissed false), [| box isDoseBelowTotal; box doseShareText |])
 
-        let componentSelect = ViewHelpers.orderSelect texts true (fieldsWait || isCompositionLocked)
+        let componentSelect = ViewHelpers.orderSelect texts true fieldsWait
 
         // Builds the recalculation of a field; it is allowed when the intent policy allows it for the
         // order shown.
@@ -1112,10 +1112,6 @@ module NutritionSlot =
         let responsiveFilter = ViewHelpers.responsiveFilterWhen (not held) isMobile
 
         let displayOrder = shownOrder
-
-        // The checkboxes and the diluent choice send at once, so they wait as the filters do, and also
-        // while the composition is locked.
-        let compositionWaits = held || isCompositionLocked
 
         let diluentChange s =
             PickPolicy.diluentCommand ctx.Filter.Diluents s
@@ -1153,7 +1149,7 @@ module NutritionSlot =
                     import Stack from '@mui/material/Stack';
                     import Checkbox from '@mui/material/Checkbox';
                     <Stack direction="row" sx={alignCenterSx}>
-                        <Checkbox checked={inOrder} disabled={compositionWaits} onChange={toggle} />
+                        <Checkbox checked={inOrder} disabled={held} onChange={toggle} />
                         {componentName color name}
                     </Stack>
                     """
@@ -1167,7 +1163,7 @@ module NutritionSlot =
                             onChange = diluentChange
                             clearable = false
                             isLoading = false
-                            enabled = not compositionWaits
+                            enabled = not held
                             shape = Components.PickField.Shape.Scroll
                         |}
 
@@ -1484,13 +1480,13 @@ module NutritionSlot =
                 """
             | None -> null
 
-        // The text of the locked composition with the dose share in bold. The percent sign after the placeholder,
+        // The text of the dose share with the share in bold. The percent sign after the placeholder,
         // with or without a space before it, is in bold with the share. A text without the placeholder is shown as
         // it is.
-        let compositionLockedMessage =
+        let doseShareMessage =
             let text =
-                Terms.``Nutrition Composition Locked``
-                |> getTerm "The dose quantity is {0}% of the total. Set it to 100% first to change the composition."
+                Terms.``Nutrition Dose Share``
+                |> getTerm "The dose quantity is {0}% of the total."
 
             let m = Regex.Match(text, @"\{0\}(\s?%)?")
 
@@ -1505,20 +1501,20 @@ module NutritionSlot =
 
         let setDoseTo100Text = Terms.``Nutrition Set Dose To 100`` |> getTerm "Set to 100%"
 
-        // Sets the dose to 100% of the total as the intake slider does, which unlocks the composition.
+        // Sets the dose to 100% of the total as the intake slider does.
         let setDoseTo100 () = SetDoseQuantityPercProperty 100 |> dispatch
 
         // padding, because the Stack the notice sits in sets the top margin of its children
         let compositionNoticeSx = {| paddingTop = 1 |}
 
         let compositionNotice =
-            if isCompositionLocked && not lockNoticeDismissed then
+            if isDoseBelowTotal && not shareNoticeDismissed then
                 let notice =
                     Components.Notice.ElementView
                         {|
                             kind = Components.Notice.Kind.Info
                             title = None
-                            message = compositionLockedMessage
+                            message = doseShareMessage
                             action =
                                 Some
                                     {|
@@ -1526,7 +1522,7 @@ module NutritionSlot =
                                         onClick = setDoseTo100
                                         disabled = held
                                     |}
-                            onClose = Some(fun () -> setLockNoticeDismissed true)
+                            onClose = Some(fun () -> setShareNoticeDismissed true)
                         |}
 
                 JSX.jsx
