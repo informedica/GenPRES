@@ -39,6 +39,7 @@ let portAtToday () =
 
     StubDatabase.makeSessionPortWith
         StubDatabase.inMemory
+        ignore
         TimeZoneInfo.Utc
         Session.defaultIdleLifetime
         (fun () -> AR.today)

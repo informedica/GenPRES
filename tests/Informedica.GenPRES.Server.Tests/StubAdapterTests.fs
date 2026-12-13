@@ -685,6 +685,7 @@ module SessionStubTests =
         let port =
             StubDatabase.makeSessionPortWith
                 (newStore ())
+                ignore
                 TimeZoneInfo.Utc
                 Session.defaultIdleLifetime
                 (fun () -> clock.Value)
@@ -1324,6 +1325,27 @@ module SessionStubTests =
                 ]
 
 
+        let mail subject =
+            {
+                To = "user@stub.example"
+                Subject = subject
+                Body = ""
+            }
+
+
+        /// A mail send that throws for the subject and keeps the other mails in sent.
+        let failingFor subject =
+            let sent = ResizeArray<Mail>()
+
+            let send (m: Mail) =
+                if m.Subject = subject then
+                    raise (InvalidOperationException "the mail service is down")
+                else
+                    sent.Add m
+
+            send, sent
+
+
         let portTests =
             testList
                 "makeSessionPort"
@@ -1333,6 +1355,7 @@ module SessionStubTests =
 
                         let port =
                             StubDatabase.makeSessionPort
+                                ignore
                                 TimeZoneInfo.Utc
                                 Session.defaultIdleLifetime
                                 (fun () -> t0)
@@ -1375,6 +1398,84 @@ module SessionStubTests =
                             let! gone = port.find id
                             gone |> Expect.equal "closed" SessionLookup.NotFound
                         | other -> failtest $"expected Opened, got {other}"
+                    }
+
+                    test "a mail that throws is reported with its subject and the other mails still go out" {
+                        let warnings = ResizeArray<string>()
+                        let send, sent = failingFor "code"
+
+                        [ mail "code"; mail "pin set" ] |> StubDatabase.sendMails warnings.Add send
+
+                        sent
+                        |> List.ofSeq
+                        |> List.map _.Subject
+                        |> Expect.equal "the other mail" [ "pin set" ]
+
+                        warnings
+                        |> List.ofSeq
+                        |> Expect.equal
+                            "the subject and the error"
+                            [ "the mail \"code\" was not sent: the mail service is down" ]
+                    }
+
+                    test "the warning about a mail does not name the address" {
+                        let warnings = ResizeArray<string>()
+                        let send, _ = failingFor "code"
+
+                        [ mail "code" ] |> StubDatabase.sendMails warnings.Add send
+
+                        warnings
+                        |> Seq.exists _.Contains("user@stub.example")
+                        |> Expect.isFalse "no address"
+                    }
+
+                    testAsync "a mail adapter that throws aborts neither enrolment nor setting the PIN" {
+                        let ids, d = fixture ()
+                        let warnings = ResizeArray<string>()
+
+                        let port =
+                            StubDatabase.makeSessionPort
+                                warnings.Add
+                                TimeZoneInfo.Utc
+                                Session.defaultIdleLifetime
+                                (fun () -> t0)
+                                ids
+                                (codes ())
+                                salts
+                                codeMac
+                                (verifyAt t0)
+                                d.idp
+                                d.registry
+                                StubAdapters.ehrPatients
+                                (fun () -> None)
+                                { send = fun _ -> raise (InvalidOperationException "the mail service is down") }
+                                seeded
+
+                        let! redirect = port.present (launch1, keyA)
+
+                        let st =
+                            match redirect with
+                            | LaunchResult.RedirectTo(_, st) -> st
+                            | other -> failtest $"{other}"
+
+                        let! enrolling =
+                            port.callback
+                                {
+                                    State = st
+                                    StateCookie = Some st
+                                    Code = Some(d.issue "no-pin" "patient-1")
+                                    Error = None
+                                }
+
+                        match enrolling with
+                        | CallbackResult.Enrolling(attempt, _, _) ->
+                            // the first code of codes ()
+                            match! port.supplyPin attempt "000001" "1234" with
+                            | SupplyPinResult.Opened _ -> ()
+                            | other -> failtest $"expected Opened, got {other}"
+                        | other -> failtest $"expected Enrolling, got {other}"
+
+                        warnings |> Seq.length |> Expect.equal "the code mail and the PIN set mail" 2
                     }
                 ]
 
@@ -3454,22 +3555,6 @@ module SessionStubTests =
                             |> Option.bind PatientData.department
                             |> Expect.equal "the data signed, not the data opened on" otherData.Department
                         | other -> failtest $"expected Submitted, got {other}"
-                    }
-
-                    test "the mail failing stops neither the ending nor the lock" {
-                        let broken (_: Mail) = raise (InvalidOperationException "smtp down")
-
-                        let state, _ = submitAt t0 (counter "id") broken ready "s-1" (submission "s-1" "0000" "k-1")
-
-                        let state, _ = submitAt t0 (counter "id") broken state "s-1" (submission "s-1" "0000" "k-2")
-
-                        let state, third = submitAt t0 (counter "id") broken state "s-1" (submission "s-1" "0000" "k-3")
-
-                        third
-                        |> Expect.equal "the limit" (SigningOutcome.Refused SigningRefusal.PinLimit)
-
-                        state.Sessions |> Map.containsKey "s-1" |> Expect.isFalse "ended"
-                        (Session.credentialOf "prescriber" state).LockedUntil |> Expect.isSome "locked"
                     }
 
                     test

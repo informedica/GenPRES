@@ -1970,4 +1970,5 @@ module SqlSessions =
 
 
     /// Makes the session port that keeps its state in the database.
-    let makeSessionPort warn cs zone now = StubDatabase.makeSessionPortWith (store warn cs zone now) zone
+    let makeSessionPort warn cs zone now =
+        StubDatabase.makeSessionPortWith (store warn cs zone now) warn zone

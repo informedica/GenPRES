@@ -61,6 +61,7 @@ let portAt (clock: DateTime ref) (initial: Session.State) =
 
     StubDatabase.makeSessionPortWith
         StubDatabase.inMemory
+        ignore
         TimeZoneInfo.Utc
         hour
         (fun () -> clock.Value)
