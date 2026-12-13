@@ -30,4 +30,28 @@
     <!-- Missing-doc noise stays off for now; FS3390 (malformed doc) already warns per project. -->
     <FsDocsWarnOnMissingDocs>false</FsDocsWarnOnMissingDocs>
   </PropertyGroup>
+  <!--
+    NuGet audit checks the packages of a project against the known vulnerabilities during the restore and reports a
+    finding as NU1901 (low), NU1902 (moderate), NU1903 (high) or NU1904 (critical). A warning without a line number
+    gets no annotation in GitHub Actions.
+
+    The restore of a shipped project turns every finding into an error, so the build fails locally, in CI and in the
+    Docker image build. The shipped projects are the projects under src that take their packages from the main Paket
+    group. The client project takes its packages from the Client group and is left out, like the projects of the
+    Build, Test and Benchmark groups, which keep the findings as warnings. The restore of a test project restores the
+    shipped projects it references, so it fails on their findings as well.
+
+    NU1900, a failure to read the vulnerability data, stays a warning, so an offline restore still succeeds.
+  -->
+  <PropertyGroup Condition="$([MSBuild]::MakeRelative('$(MSBuildThisFileDirectory)', '$(MSBuildProjectDirectory)').StartsWith('src')) And '$(MSBuildProjectName)' != 'Informedica.GenPRES.Client'">
+    <WarningsAsErrors>$(WarningsAsErrors);NU1901;NU1902;NU1903;NU1904</WarningsAsErrors>
+  </PropertyGroup>
+  <!--
+    A known vulnerability that has been assessed as acceptable for GenPRES. NuGet audit leaves an advisory listed here
+    out of the restore of every project. To add an entry, read the advisory, check whether GenPRES reaches the affected
+    code, and write the reason and the date of the assessment in a comment above the entry. NuGetAuditSuppress has no
+    end date, so remove an entry when the package is updated past the affected versions.
+
+    <NuGetAuditSuppress Include="https://github.com/advisories/GHSA-xxxx-xxxx-xxxx" />
+  -->
 </Project>

@@ -151,6 +151,13 @@ To add a package: put the `nuget` line in the group of its consumer, add it to t
 project's `paket.references` under that group, run `dotnet paket install`, and commit
 `paket.dependencies`, `paket.lock` and the touched `paket.references` files.
 
+The restore of a project under `src/`, except the client, fails on a package with a known
+vulnerability of any severity (NU1901 to NU1904), locally, in CI and in the Docker build. A test
+project fails too, because its restore includes the `src/` projects it references. The other
+projects keep these findings as warnings. Update the package to a fixed version. When an advisory
+has been assessed as acceptable, list it as a `NuGetAuditSuppress` item in `Directory.Build.props`,
+with the reason and the date of the assessment in a comment above it.
+
 ### Changelog & Release Automation (EasyBuild.ShipIt)
 
 [EasyBuild.ShipIt](https://github.com/easybuild-org/EasyBuild.ShipIt) derives the next version and
