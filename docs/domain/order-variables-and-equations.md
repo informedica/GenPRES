@@ -625,7 +625,8 @@ effect   := SetOrderVariableRangeBack v target | SetAllOrderVariableRangesBack t
           | SolveOrder mode | EnumerateOrderVariableValues cap rate [original]
           | EnumerateRateValues cap r [original]
           | CoarsenIncrements n | RecordCalculatedConstraints | SetNormDose
-          | SelectNearestComponentQuantity | Unless conditions effect | Try effects
+          | SelectNearestComponentQuantity | Unless conditions effect | KeepOrderOnFailure effects
+          | FirstThatSucceeds [effects] ... | RequireWithinDefinedConstraints v
 
 CalcConstraints := SetAllOrderVariableRangesBack CalculatedElseDefined ;
                    SolveOrder MinMax ;
@@ -649,7 +650,7 @@ Reset           := SetAllOrderVariableRangesBack Calculated ; EnumerateOrderVari
                    Unless solved SolveOrder Values
 values r [o]    := Unless HasValues EnumerateOrderVariableValues cap rate ; Unless solved SolveOrder Values ;
                    SelectNearestComponentQuantity ; EnumerateRateValues cap r [o]
-norm dose       := Unless CanSetNormDose Try EnumerateOrderVariableValues Larger rate ; SetNormDose
+norm dose       := Unless CanSetNormDose KeepOrderOnFailure EnumerateOrderVariableValues Larger rate ; SetNormDose
 Recipe          := SetBackUndetermined kept stays target ; SetOrderVariableRangeBack v target ; ...
 mode            := MinMax | Values     both include the narrowing to products
 cap             := Default | Larger
