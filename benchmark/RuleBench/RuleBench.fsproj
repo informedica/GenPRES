@@ -8,6 +8,7 @@
     <DisableImplicitFSharpCoreReference>true</DisableImplicitFSharpCoreReference>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="..\..\tests\Informedica.GenORDER.Tests\TestHelpers.fs" />
     <Compile Include="..\..\tests\Informedica.GenORDER.Tests\SamplePatients.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
