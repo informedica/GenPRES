@@ -330,6 +330,15 @@ module Types =
         | Closest
 
 
+    /// The dose quantity that a rebuilt order gets again.
+    [<RequireQualifiedAccess>]
+    type DoseTarget =
+        /// The value nearest at or above the dose quantity.
+        | Quantity of ValueUnit
+        /// The same share of the orderable quantity: the dose quantity divided by the orderable quantity.
+        | Share of BigRational
+
+
     /// Commands that can be executed on an order for calculations
     type OrderCommand =
         | CalcMinMax of Order
@@ -341,6 +350,9 @@ module Types =
         | SolveOrder of Order
         /// Sets each named component to the given quantity in the orderable, where the order allows it.
         | SetComponentQuantities of Order * (string * ValueUnit) list
+        /// Sets the dose quantity to the dose target, and the rate to rate when the time fits it, else to the
+        /// smallest rate that fits.
+        | SetDoseAndRate of Order * DoseTarget * rate: ValueUnit option
         | ChangeProperty of Order * ChangePropertyCommand
 
     /// Changes an order property. A decrease or increase steps by the increment constraint and can go
@@ -491,6 +503,9 @@ module Types =
         | Readjust
         /// Set each named component to its quantity in the orderable, where the order allows it.
         | SetComponentQuantities of (string * ValueUnit) list
+        /// Set the dose quantity to the dose target, and the rate to rate when the time fits it, else to the
+        /// smallest rate that fits. Changes nothing on an order that is not composed or has no time.
+        | SetDoseAndRate of DoseTarget * rate: ValueUnit option
 
 
     /// The range an effect sets the current range of a variable back to.

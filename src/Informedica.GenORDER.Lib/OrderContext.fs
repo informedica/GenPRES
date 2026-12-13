@@ -808,6 +808,7 @@ module OrderContext =
     open Helpers
 
     module Prescription = Order.Schedule
+    module OrderAction = OrderProcessor.OrderAction
 
 
     /// The filter with no options and no choices.
@@ -1586,8 +1587,8 @@ Scenarios: {scenarios}
 
     /// Sets the component quantities of the previous context again on a context rebuilt after a component
     /// selection or a diluent choice: each component by name, and the quantity of the previous diluent on
-    /// the new diluent. Nothing is set when a component of the previous order has no single quantity, or
-    /// when solving fails.
+    /// the new diluent. A component that the rebuilt order does not have is left out. Nothing is set when a
+    /// component of the previous order has no single quantity, or when solving fails.
     let setComponentQuantities logger (previous: OrderContext) (ctx: OrderContext) =
         match previous.Scenarios |> Array.tryExactlyOne, ctx.Scenarios |> Array.tryExactlyOne with
         | Some prev, Some sc ->
@@ -1599,7 +1600,16 @@ Scenarios: {scenarios}
                     | Some p, Some d when name = p -> d
                     | _ -> name
 
-                let qtys = qtys |> List.map (fun (n, q) -> cmpName n, q)
+                let names =
+                    sc.Order.Orderable.Components
+                    |> List.map (_.Name >> Name.toString)
+                    |> Set.ofList
+
+                // a component that is no longer in the order gets no quantity
+                let qtys =
+                    qtys
+                    |> List.map (fun (n, q) -> cmpName n, q)
+                    |> List.filter (fun (n, _) -> names |> Set.contains n)
 
                 match
                     ctx
@@ -1612,12 +1622,62 @@ Scenarios: {scenarios}
         | _ -> ctx
 
 
-    /// Sets the component quantities of the context as sent on the evaluated context after a component
-    /// selection or a diluent choice. Any other command returns the context unchanged.
+    /// How the dose quantity of the previous context is set again on a rebuilt context.
+    [<RequireQualifiedAccess>]
+    type DoseAgain =
+        /// The same dose quantity, as after a diluent choice, which keeps the orderable quantity.
+        | SameQuantity
+        /// The same share of the orderable quantity, as after a component selection, which changes it.
+        | SameShare
+
+
+    /// Sets the dose quantity and the rate of the previous context again on a context rebuilt after a diluent
+    /// choice or a component selection, after its component quantities were set again. The dose quantity is set
+    /// as doseAgain says. Nothing is set when the previous dose quantity has no single value, or when solving
+    /// fails.
+    let setDoseAndRate logger doseAgain (previous: OrderContext) (ctx: OrderContext) =
+        match previous.Scenarios |> Array.tryExactlyOne with
+        | Some prev ->
+            let rate =
+                prev.Order.Orderable.Dose.Rate
+                |> OrderVariable.Rate.toOrdVar
+                |> OrderVariable.solvedValue
+
+            let target =
+                match doseAgain with
+                | DoseAgain.SameQuantity ->
+                    prev.Order.Orderable.Dose.Quantity
+                    |> OrderVariable.Quantity.toOrdVar
+                    |> OrderVariable.solvedValue
+                    |> Option.map DoseTarget.Quantity
+                | DoseAgain.SameShare -> prev.Order |> OrderAction.doseShare |> Option.map DoseTarget.Share
+
+            match target with
+            | None -> ctx
+            | Some target ->
+                match
+                    ctx
+                    |> processScenarioOrder
+                        logger
+                        (fun ord -> SetDoseAndRate(ord, target, rate) |> OrderProcessor.processPipeline logger)
+                with
+                | Evaluated changed -> changed
+                | Refused _ -> ctx
+        | None -> ctx
+
+
+    /// Sets the component quantities, the dose quantity and the rate of the context as sent on the evaluated
+    /// context after a component selection or a diluent choice: after a diluent choice the same dose quantity,
+    /// after a component selection the same share of the orderable quantity. Any other command returns the
+    /// context unchanged.
     let restoreQuantities logger cmd =
         match cmd with
-        | ChangeFilter(sent, _, FilterField.Diluent, _)
-        | SetNthComponents(sent, _) -> setComponentQuantities logger sent
+        | ChangeFilter(sent, _, FilterField.Diluent, _) ->
+            setComponentQuantities logger sent
+            >> setDoseAndRate logger DoseAgain.SameQuantity sent
+        | SetNthComponents(sent, _) ->
+            setComponentQuantities logger sent
+            >> setDoseAndRate logger DoseAgain.SameShare sent
         | _ -> id
 
 
