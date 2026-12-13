@@ -614,6 +614,9 @@ module Types =
         | FirstThatSucceeds of OrderEffect list list
         /// Fails when the variable lies outside its defined constraints, so a FirstThatSucceeds tries its next list.
         | RequireWithinDefinedConstraints of OrderVariableReference
+        /// Sets the dose quantity to the value closest to the share times the orderable quantity at the time the
+        /// effect runs. Fails with ValueNotInRange when the orderable quantity has no single value.
+        | SelectDoseShare of share: BigRational
         /// Calculates the calculated constraints from the defined constraints by running the effects on a
         /// copy of the order, so the values of the order stay. When the effects fail, the calculated
         /// constraints stay as they are.
