@@ -275,7 +275,7 @@ NUGET
       Microsoft.IdentityModel.JsonWebTokens (>= 8.17)
       Microsoft.IdentityModel.Tokens (>= 8.17)
     System.Memory (4.6.3)
-    System.Text.Json (10.0.7)
+    System.Text.Json (10.0.16)
     Unquote (7.0.1)
       FSharp.Core (>= 6.0)
     Validus (4.1.4)
