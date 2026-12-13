@@ -17260,23 +17260,92 @@ module Tests =
                         |> Expect.isTrue "the suppositories load"
                     }
 
-                    // The products of a dose rule give no single form unit when there are several, even with the
-                    // same unit, so such a dose rule matches a form route of any unit, as addFormLimits matches it.
-                    test "a refused form route leaves the dose rules of another form unit with a single product" {
+                    test "a refused form route in mL leaves every dose rule, also the tablets with several products" {
                         let tablets = doseRules.Value |> Array.filter (isOf "ORAAL" "tablet")
-                        let single = tablets |> Array.filter (productCount >> (=) 1) |> Array.length
-                        single > 0 |> Expect.isTrue "the demo has oral tablets with a single product"
+
+                        tablets
+                        |> Array.exists (productCount >> (<) 1)
+                        |> Expect.isTrue "the demo has oral tablets with several products"
+
+                        piece.Value
+                        |> Units.toStringEngShortWithoutGroup
+                        |> Expect.equal "their form unit" "stuk"
 
                         let kept, _ = leftOut { tablet () with Unit = Units.Volume.milliLiter }
 
                         kept
-                        |> Array.filter (isOf "ORAAL" "tablet")
-                        |> Array.forall (productCount >> (=) 1)
-                        |> Expect.isTrue "only the tablets with a single product load"
-
-                        kept
                         |> Array.length
-                        |> Expect.equal "the others load" (doseRules.Value.Length - (tablets.Length - single))
+                        |> Expect.equal "every dose rule loads" doseRules.Value.Length
+                    }
+
+                    test "every oral tablet matches a form route in its form unit and none a form route in mL" {
+                        let matches fr dr =
+                            dr |> DoseRule.formRoutesOf Fixtures.rm.Value [| fr |] |> Array.isEmpty |> not
+
+                        let tablets = doseRules.Value |> Array.filter (isOf "ORAAL" "tablet")
+
+                        tablets
+                        |> Array.forall (matches (tablet ()))
+                        |> Expect.isTrue "every tablet matches stuk"
+
+                        tablets
+                        |> Array.exists (matches { tablet () with Unit = Units.Volume.milliLiter })
+                        |> Expect.isFalse "no tablet matches mL"
+                    }
+
+                    test "a dose rule whose products have different form units matches a form route of any unit" {
+                        // a tablet with several products, whose first component limit has at least one product
+                        let dr =
+                            doseRules.Value
+                            |> Array.filter (isOf "ORAAL" "tablet")
+                            |> Array.find (fun dr ->
+                                productCount dr > 1 && dr.ComponentLimits[0].Products |> Array.isEmpty |> not
+                            )
+
+                        let inMl (p: ProductComponent) = { p with FormUnit = Units.Volume.milliLiter }
+
+                        let mixed =
+                            { dr with
+                                ComponentLimits =
+                                    dr.ComponentLimits
+                                    |> Array.mapi (fun i cl ->
+                                        if i > 0 then
+                                            cl
+                                        else
+                                            { cl with
+                                                Products =
+                                                    cl.Products |> Array.mapi (fun j p -> if j = 0 then inMl p else p)
+                                            }
+                                    )
+                            }
+
+                        mixed
+                        |> DoseRule.formRoutesOf Fixtures.rm.Value [| { tablet () with Unit = Units.Mass.gram } |]
+                        |> Array.isEmpty
+                        |> Expect.isFalse "matches a form route in gram"
+                    }
+
+                    test "an oral tablet with several products gets the form limit of the form route in stuk, not in mL" {
+                        let inMl =
+                            { tablet () with
+                                Unit = Units.Volume.milliLiter
+                                MinDoseQty = mgOf 3N
+                                MaxDoseQty = mgOf 4N
+                            }
+
+                        doseRules.Value
+                        |> Array.filter (isOf "ORAAL" "tablet")
+                        |> Array.find (productCount >> (<) 1)
+                        |> DoseRule.addFormLimits Fixtures.rm.Value [| tablet (); inMl |]
+                        |> _.FormLimit
+                        |> Option.map _.Quantity
+                        |> Expect.equal
+                            "the limits in stuk"
+                            (Some
+                                {
+                                    Min = mgOf 1N |> Option.map Limit.Inclusive
+                                    Max = mgOf 2N |> Option.map Limit.Inclusive
+                                })
                     }
 
                     test "a refused form route leaves out no dose rule without a form" {
