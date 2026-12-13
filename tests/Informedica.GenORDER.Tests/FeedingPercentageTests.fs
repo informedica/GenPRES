@@ -1,4 +1,4 @@
-/// The percentage of a supplement against the feeding volume of the main order it is linked to: gram per dL for a
+/// The percentage of a dose of a supplement against a dose of the main order it is linked to: gram per dL for a
 /// powder and mL per dL for a liquid.
 module FeedingPercentageTests
 
@@ -77,8 +77,17 @@ module Fixtures =
     /// A feeding of 8 x 20 mL a day, 160 mL a day.
     let feeding = lazy (medication "voeding" Units.Volume.milliLiter 20N 8N |> solved)
 
+    /// A feeding of 8 x 8 mL a day, 64 mL a day.
+    let smallFeeding = lazy (medication "voeding" Units.Volume.milliLiter 8N 8N |> solved)
+
+    /// A feeding of 20 mL an hour.
+    let dripFeeding = lazy (continuous "voeding" 20N |> solved)
+
     /// A powder of 4 x 1 gram a day, 4 gram a day.
     let powder = lazy (medication "poeder" Units.Mass.gram 1N 4N |> solved)
+
+    /// A powder of 8 x 1 gram a day, the frequency of the feeding.
+    let powderEight = lazy (medication "poeder" Units.Mass.gram 1N 8N |> solved)
 
     /// A liquid of 4 x 3 mL a day, 12 mL a day.
     let liquid = lazy (medication "drank" Units.Volume.milliLiter 3N 4N |> solved)
@@ -107,31 +116,59 @@ let tests =
     testList
         "feeding percentage"
         [
-            test "a powder of 4 gram a day in a feeding of 160 mL a day is 2.5 gram per dL" {
+            test "a powder of 4 x 1 gram a day in a feeding of 8 x 20 mL a day is 5 gram per dL" {
                 [|
                     feeding.Value |> contextOf "c-f" "o-f"
                     powder.Value |> linkedOf "c-p" "o-p" "c-f"
                 |]
                 |> OrderPlan.feedingPercentagesOver
-                |> Expect.equal "the percentage of the powder" [| "o-p", 2.5m |]
+                |> Expect.equal "the percentage of the powder" [| "o-p", 5m |]
             }
 
-            test "a liquid of 12 mL a day in a feeding of 160 mL a day is 7.5 mL per dL" {
+            test "a powder of 8 x 1 gram a day in a feeding of 8 x 20 mL a day is 5 gram per dL" {
+                [|
+                    feeding.Value |> contextOf "c-f" "o-f"
+                    powderEight.Value |> linkedOf "c-p" "o-p" "c-f"
+                |]
+                |> OrderPlan.feedingPercentagesOver
+                |> Expect.equal "the percentage of the powder" [| "o-p", 5m |]
+            }
+
+            test
+                "a powder of 4 x 1 gram a day in a feeding of 8 x 8 mL a day is 12.5 gram per dL, not the 6.25 gram per dL of the doses per day" {
+                [|
+                    smallFeeding.Value |> contextOf "c-f" "o-f"
+                    powder.Value |> linkedOf "c-p" "o-p" "c-f"
+                |]
+                |> OrderPlan.feedingPercentagesOver
+                |> Expect.equal "the percentage of the powder" [| "o-p", 12.5m |]
+            }
+
+            test "a liquid of 4 x 3 mL a day in a feeding of 8 x 20 mL a day is 15 mL per dL" {
                 [|
                     feeding.Value |> contextOf "c-f" "o-f"
                     liquid.Value |> linkedOf "c-l" "o-l" "c-f"
                 |]
                 |> OrderPlan.feedingPercentagesOver
-                |> Expect.equal "the percentage of the liquid" [| "o-l", 7.5m |]
+                |> Expect.equal "the percentage of the liquid" [| "o-l", 15m |]
             }
 
-            test "a continuous liquid of 12 mL a day in a feeding of 160 mL a day is 7.5 mL per dL" {
+            test "a continuous liquid in a feeding of 8 x 20 mL a day has no percentage" {
                 [|
                     feeding.Value |> contextOf "c-f" "o-f"
                     drip.Value |> linkedOf "c-d" "o-d" "c-f"
                 |]
                 |> OrderPlan.feedingPercentagesOver
-                |> Expect.equal "the percentage of the continuous liquid" [| "o-d", 7.5m |]
+                |> Expect.isEmpty "no percentage"
+            }
+
+            test "a powder in a continuous feeding has no percentage" {
+                [|
+                    dripFeeding.Value |> contextOf "c-f" "o-f"
+                    powder.Value |> linkedOf "c-p" "o-p" "c-f"
+                |]
+                |> OrderPlan.feedingPercentagesOver
+                |> Expect.isEmpty "no percentage"
             }
 
             test "two supplements of one feeding each have their own percentage" {
@@ -141,7 +178,7 @@ let tests =
                     liquid.Value |> linkedOf "c-l" "o-l" "c-f"
                 |]
                 |> OrderPlan.feedingPercentagesOver
-                |> Expect.equal "the percentages" [| "o-p", 2.5m; "o-l", 7.5m |]
+                |> Expect.equal "the percentages" [| "o-p", 5m; "o-l", 15m |]
             }
 
             test "an order that is not linked has no percentage" {

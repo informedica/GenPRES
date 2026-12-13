@@ -269,7 +269,7 @@ module OrderPlan =
 
     module CorePatientData = Informedica.GenCore.Lib.Patients.PatientData
     module CoreConversions = Informedica.GenCore.Lib.Conversions
-    module FeedingPercentage = Informedica.GenCore.Lib.Calculations.FeedingPercentage
+    module MassPercentage = Informedica.GenCore.Lib.Calculations.MassPercentage
     module Variable = Informedica.GenSolver.Lib.Variable
     module ValueRange = Informedica.GenSolver.Lib.Variable.ValueRange
     module ValueSet = Informedica.GenSolver.Lib.Variable.ValueRange.ValueSet
@@ -328,14 +328,11 @@ module OrderPlan =
 
     /// Returns the percentage of the order of each linked context against the feeding volume of the order of its main
     /// context, with the id of the linked order: gram per dL for a linked order dosed in a unit of mass, and mL per dL
-    /// for one dosed in a unit of volume. The amount is the orderable dose per day of the linked order and the volume
-    /// is the dose volume per day of the main order. A context counts only with exactly one scenario. A linked order
-    /// without a main order among the contexts, dosed in another unit, or whose amount or main volume is not a single
-    /// value, has no percentage.
+    /// for one dosed in a unit of volume. The amount is the orderable dose quantity of the linked order and the volume
+    /// is the orderable dose quantity of the main order, both per administration. A context counts only with exactly
+    /// one scenario. A linked order without a main order among the contexts, dosed in another unit, continuous or
+    /// with a continuous main order, or whose amount or main volume is not a single value, has no percentage.
     let feedingPercentagesOver (contexts: PlanContext[]) =
-        let day = Units.Time.day
-        let mLPerDay = Units.Volume.milliLiter |> ValueUnit.per day
-
         // the value of a variable in the unit u when the variable holds a single value
         let singleValueIn u var =
             var
@@ -348,42 +345,45 @@ module OrderPlan =
                 | _ -> None
             )
 
-        // the unit of the dose that Totals.getDosePerTime reads for the schedule of the order
-        let hasGroup group (ord: Order) =
+        // a continuous order has a rate and no dose quantity per administration
+        let doseQuantity (ord: Order) =
             match ord.Schedule with
-            | Schedule.Continuous _ -> ord.Orderable.Dose.Rate |> OrderVariable.Rate.toOrdVar
+            | Schedule.Continuous _ -> None
             | Schedule.Timed _
-            | Schedule.Discontinuous _ -> ord.Orderable.Dose.PerTime |> OrderVariable.PerTime.toOrdVar
+            | Schedule.Discontinuous _
             | Schedule.Once
-            | Schedule.OnceTimed _ -> ord.Orderable.Dose.Quantity |> OrderVariable.Quantity.toOrdVar
-            |> OrderVariable.getVar
-            |> Variable.getUnit
+            | Schedule.OnceTimed _ ->
+                ord.Orderable.Dose.Quantity
+                |> OrderVariable.Quantity.toOrdVar
+                |> OrderVariable.getVar
+                |> Some
+
+        let hasGroup group ord =
+            ord
+            |> doseQuantity
+            |> Option.bind Variable.getUnit
             |> Option.exists (Units.hasGroup group)
 
-        let perDay u (ord: Order) =
-            ord.Orderable.Dose
-            |> Totals.getDosePerTime u day ord.Schedule
-            |> singleValueIn (u |> ValueUnit.per day)
+        let quantityIn u ord = ord |> doseQuantity |> Option.bind (singleValueIn u)
 
-        let feedingVolume (ord: Order) =
-            ord.Orderable.Dose
-            |> Totals.getVolume day ord.Schedule
-            |> Option.bind (singleValueIn mLPerDay)
+        let feedingVolume ord =
+            ord
+            |> quantityIn Units.Volume.milliLiter
             |> Option.map CoreConversions.milliLiterFromDecimal
 
         // the percentage is calculated with the units of measure of GenCORE and returned without them
-        let percentage volume (ord: Order) =
+        let percentage volume ord =
             if ord |> hasGroup Units.Mass.gram then
                 ord
-                |> perDay Units.Mass.gram
+                |> quantityIn Units.Mass.gram
                 |> Option.map CoreConversions.gramFromDecimal
-                |> Option.bind (FeedingPercentage.percentage volume)
+                |> Option.bind (MassPercentage.percentage volume)
                 |> Option.map decimal
             elif ord |> hasGroup Units.Volume.milliLiter then
                 ord
-                |> perDay Units.Volume.milliLiter
+                |> quantityIn Units.Volume.milliLiter
                 |> Option.map CoreConversions.milliLiterFromDecimal
-                |> Option.bind (FeedingPercentage.percentage volume)
+                |> Option.bind (MassPercentage.percentage volume)
                 |> Option.map decimal
             else
                 None

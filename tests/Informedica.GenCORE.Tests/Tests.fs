@@ -515,9 +515,9 @@ module Tests =
                 ]
 
 
-    module FeedingPercentageTests =
+    module MassPercentageTests =
 
-        open Calculations.FeedingPercentage
+        open Calculations.MassPercentage
 
 
         /// Rounds a value to a number of decimals.
@@ -527,7 +527,7 @@ module Tests =
 
         let tests =
             testList
-                "FeedingPercentage"
+                "MassPercentage"
                 [
                     testList
                         "percentage"
@@ -4221,7 +4221,7 @@ module Tests =
         [
             CalculationTests.tests
             EmergencyTests.tests
-            FeedingPercentageTests.tests
+            MassPercentageTests.tests
             MinMaxTests.tests
             MinMaxTests2.tests
             MinMaxTests2.DtoTests.tests
