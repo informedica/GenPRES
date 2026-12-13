@@ -14,6 +14,8 @@ module Adapters =
     // unqualified.
     open Informedica.GenOrder.Lib
 
+    module ConsoleWriter = Informedica.Utils.Lib.ConsoleWriter.NewLineTime
+
 
     let private interactionJsonCache =
         lazy
@@ -420,20 +422,15 @@ module Adapters =
             // The session port over the SQLite store when store is set, otherwise in memory. In memory, the sessions
             // and the record live as long as this AppEnv.
             session =
+                // Reports a failing store and a mail that could not be sent.
+                let warn msg = ConsoleWriter.writeWarningMessage $"session: %s{msg}"
+
                 let makeSessionPort =
                     match store with
-                    | None -> StubDatabase.makeSessionPort zone
+                    | None -> StubDatabase.makeSessionPort warn zone
                     | Some value ->
                         let cs = SqlDatabase.connectionString (Informedica.Utils.Lib.AppPath.rootPath ()) value
-
-                        SqlSessions.makeSessionPort
-                            (fun msg ->
-                                Informedica.Utils.Lib.ConsoleWriter.NewLineTime.writeWarningMessage
-                                    $"session store: %s{msg}"
-                            )
-                            cs
-                            zone
-                            (fun () -> DateTime.UtcNow)
+                        SqlSessions.makeSessionPort warn cs zone (fun () -> DateTime.UtcNow)
 
                 makeSessionPort
                     sessionIdle

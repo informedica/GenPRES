@@ -811,12 +811,23 @@ module StubDatabase =
         }
 
 
+    /// Sends each mail through send. A mail that throws does not stop the other mails; warn gets the subject of
+    /// the mail and the error, never the address.
+    let sendMails warn send (mails: Mail list) =
+        for m in mails do
+            try
+                send m
+            with e ->
+                warn $"the mail \"%s{m.Subject}\" was not sent: %s{e.Message}"
+
+
     /// Makes the session port over a session store. Every request runs under one lock and loads its rows first.
     /// When a load throws, the state is unchanged: challenge and submit return StoreFailed, and the other
     /// requests fail. find, seen, openVersion, refresh, challenge and submit first end the session when it has
     /// been idle too long.
     let makeSessionPortWith
         (store: SessionStore)
+        (warn: string -> unit)
         (zone: TimeZoneInfo)
         (idle: TimeSpan)
         (now: unit -> DateTime)
@@ -838,7 +849,7 @@ module StubDatabase =
 
         // Mail goes out only after the store has taken the writes of the request. The Session functions get a send
         // that collects the mail, and the collected mail is sent when the writes succeed; when the store refuses
-        // them, the mail is dropped. A mail that throws does not fail the request.
+        // them, the mail is dropped. A mail that throws does not fail the request; warn reports it.
         let collected = Collections.Generic.List<Mail>()
 
         let mail = { send = fun m -> lock gate (fun () -> collected.Add m) }
@@ -848,11 +859,7 @@ module StubDatabase =
             collected.Clear()
 
             if landed then
-                for m in pending do
-                    try
-                        mailPort.send m
-                    with _ ->
-                        ()
+                pending |> sendMails warn mailPort.send
 
         let persisting writes =
             match store.persist writes with

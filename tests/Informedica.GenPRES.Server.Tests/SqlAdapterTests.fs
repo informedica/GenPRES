@@ -31,6 +31,7 @@ let portOver (store: StubDatabase.SessionStore) =
     let port =
         StubDatabase.makeSessionPortWith
             store
+            ignore
             TimeZoneInfo.Utc
             Session.defaultIdleLifetime
             (fun () -> t0)

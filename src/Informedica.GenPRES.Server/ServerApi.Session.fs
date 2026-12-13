@@ -1736,17 +1736,12 @@ module Session =
                                         // The wrong-PIN limit is reached, so the session ends.
                                         let subject, body = Mails.pinLimit user.DisplayName
 
-                                        // The mail is best effort: the ending and the lock are stored even
-                                        // when sending fails.
-                                        try
-                                            send
-                                                {
-                                                    To = fresh.MailAddress
-                                                    Subject = subject
-                                                    Body = body
-                                                }
-                                        with _ ->
-                                            ()
+                                        send
+                                            {
+                                                To = fresh.MailAddress
+                                                Subject = subject
+                                                Body = body
+                                            }
 
                                         remember
                                             { state with
