@@ -1907,6 +1907,25 @@ Scenarios: {scenarios}
         | _ -> changed
 
 
+    /// Turns a NotSolved refusal of a step of the dose rate into NoDoseFitsTime when the single scenario of the
+    /// sent context has a time and a dose quantity with a single value: on such an order the step changes the
+    /// dose to fit the time, and is refused only when no dose fits. Returns any other outcome unchanged.
+    let refusedRateStep (sent: OrderContext) outcome =
+        let changesDoseToFitTime =
+            sent.Scenarios
+            |> Array.tryExactlyOne
+            |> Option.exists (fun sc ->
+                sc.Order.Schedule |> Order.Schedule.hasTime
+                && sc.Order.Orderable.Dose.Quantity
+                   |> OrderVariable.Quantity.toOrdVar
+                   |> OrderVariable.hasOneValue
+            )
+
+        match outcome with
+        | Refused(a, Refusal.NotSolved) when changesDoseToFitTime -> Refused(a, Refusal.NoDoseFitsTime)
+        | _ -> outcome
+
+
     /// Puts the command as it was sent in a refused outcome, so a value that cannot be solved leaves
     /// the order as it was before the value was set.
     let refusedAsSent sent outcome =
@@ -2017,11 +2036,13 @@ Scenarios: {scenarios}
                 ctx
                 (DecreaseOrderableDoseRate(ntimes, useCalc))
                 (fun changed -> DecreaseOrderableDoseRateProperty(changed |> markDoseChanged ctx, ntimes, useCalc))
+            |> Result.map (refusedRateStep ctx)
         | IncreaseOrderableDoseRateProperty(ctx, ntimes, useCalc) ->
             processPropertyCmd
                 ctx
                 (IncreaseOrderableDoseRate(ntimes, useCalc))
                 (fun changed -> IncreaseOrderableDoseRateProperty(changed |> markDoseChanged ctx, ntimes, useCalc))
+            |> Result.map (refusedRateStep ctx)
         | SetMinOrderableDoseRateProperty ctx ->
             processPropertyCmd ctx SetMinOrderableDoseRate SetMinOrderableDoseRateProperty
         | SetMaxOrderableDoseRateProperty ctx ->
@@ -2101,14 +2122,15 @@ Scenarios: {scenarios}
             |> evaluateAs UpdateOrderContext (fun ctx -> SeedFilter(ctx, source, ind, gen, rte, frm, dt))
 
 
-    /// Maps an outcome to a result with messages. An evaluated outcome and a NotSolved, NoAdjustedDose
-    /// or NoDiluent refusal return their value; any other refusal returns noDoseRulesMessage.
+    /// Maps an outcome to a result with messages. An evaluated outcome and a NotSolved, NoAdjustedDose,
+    /// NoDoseFitsTime or NoDiluent refusal return their value; any other refusal returns noDoseRulesMessage.
     let ofOutcome outcome =
         match outcome with
         | Evaluated a
         // these refusals return the context as it was sent
         | Refused(a, Refusal.NotSolved)
         | Refused(a, Refusal.NoAdjustedDose)
+        | Refused(a, Refusal.NoDoseFitsTime)
         // this refusal returns the context without scenarios
         | Refused(a, Refusal.NoDiluent) -> Ok a
         | Refused _ ->

@@ -86,6 +86,7 @@ module Trail =
             | OrderContextRefusal.NoDiluent -> "NoDiluent"
             | OrderContextRefusal.NotSolved -> "NotSolved"
             | OrderContextRefusal.NoAdjustedDose -> "NoAdjustedDose"
+            | OrderContextRefusal.NoDoseFitsTime -> "NoDoseFitsTime"
 
 
         /// The case name of a snackbar alert.

@@ -737,7 +737,7 @@ let rateRuleTests =
             }
 
             testList
-                "the order context marks a rate step that changes the dose"
+                "the order context on a rate step that changes the dose"
                 [
                     let ctxOf ord =
                         { OrderPlanTests.EvaluateFixtures.pcmContext with
@@ -750,6 +750,10 @@ let rateRuleTests =
                         |> function
                             | Ok cmd -> cmd |> OrderContext.Command.get |> _.Scenarios |> Array.exactlyOne
                             | Error msgs -> failtest $"%A{msgs}"
+
+                    let evaluateOutcome cmd =
+                        cmd
+                        |> OrderContext.evaluateOutcome Scenarios.testStart OrderLogging.noOp (OrderPlanTests.NoRules())
 
                     let hasNotice (sc: OrderScenario) =
                         sc.Prescription
@@ -781,6 +785,24 @@ let rateRuleTests =
 
                         (sc.DoseChangedToFitTime, sc |> hasNotice)
                         |> Expect.equal "no mark and no notice" (false, false)
+                    }
+
+                    test "a rate step up where no dose fits is refused with NoDoseFitsTime and the context as sent" {
+                        let sent = ctxOf amfoRated.Value
+                        let cmd = OrderContext.IncreaseOrderableDoseRateProperty(sent, 200, false)
+
+                        match cmd |> evaluateOutcome with
+                        | Ok(Refused(back, Refusal.NoDoseFitsTime)) ->
+                            back |> OrderContext.Command.get |> Expect.equal "the context as sent" sent
+                        | _ -> failtest "not refused with NoDoseFitsTime"
+                    }
+
+                    test "a rate step that keeps the dose is not refused" {
+                        let cmd = OrderContext.IncreaseOrderableDoseRateProperty(ctxOf amfoRated.Value, 1, false)
+
+                        match cmd |> evaluateOutcome with
+                        | Ok(Evaluated _) -> ()
+                        | _ -> failtest "refused"
                     }
 
                     test "the next command on the order removes the mark" {

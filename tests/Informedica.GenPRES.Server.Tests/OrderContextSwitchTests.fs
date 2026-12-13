@@ -151,6 +151,7 @@ let tests =
                     Refusal.NoDiluent
                     Refusal.NotSolved
                     Refusal.NoAdjustedDose
+                    Refusal.NoDoseFitsTime
                 ]
                 |> List.map OrderContextService.refusalToModel
                 |> Expect.equal
@@ -163,6 +164,7 @@ let tests =
                         OrderContextRefusal.NoDiluent
                         OrderContextRefusal.NotSolved
                         OrderContextRefusal.NoAdjustedDose
+                        OrderContextRefusal.NoDoseFitsTime
                     ]
             }
 

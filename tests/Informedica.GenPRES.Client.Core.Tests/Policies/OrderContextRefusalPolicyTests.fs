@@ -44,6 +44,7 @@ let refusalTerms =
         Terms.``Prescribe Refusal No diluent``
         Terms.``Prescribe Refusal Not solved``
         Terms.``Prescribe Refusal No adjusted dose``
+        Terms.``Prescribe Refusal No dose fits time``
         Terms.``Prescribe Refusal Contact``
     ]
 
@@ -163,6 +164,7 @@ let tests =
                 [
                     OrderContextRefusal.NotSolved, Terms.``Prescribe Refusal Not solved``
                     OrderContextRefusal.NoAdjustedDose, Terms.``Prescribe Refusal No adjusted dose``
+                    OrderContextRefusal.NoDoseFitsTime, Terms.``Prescribe Refusal No dose fits time``
                 ] do
                 test $"a value that cannot be applied gets no notice; the snackbar says it without picks: %A{refusal}" {
                     notice english salbutamol refusal |> Expect.isNone "the order stays, no notice"

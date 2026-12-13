@@ -648,7 +648,12 @@ let refusalTests =
                 |> Expect.equal "refused" (OrderContextView.Refused(paracetamol, OrderContextRefusal.NoDoseRules))
             }
 
-            for refusal in [ OrderContextRefusal.NotSolved; OrderContextRefusal.NoAdjustedDose ] do
+            for refusal in
+                [
+                    OrderContextRefusal.NotSolved
+                    OrderContextRefusal.NoAdjustedDose
+                    OrderContextRefusal.NoDoseFitsTime
+                ] do
                 test
                     $"a change that cannot be applied keeps the context in the workbench and the dialog, and says why: %A{refusal}" {
                     // a reset goes out without the argumentation, so the answer lacks it

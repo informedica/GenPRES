@@ -68,6 +68,8 @@ type Terms =
     | ``Prescribe Refusal Not solved``
     // a change in the dose dialog to a dose per kg or per m2 that the order does not have
     | ``Prescribe Refusal No adjusted dose``
+    // a step of the dose rate that puts the time outside its limits, where no dose fits the time
+    | ``Prescribe Refusal No dose fits time``
     // Who to contact, one sentence for each site.
     | ``Prescribe Refusal Contact``
     | ``Order``

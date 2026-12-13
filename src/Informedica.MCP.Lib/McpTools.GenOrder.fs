@@ -401,6 +401,7 @@ module GenOrderTools =
             + "concentrations"
         | Refusal.NotSolved -> "the order cannot be solved"
         | Refusal.NoAdjustedDose -> "the order has no dose per kg or per m2"
+        | Refusal.NoDoseFitsTime -> "at the new rate the time falls outside its limits, and no dose fits the time"
 
 
     /// The error a tool answers when the evaluation did not give a context.
