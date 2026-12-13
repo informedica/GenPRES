@@ -9,6 +9,7 @@ open Informedica.GenUnits.Lib
 open Informedica.GenSolver.Lib
 open Informedica.GenForm.Lib
 open Informedica.GenOrder.Lib
+open Informedica.Logging.Lib
 
 open Expecto
 open Expecto.Flip
@@ -313,6 +314,13 @@ let timeValue = timeVar >> Option.bind valueOf
 // the value of the orderable dose rate, when it holds one
 let rateValue (ord: Order) =
     (ord.Orderable.Dose.Rate |> OrderVariable.Rate.toOrdVar).Variable |> valueOf
+
+
+// the context of the paracetamol fixture with its single scenario on the order ord
+let ctxOf ord =
+    { OrderPlanTests.EvaluateFixtures.pcmContext with
+        Scenarios = [| { OrderPlanTests.EvaluateFixtures.pcmScenario with Order = ord } |]
+    }
 
 
 // the dose quantity divided by the orderable quantity
@@ -780,11 +788,6 @@ let rateRuleTests =
             testList
                 "the order context on a rate step that changes the dose"
                 [
-                    let ctxOf ord =
-                        { OrderPlanTests.EvaluateFixtures.pcmContext with
-                            Scenarios = [| { OrderPlanTests.EvaluateFixtures.pcmScenario with Order = ord } |]
-                        }
-
                     let evaluate cmd =
                         cmd
                         |> OrderContext.evaluate Scenarios.testStart OrderLogging.noOp (OrderPlanTests.NoRules())
@@ -949,5 +952,141 @@ let doseShareTests =
                 distances
                 |> List.forall (fun d -> d <= 1N / 2N)
                 |> Expect.isTrue $"each step within half a dose increment of the first share: %A{distances}"
+            }
+        ]
+
+
+[<Tests>]
+let doseAgainTests =
+    testList
+        "a diluent choice and a component selection set the dose and the rate again"
+        [
+            let cmpQuantities (ord: Order) =
+                ord.Orderable.Components
+                |> List.map (fun c -> (c.OrderableQuantity |> OrderVariable.Quantity.toOrdVar).Variable |> valueOf)
+
+            test
+                "the dose set again at a share on a dose quantity with a maximum below the orderable quantity is within half a dose increment of the share" {
+                let start = lowDoseMax.Value |> perc 50
+
+                // a different dose and a different orderable quantity than the start
+                let changed =
+                    lowDoseMax.Value
+                    |> perc 100
+                    |> run (fun o -> ChangeProperty(o, IncreaseComponentOrderableQuantity("gluc 10%", 10, false)))
+
+                let again =
+                    changed
+                    |> run (fun o -> SetDoseAndRate(o, DoseTarget.Share(start |> share), None))
+
+                again
+                |> orderableValue
+                |> Expect.notEqual "the orderable quantity changed" (start |> orderableValue)
+
+                again
+                |> distanceToShare (start |> share)
+                |> fun d ->
+                    (d, 1N / 2N)
+                    |> Expect.isLessThanOrEqual "within half a dose increment of the share"
+            }
+
+            // a diluent choice and a component selection rebuild the order; the order as sent gives the values
+            // that are set again
+            for name, sent in
+                [
+                    "50% and a rate set by the user", (fun () -> rated.Value)
+                    "30%", (fun () -> composed.Value |> perc 30)
+                ] do
+                for change, cmdOf in
+                    [
+                        "a diluent choice",
+                        fun ctx -> OrderContext.ChangeFilter(ctx, OrderCategory.Medication, FilterField.Diluent, Some 0)
+                        "a component selection", fun ctx -> OrderContext.SetNthComponents(ctx, [| 0 |])
+                    ] do
+                    test $"%s{change} at %s{name} sets the composition, the dose, the rate and the time again" {
+                        let sent = sent ()
+
+                        let restored =
+                            ctxOf selected.Value
+                            |> OrderContext.restoreQuantities OrderLogging.noOp (ctxOf sent |> cmdOf)
+                            |> _.Scenarios
+                            |> Array.exactlyOne
+                            |> _.Order
+
+                        (restored |> cmpQuantities, restored |> value, restored |> rateValue, restored |> timeValue)
+                        |> Expect.equal
+                            "as sent"
+                            (sent |> cmpQuantities, sent |> value, sent |> rateValue, sent |> timeValue)
+                    }
+
+            test "a quantity a step set outside its constraints is set again on the order made again" {
+                // the fewest steps of the calculated increment of a component that take the order outside its
+                // constraints
+                let stepped =
+                    [
+                        for cmp in composed.Value.Orderable.Components do
+                            for n in 1..20 do
+                                cmp.Name |> Name.toString, n
+                    ]
+                    |> List.tryPick (fun (c, n) ->
+                        ChangeProperty(composed.Value, IncreaseComponentOrderableQuantity(c, n, true))
+                        |> OrderProcessor.processPipeline OrderLogging.noOp
+                        |> Result.toOption
+                        |> Option.filter (Order.checkConstraints false >> List.isEmpty >> not)
+                    )
+                    |> Option.defaultWith (fun () -> failtest "no step leaves a value outside its constraints")
+
+                let qtys = stepped |> OrderContext.componentQuantities |> Option.get
+
+                selected.Value
+                |> run (fun o -> SetComponentQuantities(o, qtys))
+                |> cmpQuantities
+                |> Expect.equal "the quantities as stepped" (stepped |> cmpQuantities)
+            }
+
+            test "a component without a given quantity gets one value, the median of its range" {
+                let qtys = composed.Value |> OrderContext.componentQuantities |> Option.get
+
+                selected.Value
+                |> run (fun o -> SetComponentQuantities(o, qtys |> List.tail))
+                |> Order.isComposed
+                |> Expect.isTrue "every component quantity has one value"
+            }
+
+            test "a component the order made again does not have gets no quantity, and the others are set again" {
+                // the order made again after the last component was turned off
+                let without (ord: Order) =
+                    { ord with
+                        Orderable =
+                            { ord.Orderable with
+                                Components = ord.Orderable.Components |> List.take (ord.Orderable.Components.Length - 1)
+                            }
+                    }
+
+                // a reference the order does not have is logged as a warning; the other levels are left out,
+                // because their messages are expensive to make
+                let events = ResizeArray()
+
+                let logger =
+                    {
+                        Log = events.Add
+                        Enabled = fun level -> level >= Level.Warning
+                    }
+
+                let restored =
+                    ctxOf (selected.Value |> without)
+                    |> OrderContext.setComponentQuantities logger (ctxOf composed.Value)
+                    |> _.Scenarios
+                    |> Array.exactlyOne
+                    |> _.Order
+
+                events
+                |> Seq.filter (fun e -> $"%A{e.Message}".Contains "NoSuchVariable")
+                |> Seq.length
+                |> Expect.equal "no attempt on the removed component" 0
+
+                restored
+                |> cmpQuantities
+                |> Expect.equal "the quantities of the other components" (composed.Value |> without |> cmpQuantities)
             }
         ]

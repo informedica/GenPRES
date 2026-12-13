@@ -454,33 +454,6 @@ let componentQuantityTests =
                 | Error(_, f) -> failtest $"not set: %A{f}"
             }
 
-            test "a quantity the order does not allow leaves its component open, the others are set" {
-                let prep = prepared ()
-                let qtys = prep |> OrderContext.componentQuantities |> Option.get
-                let first = qtys |> List.head |> fst
-
-                let qtys =
-                    qtys
-                    |> List.map (fun (n, q) ->
-                        if n = first then
-                            n, 100000N |> ValueUnit.singleWithUnit Units.Volume.milliLiter
-                        else
-                            n, q
-                    )
-
-                match rebuilt () |> setAgain qtys with
-                | Error(_, f) -> failtest $"not set: %A{f}"
-                | Ok ord ->
-                    let set = ord |> quantities |> Map.ofList
-                    set[first] |> Array.length |> Expect.notEqual "the first open" 1
-
-                    prep
-                    |> quantities
-                    |> List.filter (fst >> (<>) first)
-                    |> List.forall (fun (n, q) -> set[n] = q)
-                    |> Expect.isTrue "the others set"
-            }
-
             test "the context keeps the quantities, the previous diluent's on the new diluent" {
                 let prep = prepared ()
                 let diluent = prep.Orderable.Components |> List.last |> name

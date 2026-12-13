@@ -233,7 +233,8 @@ module OrderProcessor =
         | CalcValues _
         | ReCalcValues _
         | Readjust _
-        | SetComponentQuantities _ -> invalidArg (nameof cmd) "the order program runs this command"
+        | SetComponentQuantities _
+        | SetDoseAndRate _ -> invalidArg (nameof cmd) "the order program runs this command"
         | IncreaseIncrements ord ->
             [
                 {
@@ -1801,24 +1802,76 @@ module OrderProcessor =
                     ]
             | OrderAction.SetComponentQuantities qtys ->
                 // A given quantity need not lie on the increments of the order components, so every
-                // variable goes back to its defined constraints first. A quantity that the order does not
-                // allow leaves the range of its component unchanged.
+                // variable goes back to its defined constraints first. A quantity outside those constraints,
+                // as a step can set, is set as a step sets it. A quantity that the order does not allow
+                // either way leaves the range of its component unchanged. A component without a given
+                // quantity gets its median.
                 Ok
                     [
                         OrderEffect.SetAllOrderVariableRangesBack SetBackTo.Defined
                         OrderEffect.SolveOrder SolveMode.MinMax
                         for cmp, qty in qtys do
+                            let cmpRef = OrderVariableReference.ComponentOrderableQuantity cmp
+
                             OrderEffect.KeepOrderOnFailure
                                 [
-                                    OrderEffect.ConstrainOrderVariableRange(
-                                        OrderVariableReference.ComponentOrderableQuantity cmp,
-                                        qty
-                                    )
-                                    OrderEffect.SolveOrder SolveMode.MinMax
+                                    OrderEffect.FirstThatSucceeds
+                                        [
+                                            [
+                                                OrderEffect.ConstrainOrderVariableRange(cmpRef, qty)
+                                                OrderEffect.SolveOrder SolveMode.MinMax
+                                            ]
+                                            [
+                                                yield!
+                                                    ord
+                                                    |> Recipe.effectsWith
+                                                        StepTimedDoseRate.Released
+                                                        (Recipe.ComponentOrderableQuantityStep cmp)
+                                                OrderEffect.SetOrderVariableRangeBack(cmpRef, SetBackTo.AnyPositive)
+                                                OrderEffect.ConstrainOrderVariableRange(cmpRef, qty)
+                                                OrderEffect.SolveOrder SolveMode.MinMax
+                                            ]
+                                        ]
                                 ]
+
+                        // A component without a given quantity, such as a component that was just added, gets the
+                        // median of its range, as the preset of a new order gives it.
+                        let given = qtys |> List.map fst
+
+                        for cmp in ord.Orderable.Components do
+                            let cmpName = cmp.Name |> WrappedString.Name.toString
+
+                            if given |> List.exists (BCL.String.equalsCapInsens cmpName) |> not then
+                                OrderEffect.KeepOrderOnFailure
+                                    [
+                                        OrderEffect.SelectOrderVariableValue(
+                                            OrderVariableReference.ComponentOrderableQuantity cmpName,
+                                            Choice.Median
+                                        )
+                                        OrderEffect.SolveOrder SolveMode.MinMax
+                                    ]
                         // The same value lists as a newly created order gets.
                         yield! calcValues
                     ]
+            // The dose quantity is set as a percentile sets it, so the dose count and the time follow.
+            | OrderAction.SetDoseAndRate(dose, rate) when ord |> isComposed && ord.Schedule |> Schedule.hasTime ->
+                let qty = OrderVariableReference.OrderableDose DoseProperty.Quantity
+
+                Ok
+                    [
+                        yield! ord |> Recipe.effects Recipe.OrderableDoseQuantityPercentile
+                        match dose with
+                        | DoseTarget.Quantity vu ->
+                            OrderEffect.SelectOrderVariableValue(qty, Choice.Nearest(vu, NearestSide.AtLeast))
+                        | DoseTarget.Share share -> OrderEffect.SelectDoseShare share
+                        OrderEffect.SolveOrder SolveMode.MinMax
+
+                        match rate with
+                        | Some vu -> rateElseSmallest vu
+                        | None when ord |> gotPreset -> medianRate
+                        | None -> ()
+                    ]
+            | OrderAction.SetDoseAndRate _ -> Ok []
             | OrderAction.CalcValues -> Ok calcValues
 
 
@@ -1997,6 +2050,7 @@ module OrderProcessor =
             // The adjust value is set before the action, so the action starts from an order with that value.
             | Readjust(ord, adjust) -> Some(ord |> withAdjustValue adjust, OrderAction.Readjust)
             | SetComponentQuantities(ord, qtys) -> Some(ord, OrderAction.SetComponentQuantities qtys)
+            | SetDoseAndRate(ord, dose, rate) -> Some(ord, OrderAction.SetDoseAndRate(dose, rate))
             | ChangeProperty(ord, cmd) -> cmd |> ofChangeProperty |> Option.map (fun action -> ord, action)
             | IncreaseIncrements _
             | SolveOrder _ -> None
