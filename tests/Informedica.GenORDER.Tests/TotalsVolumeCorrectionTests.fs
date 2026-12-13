@@ -74,7 +74,8 @@ let inBase correction =
         let floor =
             match side with
             | NearestSide.AtMost floor -> Some(floor |> toBase)
-            | NearestSide.AtLeast -> None
+            | NearestSide.AtLeast
+            | NearestSide.Closest -> None
 
         target |> toBase, floor
     )

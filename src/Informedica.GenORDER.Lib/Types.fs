@@ -326,6 +326,8 @@ module Types =
         | AtMost of floor: ValueUnit
         /// The lowest value at or above the target.
         | AtLeast
+        /// The value closest to the target, the lower value when the target lies halfway between two values.
+        | Closest
 
 
     /// Commands that can be executed on an order for calculations
