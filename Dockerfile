@@ -89,6 +89,9 @@ ENV GENPRES_ROOT="/app"
 #   -e GENPRES_URL_ID="<proprietary_url_id>"
 #   -v "$PWD/data/cache:/app/data/cache"   (production reads *.cache, not shipped)
 #
+# To keep the log files when the container is replaced, set GENPRES_LOG and also mount
+# -v "$PWD/data/logs:/app/data/logs".
+#
 # GENPRES_PASSWORD is optional: without it the server starts with admin operations
 # disabled and warns (#590); to enable them pass 16+ characters (fewer refuses):
 #

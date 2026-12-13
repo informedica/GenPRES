@@ -38,4 +38,8 @@ services:
       # The SQLite session store's file, when GENPRES_DB_CONNECTION points there: it survives a
       # recreated container. Stop the container and delete the file to start from nothing.
       - ./data/db:/app/data/db
+      # The log files, written when GENPRES_LOG is set: in production they are the only record of
+      # how a dose was calculated, so they must survive an update or a return to a previous
+      # version of the container.
+      - ./data/logs:/app/data/logs
     restart: unless-stopped
