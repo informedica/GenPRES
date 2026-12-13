@@ -13948,20 +13948,24 @@ module Tests =
 
         let doseRules =
             [|
-                "Enterale voeding", "MM", "MM"
-                "Enterale voeding", "Nutrilon Pepti 1", "Nutrilon Pepti 1"
-                "Neonatale Parenterale Voeding", "Primene", "Primene"
-                "Neonatale Parenterale Voeding", "Primene", "CaCl2 10%"
-                "Pijn", "paracetamol", "paracetamol"
+                "Enterale voeding", "MM", "MM", "ORAAL"
+                "Enterale voeding", "Nutrilon Pepti 1", "Nutrilon Pepti 1", "ORAAL"
+                "Neonatale Parenterale Voeding", "Primene", "Primene", "INTRAVENEUS"
+                "Neonatale Parenterale Voeding", "Primene", "CaCl2 10%", "INTRAVENEUS"
+                "Pijn", "paracetamol", "paracetamol", "ORAAL"
             |]
-            |> Array.map (fun (i, g, c) ->
+            |> Array.map (fun (i, g, c, r) ->
                 {
                     RuleSet.DoseRuleNames.Indication = i
                     RuleSet.DoseRuleNames.Generic = g
                     // a dose rule without a form or a brand offers the generic by its name
                     RuleSet.DoseRuleNames.Label = g
                     RuleSet.DoseRuleNames.Component = c
-                    RuleSet.DoseRuleNames.Route = ""
+                    RuleSet.DoseRuleNames.Route = r
+                    RuleSet.DoseRuleNames.Form = ""
+                    RuleSet.DoseRuleNames.Brand = ""
+                    RuleSet.DoseRuleNames.GPKs = [||]
+                    RuleSet.DoseRuleNames.HPKs = [||]
                     RuleSet.DoseRuleNames.DoseType = NoDoseType
                 }
             )
@@ -13975,7 +13979,11 @@ module Tests =
                 Generic = generic
                 Label = GenericLabel.toLabel generic form brand |> GenericLabel.toString
                 Component = generic
-                Route = ""
+                Route = "ORAAL"
+                Form = form
+                Brand = ""
+                GPKs = [||]
+                HPKs = [||]
                 DoseType = NoDoseType
             }
 
@@ -13988,7 +13996,40 @@ module Tests =
             |]
 
 
-        let products = set [ "MM"; "Nutrilon Pepti 1"; "Primene"; "paracetamol" ]
+        /// Finds a product for a dose rule when its route is the route and its component one of the components.
+        let hasProductOn route components (d: RuleSet.DoseRuleNames) =
+            d.Route = route && components |> List.contains d.Component
+
+
+        /// Finds a product for the oral feedings and paracetamol and for intravenous Primene.
+        let hasDemoProduct d =
+            hasProductOn "ORAAL" [ "MM"; "Nutrilon Pepti 1"; "paracetamol" ] d
+            || hasProductOn "INTRAVENEUS" [ "Primene" ] d
+
+
+        /// A continuous flush dose rule: the generic arterielijn heparine with the component heparine on the route.
+        let flush route : RuleSet.DoseRuleNames =
+            {
+                Indication = "Arterielijn"
+                Generic = "arterielijn heparine"
+                Label = "arterielijn heparine"
+                Component = "heparine"
+                Route = route
+                Form = ""
+                Brand = ""
+                GPKs = [||]
+                HPKs = [||]
+                DoseType = NoDoseType
+            }
+
+
+        let flushRow = row "ContinuousFlush" "Spoelen" "Arterielijn" ""
+
+
+        /// The rule set check on dose rule data, with the products and the route mapping of the demo.
+        let checkDemo data rows =
+            rows
+            |> RuleSet.checkData DoseRuleRoundtripTests.rm.Value data DoseRuleRoundtripTests.prods.Value
 
 
         let tests =
@@ -14248,12 +14289,6 @@ module Tests =
                             ]
                     }
 
-                    test "a product is found without regard to case" {
-                        [| row "EnteralFeeding" "Enterale Voeding" "Enterale voeding" "MM" |]
-                        |> RuleSet.check doseRules (set [ "mm"; "NUTRILON PEPTI 1" ])
-                        |> Expect.isEmpty "nothing to warn"
-                    }
-
                     test "a sheet without its columns is refused" {
                         sheet [ [ "Category"; "Label" ]; [ "TPN"; "TPN" ] ]
                         |> Mapping.parseSheet Mapping.ruleSetRow
@@ -14263,13 +14298,13 @@ module Tests =
 
                     test "rows that match the dose rules give no warning" {
                         [| row "EnteralFeeding" "Enterale Voeding" "Enterale voeding" "MM" |]
-                        |> RuleSet.check doseRules products
+                        |> RuleSet.check hasDemoProduct doseRules
                         |> Expect.isEmpty "nothing to warn"
                     }
 
                     test "an indication no dose rule has is a warning" {
                         [| row "ElectrolyteGlucose" "Elektrolyten/Glucose" "Parenterale suppletie" "" |]
-                        |> RuleSet.check doseRules products
+                        |> RuleSet.check hasDemoProduct doseRules
                         |> Expect.equal
                             "the indication"
                             [
@@ -14284,7 +14319,7 @@ module Tests =
 
                     test "a generic no dose rule has under its indication is a warning" {
                         [| row "EnteralFeeding" "Enterale Voeding" "Enterale voeding" "Moedermelk" |]
-                        |> RuleSet.check doseRules products
+                        |> RuleSet.check hasDemoProduct doseRules
                         |> Expect.equal
                             "the generic"
                             [
@@ -14297,9 +14332,9 @@ module Tests =
                             ]
                     }
 
-                    test "a generic or component under the indications without a product is a warning" {
+                    test "a component under the indication without a product on its route is a warning" {
                         [| row "TPN" "Totale Parenterale Voeding" "Neonatale Parenterale Voeding" "" |]
-                        |> RuleSet.check doseRules products
+                        |> RuleSet.check hasDemoProduct doseRules
                         |> Expect.equal
                             "the component"
                             [
@@ -14307,7 +14342,7 @@ module Tests =
                                     MessageContent.create
                                         MessageKind.RuleSetNoProduct
                                         [ "TPN"; "Neonatale Parenterale Voeding"; "CaCl2 10%" ]
-                                        ""
+                                        "no product for the route INTRAVENEUS"
                                 )
                             ]
                     }
@@ -14317,7 +14352,7 @@ module Tests =
                             row "TPN" "Totale Parenterale Voeding" "Neonatale Parenterale Voeding" "Primene"
                             row "TPN" "TPN" "Neonatale Parenterale Voeding" "Primene"
                         |]
-                        |> RuleSet.check doseRules (set [ "Primene"; "CaCl2 10%" ])
+                        |> RuleSet.check (hasProductOn "INTRAVENEUS" [ "Primene"; "CaCl2 10%" ]) doseRules
                         |> Expect.equal
                             "the labels"
                             [
@@ -14332,7 +14367,7 @@ module Tests =
 
                     test "a dose rule under another indication is not checked" {
                         [| row "EnteralFeeding" "Enterale Voeding" "Enterale voeding" "" |]
-                        |> RuleSet.check doseRules (set [ "MM"; "Nutrilon Pepti 1" ])
+                        |> RuleSet.check (hasProductOn "ORAAL" [ "MM"; "Nutrilon Pepti 1" ]) doseRules
                         |> Expect.isEmpty "paracetamol and Primene are not looked at"
                     }
 
@@ -14354,13 +14389,13 @@ module Tests =
                         [|
                             row "EnteralFeeding" "Enterale Voeding" "Enterale voeding" "Nutrini (Nutricia)"
                         |]
-                        |> RuleSet.check restricted (set [ "MM"; "Nutrini"; "Infatrini" ])
+                        |> RuleSet.check (hasProductOn "ORAAL" [ "MM"; "Nutrini"; "Infatrini" ]) restricted
                         |> Expect.isEmpty "known"
                     }
 
                     test "a generic in the sheet written by its name where a dose rule has a label warns with the label" {
                         [| row "EnteralFeeding" "Enterale Voeding" "Enterale voeding" "Nutrini" |]
-                        |> RuleSet.check restricted (set [ "MM"; "Nutrini"; "Infatrini" ])
+                        |> RuleSet.check (hasProductOn "ORAAL" [ "MM"; "Nutrini"; "Infatrini" ]) restricted
                         |> Expect.equal
                             "the label to write"
                             [
@@ -14373,9 +14408,9 @@ module Tests =
                             ]
                     }
 
-                    test "the products are looked up by the name of the generic, not its label" {
+                    test "the products are looked up by the component, not the label" {
                         [| row "EnteralFeeding" "Enterale Voeding" "Enterale voeding" "" |]
-                        |> RuleSet.check restricted (set [ "MM"; "Infatrini" ])
+                        |> RuleSet.check (hasProductOn "ORAAL" [ "MM"; "Infatrini" ]) restricted
                         |> Expect.equal
                             "only Nutrini"
                             [
@@ -14383,9 +14418,177 @@ module Tests =
                                     MessageContent.create
                                         MessageKind.RuleSetNoProduct
                                         [ "EnteralFeeding"; "Enterale voeding"; "Nutrini" ]
-                                        ""
+                                        "no product for the route ORAAL"
                                 )
                             ]
+                    }
+
+                    test "a dose rule is checked through its component, not its generic name" {
+                        [| flushRow |]
+                        |> RuleSet.check (hasProductOn "INTRA-ARTERIEEL" [ "heparine" ]) [| flush "INTRA-ARTERIEEL" |]
+                        |> Expect.isEmpty "nothing to warn"
+                    }
+
+                    test "a component without a product on the route of its dose rule names the component and the route" {
+                        [| flushRow |]
+                        |> RuleSet.check (hasProductOn "INTRAVENEUS" [ "heparine" ]) [| flush "INTRA-ARTERIEEL" |]
+                        |> Expect.equal
+                            "the component and the route"
+                            [
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetNoProduct
+                                        [ "ContinuousFlush"; "Arterielijn"; "heparine" ]
+                                        "no product for the route INTRA-ARTERIEEL"
+                                )
+                            ]
+                    }
+
+                    test "a dose rule with a form names the form in the warning" {
+                        [| flushRow |]
+                        |> RuleSet.check
+                            (fun _ -> false)
+                            [| { flush "INTRA-ARTERIEEL" with Form = "injectievloeistof" } |]
+                        |> Expect.equal
+                            "the route and the form"
+                            [
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetNoProduct
+                                        [ "ContinuousFlush"; "Arterielijn"; "heparine" ]
+                                        "no product for the route INTRA-ARTERIEEL in the form injectievloeistof"
+                                )
+                            ]
+                    }
+
+                    test
+                        "with the products, a component with a product on its route gives no warning, whatever the case" {
+                        let data = { DoseRuleProductTests.mkRow "PARACETAMOL" "" None with Indication = "Pijn" }
+
+                        [| row "Pain" "Pijn" "Pijn" "" |]
+                        |> checkDemo [| data |]
+                        |> List.filter (
+                            function
+                            | Warning m -> m.Kind = MessageKind.RuleSetNoProduct
+                            | _ -> false
+                        )
+                        |> Expect.isEmpty "a product on the route"
+                    }
+
+                    test "with the products, a component without a product on the route of its dose rule is a warning" {
+                        let data =
+                            { DoseRuleProductTests.mkRow "paracetamol" "" None with
+                                Indication = "Pijn"
+                                Route = "INTRA-ARTERIEEL"
+                            }
+
+                        [| row "Pain" "Pijn" "Pijn" "" |]
+                        |> checkDemo [| data |]
+                        |> Expect.equal
+                            "the component and the route"
+                            [
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetNoProduct
+                                        [ "Pain"; "Pijn"; "paracetamol" ]
+                                        "no product for the route INTRA-ARTERIEEL"
+                                )
+                            ]
+                    }
+
+                    test "with the products, a component without a product of the brand of its dose rule is a warning" {
+                        let data =
+                            let r = DoseRuleProductTests.mkRow "paracetamol" "" None
+
+                            { r with
+                                Indication = "Pijn"
+                                Generic = { r.Generic with Brand = "Onbekend" }
+                            }
+
+                        [| row "Pain" "Pijn" "Pijn" "" |]
+                        |> checkDemo [| data |]
+                        |> Expect.equal
+                            "the component, the route and the brand"
+                            [
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetNoProduct
+                                        [ "Pain"; "Pijn"; "paracetamol" ]
+                                        "no product for the route ORAAL of the brand Onbekend"
+                                )
+                            ]
+                    }
+
+                    test "a dose rule with GPKs names the GPKs in the warning" {
+                        [| flushRow |]
+                        |> RuleSet.check (fun _ -> false) [| { flush "INTRA-ARTERIEEL" with GPKs = [| "1"; "2" |] } |]
+                        |> Expect.equal
+                            "the route and the GPKs"
+                            [
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetNoProduct
+                                        [ "ContinuousFlush"; "Arterielijn"; "heparine" ]
+                                        "no product for the route INTRA-ARTERIEEL with the GPKs 1, 2"
+                                )
+                            ]
+                    }
+
+                    test "a dose rule with HPKs names the HPKs in the warning" {
+                        [| flushRow |]
+                        |> RuleSet.check (fun _ -> false) [| { flush "INTRA-ARTERIEEL" with HPKs = [| "3" |] } |]
+                        |> Expect.equal
+                            "the route and the HPKs"
+                            [
+                                Warning(
+                                    MessageContent.create
+                                        MessageKind.RuleSetNoProduct
+                                        [ "ContinuousFlush"; "Arterielijn"; "heparine" ]
+                                        "no product for the route INTRA-ARTERIEEL with the HPKs 3"
+                                )
+                            ]
+                    }
+
+                    test
+                        "on the demo, the check reports the components that the loader gives only a placeholder product" {
+                        let data = DoseRuleRoundtripTests.data.Value
+
+                        let reported =
+                            data
+                            |> Array.map _.Indication
+                            |> Array.distinct
+                            |> Array.map (fun i -> row "TPN" "TPN" i "")
+                            |> checkDemo data
+                            |> List.choose (
+                                function
+                                | Warning m when m.Kind = MessageKind.RuleSetNoProduct ->
+                                    Some(m.Subject[1], m.Subject[2], m.Detail)
+                                | _ -> None
+                            )
+                            |> Set.ofList
+
+                        // a component limit whose products have no GPK has only the placeholder product
+                        let placeholders =
+                            DoseRuleLoader.fromData
+                                DoseRuleRoundtripTests.rm.Value
+                                [||]
+                                DoseRuleRoundtripTests.prods.Value
+                                [||]
+                                data
+                            |> fst
+                            |> Array.collect (fun dr ->
+                                dr.ComponentLimits
+                                |> Array.filter (_.Products >> Array.forall (_.GPK >> String.isNullOrWhiteSpace))
+                                |> Array.map (fun cl ->
+                                    dr.Indication, cl.Name, $"no product for the route %s{dr.Route}"
+                                )
+                            )
+                            |> Set.ofArray
+
+                        reported
+                        |> Set.isEmpty
+                        |> Expect.isFalse "the demo has components without a product on the route"
+                        reported |> Expect.equal "the same components" placeholders
                     }
 
                     test "the label of a dose rule is built from its brand or its form as the dose rules build it" {
@@ -14419,7 +14622,7 @@ module Tests =
                         expanded |> Expect.equal "unchanged" rows
 
                         expanded
-                        |> RuleSet.check doseRules products
+                        |> RuleSet.check hasDemoProduct doseRules
                         |> Expect.equal
                             "the warning"
                             [
@@ -14448,7 +14651,8 @@ module Tests =
                             Map
                                 [
                                     Keys.doseRuleData.Name, ofResult (fun () -> Ok([||]: DoseRuleData[]))
-                                    Keys.formularyProducts.Name, ofResult (fun () -> Ok([||]: FormularyProduct[]))
+                                    Keys.routeMappings.Name, ofResult (fun () -> Ok([||]: RouteMapping[]))
+                                    Keys.products.Name, ofResult (fun () -> Ok([||]: ProductComponent[]))
                                     Keys.ruleSetRows.Name, ofResult (fun () -> Ok rows)
                                     Keys.ruleSetChecks.Name,
                                     (defaultRegistry FormLogging.noOp "")[Keys.ruleSetChecks.Name]
@@ -14566,6 +14770,10 @@ module Tests =
                 Generic = gen
                 Component = gen
                 Route = rte
+                Form = ""
+                Brand = ""
+                GPKs = [||]
+                HPKs = [||]
                 DoseType = dt
             }
 

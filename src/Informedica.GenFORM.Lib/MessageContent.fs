@@ -58,7 +58,7 @@ module MessageContent =
         | MessageKind.RuleSetUnknownIndication -> "Rule set indications no dose rule has"
         | MessageKind.RuleSetUnknownGeneric -> "Rule set generics no dose rule has under the indication"
         | MessageKind.RuleSetOtherLabel -> "Rule set generics the dose rules offer under another label"
-        | MessageKind.RuleSetNoProduct -> "Rule set generics without a product in the Formulary"
+        | MessageKind.RuleSetNoProduct -> "Rule set components without a product on their route"
         | MessageKind.LinkRuleNoMatch -> "Link rule sides that match no dose rule"
         | MessageKind.LinkRuleOtherLabel -> "Link rule sides the dose rules offer under another label"
         | MessageKind.LinkRuleAmbiguous -> "Required linked sides that match more than one dose"

@@ -25,21 +25,30 @@ module RuleSet =
         {
             /// The indication of the dose rule
             Indication: string
-            /// The name of the generic as in the Formulary sheet, used to look up the products
+            /// The name of the generic as in the Formulary sheet
             Generic: string
             /// The generic name, followed in brackets by the brand or the form when the dose rule is
             /// restricted to one
             Label: string
-            /// The component of the dose rule
+            /// The component of the dose rule, used to look up the products
             Component: string
             /// The route of the dose rule
             Route: string
+            /// The pharmaceutical form of the dose rule; empty when the dose rule names no form
+            Form: string
+            /// The brand of the trade products of the dose rule; empty when the dose rule names no brand
+            Brand: string
+            /// The GPKs of the products of the dose rule; empty when the dose rule names no GPKs
+            GPKs: string[]
+            /// The HPKs of the trade products of the dose rule; empty when the dose rule names no HPKs
+            HPKs: string[]
             /// The dose type of the dose rule with its text
             DoseType: DoseType
         }
 
 
-    /// Reads the names of each dose rule row: indication, generic, label, component, route and dose type.
+    /// Reads the names of each dose rule row: indication, generic, label, component, route, form, brand, GPKs, HPKs
+    /// and dose type.
     module DoseRuleNames =
 
         /// Returns the names of every dose rule row.
@@ -52,18 +61,21 @@ module RuleSet =
                     Label = d.Generic |> GenericLabel.ofGenericData |> GenericLabel.toString
                     Component = d.ScheduleData.DoseLimitData.Component
                     Route = d.Route
+                    Form = d.Generic.Form
+                    Brand = d.Generic.Brand
+                    GPKs = d.Generic.GPKs
+                    HPKs = d.Generic.HPKs
                     DoseType = DoseType.fromString d.ScheduleData.DoseType d.ScheduleData.DoseText
                 }
             )
 
 
-    /// Checks the rows against the dose rules and the generics of the Formulary sheet, and returns a
-    /// warning for: a category with more than one label; an indication that no dose rule has; a generic
-    /// that no dose rule under the indication has as a label, with the labels to use when dose rules have
-    /// it as a generic name; and a generic or component under the indication of a row without a product.
-    /// A product name is matched without regard to case, as the dose rules match their products.
-    let check (doseRules: DoseRuleNames[]) (products: Set<string>) (rows: RuleSetData[]) =
-        let products = products |> Set.map String.toLower
+    /// Checks the rows against the dose rules, and returns a warning for: a category with more than one label; an
+    /// indication that no dose rule has; a generic that no dose rule under the indication has as a label, with the
+    /// labels to use when dose rules have it as a generic name; and a component of a dose rule under the indication of
+    /// a row for which hasProduct finds no product on the route of the dose rule, with the form, brand, GPKs and HPKs
+    /// the dose rule names.
+    let check hasProduct (doseRules: DoseRuleNames[]) (rows: RuleSetData[]) =
         let pairs = doseRules |> Array.map (fun d -> d.Indication, d.Label) |> Set.ofArray
         let indications = pairs |> Set.map fst
 
@@ -73,6 +85,23 @@ module RuleSet =
             |> Array.filter (fun d -> d.Indication = indication && d.Generic = generic)
             |> Array.map _.Label
             |> Array.distinct
+
+        // The text of the warning for a component without a product on the route of its dose rule.
+        let noProduct (d: DoseRuleNames) =
+            let codes = String.concat ", "
+
+            [
+                $"no product for the route %s{d.Route}"
+                if d.Form |> String.notEmpty then
+                    $"in the form %s{d.Form}"
+                if d.Brand |> String.notEmpty then
+                    $"of the brand %s{d.Brand}"
+                if d.GPKs |> Array.isEmpty |> not then
+                    $"with the GPKs %s{codes d.GPKs}"
+                if d.HPKs |> Array.isEmpty |> not then
+                    $"with the HPKs %s{codes d.HPKs}"
+            ]
+            |> String.concat " "
 
         [
             for category, rs in rows |> Array.groupBy _.Category do
@@ -109,22 +138,30 @@ module RuleSet =
             for category, indication in rows |> Array.map (fun r -> r.Category, r.Indication) |> Array.distinct do
                 yield!
                     doseRules
-                    |> Array.filter (fun d -> d.Indication = indication)
-                    |> Array.collect (fun d -> [| d.Generic; d.Component |])
-                    |> Array.filter String.notEmpty
-                    |> Array.distinct
-                    |> Array.filter (fun n -> products |> Set.contains (String.toLower n) |> not)
-                    |> Array.map (fun n ->
-                        MessageContent.create MessageKind.RuleSetNoProduct [ category; indication; n ] ""
+                    |> Array.filter (fun d -> d.Indication = indication && d.Component |> String.notEmpty)
+                    |> Array.distinctBy (fun d -> d.Component, d.Route, d.Form, d.Brand, d.GPKs, d.HPKs)
+                    |> Array.filter (hasProduct >> not)
+                    |> Array.map (fun d ->
+                        MessageContent.create
+                            MessageKind.RuleSetNoProduct
+                            [ category; indication; d.Component ]
+                            (noProduct d)
                         |> Warning
                     )
         ]
 
 
-    /// Checks the rows against the dose rule data and the formulary products, and returns the warnings.
-    let checkData doseRules (products: FormularyProduct[]) rows =
-        rows
-        |> check (DoseRuleNames.ofData doseRules) (products |> Array.map _.Generic |> Set.ofArray)
+    /// Checks the rows against the dose rule data and the products, and returns the warnings. A component has a
+    /// product when a product of that generic has the route of the dose rule, and the form, brand, GPKs and HPKs when
+    /// the dose rule names them, as the dose rules find their products.
+    let checkData routeMapping doseRules products rows =
+        let hasProduct (d: DoseRuleNames) =
+            products
+            |> Product.filter routeMapping d.Route d.Component d.Form d.Brand d.GPKs d.HPKs
+            |> Array.isEmpty
+            |> not
+
+        rows |> check hasProduct (DoseRuleNames.ofData doseRules)
 
 
     /// Replaces each row without a generic by one row per distinct label of the dose rules under its

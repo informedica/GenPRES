@@ -681,7 +681,7 @@ module Resources =
                 deriveWith (fun r ->
                     (),
                     r.Get Keys.ruleSetRows
-                    |> RuleSet.checkData (r.Get Keys.doseRuleData) (r.Get Keys.formularyProducts)
+                    |> RuleSet.checkData (r.Get Keys.routeMappings) (r.Get Keys.doseRuleData) (r.Get Keys.products)
                 )
 
                 Keys.linkRuleRows.Name, ofResult (fun () -> Mapping.getLinkRules dataUrlId)
