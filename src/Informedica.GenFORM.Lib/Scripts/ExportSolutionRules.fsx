@@ -78,7 +78,7 @@ let printDifferences (first: string list) (second: string list) =
                 printfn $"    %s{r[0]}: '%s{r[i]}' becomes '%s{s[i]}'"
 
 
-match SolutionRule.getData dataUrlId with
+match SolutionRule.getData (Workbook.Source.UrlId dataUrlId) with
 | Error msgs -> printfn $"The SolutionRules sheet does not load: %A{msgs}"
 | Ok data ->
     let first = data |> export exportPath

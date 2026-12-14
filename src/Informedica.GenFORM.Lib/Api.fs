@@ -1,8 +1,8 @@
 namespace Informedica.GenForm.Lib
 
 
-/// Creates the cached resource provider for a spreadsheet and reloads its cache, gives access to the loaded resources
-/// of a provider, and filters dose rules, solution rules and prescription rules for a patient.
+/// Creates the cached resource provider for a rules workbook and reloads its cache, gives access to the loaded
+/// resources of a provider, and filters dose rules, solution rules and prescription rules for a patient.
 module Api =
 
     open Informedica.Logging.Lib
@@ -21,8 +21,8 @@ module Api =
         |> List.iter (fun (level, ms) -> ms |> FormLogging.LoadMessages |> Logging.logWith level logger)
 
 
-    let getCachedProviderWithDataUrlId (logger: Logger) dataUrlId : IResourceProvider =
-        let provider = CachedResourceProvider(logger, (fun () -> loadAllResources logger dataUrlId), None)
+    let getCachedProvider (logger: Logger) source : IResourceProvider =
+        let provider = CachedResourceProvider(logger, (fun () -> loadAllResources logger source), None)
 
         (provider :> IResourceProvider) |> logGenFormMessages logger
         provider

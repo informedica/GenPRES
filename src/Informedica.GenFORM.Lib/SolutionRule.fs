@@ -159,8 +159,8 @@ module SolutionRule =
             Result.createError "SolutionRule.getResult" exn
 
 
-    let getData dataUrlId =
-        Workbook.getDataFromSheet dataUrlId "SolutionRules" |> parseSolutionRuleData
+    let getData source =
+        Workbook.getDataFromSheet source "SolutionRules" |> parseSolutionRuleData
 
 
     /// The Component value of a SolutionRules row that limits the diluent of the rule, whichever diluent

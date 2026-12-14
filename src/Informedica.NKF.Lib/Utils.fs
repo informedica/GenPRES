@@ -84,7 +84,8 @@ module Utils =
         /// <param name="sheet">The specific sheet</param>
         /// <returns>The data as a table of string array array</returns>
         let getDataFromSheet urlId sheet =
-            Workbook.getRowsFromSheetSync urlId sheet |> Result.defaultValue [||]
+            Workbook.getRowsFromSheetSync (Workbook.Source.UrlId urlId) sheet
+            |> Result.defaultValue [||]
 
 
     module Units =

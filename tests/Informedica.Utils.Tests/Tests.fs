@@ -3206,6 +3206,50 @@ module Tests =
                         ]
 
                     testList
+                        "workbook file"
+                        [
+                            test "the text of a source names the file or the URL ID" {
+                                [
+                                    Workbook.Source.Path "/mnt/share/rules/rules.xlsx"
+                                    Workbook.Source.UrlId "sheet-id"
+                                ]
+                                |> List.map Workbook.sourceText
+                                |> Expect.equal "file, id" [ "file '/mnt/share/rules/rules.xlsx'"; "URL ID 'sheet-id'" ]
+                            }
+
+                            test "a sheet is read from a workbook file" {
+                                let path = IO.Path.Combine(IO.Path.GetTempPath(), $"%s{Guid.NewGuid().ToString()}.xlsx")
+
+                                try
+                                    XlsxTests.Fixture.workbook
+                                        [
+                                            "Units",
+                                            XlsxTests.Fixture.sheetXml
+                                                """<row r="1"><c r="A1" t="s"><v>0</v></c></row>"""
+                                        ]
+                                        [ "Unit" ]
+                                    |> fun bytes -> IO.File.WriteAllBytes(path, bytes)
+
+                                    Workbook.getSheet (Workbook.Source.Path path) "Units"
+                                    |> Async.RunSynchronously
+                                    |> Result.map _.Rows
+                                    |> Expect.equal "the rows" (Ok [| [| "Unit" |] |])
+                                finally
+                                    // The workbook stays in the shared cache under its own path; a clear here
+                                    // would disturb the sequenced cache tests.
+                                    IO.File.Delete path
+                            }
+
+                            test "a missing workbook file is an error that names the file" {
+                                let path = IO.Path.Combine(IO.Path.GetTempPath(), "no-such-dir", "rules.xlsx")
+
+                                match Workbook.readFile path |> Async.RunSynchronously with
+                                | Error msg -> msg |> Expect.stringContains "names the file" path
+                                | Ok _ -> failtest "expected Error"
+                            }
+                        ]
+
+                    testList
                         "hiddenRowsWarning"
                         [
                             test "a sheet with hidden rows gives a warning that names the sheet and the count" {
@@ -3236,7 +3280,7 @@ module Tests =
                         [
                             // Counts the calls and returns the result after the delay in milliseconds.
                             let countingLoad (calls: int ref) (delay: int) result =
-                                fun (_: string) ->
+                                fun (_: Workbook.Source) ->
                                     async {
                                         Threading.Interlocked.Increment calls |> ignore
                                         do! Async.Sleep delay
@@ -3248,12 +3292,18 @@ module Tests =
                                 let calls = ref 0
                                 let load = countingLoad calls 0 (Ok Map.empty)
 
-                                Workbook.getWorkbookWith load "id" |> Async.RunSynchronously |> ignore
-                                Workbook.getWorkbookWith load "id" |> Async.RunSynchronously |> ignore
+                                Workbook.getWorkbookWith load (Workbook.Source.UrlId "id")
+                                |> Async.RunSynchronously
+                                |> ignore
+                                Workbook.getWorkbookWith load (Workbook.Source.UrlId "id")
+                                |> Async.RunSynchronously
+                                |> ignore
                                 calls.Value |> Expect.equal "one load" 1
 
                                 Workbook.clearWorkbookCache ()
-                                Workbook.getWorkbookWith load "id" |> Async.RunSynchronously |> ignore
+                                Workbook.getWorkbookWith load (Workbook.Source.UrlId "id")
+                                |> Async.RunSynchronously
+                                |> ignore
                                 calls.Value |> Expect.equal "a second load after the clear" 2
                             }
 
@@ -3262,8 +3312,12 @@ module Tests =
                                 let calls = ref 0
                                 let load = countingLoad calls 0 (Ok Map.empty)
 
-                                Workbook.getWorkbookWith load "id1" |> Async.RunSynchronously |> ignore
-                                Workbook.getWorkbookWith load "id2" |> Async.RunSynchronously |> ignore
+                                Workbook.getWorkbookWith load (Workbook.Source.UrlId "id1")
+                                |> Async.RunSynchronously
+                                |> ignore
+                                Workbook.getWorkbookWith load (Workbook.Source.UrlId "id2")
+                                |> Async.RunSynchronously
+                                |> ignore
                                 calls.Value |> Expect.equal "two loads" 2
                             }
 
@@ -3272,11 +3326,13 @@ module Tests =
                                 let calls = ref 0
                                 let load = countingLoad calls 0 (Error "network down")
 
-                                Workbook.getWorkbookWith load "id"
+                                Workbook.getWorkbookWith load (Workbook.Source.UrlId "id")
                                 |> Async.RunSynchronously
                                 |> Expect.isError "failed"
 
-                                Workbook.getWorkbookWith load "id" |> Async.RunSynchronously |> ignore
+                                Workbook.getWorkbookWith load (Workbook.Source.UrlId "id")
+                                |> Async.RunSynchronously
+                                |> ignore
                                 calls.Value |> Expect.equal "the load is tried again" 2
                             }
 
@@ -3287,7 +3343,7 @@ module Tests =
                                 // The delay makes the ten callers overlap.
                                 let load = countingLoad calls 200 (Ok Map.empty)
 
-                                List.replicate 10 (Workbook.getWorkbookWith load "id")
+                                List.replicate 10 (Workbook.getWorkbookWith load (Workbook.Source.UrlId "id"))
                                 |> Async.Parallel
                                 |> Async.RunSynchronously
                                 |> ignore

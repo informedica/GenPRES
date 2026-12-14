@@ -43,12 +43,12 @@ let main _ =
         match Environment.GetEnvironmentVariable "GENPRES_URL_ID" with
         | null
         | "" -> invalidOp "GENPRES_URL_ID environment variable must be set before starting the MCP server."
-        | value -> value
+        | value -> Workbook.Source.UrlId value
 
     let logger, disposeLogger =
         McpLogging.getLogger (fun name -> Environment.GetEnvironmentVariable name |> Option.ofObj)
 
-    let provider = Api.getCachedProviderWithDataUrlId logger dataUrlId
+    let provider = Api.getCachedProvider logger dataUrlId
 
     try
         McpServer.run logger provider

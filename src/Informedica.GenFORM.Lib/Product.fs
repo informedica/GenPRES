@@ -123,8 +123,8 @@ module Product =
             Result.createError "getFormularyProducts" exn
 
 
-    let getFormularyProducts dataUrlId =
-        Workbook.getRowsFromSheetSync dataUrlId "Formulary"
+    let getFormularyProducts source =
+        Workbook.getRowsFromSheetSync source "Formulary"
         |> Result.mapError (fun err -> [ MessageContent.create MessageKind.DataNotRead [ "Formulary" ] err |> Warning ])
         |> Result.bind parseFormularyProducts
 
@@ -267,8 +267,8 @@ module Product =
                 Result.createError "Reconstitution.parseReconstitution" exn
 
 
-        let get dataUrlId : Result<_, _> =
-            Workbook.getDataFromSheet dataUrlId "Reconstitution" |> parseReconstitution
+        let get source : Result<_, _> =
+            Workbook.getDataFromSheet source "Reconstitution" |> parseReconstitution
 
 
         /// Whether a reconstitution applies to a location, a department and a route, as matchesSetting
@@ -349,8 +349,8 @@ module Product =
                 Result.createError "Predilution.parsePredilution" exn
 
 
-        let get dataUrlId =
-            Workbook.getDataFromSheet dataUrlId "Predilution" |> parsePredilution
+        let get source =
+            Workbook.getDataFromSheet source "Predilution" |> parsePredilution
 
 
         /// Whether a predilution applies to a location, a department, a route and an indication: the setting

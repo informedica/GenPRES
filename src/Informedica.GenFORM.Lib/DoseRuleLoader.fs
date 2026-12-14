@@ -9,9 +9,8 @@ module DoseRuleLoader =
     open Utils
 
 
-    let getData dataUrlId =
-        Workbook.getDataFromSheet dataUrlId "DoseRules"
-        |> DoseRuleData.parseDoseRuleData
+    let getData source =
+        Workbook.getDataFromSheet source "DoseRules" |> DoseRuleData.parseDoseRuleData
 
 
     /// Returns the products whose generic equals, ignoring case, a component of one of the rows.

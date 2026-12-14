@@ -143,11 +143,12 @@ module Config =
             | Some _ -> Ok None
 
 
-    /// The result of the start-up checks: the Sheet ID to build the host with and the warnings to print
-    /// before hosting.
+    /// The result of the start-up checks: the source of the rules workbook to build the host with and the warnings
+    /// to print before hosting.
     type Startup =
         {
-            UrlId: string
+            /// The rules workbook: the spreadsheet of GENPRES_URL_ID.
+            Rules: Workbook.Source
             Warnings: string list
         }
 
@@ -253,8 +254,8 @@ module Config =
 
 
     /// Runs the start-up checks in order: session store, production debugging, idle lifetime, time zone,
-    /// password, language, then GENPRES_URL_ID. Returns the Sheet ID and the warnings to print, or the
-    /// message the server exits with.
+    /// password, language, then GENPRES_URL_ID. Returns the spreadsheet of GENPRES_URL_ID as the source of the
+    /// rules workbook and the warnings to print, or the message the server exits with.
     let validateStartup (settings: Settings) : Result<Startup, string> =
         validateStore settings.IsProd settings.DbConnection
         |> Result.bind (fun () -> validateProductionDebug settings.IsProd settings.Log settings.Debug)
@@ -268,7 +269,7 @@ module Config =
                 | Some urlId ->
                     Ok
                         {
-                            UrlId = urlId
+                            Rules = Workbook.Source.UrlId urlId
                             Warnings = warning |> Option.toList
                         }
                 | None -> Error "No GENPRES_URL_ID (or value is empty)"
@@ -685,12 +686,12 @@ module Http =
 /// Wires the settings, the resource provider and the HTTP handlers into a Saturn application.
 module Host =
 
-    /// The cached GenFORM resource provider for a Sheet ID, with the
+    /// The cached GenFORM resource provider for the source of the rules workbook, with the
     /// resources logger attached when GENPRES_LOG is set. Logs a warning for
     /// each category in the RuleSets sheet that is not a rule set category.
-    let resourceProvider (urlId: string) =
+    let resourceProvider source =
         let logger = Logging.getLogger Logging.ResourcesLogger
-        let provider = urlId |> Informedica.GenForm.Lib.Api.getCachedProviderWithDataUrlId logger
+        let provider = source |> Informedica.GenForm.Lib.Api.getCachedProvider logger
         provider |> ServerApi.Adapters.RuleSets.warnUnknownCategories logger
         provider
 
@@ -936,5 +937,5 @@ let main _ =
     | Ok startup ->
         // a degraded but permitted configuration is written once, before hosting
         startup.Warnings |> List.iter writeWarningMessage
-        Host.build settings (Host.resourceProvider startup.UrlId) |> run
+        Host.build settings (Host.resourceProvider startup.Rules) |> run
         0

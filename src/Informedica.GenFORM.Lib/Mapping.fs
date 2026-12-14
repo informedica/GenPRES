@@ -65,7 +65,7 @@ module Mapping =
             Result.createError "getData" exn
 
 
-    let getData dataUrlId sheet apply = Workbook.getDataFromSheet dataUrlId sheet |> parseSheet apply
+    let getData source sheet apply = Workbook.getDataFromSheet source sheet |> parseSheet apply
 
 
     /// Map one row of the "Routes" sheet. A separate function so the column-contract test runs without IO.
@@ -76,9 +76,9 @@ module Mapping =
         }
 
 
-    let getRouteMapping dataUrlId =
+    let getRouteMapping source =
         routeMappingRow
-        |> getData dataUrlId Constants.routesSheet
+        |> getData source Constants.routesSheet
         |> Result.mapErrorSource "getRouteMapping"
 
 
@@ -92,9 +92,9 @@ module Mapping =
         }
 
 
-    let getUnitMapping dataUrlId =
+    let getUnitMapping source =
         unitMappingRow
-        |> getData dataUrlId Constants.unitsSheet
+        |> getData source Constants.unitsSheet
         |> Result.mapErrorSource "getUnitMapping"
 
 
@@ -181,9 +181,9 @@ module Mapping =
         rows |> Array.choose Result.toOption, warnings
 
 
-    let getTotals dataUrlId =
+    let getTotals source =
         totalsRow
-        |> getData dataUrlId Constants.totalsSheet
+        |> getData source Constants.totalsSheet
         |> Result.mapErrorSource "getTotals"
 
 
@@ -204,9 +204,9 @@ module Mapping =
 
 
     /// Returns the rows of the "RuleSets" sheet, without the rows that have no category.
-    let getRuleSets dataUrlId =
+    let getRuleSets source =
         ruleSetRow
-        |> getData dataUrlId Constants.ruleSetsSheet
+        |> getData source Constants.ruleSetsSheet
         |> Result.map (Array.filter (fun r -> r.Category |> String.notEmpty))
         |> Result.mapErrorSource "getRuleSets"
 
@@ -229,21 +229,21 @@ module Mapping =
 
 
     /// Returns the rows of the "LinkRules" sheet, blank rows included, so each row keeps its sheet row number.
-    let getLinkRules dataUrlId =
+    let getLinkRules source =
         linkRuleRow
-        |> getData dataUrlId Constants.linkRulesSheet
+        |> getData source Constants.linkRulesSheet
         |> Result.mapErrorSource "getLinkRules"
 
 
     /// Fetches the rows of each of the sheets, by sheet name. Returns an error when any sheet fails to load.
     /// GenCORE parses and checks the rows.
-    let getSheetRows urlId sheets : Result<Map<string, string[][]>, Message list> =
+    let getSheetRows source sheets : Result<Map<string, string[][]>, Message list> =
         sheets
         |> List.fold
             (fun acc sheet ->
                 acc
                 |> Result.bind (fun rows ->
-                    Workbook.getRowsFromSheetSync urlId sheet
+                    Workbook.getRowsFromSheetSync source sheet
                     |> Result.mapError (fun e ->
                         [ ErrorMsg(MessageContent.create MessageKind.DataNotRead [ sheet ] e, None) ]
                     )
@@ -352,9 +352,9 @@ module Mapping =
             }
 
 
-    let getFormRoutes dataUrlId unitMapping =
+    let getFormRoutes source unitMapping =
         formRouteRow unitMapping
-        |> getData dataUrlId Constants.formRouteSheet
+        |> getData source Constants.formRouteSheet
         |> Result.mapErrorSource "getFormRoutes"
 
 
@@ -415,7 +415,7 @@ module Mapping =
     let validFormRow (get: string -> string) (_: string -> float option) = get "Form"
 
 
-    let getValidForms dataUrlId =
+    let getValidForms source =
         validFormRow
-        |> getData dataUrlId Constants.validFormsSheet
+        |> getData source Constants.validFormsSheet
         |> Result.mapErrorSource "getValidFormResult"
