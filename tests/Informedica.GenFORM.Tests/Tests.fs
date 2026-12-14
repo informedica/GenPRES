@@ -16687,6 +16687,54 @@ module Tests =
             |> SolutionRule.conflictingLimits RuleCheckTests.ivRouteMapping [| dr |]
 
 
+        let mmol = Units.Molar.milliMole
+        let mmolPerKg = mmol |> ValueUnit.per kg
+
+
+        /// A natrium limit of a dose rule, with the dose quantity and the dose quantity per kg.
+        let natriumDose qty qtyAdj =
+            { DoseLimit.limit with
+                DoseLimitTarget = SubstanceLimitTarget "natrium"
+                DoseUnit = mmol
+                AdjustUnit = Some kg
+                Quantity = qty
+                QuantityAdjust = qtyAdj
+            }
+
+
+        /// Samenstelling C, day 2, with the substance limits on the component and no component limit.
+        let substanceDoseRule substanceLimits =
+            let dr = doseRule None None
+
+            { dr with
+                ComponentLimits =
+                    dr.ComponentLimits
+                    |> Array.map (fun cl ->
+                        { cl with
+                            Limit = None
+                            SubstanceLimits = substanceLimits
+                        }
+                    )
+            }
+
+
+        /// Samenstelling C, day 2, with a natrium dose per kg from doseMin to doseMax.
+        let natriumPerKg doseMin doseMax =
+            substanceDoseRule [| natriumDose MinMax.empty (optRange mmolPerKg doseMin doseMax) |]
+
+
+        /// A dilution limit per kg of the substance.
+        let substancePrep name prepMin prepMax =
+            { SolutionRule.DilutionLimit.create (DilutionTarget.Substance name) with
+                QuantityAdjust = optRange mmolPerKg prepMin prepMax
+            }
+
+
+        /// The solution rule of Samenstelling C, day 2, with the dilution limits and a dose fraction.
+        let substanceRule dilutionLimits doseFraction =
+            { solutionRule None None doseFraction with DilutionLimits = dilutionLimits }
+
+
         let tests =
             testList
                 "a dose rule and a solution rule that no order can meet"
@@ -16785,6 +16833,136 @@ module Tests =
                             |> Expect.stringContains "the preparation range" "in the preparation 18 - 22"
                         | ws -> failtest $"expected one warning, got %A{ws}"
                     }
+
+                    testList
+                        "a substance dose and a substance dilution limit"
+                        [
+                            test "a dose range that overlaps the preparation range gives no warning" {
+                                substanceRule [| substancePrep "natrium" (Some 2N) (Some 4N) |] exactlyOne
+                                |> warnings (natriumPerKg None (Some 3N))
+                                |> Expect.isEmpty "the ranges overlap"
+                            }
+
+                            test "a dose maximum below the preparation minimum warns with a dose count of 1" {
+                                substanceRule [| substancePrep "natrium" (Some 2N) (Some 4N) |] exactlyOne
+                                |> warnings (natriumPerKg None (Some 1N))
+                                |> Expect.hasLength "one warning" 1
+                            }
+
+                            test "a dose minimum above the preparation maximum warns with a dose count of 1" {
+                                substanceRule [| substancePrep "natrium" (Some 2N) (Some 4N) |] exactlyOne
+                                |> warnings (natriumPerKg (Some 5N) None)
+                                |> Expect.hasLength "one warning" 1
+                            }
+
+                            test "a partial dose meets a dose maximum below the preparation, so no warning" {
+                                // 4 mmol/kg in the preparation and at most 2 per dose: a dose count of 2 meets both
+                                substanceRule [| substancePrep "natrium" (Some 4N) (Some 4N) |] atMostOne
+                                |> warnings (natriumPerKg None (Some 2N))
+                                |> Expect.isEmpty "a dose count of 2"
+                            }
+
+                            test "a dose quantity is compared with a quantity in the preparation" {
+                                let dr = substanceDoseRule [| natriumDose (optRange mmol None (Some 1N)) MinMax.empty |]
+
+                                let prep =
+                                    { SolutionRule.DilutionLimit.create (DilutionTarget.Substance "natrium") with
+                                        Quantity = optRange mmol (Some 5N) None
+                                    }
+
+                                substanceRule [| prep |] exactlyOne
+                                |> warnings dr
+                                |> Expect.hasLength "1 mmol is below 5 mmol" 1
+                            }
+
+                            test "substance names are compared without regard to case" {
+                                substanceRule [| substancePrep "Natrium" (Some 2N) (Some 4N) |] exactlyOne
+                                |> warnings (natriumPerKg None (Some 1N))
+                                |> Expect.hasLength "one warning" 1
+                            }
+
+                            test "a dilution limit of another substance is not compared" {
+                                substanceRule [| substancePrep "kalium" (Some 2N) (Some 4N) |] exactlyOne
+                                |> warnings (natriumPerKg None (Some 1N))
+                                |> Expect.isEmpty "no comparison"
+                            }
+
+                            test "a component dilution limit of the same name is not compared with a substance dose" {
+                                let prep =
+                                    { SolutionRule.DilutionLimit.create (DilutionTarget.Component "natrium") with
+                                        QuantityAdjust = optRange mmolPerKg (Some 2N) (Some 4N)
+                                    }
+
+                                substanceRule [| prep |] exactlyOne
+                                |> warnings (natriumPerKg None (Some 1N))
+                                |> Expect.isEmpty "no comparison"
+                            }
+
+                            test "a substance dilution limit with only a concentration is not compared" {
+                                let prep =
+                                    { SolutionRule.DilutionLimit.create (DilutionTarget.Substance "natrium") with
+                                        Concentration = optRange (mmol |> ValueUnit.per mL) (Some 1N) None
+                                    }
+
+                                substanceRule [| prep |] exactlyOne
+                                |> warnings (natriumPerKg None (Some 1N))
+                                |> Expect.isEmpty "no comparison"
+                            }
+
+                            test "the warning names the substance and both ranges" {
+                                let ws =
+                                    substanceRule [| substancePrep "natrium" (Some 2N) (Some 4N) |] exactlyOne
+                                    |> warnings (natriumPerKg None (Some 1N))
+
+                                match ws with
+                                | [ Warning c ] ->
+                                    c.Kind |> Expect.equal "the kind" MessageKind.DoseOutsidePreparation
+                                    c.Subject |> List.last |> Expect.equal "the substance" "natrium"
+
+                                    c.Detail
+                                    |> Expect.stringContains "the dose range" "the dose quantity per kg max. 1"
+
+                                    c.Detail
+                                    |> Expect.stringContains "the preparation range" "in the preparation 2 - 4"
+                                | ws -> failtest $"expected one warning, got %A{ws}"
+                            }
+
+                            test "a component limit and a substance limit that both contradict give two warnings" {
+                                let dr = doseRule None (Some 10N)
+
+                                let dr =
+                                    { dr with
+                                        ComponentLimits =
+                                            dr.ComponentLimits
+                                            |> Array.map (fun cl ->
+                                                { cl with
+                                                    SubstanceLimits =
+                                                        [|
+                                                            natriumDose
+                                                                MinMax.empty
+                                                                (optRange mmolPerKg None (Some 1N))
+                                                        |]
+                                                }
+                                            )
+                                    }
+
+                                let solRule = solutionRule (Some 18N) (Some 22N) exactlyOne
+
+                                { solRule with
+                                    DilutionLimits =
+                                        Array.append
+                                            solRule.DilutionLimits
+                                            [| substancePrep "natrium" (Some 2N) (Some 4N) |]
+                                }
+                                |> warnings dr
+                                |> List.map (
+                                    function
+                                    | Warning c -> c.Subject |> List.last
+                                    | m -> $"%A{m}"
+                                )
+                                |> Expect.equal "the component and the substance" [ "Samenstelling C"; "natrium" ]
+                            }
+                        ]
 
                     testList
                         "doseCountRange"

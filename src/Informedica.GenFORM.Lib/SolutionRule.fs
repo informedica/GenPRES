@@ -1113,6 +1113,17 @@ module SolutionRule =
         )
 
 
+    /// Returns the first dilution limit of the substance, the one an order takes. Names are compared
+    /// case-insensitively.
+    let substanceLimit name (solRule: SolutionRule) =
+        solRule.DilutionLimits
+        |> Array.tryFind (fun dl ->
+            match dl.DilutionLimitTarget with
+            | DilutionTarget.Substance s -> s |> String.equalsCapInsens name
+            | DilutionTarget.Component _ -> false
+        )
+
+
     /// Whether the solution rule bounds the volume of the solution: it has a list of volumes or a maximum volume.
     let boundsVolume (solRule: SolutionRule) =
         solRule.SolutionLimit.Volumes |> Option.isSome
@@ -1213,20 +1224,38 @@ module SolutionRule =
         || outOfReach ValueUnit.st dose.Max prep.Min countMax
 
 
-    /// Returns a warning per component that both rules limit, when the dose range and the range in the
-    /// preparation meet for no dose count of the solution rule. Quantities and quantities per adjust are
-    /// compared separately, with the first dilution limit of the component.
+    /// Returns a warning per component and per substance that both rules limit, when the dose range and the range
+    /// in the preparation meet for no dose count of the solution rule. Quantities and quantities per adjust are
+    /// compared separately, with the first dilution limit of the component or the substance.
     let pairConflicts (solRule: SolutionRule) (dr: DoseRule) =
         let count = solRule |> doseCountRange
         let rangeText = MinMax.toString "min. " "min. " "max. " "max. "
 
-        dr.ComponentLimits
-        |> Array.toList
-        |> List.choose (fun cl ->
-            match cl.Limit, solRule |> componentLimit cl.Name with
-            | Some doseLimit, Some dilutionLimit -> Some(cl.Name, doseLimit, dilutionLimit)
-            | _ -> None
-        )
+        let componentPairs =
+            dr.ComponentLimits
+            |> Array.toList
+            |> List.choose (fun cl ->
+                match cl.Limit, solRule |> componentLimit cl.Name with
+                | Some doseLimit, Some dilutionLimit -> Some(cl.Name, doseLimit, dilutionLimit)
+                | _ -> None
+            )
+
+        let substancePairs =
+            dr.ComponentLimits
+            |> Array.toList
+            |> List.collect (_.SubstanceLimits >> Array.toList)
+            |> List.choose (fun doseLimit ->
+                match doseLimit.DoseLimitTarget with
+                | SubstanceLimitTarget name ->
+                    solRule
+                    |> substanceLimit name
+                    |> Option.map (fun dilutionLimit -> name, doseLimit, dilutionLimit)
+                | NoLimitTarget
+                | OrderableLimitTarget
+                | ComponentLimitTarget _ -> None
+            )
+
+        componentPairs @ substancePairs
         |> List.collect (fun (name, doseLimit, dilutionLimit) ->
             [
                 name, "quantity", doseLimit.Quantity, dilutionLimit.Quantity
@@ -1245,9 +1274,9 @@ module SolutionRule =
         )
 
 
-    /// One warning per dose rule, solution rule and component, when the rules apply to each other and
-    /// can meet the same patient, and the dose range and the range in the preparation of the component
-    /// meet for no dose count of the solution rule.
+    /// One warning per dose rule, solution rule and component or substance, when the rules apply to each other
+    /// and can meet the same patient, and the dose range and the range in the preparation of the component or the
+    /// substance meet for no dose count of the solution rule.
     let conflictingLimits routeMapping (doseRules: DoseRule[]) (rules: SolutionRule[]) =
         rules
         |> Array.toList
