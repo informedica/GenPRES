@@ -142,6 +142,25 @@ let tablesOf db =
     ]
 
 
+/// The PostgreSQL database with connection pooling on, as a server opens it.
+let pooled db =
+    { db with ConnectionString = NpgsqlConnectionStringBuilder(db.ConnectionString, Pooling = true).ToString() }
+
+
+/// Tells whether a new session can take the migration lock. The database of freshDb has pooling off, so
+/// the session ends when its connection closes and releases the lock.
+let lockIsFree db =
+    scalar db $"select pg_try_advisory_lock(%i{migrationLockKey})" :?> bool
+
+
+/// A migration whose script fails at its second statement, after the first one ran.
+let brokenMigration =
+    SqlSchema.ofScripts
+        [
+            ("Sql/001-broken.sql", "create table t (a integer); create table t (a integer);")
+        ]
+
+
 let insertVersion db (versionId: string) (no: int64) =
     run
         db
@@ -393,13 +412,7 @@ let tests engine =
             withDb
                 engine
                 (fun db ->
-                    let broken =
-                        SqlSchema.ofScripts
-                            [
-                                ("Sql/001-broken.sql", "create table t (a integer); create table t (a integer);")
-                            ]
-
-                    refusedBy (fun () -> SqlSchema.applyAll db broken |> ignore)
+                    refusedBy (fun () -> SqlSchema.applyAll db brokenMigration |> ignore)
                     |> Expect.isTrue "the script fails"
 
                     tablesOf db
@@ -461,6 +474,27 @@ let tests engine =
                         |> Array.toList
                         |> List.concat
                         |> Expect.equal "each once" [ 1 ]
+                    )
+            }
+
+            test "a run on a pooled connection releases the lock" {
+                withDb
+                    engine
+                    (fun db ->
+                        pooled db |> SqlSchema.apply |> ignore
+
+                        lockIsFree db |> Expect.isTrue "another session takes the lock"
+                    )
+            }
+
+            test "a failing run on a pooled connection releases the lock" {
+                withDb
+                    engine
+                    (fun db ->
+                        refusedBy (fun () -> SqlSchema.applyAll (pooled db) brokenMigration |> ignore)
+                        |> Expect.isTrue "the script fails"
+
+                        lockIsFree db |> Expect.isTrue "another session takes the lock"
                     )
             }
     ]

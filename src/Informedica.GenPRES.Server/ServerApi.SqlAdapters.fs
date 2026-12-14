@@ -144,51 +144,56 @@ module SqlSchema =
     /// Applies every migration above the highest number in <c>schema_version</c> and returns the applied
     /// numbers in order. Each migration runs in one transaction with its <c>schema_version</c> row and reads
     /// the highest number inside it, so a migration another process applied meanwhile is skipped. On
-    /// PostgreSQL one runner holds an advisory lock for the whole run, so a second server waits and then
-    /// finds the migrations applied. A failing script rolls back its migration and raises.
+    /// PostgreSQL one runner holds an advisory lock for the whole run and releases it at the end, also when
+    /// the run fails, so a second server waits and then finds the migrations applied. A failing script rolls
+    /// back its migration and raises.
     /// </summary>
     let applyAll db (migrations: Migration list) =
         use conn = Database.connect db
         conn.Open()
 
-        match db.Engine with
-        | Engine.Sqlite ->
+        let migrate columnType =
             execute
                 conn
                 null
-                "create table if not exists schema_version (migration integer primary key, applied_at integer not null)"
+                $"create table if not exists schema_version
+                    (migration %s{columnType} primary key, applied_at %s{columnType} not null)"
+
+            [
+                for m in migrations do
+                    use tx = conn.BeginTransaction()
+
+                    use current = conn.CreateCommand()
+                    current.Transaction <- tx
+                    current.CommandText <- "select coalesce(max(migration), 0) from schema_version"
+                    let highest = current.ExecuteScalar() :?> int64
+
+                    if int64 m.Number > highest then
+                        execute conn tx m.Sql
+
+                        use row = conn.CreateCommand()
+                        row.Transaction <- tx
+                        row.CommandText <- "insert into schema_version (migration, applied_at) values (@m, @at)"
+                        row |> addParameter "@m" m.Number
+                        row |> addParameter "@at" (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
+
+                        row.ExecuteNonQuery() |> ignore
+
+                        tx.Commit()
+                        m.Number
+            ]
+
+        match db.Engine with
+        | Engine.Sqlite -> migrate "integer"
         | Engine.Postgres ->
-            // The lock is released when the connection closes.
             execute conn null $"select pg_advisory_lock(%i{migrationLockKey})"
 
-            execute
-                conn
-                null
-                "create table if not exists schema_version (migration bigint primary key, applied_at bigint not null)"
-
-        [
-            for m in migrations do
-                use tx = conn.BeginTransaction()
-
-                use current = conn.CreateCommand()
-                current.Transaction <- tx
-                current.CommandText <- "select coalesce(max(migration), 0) from schema_version"
-                let highest = current.ExecuteScalar() :?> int64
-
-                if int64 m.Number > highest then
-                    execute conn tx m.Sql
-
-                    use row = conn.CreateCommand()
-                    row.Transaction <- tx
-                    row.CommandText <- "insert into schema_version (migration, applied_at) values (@m, @at)"
-                    row |> addParameter "@m" m.Number
-                    row |> addParameter "@at" (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
-
-                    row.ExecuteNonQuery() |> ignore
-
-                    tx.Commit()
-                    m.Number
-        ]
+            // A pooled connection keeps its session when it is disposed, and with it the lock, so the run
+            // releases the lock itself.
+            try
+                migrate "bigint"
+            finally
+                execute conn null $"select pg_advisory_unlock(%i{migrationLockKey})"
 
 
     /// Applies the migrations of the database's engine embedded in the server assembly.
