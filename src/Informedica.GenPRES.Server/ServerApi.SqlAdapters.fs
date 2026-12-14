@@ -2038,8 +2038,8 @@ module SqlSessions =
 
             try
                 for login, credential in credentials |> Map.toList do
-                    // One statement checks and inserts, so a credential another server sets meanwhile is not
-                    // replaced by the demo PIN.
+                    // A server seeds before it serves, so a demo login has its seeded row before any server can
+                    // set its PIN, and a PIN set later is never replaced by the demo PIN.
                     exec
                         conn
                         tx
