@@ -249,11 +249,6 @@ let tests =
                 (scenarioOf 0).Order
                 |> Expect.equal "the order as it was" ctx.Scenarios[0].Order
 
-                (scenarioOf 0).Prescription
-                |> Array.concat
-                |> Array.contains (OrderScenario.notRecalculatedNotice |> Warning)
-                |> Expect.isTrue "the order says so"
-
                 (scenarioOf 1).NotRecalculated |> Expect.isFalse "the other order followed"
             }
 

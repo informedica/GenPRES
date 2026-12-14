@@ -242,6 +242,7 @@ module Prescribe =
                 index: int
                 envOrderContext: AppEnv.IOrderContext
                 formLabel: string
+                noticeTr: Terms -> string
                 isMobile: bool
                 busy: bool
             |})
@@ -265,7 +266,10 @@ module Prescribe =
 
         let prescription =
             match ctx.Scenarios with
-            | [| sc |] -> sc.Prescription |> textTable props.isMobile
+            | [| sc |] ->
+                sc
+                |> ScenarioNoticePolicy.prescription props.noticeTr
+                |> textTable props.isMobile
             | _ -> null
 
         let controls =
@@ -304,6 +308,9 @@ module Prescribe =
         let isMobile = Mui.Hooks.useIsNarrow ()
 
         let getTerm = Global.getLocalizedTerm localizationTerms lang
+
+        // Translates a notice on an order, with the English of the notice policy as fallback.
+        let noticeTr term = term |> getTerm (ScenarioNoticePolicy.english term)
 
         // True while a request that changes the page is out; the dialog and the offers wait for it.
         let busy = (AppEnv.asEnv<AppEnv.IBusy> props.appEnv).Page Global.Pages.Prescribe
@@ -568,7 +575,11 @@ module Prescribe =
                         </Typography>
                         <List sx={listSx}>
                             {[|
-                                 item "prescription" Mui.Icons.Notes (Terms.``Prescribe Prescription`` |> getTerm "Prescription") sc.Prescription
+                                 item
+                                     "prescription"
+                                     Mui.Icons.Notes
+                                     (Terms.``Prescribe Prescription`` |> getTerm "Prescription")
+                                     (sc |> ScenarioNoticePolicy.prescription noticeTr)
                                  if sc.Preparation |> Array.length > 0 then
                                      preparation
                                  item
@@ -641,6 +652,7 @@ module Prescribe =
                         index = i
                         envOrderContext = envOrderContext
                         formLabel = formLabel
+                        noticeTr = noticeTr
                         isMobile = isMobile
                         busy = busy
                     |}

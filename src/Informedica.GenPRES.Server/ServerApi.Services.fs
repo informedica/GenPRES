@@ -333,8 +333,13 @@ module OrderContextService =
         | Refusal.NoDoseFitsTime -> OrderContextRefusal.NoDoseFitsTime
 
 
-    /// Maps the plan context to the contract order context with the demo flag.
-    let toModel demo (pc: PlanContext) = pc |> PlanContext.Dto.toDto |> OrderContextMapper.toModel demo
+    /// Maps the plan context to the contract order context with the demo flag, with the dose change notices that
+    /// the Dto does not carry.
+    let toModel demo (pc: PlanContext) =
+        pc
+        |> PlanContext.Dto.toDto
+        |> OrderContextMapper.toModel demo
+        |> OrderContextMapper.addDoseChange pc.Context.Scenarios
 
 
     /// Maps the outcome to the contract response with the demo flag. An evaluated context carries the

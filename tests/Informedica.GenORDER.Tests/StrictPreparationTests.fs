@@ -42,9 +42,12 @@ module Fixture =
         |> OrderScenario.setOrderTableFormat
 
 
-    let warning = OrderScenario.notPreparableWarning |> Warning
-    let note = OrderScenario.noPreparationNote |> Caution
-    let prescribed (sc: OrderScenario) = sc.Prescription |> Array.collect id
+    let notPreparable = Some PreparationNotice.NotPreparable
+    let noPreparation = Some PreparationNotice.NoPreparation
+
+
+    let preparationNotice (sc: OrderScenario) =
+        sc.Order |> OrderScenario.preparationNotice sc.FitsOnlyWithoutDivisible
 
 
     /// The rule of the suppository with a product of the strength in mg and the Divisible.
@@ -136,49 +139,30 @@ let tests =
             test "a preparable order has its preparation and gets no line" {
                 let sc = scenario false 0 divided.Value
                 sc.Preparation |> Expect.isNonEmpty "the preparation"
-                sc |> prescribed |> Expect.all "no line" (fun b -> b <> warning && b <> note)
+                sc |> preparationNotice |> Expect.isNone "no line"
             }
 
             test "without a Divisible there is no preparation and a note" {
                 let sc = scenario false 0 undivided.Value
                 sc.Preparation |> Expect.isEmpty "none"
-                sc |> prescribed |> Expect.contains "the note" note
-                sc |> prescribed |> Expect.all "no warning" ((<>) warning)
+                sc |> preparationNotice |> Expect.equal "the note" noPreparation
             }
 
             test "with a Divisible and no limit there is no preparation and a warning" {
                 let sc = scenario false 0 openEnded.Value
                 sc.Preparation |> Expect.isEmpty "none"
-                sc |> prescribed |> Expect.contains "the warning" warning
-                sc |> prescribed |> Expect.all "no note" ((<>) note)
+                sc |> preparationNotice |> Expect.equal "the warning" notPreparable
             }
 
             test "an order that fits only without the Divisible has the warning and not the note" {
                 let sc = scenario true 0 undivided.Value
-                sc |> prescribed |> Expect.contains "the warning" warning
-                sc |> prescribed |> Expect.all "no note" ((<>) note)
+                sc |> preparationNotice |> Expect.equal "the warning" notPreparable
             }
 
             test "a preparable order that fits only without the Divisible keeps its preparation and has the warning" {
                 let sc = scenario true 0 divided.Value
                 sc.Preparation |> Expect.isNonEmpty "the preparation"
-                sc |> prescribed |> Expect.contains "the warning" warning
-            }
-
-            test "the warning names the pharmacy and a second validation" {
-                OrderScenario.notPreparableWarning
-                |> Expect.stringContains "pharmacy" "apotheek"
-                OrderScenario.notPreparableWarning
-                |> Expect.stringContains "second" "tweede validatie"
-            }
-
-            test "printing again after a change gives the line once" {
-                scenario true 0 undivided.Value
-                |> OrderScenario.setOrderTableFormat
-                |> prescribed
-                |> Array.filter ((=) warning)
-                |> Array.length
-                |> Expect.equal "once" 1
+                sc |> preparationNotice |> Expect.equal "the warning" notPreparable
             }
 
             testList
@@ -273,7 +257,7 @@ let tests =
                         let sc = ctx.Scenarios |> Array.exactlyOne
                         sc.Form |> Expect.equal "the dropped scenario is back" "drank"
                         sc.Preparation |> Expect.isEmpty "without a preparation"
-                        sc |> prescribed |> Expect.contains "with the note" note
+                        sc |> preparationNotice |> Expect.equal "with the note" noPreparation
                     | r -> failtestf "no scenario after the pick: %A" r
                 | r -> failtestf "no scenario: %A" r
             }
@@ -286,7 +270,7 @@ let tests =
                         | Ok(OrderContext.Command.UpdateOrderContext ctx) ->
                             let sc = ctx.Scenarios |> Array.exactlyOne
                             sc.FitsOnlyWithoutDivisible |> Expect.isTrue "marked"
-                            sc |> prescribed |> Expect.contains "the warning" warning
+                            sc |> preparationNotice |> Expect.equal "the warning" notPreparable
                         | r -> failtestf "no scenario: %A" r
                     }
 

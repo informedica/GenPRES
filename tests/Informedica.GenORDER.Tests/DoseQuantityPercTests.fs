@@ -799,27 +799,20 @@ let rateRuleTests =
                         cmd
                         |> OrderContext.evaluateOutcome Scenarios.testStart OrderLogging.noOp (OrderPlanTests.NoRules())
 
-                    let hasNotice (sc: OrderScenario) =
-                        sc.Prescription
-                        |> Array.concat
-                        |> Array.contains (Warning OrderScenario.doseChangedNotice)
-
-                    test "a step that lowers the dose marks the scenario and shows the notice" {
+                    test "a step that lowers the dose marks the scenario" {
                         let sc =
                             OrderContext.DecreaseOrderableDoseRateProperty(ctxOf amfoRated.Value, 200, false)
                             |> evaluate
 
-                        (sc.DoseChangedToFitTime, sc |> hasNotice)
-                        |> Expect.equal "the mark and the notice" (true, true)
+                        sc.DoseChangedToFitTime |> Expect.isTrue "the mark"
                     }
 
-                    test "a step up that raises the dose marks the scenario and shows the notice" {
+                    test "a step up that raises the dose marks the scenario" {
                         let sc =
                             OrderContext.IncreaseOrderableDoseRateProperty(ctxOf rated.Value, 40, false)
                             |> evaluate
 
-                        (sc.DoseChangedToFitTime, sc |> hasNotice)
-                        |> Expect.equal "the mark and the notice" (true, true)
+                        sc.DoseChangedToFitTime |> Expect.isTrue "the mark"
                     }
 
                     test "a step that keeps the dose does not mark the scenario" {
@@ -827,8 +820,7 @@ let rateRuleTests =
                             OrderContext.DecreaseOrderableDoseRateProperty(ctxOf amfoRated.Value, 100, false)
                             |> evaluate
 
-                        (sc.DoseChangedToFitTime, sc |> hasNotice)
-                        |> Expect.equal "no mark and no notice" (false, false)
+                        sc.DoseChangedToFitTime |> Expect.isFalse "no mark"
                     }
 
                     test "a rate step up where no dose fits is refused with NoDoseFitsTime and the context as sent" {
@@ -862,8 +854,7 @@ let rateRuleTests =
                             )
                             |> evaluate
 
-                        (next.DoseChangedToFitTime, next |> hasNotice)
-                        |> Expect.equal "no mark and no notice" (false, false)
+                        next.DoseChangedToFitTime |> Expect.isFalse "no mark"
                     }
                 ]
         ]

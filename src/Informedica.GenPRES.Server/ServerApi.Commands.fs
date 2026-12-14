@@ -152,8 +152,7 @@ module OrderPlanCommand =
 
 
     /// Runs the port function on a parsed value and maps the returned plan to the contract.
-    let private answer (env: AppEnv) parsed run =
-        answerWith (Informedica.GenOrder.Lib.OrderPlan.Dto.toDto >> OrderPlanMapper.toModel env.demo) parsed run
+    let private answer (env: AppEnv) parsed run = answerWith (OrderPlanMapper.ofDomain env.demo) parsed run
 
 
     /// Runs the port function on the plan when every patient of the plan passes the check.

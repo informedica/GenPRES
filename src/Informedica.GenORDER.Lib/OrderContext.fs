@@ -115,33 +115,6 @@ module OrderScenario =
             pr.SolutionRules |> Array.map _.PatientCategory.Access
 
 
-    /// The warning on an order with a Divisible but no limit, and on an order that fits its rule
-    /// only without the Divisible.
-    let notPreparableWarning =
-        "Dosis niet te bereiden met de deelbaarheid van het product: "
-        + "controle door de apotheek of een tweede validatie is nodig"
-
-
-    /// The notice on an order when the rules for the current patient data differ from the rules for
-    /// the patient data of its context.
-    let rulesNotice = "De regels gelden niet meer voor deze order: beoordeel de order of maak een nieuwe"
-
-
-    /// The notice on an order that could not be calculated on the current patient data.
-    let notRecalculatedNotice =
-        "Deze order is niet berekend op de huidige patiëntgegevens. Beoordeel de order en verwijder deze als die niet past."
-
-
-    /// The notice on an order when a step of the dose rate changed the dose quantity to keep the time within
-    /// its constraints.
-    let doseChangedNotice =
-        "De dosis is aangepast zodat de inlooptijd binnen de grenzen blijft: beoordeel de dosis"
-
-
-    /// The note on an order of a product without a Divisible.
-    let noPreparationNote = "Geen bereiding"
-
-
     /// Whether the orderable quantity of the main component has a defined increment, which the
     /// Divisible gives.
     let hasStep ord =
@@ -160,36 +133,22 @@ module OrderScenario =
     let isPreparable ord = ord |> hasStep && ord |> isBounded
 
 
-    /// Returns the notice on why an order has no preparation. An order with a Divisible but no maximum,
-    /// or an order that fits its rule only without the Divisible, gets a warning. An order without a
-    /// Divisible gets a caution. A preparable order that fits its rule gets no notice.
+    /// Returns why an order has no preparation: NotPreparable for an order with a Divisible but no maximum,
+    /// or an order that fits its rule only without the Divisible; NoPreparation for an order without a
+    /// Divisible. A preparable order that fits its rule gets none.
     let preparationNotice fitsOnlyWithoutDivisible ord =
         match fitsOnlyWithoutDivisible, ord |> hasStep, ord |> isBounded with
         | true, _, _
-        | _, true, false -> notPreparableWarning |> Warning |> Some
+        | _, true, false -> Some PreparationNotice.NotPreparable
         | _, true, true -> None
-        | _, false, _ -> noPreparationNote |> Caution |> Some
+        | _, false, _ -> Some PreparationNotice.NoPreparation
 
 
     let setOrderTableFormat (sc: OrderScenario) =
         let prs, prp, adm = sc.Order |> Order.Print.printOrderToTableFormat sc.UseAdjust true sc.Items
 
         { sc with
-            Prescription =
-                [|
-                    if sc.NotRecalculated then
-                        notRecalculatedNotice |> Warning
-
-                    if sc.RulesNoLongerApply then
-                        rulesNotice |> Warning
-
-                    if sc.DoseChangedToFitTime then
-                        doseChangedNotice |> Warning
-
-                    yield! sc.Order |> preparationNotice sc.FitsOnlyWithoutDivisible |> Option.toArray
-                |]
-                |> Array.map Array.singleton
-                |> Array.append (prs |> Array.map (Array.map replace))
+            Prescription = prs |> Array.map (Array.map replace)
             Preparation =
                 if sc.Order |> isPreparable then
                     prp |> Array.map (Array.map replace)
