@@ -285,7 +285,10 @@ With `GENPRES_SHARE` set, the server ignores `GENPRES_URL_ID` and refuses to sta
 `1` and a message that names the files, when the directory cannot be read or a required file is
 missing or cannot be read. The server reads the share at start-up, so a change on the share takes
 effect after `docker compose restart`. Docker keeps the options a volume was created with: after a
-change of the share settings, remove the volume first with `docker compose down -v`.
+change of the share settings, remove the share volume first with `docker compose down`, then
+`docker volume rm <project>_share`, where the project is the name of the folder that holds
+`compose.yaml` (`docker volume ls` lists the volume). Do not use `docker compose down -v`: with
+`compose.postgres.yaml` switched on it also removes the database.
 
 A CIFS password in `GENPRES_SHARE_OPTIONS` is for development and testing. The Docker daemon uses it
 to mount the volume; GenPRES never sees it. In production, keep the password out of `.env` with one of
@@ -308,7 +311,7 @@ Switch it on in `.env`:
 
 ```bash
 COMPOSE_FILE=compose.yaml:compose.postgres.yaml   # on Windows: compose.yaml;compose.postgres.yaml
-GENPRES_DB_PASSWORD=<password>                     # required; no semicolon, it goes into the connection string
+GENPRES_DB_PASSWORD=<password>                     # required
 ```
 
 With the share as well, list the three files: `compose.yaml:compose.share.yaml:compose.postgres.yaml`.

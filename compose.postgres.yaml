@@ -7,8 +7,9 @@
 #   GENPRES_DB_PASSWORD=<password>
 #
 # The override sets GENPRES_DB_ENGINE and GENPRES_DB_CONNECTION itself, so .env leaves both unset. The
-# database and its user are both named genpres. The password goes into the connection string, so it must
-# not hold a semicolon. GenPRES waits until the database is ready and creates the tables at its start.
+# database and its user are both named genpres. GenPRES gets the password in PGPASSWORD, which Npgsql reads
+# when the connection string has none, so the password needs no escaping. GenPRES waits until the database
+# is ready and creates the tables at its start.
 #
 # The data lives in the volume genpres-db, which survives a recreated container. The port of the database
 # is not published: only the services of this compose project reach it. To look inside:
@@ -21,7 +22,8 @@ services:
   genpres:
     environment:
       GENPRES_DB_ENGINE: postgres
-      GENPRES_DB_CONNECTION: Host=genpres-db;Username=genpres;Password=${GENPRES_DB_PASSWORD:?set GENPRES_DB_PASSWORD to the password of the database};Database=genpres
+      GENPRES_DB_CONNECTION: Host=genpres-db;Username=genpres;Database=genpres
+      PGPASSWORD: ${GENPRES_DB_PASSWORD:?set GENPRES_DB_PASSWORD to the password of the database}
     depends_on:
       genpres-db:
         condition: service_healthy

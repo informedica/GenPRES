@@ -19,8 +19,10 @@
 #
 # The server refuses to start when the share is not mounted or a required file is missing or unreadable.
 # A change on the share takes effect after a restart of the container: docker compose restart. Docker keeps
-# the options a volume was created with, so after a change of the settings above remove the volume first:
-# docker compose down -v.
+# the options a volume was created with, so after a change of the settings above remove the share volume
+# first: docker compose down, then docker volume rm <project>_share, where the project is the name of the
+# folder that holds compose.yaml. Not docker compose down -v: with compose.postgres.yaml switched on it
+# also removes the database.
 services:
   genpres:
     environment:
