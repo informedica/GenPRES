@@ -8,6 +8,7 @@ open Informedica.Utils.Lib
 open Informedica.ZIndex.Lib
 
 type Environment = System.Environment
+type Engine = ServerApi.SqlSchema.Engine
 
 
 let loopback = [| System.Net.IPAddress.Loopback; System.Net.IPAddress.IPv6Loopback |]
@@ -150,20 +151,83 @@ let validateStartupTests =
                 |> Expect.equal "Ok with the url id" (Ok(startup "sheet-id"))
             }
 
-            test "production with the session store set is refused, naming the setting" {
-                match
-                    Map
-                        [
-                            "GENPRES_PROD", "1"
-                            "GENPRES_PASSWORD", sixteen
-                            "GENPRES_URL_ID", "sheet-id"
-                            "GENPRES_DB_CONNECTION", "Data Source=data/db/genpres.db"
-                        ]
-                    |> settings
-                    |> Config.validateStartup
-                with
-                | Error msg -> msg |> Expect.stringContains "names the setting" "GENPRES_DB_CONNECTION"
-                | Ok _ -> failtest "expected Error"
+            test "production with a SQLite session store is refused, naming the engine setting" {
+                for engine in [ None; Some "sqlite" ] do
+                    match
+                        Map
+                            [
+                                "GENPRES_PROD", "1"
+                                "GENPRES_PASSWORD", sixteen
+                                "GENPRES_URL_ID", "sheet-id"
+                                "GENPRES_DB_CONNECTION", "Data Source=data/db/genpres.db"
+                                match engine with
+                                | Some e -> "GENPRES_DB_ENGINE", e
+                                | None -> ()
+                            ]
+                        |> settings
+                        |> Config.validateStartup
+                    with
+                    | Error msg -> msg |> Expect.stringContains "names the setting" "GENPRES_DB_ENGINE"
+                    | Ok _ -> failtest $"expected Error with the engine %A{engine}"
+            }
+
+            test "production with a PostgreSQL session store starts without warnings" {
+                Map
+                    [
+                        "GENPRES_PROD", "1"
+                        "GENPRES_PASSWORD", sixteen
+                        "GENPRES_URL_ID", "sheet-id"
+                        "GENPRES_DB_ENGINE", "postgres"
+                        "GENPRES_DB_CONNECTION", "Host=db;Database=genpres;Username=genpres"
+                    ]
+                |> settings
+                |> Config.validateStartup
+                |> Expect.equal "Ok with the url id" (Ok(startup "sheet-id"))
+            }
+
+            test "an unknown engine is refused, naming the setting, with or without a connection string" {
+                for connection in [ Some "Data Source=data/db/genpres.db"; None ] do
+                    match
+                        Map
+                            [
+                                "GENPRES_URL_ID", "sheet-id"
+                                "GENPRES_DB_ENGINE", "mysql"
+                                match connection with
+                                | Some cs -> "GENPRES_DB_CONNECTION", cs
+                                | None -> ()
+                            ]
+                        |> settings
+                        |> Config.validateStartup
+                    with
+                    | Error msg -> msg |> Expect.stringContains "names the setting" "GENPRES_DB_ENGINE"
+                    | Ok _ -> failtest $"expected Error with the connection %A{connection}"
+            }
+
+            test "GENPRES_DB_ENGINE accepts sqlite and postgres only, SQLite when unset or blank" {
+                [ Some "sqlite"; Some " Postgres "; Some "mysql"; Some "  "; None ]
+                |> List.map Config.parseDbEngine
+                |> Expect.equal
+                    "parsed"
+                    [
+                        Ok Engine.Sqlite
+                        Ok Engine.Postgres
+                        Error "GENPRES_DB_ENGINE is 'mysql'; use sqlite or postgres, or leave it unset for sqlite"
+                        Ok Engine.Sqlite
+                        Ok Engine.Sqlite
+                    ]
+            }
+
+            test "the store is the engine and the connection string, SQLite when the engine is unset" {
+                Map [ "GENPRES_DB_CONNECTION", "Data Source=x.db" ]
+                |> settings
+                |> Config.store
+                |> Result.map (Option.map _.Engine)
+                |> Expect.equal "SQLite" (Ok(Some Engine.Sqlite))
+
+                Map [ "GENPRES_DB_ENGINE", "postgres" ]
+                |> settings
+                |> Config.store
+                |> Expect.equal "no connection string, no store" (Ok None)
             }
 
             test "production with a valid password and a url id starts without warnings" {
@@ -265,6 +329,14 @@ let fromEnvTests =
             test "a blank session store is unset" {
                 let s = Config.fromEnv (getEnv (Map [ "GENPRES_DB_CONNECTION", " " ]))
                 s.DbConnection |> Expect.isNone "blank connection string"
+            }
+
+            test "the session store engine is read, blank as unset" {
+                (Config.fromEnv (getEnv (Map [ "GENPRES_DB_ENGINE", "postgres" ]))).DbEngine
+                |> Expect.equal "read" (Some "postgres")
+
+                (Config.fromEnv (getEnv (Map [ "GENPRES_DB_ENGINE", " " ]))).DbEngine
+                |> Expect.isNone "blank engine"
             }
 
             test "a blank language is unset" {

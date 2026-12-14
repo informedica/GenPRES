@@ -56,8 +56,10 @@ module Config =
             Debug: string
             /// GENPRES_LANG, raw; None when unset or blank. Parsed by language.
             Lang: string option
-            /// GENPRES_DB_CONNECTION, the SQLite session store; None when unset or blank
+            /// GENPRES_DB_CONNECTION, the connection string of the session store; None when unset or blank
             DbConnection: string option
+            /// GENPRES_DB_ENGINE, raw; None when unset or blank. Parsed by parseDbEngine.
+            DbEngine: string option
             /// GENPRES_SESSION_IDLE_MINUTES, raw; None when unset or blank. Parsed by
             /// parseSessionIdle.
             SessionIdle: string option
@@ -197,26 +199,43 @@ module Config =
             $"%s{raw} (NOT A LANGUAGE)"
 
 
-    /// Refuses GENPRES_DB_CONNECTION in production, because the SQLite session store is for test and
-    /// development only. A stop-gap until #580 decides the session store of production.
-    let validateStore (isProd: bool) (dbConnection: string option) : Result<unit, string> =
-        match isProd, dbConnection with
-        | true, Some _ ->
-            Error
-                "GENPRES_PROD=1 but GENPRES_DB_CONNECTION is set. \
-                 The SQLite session store is for test and development only; unset it to start in production."
-        | _ -> Ok()
+    /// Parses GENPRES_DB_ENGINE into the engine of the session store. Returns SQLite when the value is unset
+    /// or blank, and an error for any value other than sqlite or postgres.
+    let parseDbEngine (raw: string option) =
+        match raw |> Option.map (fun s -> s.Trim().ToLowerInvariant()) |> nonBlank with
+        | None
+        | Some "sqlite" -> Ok SqlSchema.Engine.Sqlite
+        | Some "postgres" -> Ok SqlSchema.Engine.Postgres
+        | Some s -> Error $"GENPRES_DB_ENGINE is '%s{s}'; use sqlite or postgres, or leave it unset for sqlite"
 
 
-    /// The session store of GENPRES_DB_CONNECTION, a SQLite database; None when the setting is unset.
+    /// Reads the session store from GENPRES_DB_ENGINE and GENPRES_DB_CONNECTION: None without a connection
+    /// string, SQLite when the engine is unset. Returns an error for an engine other than sqlite or postgres,
+    /// also without a connection string, so that a wrong engine is found before a connection string is set.
     let store settings =
-        settings.DbConnection
-        |> Option.map (fun cs ->
-            {
-                SqlSchema.Engine = SqlSchema.Engine.Sqlite
-                SqlSchema.ConnectionString = cs
-            }
+        settings.DbEngine
+        |> parseDbEngine
+        |> Result.map (fun engine ->
+            settings.DbConnection
+            |> Option.map (fun cs ->
+                {
+                    SqlSchema.Engine = engine
+                    SqlSchema.ConnectionString = cs
+                }
+            )
         )
+
+
+    /// Refuses a SQLite session store in production, because SQLite is for test and development only;
+    /// production runs the session store on PostgreSQL.
+    let validateStore isProd (store: SqlSchema.Database option) =
+        match isProd, store with
+        | true, Some db when db.Engine = SqlSchema.Engine.Sqlite ->
+            Error
+                "GENPRES_PROD=1 with a SQLite session store. \
+                 SQLite is for test and development only; \
+                 set GENPRES_DB_ENGINE=postgres or unset GENPRES_DB_CONNECTION."
+        | _ -> Ok()
 
 
     /// Refuses a production start with GENPRES_LOG=d, whose solver trace holds patient data and slows every
@@ -347,7 +366,8 @@ module Config =
     /// GENPRES_URL_ID. Returns the source of the rules workbook and the warnings to print, or the message the
     /// server exits with.
     let validateStartup (settings: Settings) : Result<Startup, string> =
-        validateStore settings.IsProd settings.DbConnection
+        store settings
+        |> Result.bind (validateStore settings.IsProd)
         |> Result.bind (fun () -> validateProductionDebug settings.IsProd settings.Log settings.Debug)
         |> Result.bind (fun () -> parseSessionIdle settings.SessionIdle)
         |> Result.bind (fun _ -> parseTimeZone settings.TimeZone)
@@ -405,6 +425,7 @@ module Config =
             Debug = getEnv "GENPRES_DEBUG" |> Option.defaultValue "0"
             Lang = getEnv "GENPRES_LANG" |> nonBlank
             DbConnection = getEnv "GENPRES_DB_CONNECTION" |> nonBlank
+            DbEngine = getEnv "GENPRES_DB_ENGINE" |> nonBlank
             SessionIdle = getEnv "GENPRES_SESSION_IDLE_MINUTES" |> nonBlank
             TimeZone = getEnv "GENPRES_TIME_ZONE" |> nonBlank
             Location = getEnv "GENPRES_LOCATION" |> nonBlank
@@ -509,10 +530,11 @@ module Config =
                 "GENPRES_LANG", settings |> displayLanguage
                 "GENPRES_PASSWORD", settings.Password |> displayPassword
                 "GENPRES_DB_CONNECTION",
-                (if settings.DbConnection.IsSome then
-                     "set (SQLite session store)"
-                 else
-                     "unset (in-memory session store)")
+                (match store settings with
+                 | Ok(Some db) when db.Engine = SqlSchema.Engine.Postgres -> "set (PostgreSQL session store)"
+                 | Ok(Some _) -> "set (SQLite session store)"
+                 | Ok None -> "unset (in-memory session store)"
+                 | Error _ -> "NOT A KNOWN GENPRES_DB_ENGINE")
                 "GENPRES_SESSION_IDLE_MINUTES", settings.SessionIdle |> Option.defaultValue "unset (an hour)"
                 "GENPRES_TIME_ZONE", settings.TimeZone |> Option.defaultValue $"unset (%s{LocalDate.defaultZoneId})"
                 "GENPRES_LOCATION",
@@ -825,7 +847,8 @@ module Host =
                 Adapters.makeAppEnvWith
                     (not settings.IsProd)
                     (Config.defaultLocation settings)
-                    (Config.store settings)
+                    // validated at the start, so the error cannot happen
+                    (Config.store settings |> Result.defaultWith invalidOp)
                     // validated at the start, so the error cannot happen
                     (Config.parseTimeZone settings.TimeZone |> Result.defaultWith invalidOp)
                     // validated at the start, so the error cannot happen
@@ -1045,7 +1068,11 @@ let main _ =
         |> Result.bind (fun () -> Config.validateStartup settings)
         // the store is made ready here, for the same reason: a file that cannot be migrated or
         // seeded is a refused start with a message and an exit code, not a crash while hosting
-        |> Result.bind (fun startup -> Adapters.prepareStore (Config.store settings) |> Result.map (fun () -> startup))
+        |> Result.bind (fun startup ->
+            Config.store settings
+            |> Result.bind (Adapters.prepareStore (not settings.IsProd))
+            |> Result.map (fun () -> startup)
+        )
         // With a share, the localization is read once here; a change on the share takes effect after a restart.
         |> Result.bind (fun startup ->
             match settings.Share with

@@ -31,6 +31,8 @@ services:
       # to `Data Source=data/db/genpres.db` to keep the record in the mounted ./data/db below.
       # Production (GENPRES_PROD=1) refuses to start with it set.
       GENPRES_DB_CONNECTION: ${GENPRES_DB_CONNECTION:-}
+      # The engine of GENPRES_DB_CONNECTION: sqlite or postgres; empty = sqlite.
+      GENPRES_DB_ENGINE: ${GENPRES_DB_ENGINE:-}
     volumes:
       # Production reads *.cache, which the image does not ship. The host data/cache also
       # holds the *.demo files, so the mount is harmless in demo mode.

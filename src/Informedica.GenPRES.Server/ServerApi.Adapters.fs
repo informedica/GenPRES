@@ -309,10 +309,10 @@ module Adapters =
         | Some _ -> None
 
 
-    /// Prepares the session store before anything is hosted: applies the migrations and seeds the demo credentials.
-    /// Returns an error instead of raising, so a store that cannot be written stops the start with a message and an
-    /// exit code. Does nothing when there is no store setting.
-    let prepareStore (store: SqlSchema.Database option) : Result<unit, string> =
+    /// Prepares the session store before anything is hosted: applies the migrations and, on a demo server, seeds
+    /// the demo credentials. Returns an error instead of raising, so a store that cannot be written stops the start
+    /// with a message and an exit code. Does nothing when there is no store setting.
+    let prepareStore demo (store: SqlSchema.Database option) =
         match store with
         | None -> Ok()
         | Some db ->
@@ -322,15 +322,18 @@ module Adapters =
                 SqlSchema.apply db |> ignore
 
                 // The session functions read credentials from the rows, so the demo logins need them in the store;
-                // without them no prescriber could sign and nothing would say why.
-                match
-                    SqlSessions.seed
-                        db
-                        DateTime.UtcNow
-                        (StubCredentials.seed System.Security.Cryptography.RandomNumberGenerator.GetBytes)
-                with
-                | Session.StoreOutcome.Written -> Ok()
-                | outcome -> Error $"the session store could not be seeded with the demo credentials: %A{outcome}"
+                // without them no prescriber could sign and nothing would say why. Production never gets them.
+                if demo then
+                    match
+                        SqlSessions.seed
+                            db
+                            DateTime.UtcNow
+                            (StubCredentials.seed System.Security.Cryptography.RandomNumberGenerator.GetBytes)
+                    with
+                    | Session.StoreOutcome.Written -> Ok()
+                    | outcome -> Error $"the session store could not be seeded with the demo credentials: %A{outcome}"
+                else
+                    Ok()
             with e ->
                 Error $"the session store could not be prepared: %s{e.Message}"
 
