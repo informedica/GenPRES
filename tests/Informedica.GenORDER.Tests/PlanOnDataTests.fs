@@ -89,7 +89,7 @@ module Fixture =
         { ord with
             Order.Orderable.DoseCount =
                 ord.Orderable.DoseCount
-                |> OrderVariable.Count.setToNonZeroPositive
+                |> OrderVariable.Count.apply OrderVariable.setToNonZeroPositive
                 |> OrderVariable.Count.toOrdVar
                 |> OrderVariable.tryConstrain (2N |> ValueUnit.singleWithUnit Units.Count.times)
                 |> Option.get
@@ -504,7 +504,8 @@ let tests =
                         match Readjust(tighter, half) |> OrderProcessor.processPipeline logger with
                         | Ok after ->
                             (after.Orderable.Components[0].OrderableQuantity
-                             |> OrderVariable.Quantity.isWithinConstraints false)
+                             |> OrderVariable.Quantity.toOrdVar
+                             |> OrderVariable.isWithinConstraints false)
                             |> Expect.isFalse "outside its limit"
                         | Error(_, msgs) -> failtest $"refused: %A{msgs}"
                     }

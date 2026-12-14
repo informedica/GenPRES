@@ -104,7 +104,7 @@ module Fixture =
         { ord with
             Order.Orderable.DoseCount =
                 ord.Orderable.DoseCount
-                |> OrderVariable.Count.setToNonZeroPositive
+                |> OrderVariable.Count.apply OrderVariable.setToNonZeroPositive
                 |> OrderVariable.Count.toOrdVar
                 |> OrderVariable.tryConstrain (2N |> ValueUnit.singleWithUnit Units.Count.times)
                 |> Option.get

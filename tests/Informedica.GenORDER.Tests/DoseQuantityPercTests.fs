@@ -237,7 +237,11 @@ module Fixture =
         lazy
             (composed.Value
              |> fun ord ->
-                 { ord with Schedule = ord.Schedule |> Order.Schedule.applyToTime OrderVariable.Time.setMinValue }
+                 { ord with
+                     Schedule =
+                         ord.Schedule
+                         |> Order.Schedule.applyToTime (OrderVariable.Time.apply OrderVariable.setMinValue)
+                 }
              |> run SolveOrder)
 
 

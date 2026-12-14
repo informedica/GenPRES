@@ -183,7 +183,10 @@ module OrderProcessor =
                     if ord.Orderable.Dose |> Dose.rateIsRange then
                         Ok ord
                     else
-                        let dos = { ord.Orderable.Dose with Rate = ord.Orderable.Dose.Rate |> Rate.setMedianValue }
+                        let dos =
+                            { ord.Orderable.Dose with
+                                Rate = ord.Orderable.Dose.Rate |> Rate.apply OrderVariable.setMedianValue
+                            }
                         let medOrd = { ord with Orderable = { ord.Orderable with Dose = dos } }
 
                         // a list of one rate is its own median and needs no solve
@@ -754,7 +757,10 @@ module OrderProcessor =
                     if ord.Orderable.Dose |> Dose.rateIsList |> not then
                         Ok ord
                     else
-                        { ord with Order.Orderable.Dose.Rate = ord.Orderable.Dose.Rate |> Rate.setMedianValue }
+                        { ord with
+                            Order.Orderable.Dose.Rate =
+                                ord.Orderable.Dose.Rate |> Rate.apply OrderVariable.setMedianValue
+                        }
                         |> solveOrder "Median Rate" true logger
                         |> ofSolve
                 )

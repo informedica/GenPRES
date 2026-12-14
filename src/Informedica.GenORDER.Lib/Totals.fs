@@ -97,21 +97,21 @@ module Totals =
         | Timed _
         | Discontinuous _ ->
             dose.PerTime
-            |> OrderVariable.PerTime.convertFirstUnit u
-            |> OrderVariable.PerTime.convertTimeUnit tu
+            |> OrderVariable.PerTime.apply (OrderVariable.convertFirstUnit u)
+            |> OrderVariable.PerTime.apply (OrderVariable.convertTimeUnit tu)
             |> OrderVariable.PerTime.toOrdVar
             |> OrderVariable.getVar
         | Continuous _ ->
             dose.Rate
-            |> OrderVariable.Rate.convertFirstUnit u
-            |> OrderVariable.Rate.convertTimeUnit tu
+            |> OrderVariable.Rate.apply (OrderVariable.convertFirstUnit u)
+            |> OrderVariable.Rate.apply (OrderVariable.convertTimeUnit tu)
             |> OrderVariable.Rate.toOrdVar
             |> OrderVariable.getVar
         | Once
         | OnceTimed _ ->
             let var =
                 dose.Quantity
-                |> OrderVariable.Quantity.convertFirstUnit u
+                |> OrderVariable.Quantity.apply (OrderVariable.convertFirstUnit u)
                 |> OrderVariable.Quantity.toOrdVar
                 |> OrderVariable.getVar
 
