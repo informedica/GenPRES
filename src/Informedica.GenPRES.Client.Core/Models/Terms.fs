@@ -72,6 +72,12 @@ type Terms =
     | ``Prescribe Refusal No dose fits time``
     // Who to contact, one sentence for each site.
     | ``Prescribe Refusal Contact``
+    // The notices that the prescription shows below an order, one term for each notice.
+    | ``Prescribe Notice Not recalculated``
+    | ``Prescribe Notice Rules no longer apply``
+    | ``Prescribe Notice Dose changed to fit time``
+    | ``Prescribe Notice Not preparable``
+    | ``Prescribe Notice No preparation``
     | ``Order``
     | ``Order Frequency``
     | ``Order Dose``
