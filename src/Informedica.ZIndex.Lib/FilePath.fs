@@ -53,39 +53,63 @@ module FilePath =
     let GStandPath () = data () + "zindex/"
 
 
+    /// The name of the cache directory under the data directory or the share.
+    [<Literal>]
+    let CacheDirName = "cache"
+
+
+    /// The cache directory under a directory: dir/cache.
+    let cacheDirIn dir = Path.Combine(dir, CacheDirName)
+
+
+    /// The name of the environment variable that holds the directory of the share, from which the cache files are
+    /// read when it is set.
+    [<Literal>]
+    let GENPRES_SHARE = "GENPRES_SHARE"
+
+
+    /// Returns the cache directory: cache under the share when GENPRES_SHARE is set and not blank, else data/cache.
+    let cacheDir () =
+        Env.getItem GENPRES_SHARE
+        |> Option.map _.Trim()
+        |> Option.filter (String.IsNullOrWhiteSpace >> not)
+        |> Option.defaultWith AppPath.dataDir
+        |> cacheDirIn
+
+
     /// Get the path to the Substance cache file
     let substanceCache useDemo =
         if not useDemo then
-            data () + "cache/substance.cache"
+            Path.Combine(cacheDir (), "substance.cache")
         else
-            data () + "cache/substance.demo"
+            Path.Combine(cacheDir (), "substance.demo")
         |> Path.GetFullPath
 
 
     /// Get the path to the Product cache file
     let productCache useDemo =
         if not useDemo then
-            data () + "cache/product.cache"
+            Path.Combine(cacheDir (), "product.cache")
         else
-            data () + "cache/product.demo"
+            Path.Combine(cacheDir (), "product.demo")
         |> Path.GetFullPath
 
 
     /// Get the path to the Rule cache file
     let ruleCache useDemo =
         if not useDemo then
-            data () + "cache/rule.cache"
+            Path.Combine(cacheDir (), "rule.cache")
         else
-            data () + "cache/rule.demo"
+            Path.Combine(cacheDir (), "rule.demo")
         |> Path.GetFullPath
 
 
     /// Get the path to the Group cache file
     let groupCache useDemo =
         if not useDemo then
-            data () + "cache/group.cache"
+            Path.Combine(cacheDir (), "group.cache")
         else
-            data () + "cache/group.demo"
+            Path.Combine(cacheDir (), "group.demo")
         |> Path.GetFullPath
 
 

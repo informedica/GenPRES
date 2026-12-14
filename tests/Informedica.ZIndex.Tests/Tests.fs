@@ -113,6 +113,11 @@ module Tests =
                                 Directory.Delete(tempAssemblyDir, true)
                     }
 
+                    test "cacheDirIn gives the cache directory under the given directory" {
+                        FilePath.cacheDirIn "/mnt/genpres"
+                        |> Expect.equal "the cache directory under the share" (Path.Combine("/mnt/genpres", "cache"))
+                    }
+
                 ]
 
 
