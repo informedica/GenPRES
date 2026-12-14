@@ -15,18 +15,19 @@ type Gate =
 /// to an error.
 module Compute =
 
-    /// Runs a command that computes. Marks the session of the cookie as seen and returns its notice:
-    /// a newer version of the record or the end of the session. Refuses a command that needs the
-    /// formulary while it is not loaded, with the messages of the provider. An exception becomes an
-    /// Error with its message. The token is never logged.
-    let bound
+    /// Runs a command that computes, with fail to turn messages into the error. Marks the session of the cookie as
+    /// seen and returns its notice: a newer version of the record or the end of the session. Refuses a command that
+    /// needs the formulary while it is not loaded, with the messages of the provider. An exception becomes an Error
+    /// with its message. The token is never logged.
+    let boundWith
+        (fail: string[] -> 'error)
         (env: AppEnv)
         (cookie: SessionCookie)
         (name: 'cmd -> string)
         (gate: 'cmd -> Gate)
-        (handler: 'cmd -> Async<Result<'resp, string[]>>)
+        (handler: 'cmd -> Async<Result<'resp, 'error>>)
         (request: Request<'cmd>)
-        : Async<Result<Reply<'resp>, string[]>>
+        : Async<Result<Reply<'resp>, 'error>>
         =
         let cmd = request.Command
 
@@ -46,7 +47,7 @@ module Compute =
                     | Gate.Open -> handler cmd
                     | Gate.RequiresLoaded ->
                         match env.requireLoaded () with
-                        | Some msgs -> async { return Error msgs }
+                        | Some msgs -> async { return Error(fail msgs) }
                         | None -> handler cmd
 
                 let told =
@@ -71,8 +72,12 @@ module Compute =
                 Logging.ServerLogging.Error $"Error processing command: {name cmd}\n{ex}"
                 |> Informedica.Logging.Lib.Logging.logError env.logger
 
-                return Error [| ex.Message |]
+                return Error(fail [| ex.Message |])
         }
+
+
+    /// Runs a command that computes, with the messages of a failure as the error, see boundWith.
+    let bound env cookie name gate handler request = boundWith id env cookie name gate handler request
 
 
     /// Runs a command that does not compute, with only a log line before and after it.
