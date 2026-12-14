@@ -635,18 +635,13 @@ module DoseRule =
                     |> Array.append hpks
                 Limit = lim
                 Products =
-                    let dosis = "dosis" |> Units.General.general
-
                     prods
                     |> Array.filter (fun p ->
                         match lim with
                         | None -> true
                         | Some l ->
-                            // special case where dosis is the dose unit
-                            l.DoseUnit |> Units.eqsUnit dosis
-                            ||
-                            // special case where dosis is count unit
-                            l.DoseUnit |> ValueUnit.Group.eqsGroup Units.Count.times
+                            // a dose in applications fits every product
+                            l |> DoseLimit.dosesInApplications
                             || l.DoseUnit |> ValueUnit.Group.eqsGroup p.FormUnit
                     )
                     |> Array.distinct

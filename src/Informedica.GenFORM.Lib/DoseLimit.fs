@@ -55,6 +55,12 @@ module DoseLimit =
     let isComponentLimit (dl: DoseLimit) = dl.DoseLimitTarget |> LimitTarget.isComponentTarget
 
 
+    /// Returns true when a dose limit doses in applications: in the unit dosis or in a count unit such as x.
+    let dosesInApplications (dl: DoseLimit) =
+        dl.DoseUnit |> Units.eqsUnit (Units.General.general "dosis")
+        || dl.DoseUnit |> ValueUnit.Group.eqsGroup Units.Count.times
+
+
     let getNormDose minMax =
         match minMax.Min, minMax.Max with
         | Some minLimit, Some maxLimit ->
