@@ -1,7 +1,7 @@
-/// The session port over the record on SQLite: a signed version that survives a restart, a crash
-/// between the write and the reply, a refused write, a load that fails for each member that
-/// loads, the store's warnings, the rooted connection string, and two ports signing the same
-/// number at once.
+/// The session port over the record on SQLite and PostgreSQL: a signed version that survives a
+/// restart, a crash between the write and the reply, a refused write, a load that fails for each
+/// member that loads, the store's warnings, the rooted SQLite data source, and two ports signing
+/// the same number at once.
 module Informedica.GenPRES.Server.Tests.SqlAdapterTests
 
 open System
@@ -13,6 +13,7 @@ open Microsoft.Data.Sqlite
 // after Expecto, whose FocusState has a Normal case too
 open Informedica.GenPRES.Shared.Types
 open ServerApi
+open ServerApi.SqlSchema
 open Informedica.GenPRES.Server.Tests.StubAdapterTests.SessionStubTests
 open Informedica.GenPRES.Server.Tests.StubAdapterTests.StubAdapters
 open Informedica.GenPRES.Server.Tests.SqlSchemaTests
@@ -60,25 +61,24 @@ let versionOf writes =
     )
 
 
-/// A store over the file that fails its loads while `failing` is set.
-let failingOver (cs: string) (failing: bool ref) : StubDatabase.SessionStore =
-    let inner = SqlSessions.store ignore cs TimeZoneInfo.Utc (fun () -> t0)
+/// A store over the database that fails its loads while `failing` is set.
+let failingOver (db: Database) (failing: bool ref) : StubDatabase.SessionStore =
+    let inner = SqlSessions.store ignore db TimeZoneInfo.Utc (fun () -> t0)
 
     { inner with
         load =
             fun slice s ->
                 if failing.Value then
-                    raise (IOException "the database file is locked")
+                    raise (IOException "the database is locked")
                 else
                     inner.load slice s
     }
 
 
-/// A port over the database of a connection string, seeded as the composition root seeds it:
-/// the machine reads a credential from the rows now, so a stub Prescriber without one in the
-/// file could not sign.
-let portOn (cs: string) =
-    portOver (SqlSessions.store ignore cs TimeZoneInfo.Utc (fun () -> t0))
+/// A port over the database, seeded as the composition root seeds it: the machine reads a
+/// credential from the rows now, so a stub Prescriber without one in the database could not sign.
+let portOn (db: Database) =
+    portOver (SqlSessions.store ignore db TimeZoneInfo.Utc (fun () -> t0))
 
 
 /// Presents a Launch for the stub patient and returns the callback for a login.
@@ -141,8 +141,8 @@ let unloadedProvider () =
     :> Informedica.GenForm.Lib.Resources.IResourceProvider
 
 
-let schemaVersions (cs: string) =
-    use conn = new SqliteConnection(cs)
+let schemaVersions (db: Database) =
+    use conn = Database.connect db
     conn.Open()
     use cmd = conn.CreateCommand()
     cmd.CommandText <- "select migration from schema_version order by migration"
@@ -187,8 +187,8 @@ let openLive (key: LaunchSeal.Key) (port: SessionPort) (directory: StubDirectory
     }
 
 
-let rows (cs: string) =
-    use conn = new SqliteConnection(cs)
+let rows (db: Database) =
+    use conn = Database.connect db
     conn.Open()
     use cmd = conn.CreateCommand()
     cmd.CommandText <- "select count(*) from order_plan"
@@ -215,30 +215,32 @@ let fails (a: Async<'a>) =
     }
 
 
-/// A test over a fresh database file with the schema applied.
-let testOnFile name (f: string -> Async<unit>) =
+/// A test over a fresh database of the engine with the schema applied.
+let testOnDb engine name (f: Database -> Async<unit>) =
     testCase
         name
         (fun () ->
-            withRecord (fun cs ->
-                // every port in these tests reads its credentials from the file, so the file is
-                // seeded the way the composition root seeds it at start-up
-                SqlSessions.seed cs t0 (StubCredentials.seed salts) |> ignore
-                f cs |> Async.RunSynchronously
-            )
+            withRecord
+                engine
+                (fun db ->
+                    // every port in these tests reads its credentials from the database, so the database is
+                    // seeded the way the composition root seeds it at start-up
+                    SqlSessions.seed db t0 (StubCredentials.seed salts) |> ignore
+                    f db |> Async.RunSynchronously
+                )
         )
 
 
-[<Tests>]
-let tests =
+let tests engine =
     testList
-        "the session port over SQLite"
+        "the session port over the database"
         [
-            testOnFile
+            testOnDb
+                engine
                 "a signed version survives a restart; the relaunch opens on it and the next sign is 2"
-                (fun cs ->
+                (fun db ->
                     async {
-                        let port, directory, _ = portOn cs
+                        let port, directory, _ = portOn db
                         let! sid, opened = openAs port directory "n-1" "prescriber"
                         let! signature = challenged port sid opened "k-1"
                         let! first = port.submit sid signature
@@ -246,7 +248,7 @@ let tests =
                         let firstId = submittedId first
 
                         // the restart: a second port over the same file, from the seed
-                        let port, directory, _ = portOn cs
+                        let port, directory, _ = portOn db
                         let! sid, opened = openAs port directory "n-2" "prescriber"
 
                         match opened.Head with
@@ -257,15 +259,16 @@ let tests =
                         let! signature = challenged port sid opened "k-2"
                         let! second = port.submit sid signature
                         second |> noOf |> Expect.equal "order plan version 2" (Some 2)
-                        rows cs |> Expect.equal "two rows" 2L
+                        rows db |> Expect.equal "two rows" 2L
                     }
                 )
 
-            testOnFile
+            testOnDb
+                engine
                 "after a crash between the insert and the reply, the retry is refused and nothing more is written"
-                (fun cs ->
+                (fun db ->
                     async {
-                        let inner = SqlSessions.store ignore cs TimeZoneInfo.Utc (fun () -> t0)
+                        let inner = SqlSessions.store ignore db TimeZoneInfo.Utc (fun () -> t0)
                         let written = ref None
 
                         // the insert lands, the reply is lost: the port keeps its old state
@@ -300,7 +303,7 @@ let tests =
                         | SigningOutcome.Refused SigningRefusal.StaleToken -> ()
                         | other -> failtest $"expected the signature refused, got %A{other}"
 
-                        rows cs |> Expect.equal "one row" 1L
+                        rows db |> Expect.equal "one row" 1L
 
                         let! token = tokenOf port sid
 
@@ -313,15 +316,16 @@ let tests =
                     }
                 )
 
-            testOnFile
+            testOnDb
+                engine
                 "a write the database refuses answers StoreFailed through the port"
-                (fun cs ->
+                (fun db ->
                     async {
-                        let readOnly = SqliteConnectionStringBuilder(cs, Mode = SqliteOpenMode.ReadOnly).ToString()
+                        let readOnly = readOnlyOf db
 
                         // everything lands but the signature, whose writes go to a database
                         // that refuses them
-                        let inner = SqlSessions.store ignore cs TimeZoneInfo.Utc (fun () -> t0)
+                        let inner = SqlSessions.store ignore db TimeZoneInfo.Utc (fun () -> t0)
 
                         let store =
                             { inner with
@@ -342,19 +346,20 @@ let tests =
                         answer
                         |> Expect.equal "store failed" (SigningOutcome.Refused SigningRefusal.StoreFailed)
 
-                        rows cs |> Expect.equal "nothing written" 0L
+                        rows db |> Expect.equal "nothing written" 0L
                     }
                 )
 
             testList
                 "a load that throws"
                 [
-                    testOnFile
+                    testOnDb
+                        engine
                         "challenge answers StoreFailed and changes nothing"
-                        (fun cs ->
+                        (fun db ->
                             async {
                                 let failing = ref false
-                                let port, directory, _ = portOver (failingOver cs failing)
+                                let port, directory, _ = portOver (failingOver db failing)
                                 let! sid, opened = openAs port directory "n-1" "prescriber"
 
                                 failing.Value <- true
@@ -370,12 +375,13 @@ let tests =
                             }
                         )
 
-                    testOnFile
+                    testOnDb
+                        engine
                         "submit answers StoreFailed and changes nothing"
-                        (fun cs ->
+                        (fun db ->
                             async {
                                 let failing = ref false
-                                let port, directory, _ = portOver (failingOver cs failing)
+                                let port, directory, _ = portOver (failingOver db failing)
                                 let! sid, opened = openAs port directory "n-1" "prescriber"
                                 let! signature = challenged port sid opened "k-1"
 
@@ -385,7 +391,7 @@ let tests =
                                 answer
                                 |> Expect.equal "store failed" (SigningOutcome.Refused SigningRefusal.StoreFailed)
 
-                                rows cs |> Expect.equal "nothing written" 0L
+                                rows db |> Expect.equal "nothing written" 0L
 
                                 failing.Value <- false
                                 let! signed = port.submit sid signature
@@ -393,12 +399,13 @@ let tests =
                             }
                         )
 
-                    testOnFile
+                    testOnDb
+                        engine
                         "callback fails, and the Launch still opens once the load works"
-                        (fun cs ->
+                        (fun db ->
                             async {
                                 let failing = ref false
-                                let port, directory, _ = portOver (failingOver cs failing)
+                                let port, directory, _ = portOver (failingOver db failing)
                                 let! cb = presented port directory "n-1" "prescriber"
 
                                 failing.Value <- true
@@ -413,12 +420,13 @@ let tests =
                             }
                         )
 
-                    testOnFile
+                    testOnDb
+                        engine
                         "supplyPin fails, and the enrolment still stands"
-                        (fun cs ->
+                        (fun db ->
                             async {
                                 let failing = ref false
-                                let port, directory, outbox = portOver (failingOver cs failing)
+                                let port, directory, outbox = portOver (failingOver db failing)
                                 let! cb = presented port directory "n-1" "no-pin"
 
                                 let! attempt =
@@ -448,12 +456,13 @@ let tests =
                             }
                         )
 
-                    testOnFile
+                    testOnDb
+                        engine
                         "openVersion fails, and the Session keeps what it opened with"
-                        (fun cs ->
+                        (fun db ->
                             async {
                                 let failing = ref false
-                                let port, directory, _ = portOver (failingOver cs failing)
+                                let port, directory, _ = portOver (failingOver db failing)
                                 let! sid, opened = openAs port directory "n-1" "prescriber"
                                 let! signature = challenged port sid opened "k-1"
                                 let! signed = port.submit sid signature
@@ -472,12 +481,13 @@ let tests =
                             }
                         )
 
-                    testOnFile
+                    testOnDb
+                        engine
                         "seen fails, and the Session is as it was"
-                        (fun cs ->
+                        (fun db ->
                             async {
                                 let failing = ref false
-                                let port, directory, _ = portOver (failingOver cs failing)
+                                let port, directory, _ = portOver (failingOver db failing)
                                 let! sid, opened = openAs port directory "n-1" "prescriber"
 
                                 let! before = port.find sid
@@ -492,38 +502,33 @@ let tests =
                         )
                 ]
 
-            testOnFile
+            testOnDb
+                engine
                 "the store warns once per failed load and once per unreadable version"
-                (fun cs ->
+                (fun db ->
                     async {
                         let warnings = ResizeArray<string>()
                         let v1 = Store.versionOf 1 Store.prescriber Store.t0 plan.Value
-                        runWrites cs [ Session.WriteVersion(v1, None) ] |> ignore
+                        runWrites db [ Session.WriteVersion(v1, None) ] |> ignore
 
                         let fixture = Informedica.GenPRES.Server.Tests.SqlRecordTests.currentFixtureText ()
 
-                        Informedica.GenPRES.Server.Tests.SqlRecordTests.insertRow cs "plan-2" 2 13 fixture
+                        Informedica.GenPRES.Server.Tests.SqlRecordTests.insertRow db "plan-2" 2 13 fixture
 
                         // a Session over that patient: loading it brings the record with it
-                        let port, directory, _ = portOn cs
+                        let port, directory, _ = portOn db
                         let! sid, _ = openAs port directory "n-1" "prescriber"
 
-                        let store = SqlSessions.store warnings.Add cs TimeZoneInfo.Utc (fun () -> t0)
+                        let store = SqlSessions.store warnings.Add db TimeZoneInfo.Utc (fun () -> t0)
                         let loaded = store.load (StubDatabase.Slice.Session sid) seeded
                         loaded.Records["stub-patient"] |> List.length |> Expect.equal "both versions" 2
                         warnings.Count |> Expect.equal "one unreadable version" 1
 
-                        let missing =
-                            SqliteConnectionStringBuilder(
-                                DataSource = Path.Combine(Path.GetTempPath(), $"missing-{Guid.NewGuid()}.db"),
-                                Mode = SqliteOpenMode.ReadOnly
-                            )
-                                .ToString()
-
                         Expect.throws
                             "the load throws"
                             (fun () ->
-                                (SqlSessions.store warnings.Add missing TimeZoneInfo.Utc (fun () -> t0)).load
+                                (SqlSessions.store warnings.Add (unreachable engine) TimeZoneInfo.Utc (fun () -> t0))
+                                    .load
                                     (StubDatabase.Slice.Session "s-1")
                                     seeded
                                 |> ignore
@@ -533,29 +538,34 @@ let tests =
                     }
                 )
 
-            test "a relative data source is rooted and its folder created" {
-                let root = Path.Combine(Path.GetTempPath(), $"genpres-root-{Guid.NewGuid()}")
+            if engine = Engine.Sqlite then
+                test "a relative data source is rooted and its folder created" {
+                    let root = Path.Combine(Path.GetTempPath(), $"genpres-root-{Guid.NewGuid()}")
 
-                try
-                    let cs = SqlDatabase.connectionString root "Data Source=data/db/genpres.db;Pooling=False"
+                    try
+                        let db =
+                            {
+                                Engine = Engine.Sqlite
+                                ConnectionString = "Data Source=data/db/genpres.db;Pooling=False"
+                            }
+                            |> SqlDatabase.rooted root
 
-                    SqliteConnectionStringBuilder(cs).DataSource
-                    |> Expect.equal "rooted" (Path.Combine(root, "data/db/genpres.db"))
+                        SqliteConnectionStringBuilder(db.ConnectionString).DataSource
+                        |> Expect.equal "rooted" (Path.Combine(root, "data/db/genpres.db"))
 
-                    Directory.Exists(Path.Combine(root, "data/db"))
-                    |> Expect.isTrue "the folder exists"
+                        Directory.Exists(Path.Combine(root, "data/db"))
+                        |> Expect.isTrue "the folder exists"
 
-                    use conn = new SqliteConnection(cs)
-                    conn.Open()
-                    SqlSchema.apply (sqlite cs) |> Expect.isNonEmpty "the schema applies"
-                finally
-                    if Directory.Exists root then
-                        Directory.Delete(root, true)
-            }
+                        SqlSchema.apply db |> Expect.isNonEmpty "the schema applies"
+                    finally
+                        if Directory.Exists root then
+                            Directory.Delete(root, true)
+                }
 
-            testOnFile
-                "makeAppEnvWith with a connection string applies the migrations and signs into the file"
-                (fun cs ->
+            testOnDb
+                engine
+                "makeAppEnvWith with a database applies the migrations and signs into the database"
+                (fun db ->
                     async {
                         let directory = StubDirectory.make (fun () -> DateTime.UtcNow) PublicKey.randomId
                         let key = LaunchSeal.newKey Security.Cryptography.RandomNumberGenerator.GetBytes
@@ -565,7 +575,7 @@ let tests =
                                 true
                                 // no default location
                                 None
-                                (Some cs)
+                                (Some db)
                                 TimeZoneInfo.Utc
                                 Session.defaultIdleLifetime
                                 key
@@ -573,48 +583,42 @@ let tests =
                                 (StubMail.make ()).port
                                 (unloadedProvider ())
 
-                        schemaVersions cs |> Expect.isNonEmpty "the migrations applied"
+                        schemaVersions db |> Expect.isNonEmpty "the migrations applied"
 
                         let! sid, opened = openLive key env.session directory "prescriber"
                         let! signature = challenged env.session sid opened "k-1"
                         let! signed = env.session.submit sid signature
                         signed |> noOf |> Expect.equal "order plan version 1" (Some 1)
-                        rows cs |> Expect.equal "one row in the file" 1L
+                        rows db |> Expect.equal "one row in the database" 1L
                     }
                 )
 
             test "the store is prepared before anything is hosted, and says what went wrong" {
                 withDb
-                    SqlSchema.Engine.Sqlite
+                    engine
                     (fun db ->
-                        let cs = db.ConnectionString
                         // a fresh file: the migrations and the demo credentials land
-                        Adapters.prepareStore (Some cs) |> Expect.isOk "prepared"
+                        Adapters.prepareStore (Some db) |> Expect.isOk "prepared"
 
-                        use conn = new SqliteConnection(cs)
+                        use conn = Database.connect db
                         conn.Open()
 
                         SqlSessions.loadCredential conn "prescriber"
                         |> Expect.isSome "the demo Prescriber has a credential to sign with"
 
                         // and again on the same file: the seed writes nothing a second time
-                        Adapters.prepareStore (Some cs) |> Expect.isOk "a second start prepares nothing"
+                        Adapters.prepareStore (Some db) |> Expect.isOk "a second start prepares nothing"
                     )
 
                 // a migrated file that was never seeded and cannot be written: it is the seed
                 // that fails, and it is answered, not raised, so the start is refused with a
                 // message and an exit code rather than a crash while hosting
                 withDb
-                    SqlSchema.Engine.Sqlite
+                    engine
                     (fun db ->
-                        let cs = db.ConnectionString
                         SqlSchema.apply db |> ignore
 
-                        let readOnly =
-                            SqliteConnectionStringBuilder(cs, Mode = SqliteOpenMode.ReadOnly, Pooling = false)
-                                .ToString()
-
-                        match Adapters.prepareStore (Some readOnly) with
+                        match Adapters.prepareStore (Some(readOnlyOf db)) with
                         | Error msg -> msg |> Expect.isNotEmpty "the reason it refused"
                         | Ok() -> failtest "the seed cannot have landed on a read-only file"
                     )
@@ -650,14 +654,15 @@ let tests =
 
             }
 
-            testOnFile
+            testOnDb
+                engine
                 "two ports over one file sign the same number at once: one lands, the other is blocked"
-                (fun cs ->
+                (fun db ->
                     async {
                         let barrier = new Barrier(2)
 
                         let meeting () =
-                            let inner = SqlSessions.store ignore cs TimeZoneInfo.Utc (fun () -> t0)
+                            let inner = SqlSessions.store ignore db TimeZoneInfo.Utc (fun () -> t0)
 
                             { inner with
                                 persist =
@@ -695,7 +700,7 @@ let tests =
 
                         submitted.Length |> Expect.equal "one Submitted" 1
                         blocked.Length |> Expect.equal "one Blocked" 1
-                        rows cs |> Expect.equal "one row" 1L
+                        rows db |> Expect.equal "one row" 1L
 
                         let winner = submittedId submitted[0]
                         blocked[0].Id |> Expect.equal "blocked by the row that landed" winner
@@ -713,15 +718,16 @@ let tests =
                     }
                 )
 
-            testOnFile
+            testOnDb
+                engine
                 "a Session outlives the server that opened it"
-                (fun cs ->
+                (fun db ->
                     async {
-                        let first, directory, _ = portOn cs
+                        let first, directory, _ = portOn db
                         let! sid, _ = openAs first directory "n-1" "prescriber"
 
                         // another server over the same file, holding nothing in memory
-                        let second, _, _ = portOn cs
+                        let second, _, _ = portOn db
 
                         match! second.find sid with
                         | SessionLookup.Found opened ->
@@ -732,15 +738,16 @@ let tests =
                     }
                 )
 
-            testOnFile
+            testOnDb
+                engine
                 "two launches of the same User: the newer stands, the older is told"
-                (fun cs ->
+                (fun db ->
                     async {
-                        let a, directoryA, _ = portOn cs
+                        let a, directoryA, _ = portOn db
                         let! first, _ = openAs a directoryA "n-1" "prescriber"
 
                         // a second server, which knows nothing of the first Session but its rows
-                        let b, directoryB, _ = portOn cs
+                        let b, directoryB, _ = portOn db
                         let! second, _ = openAs b directoryB "n-2" "prescriber"
 
                         second |> Expect.notEqual "a Session of its own" first
@@ -755,11 +762,12 @@ let tests =
                     }
                 )
 
-            testOnFile
+            testOnDb
+                engine
                 "the same Launch presented twice is answered as it was the first time"
-                (fun cs ->
+                (fun db ->
                     async {
-                        let port, directory, _ = portOn cs
+                        let port, directory, _ = portOn db
                         let! sid, _ = openAs port directory "n-1" "prescriber"
 
                         // the same browser, the same Launch: the outcome it already came to
@@ -774,11 +782,12 @@ let tests =
                     }
                 )
 
-            testOnFile
+            testOnDb
+                engine
                 "an ended Session cannot reopen, on this server or another"
-                (fun cs ->
+                (fun db ->
                     async {
-                        let port, directory, _ = portOn cs
+                        let port, directory, _ = portOn db
                         let! sid, _ = openAs port directory "n-1" "prescriber"
 
                         do! port.close sid
@@ -787,7 +796,7 @@ let tests =
                         | SessionLookup.NotFound -> ()
                         | other -> failtest $"expected no Session, got %A{other}"
 
-                        let next, _, _ = portOn cs
+                        let next, _, _ = portOn db
 
                         match! next.find sid with
                         | SessionLookup.NotFound -> ()
@@ -796,15 +805,16 @@ let tests =
                 )
 
 
-            testOnFile
+            testOnDb
+                engine
                 "a request whose writes the store refuses sends no mail"
-                (fun cs ->
+                (fun db ->
                     async {
-                        let readOnly = SqliteConnectionStringBuilder(cs, Mode = SqliteOpenMode.ReadOnly).ToString()
+                        let readOnly = readOnlyOf db
 
                         // the launch lands, so the hop reaches the PIN question; the writes of
                         // the callback that suspends into enrolment do not
-                        let inner = SqlSessions.store ignore cs TimeZoneInfo.Utc (fun () -> t0)
+                        let inner = SqlSessions.store ignore db TimeZoneInfo.Utc (fun () -> t0)
                         let refusing = ref false
 
                         let store =
@@ -841,11 +851,12 @@ let tests =
                 )
 
 
-            testOnFile
+            testOnDb
+                engine
                 "the mail of a request that writes but is not a sign goes out too"
-                (fun cs ->
+                (fun db ->
                     async {
-                        let port, directory, outbox = portOn cs
+                        let port, directory, outbox = portOn db
                         let! sid, opened = openAs port directory "n-1" "prescriber"
                         let! signature = challenged port sid opened "k-1"
 
@@ -874,60 +885,55 @@ let tests =
         ]
 
 
-/// The temporary files the SQLite store factory made, deleted once every suite over them ran.
-let minted = System.Collections.Concurrent.ConcurrentBag<string>()
+/// The databases the store factory made, removed once every suite over them ran.
+let minted = System.Collections.Concurrent.ConcurrentBag<Database>()
 
 
-/// A SQLite store over a fresh file with the schema applied, one per port: the suites run in
+/// A store over a fresh database of the engine with the schema applied, one per port: the suites run in
 /// parallel and sign for the same patient.
-let newSqliteStore () =
-    let path = Path.Combine(Path.GetTempPath(), $"genpres-{Guid.NewGuid()}.db")
-    minted.Add path
+let newStore engine () =
+    let db = freshDb engine
+    minted.Add db
 
-    let cs = SqliteConnectionStringBuilder(DataSource = path, Pooling = false).ToString()
-
-    SqlSchema.apply (sqlite cs) |> ignore
-    // the credentials the suites sign with, in the file the port reads them from
-    SqlSessions.seed cs t0 (StubCredentials.seed salts) |> ignore
-    SqlSessions.store ignore cs TimeZoneInfo.Utc (fun () -> t0)
+    SqlSchema.apply db |> ignore
+    // the credentials the suites sign with, in the database the port reads them from
+    SqlSessions.seed db t0 (StubCredentials.seed salts) |> ignore
+    SqlSessions.store ignore db TimeZoneInfo.Utc (fun () -> t0)
 
 
-/// The composition suites of the in-memory port, run again over SQLite, so that the two stores
-/// cannot drift on the record. Sequenced, so that the deletion of the files runs after the
-/// suites that opened them.
-[<Tests>]
-let compositionOverSqlite =
+/// The composition suites of the in-memory port, run again over the database, so that the two stores
+/// cannot drift on the record. Sequenced, so that the removal of the databases runs after the suites that
+/// opened them.
+let compositionOver engine =
     testSequenced
     <| testList
-        "the composition suites over SQLite"
+        "the composition suites over the database"
         [
-            StubAdapterTests.SessionStubTests.compositionSuites "suites" newSqliteStore
+            StubAdapterTests.SessionStubTests.compositionSuites "suites" (newStore engine)
 
-            test "the files the store factory made are deleted" {
-                for path in minted do
-                    File.Delete path
-
-                minted |> Seq.filter File.Exists |> Seq.isEmpty |> Expect.isTrue "no file left"
+            test "the databases the store factory made are removed" {
+                for db in minted |> Seq.filter (fun db -> db.Engine = engine) do
+                    removeDb db
             }
         ]
 
 
-[<Tests>]
-let flightOverSqlite =
+let flightOver engine =
     testList
-        "what a Session holds in flight, over SQLite"
+        "what a Session holds in flight, over the database"
         [
-            testOnFile
+            testOnDb
+                engine
                 "a challenge outlives the server that issued it, and is answered once"
-                (fun cs ->
+                (fun db ->
                     async {
-                        let port, directory, _ = portOn cs
+                        let port, directory, _ = portOn db
                         let! sid, opened = openAs port directory "n-1" "prescriber"
                         let! signature = challenged port sid opened "k-1"
 
                         // another server, which knows nothing but the rows: the challenge the
                         // first one issued is the one this signature answers
-                        let next, _, _ = portOn cs
+                        let next, _, _ = portOn db
                         let! answer = next.submit sid signature
                         answer |> noOf |> Expect.equal "order plan version 1" (Some 1)
 
@@ -935,7 +941,7 @@ let flightOverSqlite =
                         // the row. What comes back is the version as the store holds it —
                         // rebuilt from its Dto, so equal in identity and in stored form rather
                         // than the same value the first answer carried
-                        let third, _, _ = portOn cs
+                        let third, _, _ = portOn db
                         let! again = third.submit sid signature
 
                         again
@@ -951,15 +957,16 @@ let flightOverSqlite =
                         canonical again
                         |> Expect.equal "the same version, identity, token and patient" (canonical answer)
 
-                        rows cs |> Expect.equal "one row in the record" 1L
+                        rows db |> Expect.equal "one row in the record" 1L
                     }
                 )
 
-            testOnFile
+            testOnDb
+                engine
                 "a challenge spent by a signature is not answered a second time"
-                (fun cs ->
+                (fun db ->
                     async {
-                        let port, directory, _ = portOn cs
+                        let port, directory, _ = portOn db
                         let! sid, opened = openAs port directory "n-1" "prescriber"
                         let! signature = challenged port sid opened "k-1"
                         let! signed = port.submit sid signature
@@ -971,7 +978,7 @@ let flightOverSqlite =
 
                         // the same challenge under a new key, and the token the signature
                         // minted, so that it is the challenge and not the token that refuses
-                        let next, _, _ = portOn cs
+                        let next, _, _ = portOn db
 
                         let! again =
                             next.submit
@@ -985,7 +992,12 @@ let flightOverSqlite =
                         | SigningOutcome.Refused SigningRefusal.ChallengeExpired -> ()
                         | other -> failtest $"expected the challenge spent, got %A{other}"
 
-                        rows cs |> Expect.equal "still one row in the record" 1L
+                        rows db |> Expect.equal "still one row in the record" 1L
                     }
                 )
         ]
+
+
+[<Tests>]
+let onEachEngine =
+    onEngines "SqlAdapters over each engine" (fun engine -> [ tests engine; flightOver engine; compositionOver engine ])

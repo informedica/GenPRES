@@ -312,26 +312,20 @@ module Adapters =
     /// Prepares the session store before anything is hosted: applies the migrations and seeds the demo credentials.
     /// Returns an error instead of raising, so a store that cannot be written stops the start with a message and an
     /// exit code. Does nothing when there is no store setting.
-    let prepareStore (store: string option) : Result<unit, string> =
+    let prepareStore (store: SqlSchema.Database option) : Result<unit, string> =
         match store with
         | None -> Ok()
-        | Some value ->
+        | Some db ->
             try
-                let cs = SqlDatabase.connectionString (Informedica.Utils.Lib.AppPath.rootPath ()) value
-
-                let db: SqlSchema.Database =
-                    {
-                        Engine = SqlSchema.Engine.Sqlite
-                        ConnectionString = cs
-                    }
+                let db = db |> SqlDatabase.rooted (Informedica.Utils.Lib.AppPath.rootPath ())
 
                 SqlSchema.apply db |> ignore
 
-                // The session functions read credentials from the rows, so the demo logins need them in the file;
+                // The session functions read credentials from the rows, so the demo logins need them in the store;
                 // without them no prescriber could sign and nothing would say why.
                 match
                     SqlSessions.seed
-                        cs
+                        db
                         DateTime.UtcNow
                         (StubCredentials.seed System.Security.Cryptography.RandomNumberGenerator.GetBytes)
                 with
@@ -341,12 +335,12 @@ module Adapters =
                 Error $"the session store could not be prepared: %s{e.Message}"
 
 
-    /// Makes the server environment. store is the SQLite connection string of the session store: when set, the
-    /// session port runs over the record in that database; when unset, over a record in memory.
+    /// Makes the server environment. store is the database of the session store: when set, the session port runs
+    /// over the record in that database; when unset, over a record in memory.
     let makeAppEnvWith
         (demo: bool)
         (defaultLocation: string option)
-        (store: string option)
+        (store: SqlSchema.Database option)
         (zone: TimeZoneInfo)
         (sessionIdle: TimeSpan)
         (launchKey: LaunchSeal.Key)
@@ -433,7 +427,7 @@ module Adapters =
                     Api.getRuleSets provider pat
                     |> StandardOrder.standardInfusions DateTime.UtcNow orderLogger provider pat
             defaultLocation = defaultLocation
-            // The session port over the SQLite store when store is set, otherwise in memory. In memory, the sessions
+            // The session port over the database when store is set, otherwise in memory. In memory, the sessions
             // and the record live as long as this AppEnv.
             session =
                 // Reports a failing store and a mail that could not be sent.
@@ -442,9 +436,9 @@ module Adapters =
                 let makeSessionPort =
                     match store with
                     | None -> StubDatabase.makeSessionPort warn zone
-                    | Some value ->
-                        let cs = SqlDatabase.connectionString (Informedica.Utils.Lib.AppPath.rootPath ()) value
-                        SqlSessions.makeSessionPort warn cs zone (fun () -> DateTime.UtcNow)
+                    | Some db ->
+                        let db = db |> SqlDatabase.rooted (Informedica.Utils.Lib.AppPath.rootPath ())
+                        SqlSessions.makeSessionPort warn db zone (fun () -> DateTime.UtcNow)
 
                 makeSessionPort
                     sessionIdle
