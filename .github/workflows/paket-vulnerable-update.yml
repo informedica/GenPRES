@@ -75,12 +75,19 @@ jobs:
     - name: List the vulnerable packages of the main group
       id: before
       # The restore of a shipped project fails on a vulnerable package, so the restore here clears WarningsAsErrors to
-      # write the project.assets.json files that dotnet list reads.
+      # write the project.assets.json files that dotnet list reads. The restore of the solution leaves out Build.fsproj,
+      # and dotnet list fails on a project without an assets file, so Build.fsproj is restored as well. dotnet list
+      # writes its errors into the JSON output, so a failure prints them to the log.
       run: |
         set -euo pipefail
         dotnet paket restore
         dotnet restore GenPRES.sln -p:WarningsAsErrors=
-        dotnet list GenPRES.sln package --vulnerable --include-transitive --format json > "$RUNNER_TEMP/before.json"
+        dotnet restore Build.fsproj
+        if ! dotnet list GenPRES.sln package --vulnerable --include-transitive --format json \
+          > "$RUNNER_TEMP/before.json"; then
+          jq -r '.problems[]? | "::error::\(.project): \(.text)"' "$RUNNER_TEMP/before.json"
+          exit 1
+        fi
         jq -r "$VULNERABLE_JQ"' | [.id, .resolvedVersion,
           ([.vulnerabilities[] | "\(.severity) \(.advisoryurl)"] | join(", "))] | @tsv' "$RUNNER_TEMP/before.json" \
           > "$RUNNER_TEMP/vulnerable.tsv"
@@ -111,7 +118,11 @@ jobs:
           fi
         done
         dotnet restore GenPRES.sln -p:WarningsAsErrors=
-        dotnet list GenPRES.sln package --vulnerable --include-transitive --format json > "$RUNNER_TEMP/after.json"
+        if ! dotnet list GenPRES.sln package --vulnerable --include-transitive --format json \
+          > "$RUNNER_TEMP/after.json"; then
+          jq -r '.problems[]? | "::error::\(.project): \(.text)"' "$RUNNER_TEMP/after.json"
+          exit 1
+        fi
         jq -r "$VULNERABLE_JQ"' | [.id, .resolvedVersion] | @tsv' "$RUNNER_TEMP/after.json" \
           | awk -F'\t' -v OFS='\t' \
               -v direct_reason='no fixed version within the constraints of paket.dependencies' \
