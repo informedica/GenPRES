@@ -129,11 +129,16 @@ let tests =
         "the strict preparation"
         [
             test "the fixtures are preparable, without a step, and open ended" {
-                divided.Value |> OrderScenario.isPreparable |> Expect.isTrue "preparable"
-                undivided.Value |> OrderScenario.hasStep |> Expect.isFalse "no step"
-                undivided.Value |> OrderScenario.isBounded |> Expect.isTrue "bounded"
-                openEnded.Value |> OrderScenario.hasStep |> Expect.isTrue "a step"
-                openEnded.Value |> OrderScenario.isBounded |> Expect.isFalse "no limit"
+                divided.Value |> Order.isPreparable |> Expect.isTrue "preparable"
+                undivided.Value |> Order.hasStep |> Expect.isFalse "no step"
+                undivided.Value |> Order.isBounded |> Expect.isTrue "bounded"
+                openEnded.Value |> Order.hasStep |> Expect.isTrue "a step"
+                openEnded.Value |> Order.isBounded |> Expect.isFalse "no limit"
+            }
+
+            test "an order without a Divisible or without a limit is not preparable" {
+                undivided.Value |> Order.isPreparable |> Expect.isFalse "no step"
+                openEnded.Value |> Order.isPreparable |> Expect.isFalse "no limit"
             }
 
             test "a preparable order has its preparation and gets no line" {

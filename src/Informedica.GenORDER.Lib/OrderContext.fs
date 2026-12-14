@@ -115,29 +115,11 @@ module OrderScenario =
             pr.SolutionRules |> Array.map _.PatientCategory.Access
 
 
-    /// Whether the orderable quantity of the main component has a defined increment, which the
-    /// Divisible gives.
-    let hasStep ord =
-        ord
-        |> Order.mainComponentQuantity
-        |> Option.exists OrderVariable.hasIncrConstraint
-
-
-    /// Whether the orderable quantity of the main component has a maximum or a single value.
-    let isBounded ord =
-        ord |> Order.mainComponentQuantity |> Option.exists OrderVariable.hasMaxValue
-
-
-    /// Whether the order has a quantity that can be made: a step, and a limit to count up to. Only
-    /// the main component counts, because a diluent has no maximum when it fills up to a volume.
-    let isPreparable ord = ord |> hasStep && ord |> isBounded
-
-
     /// Returns why an order has no preparation: NotPreparable for an order with a Divisible but no maximum,
     /// or an order that fits its rule only without the Divisible; NoPreparation for an order without a
     /// Divisible. A preparable order that fits its rule gets none.
     let preparationNotice fitsOnlyWithoutDivisible ord =
-        match fitsOnlyWithoutDivisible, ord |> hasStep, ord |> isBounded with
+        match fitsOnlyWithoutDivisible, ord |> Order.hasStep, ord |> Order.isBounded with
         | true, _, _
         | _, true, false -> Some PreparationNotice.NotPreparable
         | _, true, true -> None
@@ -150,7 +132,7 @@ module OrderScenario =
         { sc with
             Prescription = prs |> Array.map (Array.map replace)
             Preparation =
-                if sc.Order |> isPreparable then
+                if sc.Order |> Order.isPreparable then
                     prp |> Array.map (Array.map replace)
                 else
                     [||]
@@ -1307,7 +1289,7 @@ Scenarios: {scenarios}
         scs
         |> Array.groupBy _.DoseType
         |> Array.collect (fun (_, scs) ->
-            match scs |> Array.filter (_.Order >> OrderScenario.isPreparable) with
+            match scs |> Array.filter (_.Order >> Order.isPreparable) with
             | [||] -> scs
             | preparable -> preparable
         )
