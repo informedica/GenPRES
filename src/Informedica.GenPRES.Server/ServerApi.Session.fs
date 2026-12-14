@@ -413,7 +413,7 @@ module LocalDate =
 /// PIN, the wrong-PIN lock, the signing challenge, the commit of a version and the notice of a newer version.
 ///
 /// The clock, the ids, the codes and the ports are parameters. StubDatabase.makeSessionPort runs the functions over an
-/// in-memory store, and SqlSessions.makeSessionPort over the SQLite store.
+/// in-memory store, and SqlSessions.makeSessionPort over the database.
 module Session =
 
     module CorePatient = Informedica.GenCore.Lib.Patients.Patient

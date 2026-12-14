@@ -208,6 +208,17 @@ module Config =
         | _ -> Ok()
 
 
+    /// The session store of GENPRES_DB_CONNECTION, a SQLite database; None when the setting is unset.
+    let store settings =
+        settings.DbConnection
+        |> Option.map (fun cs ->
+            {
+                SqlSchema.Engine = SqlSchema.Engine.Sqlite
+                SqlSchema.ConnectionString = cs
+            }
+        )
+
+
     /// Refuses a production start with GENPRES_LOG=d, whose solver trace holds patient data and slows every
     /// calculation, or with GENPRES_DEBUG=1. The levels i, w and e are allowed, because the log files are the
     /// only record of how a dose was calculated.
@@ -814,7 +825,7 @@ module Host =
                 Adapters.makeAppEnvWith
                     (not settings.IsProd)
                     (Config.defaultLocation settings)
-                    settings.DbConnection
+                    (Config.store settings)
                     // validated at the start, so the error cannot happen
                     (Config.parseTimeZone settings.TimeZone |> Result.defaultWith invalidOp)
                     // validated at the start, so the error cannot happen
@@ -1034,7 +1045,7 @@ let main _ =
         |> Result.bind (fun () -> Config.validateStartup settings)
         // the store is made ready here, for the same reason: a file that cannot be migrated or
         // seeded is a refused start with a message and an exit code, not a crash while hosting
-        |> Result.bind (fun startup -> Adapters.prepareStore settings.DbConnection |> Result.map (fun () -> startup))
+        |> Result.bind (fun startup -> Adapters.prepareStore (Config.store settings) |> Result.map (fun () -> startup))
         // With a share, the localization is read once here; a change on the share takes effect after a restart.
         |> Result.bind (fun startup ->
             match settings.Share with

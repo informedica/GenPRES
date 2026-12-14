@@ -84,14 +84,6 @@ let removeDb db =
         onTestServer $"drop database %s{name} with (force)"
 
 
-/// The SQLite database on the connection string.
-let sqlite cs =
-    {
-        Engine = Engine.Sqlite
-        ConnectionString = cs
-    }
-
-
 /// Runs f on a fresh database of the engine and removes the database afterwards.
 let withDb engine (f: Database -> 'a) =
     let db = freshDb engine
@@ -100,6 +92,40 @@ let withDb engine (f: Database -> 'a) =
         f db
     finally
         removeDb db
+
+
+/// The database as a connection that refuses every write: SQLite opens the file read-only, PostgreSQL makes
+/// every transaction read-only.
+let readOnlyOf db =
+    match db.Engine with
+    | Engine.Sqlite ->
+        { db with
+            ConnectionString =
+                SqliteConnectionStringBuilder(db.ConnectionString, Mode = SqliteOpenMode.ReadOnly).ToString()
+        }
+    | Engine.Postgres ->
+        { db with
+            ConnectionString =
+                NpgsqlConnectionStringBuilder(db.ConnectionString, Options = "-c default_transaction_read_only=on")
+                    .ToString()
+        }
+
+
+/// A database of the engine that cannot be opened: a SQLite file in a folder that does not exist, a
+/// PostgreSQL server on a port nothing listens on.
+let unreachable engine =
+    {
+        Engine = engine
+        ConnectionString =
+            match engine with
+            | Engine.Sqlite ->
+                SqliteConnectionStringBuilder(
+                    DataSource = Path.Combine(Path.GetTempPath(), $"genpres-%s{Guid.NewGuid().ToString()}", "x.db"),
+                    Pooling = false
+                )
+                    .ToString()
+            | Engine.Postgres -> "Host=localhost;Port=1;Username=x;Password=x;Database=x;Timeout=1;Pooling=false"
+    }
 
 
 /// Runs a statement with named parameters on a connection of its own and returns the count of rows it changed.
@@ -331,6 +357,36 @@ let tests engine =
                 )
         }
 
+        test "a second order plan version with the same number is a unique violation" {
+            withDb
+                engine
+                (fun db ->
+                    SqlSchema.apply db |> ignore
+                    insertVersion db "plan-1" 1L
+
+                    try
+                        insertVersion db "plan-2" 1L
+                        failtest "the insert should be refused"
+                    with :? DbException as e ->
+                        e |> SqlDatabase.isSameNumber |> Expect.isTrue $"the same number: %s{e.Message}"
+                )
+        }
+
+        test "a unique violation on another constraint is not the same number" {
+            withDb
+                engine
+                (fun db ->
+                    SqlSchema.apply db |> ignore
+                    insertVersion db "plan-1" 1L
+
+                    try
+                        insertVersion db "plan-1" 2L
+                        failtest "the insert should be refused"
+                    with :? DbException as e ->
+                        e |> SqlDatabase.isSameNumber |> Expect.isFalse "a repeated version id"
+                )
+        }
+
         test "an order plan row holds all four identity columns or none, and both EHR columns or neither" {
             withDb
                 engine
@@ -425,24 +481,6 @@ let tests engine =
         }
 
         if engine = Engine.Sqlite then
-            test "a second order plan version with the same number is a unique violation" {
-                withDb
-                    engine
-                    (fun db ->
-                        SqlSchema.apply db |> ignore
-                        insertVersion db "plan-1" 1L
-
-                        try
-                            insertVersion db "plan-2" 1L
-                            failtest "the insert should be refused"
-                        with :? SqliteException as e ->
-                            e.SqliteErrorCode |> Expect.equal "SQLITE_CONSTRAINT" 19
-                            e.SqliteExtendedErrorCode |> Expect.equal "SQLITE_CONSTRAINT_UNIQUE" 2067
-
-                            e.Message.Contains "order_plan.patient_id, order_plan.no"
-                            |> Expect.isTrue "the message names the two columns"
-                    )
-            }
 
             test "the file is deleted after" {
                 let mutable kept = ""

@@ -1,7 +1,7 @@
 namespace ServerApi
 
-// The SQLite session store for tests and development, beside the in-memory store in ServerApi.StubAdapters.fs.
-// Production never opens it. The SQL schema lives in the Sql/sqlite/*.sql scripts embedded in this assembly.
+// The session store on SQLite or on PostgreSQL, beside the in-memory store in ServerApi.StubAdapters.fs. The SQL
+// schema of each engine lives in the Sql/<engine>/*.sql scripts embedded in this assembly.
 
 // An alias for the BirthDate module, which has the same name as a union case.
 module CoreBirthDate = Informedica.GenCore.Lib.Patients.BirthDate
@@ -280,6 +280,7 @@ module SqlDatabase =
     open System.Data.Common
     open System.IO
     open Microsoft.Data.Sqlite
+    open Npgsql
     open SqlSchema
     open Informedica.GenOrder.Lib
     open Informedica.Utils.Lib.BCL
@@ -426,8 +427,8 @@ module SqlDatabase =
 
 
     /// Every order plan version of a patient, newest first.
-    let loadRecords (today: DateTime) (connectionString: string) (patientId: string) : StoredVersion list =
-        use conn = new SqliteConnection(connectionString)
+    let loadRecords (today: DateTime) db (patientId: string) : StoredVersion list =
+        use conn = Database.connect db
         conn.Open()
         use cmd = conn.CreateCommand()
 
@@ -525,21 +526,24 @@ module SqlDatabase =
         cmd.ExecuteNonQuery() |> ignore
 
 
-    /// True when the failure is a unique violation on (patient_id, no): another server signed a version with the
-    /// same number.
+    /// True when the failure, on either engine, is a unique violation on (patient_id, no): another server signed a
+    /// version with the same number.
     let isSameNumber (e: exn) =
         match e with
         | :? SqliteException as e ->
             e.SqliteExtendedErrorCode = 2067
             && e.Message.Contains "order_plan.patient_id, order_plan.no"
+        | :? PostgresException as e ->
+            e.SqlState = PostgresErrorCodes.UniqueViolation
+            && e.ConstraintName = "order_plan_patient_id_no_key"
         | _ -> false
 
 
     /// <summary>
-    /// Roots a relative data source at <c>root</c> and creates the folder of the file when it is missing,
+    /// Roots a relative SQLite data source at <c>root</c> and creates the folder of the file when it is missing,
     /// because SQLite creates the file but not its folder.
     /// </summary>
-    let connectionString (root: string) (value: string) =
+    let sqliteConnectionString (root: string) (value: string) =
         let builder = SqliteConnectionStringBuilder value
 
         if
@@ -557,6 +561,13 @@ module SqlDatabase =
         builder.ToString()
 
 
+    /// Roots the data source of a SQLite database at root; a PostgreSQL database is returned as it is.
+    let rooted root db =
+        match db.Engine with
+        | Engine.Sqlite -> { db with ConnectionString = sqliteConnectionString root db.ConnectionString }
+        | Engine.Postgres -> db
+
+
 /// Loads the launch, session, ending, credential and enrolment rows a request needs into the session state, and
 /// appends the writes and the audit entries of the request in one transaction. Rows are only inserted, never
 /// updated. A session that a newer launch of the same login replaced has no ending row: the newer session of that
@@ -565,7 +576,6 @@ module SqlSessions =
 
     open System
     open System.Data.Common
-    open Microsoft.Data.Sqlite
     open SqlSchema
     open Informedica.GenPRES.Shared.Types
     // Opens Canonical, the serializer of the stored Dtos.
@@ -1389,7 +1399,7 @@ module SqlSessions =
     /// its state and the next request retries.
     /// </summary>
     let runWrites
-        (connectionString: string)
+        db
         (zone: TimeZoneInfo)
         (now: unit -> DateTime)
         (writes: Session.Persist list)
@@ -1398,7 +1408,7 @@ module SqlSessions =
         // The connection and the transaction open inside the try, so an unreachable database returns
         // Failed instead of raising.
         try
-            use conn = new SqliteConnection(connectionString)
+            use conn = Database.connect db
             conn.Open()
             use tx = conn.BeginTransaction()
 
@@ -1423,7 +1433,7 @@ module SqlSessions =
 
                 match
                     patient
-                    |> Option.map (SqlDatabase.loadRecords (now () |> LocalDate.ofUtc zone) connectionString)
+                    |> Option.map (SqlDatabase.loadRecords (now () |> LocalDate.ofUtc zone) db)
                 with
                 | Some(head :: _) -> Session.StoreOutcome.Conflict head
                 | _ -> Session.StoreOutcome.Failed e.Message
@@ -1705,17 +1715,11 @@ module SqlSessions =
     /// Loads the order plan versions of a patient into the state. <c>warn</c> logs every version that cannot
     /// be read, so a signature refused against an unreadable head is explained in the log.
     /// </summary>
-    let withRecord
-        (warn: string -> unit)
-        (today: DateTime)
-        (cs: string)
-        (patientId: string option)
-        (state: Session.State)
-        =
+    let withRecord (warn: string -> unit) (today: DateTime) db (patientId: string option) (state: Session.State) =
         match patientId with
         | None -> state
         | Some pid ->
-            let versions = SqlDatabase.loadRecords today cs pid
+            let versions = SqlDatabase.loadRecords today db pid
 
             for v in versions do
                 match v with
@@ -1749,7 +1753,7 @@ module SqlSessions =
     /// read gets the ending Unreadable.
     let withSession
         (warn: string -> unit)
-        (cs: string)
+        db
         (zone: TimeZoneInfo)
         (conn: DbConnection)
         (now: DateTime)
@@ -1766,7 +1770,7 @@ module SqlSessions =
                 Endings = state.Endings |> Map.remove sid
             }
             // Load the record first, so the head id of the Session can be found among its versions.
-            |> withRecord warn today cs (patientOfSession conn sid)
+            |> withRecord warn today db (patientOfSession conn sid)
 
         match loadSession conn today (headIn state) sid with
         | None
@@ -1866,7 +1870,7 @@ module SqlSessions =
     /// Loads the newest Session of a login and its ending, so an open sees the Session it supersedes.
     let withLogin
         warn
-        (cs: string)
+        db
         (zone: TimeZoneInfo)
         (conn: DbConnection)
         (now: DateTime)
@@ -1889,14 +1893,14 @@ module SqlSessions =
             }
 
         newestOfLogin conn login
-        |> Option.map (fun sid -> withSession warn cs zone conn now sid state)
+        |> Option.map (fun sid -> withSession warn db zone conn now sid state)
         |> Option.defaultValue state
 
 
     /// Loads the Launch with the nonce or callback state, its outcome and the record of its patient.
     let withLaunch
         warn
-        (cs: string)
+        db
         (zone: TimeZoneInfo)
         (conn: DbConnection)
         (now: DateTime)
@@ -1918,7 +1922,7 @@ module SqlSessions =
         match loadLaunch conn now by value with
         | None -> state
         | Some row ->
-            let state = state |> withRecord warn today cs (Some row.PatientId)
+            let state = state |> withRecord warn today db (Some row.PatientId)
 
             let headOf id =
                 state.Records
@@ -1950,7 +1954,7 @@ module SqlSessions =
 
             // Load the Session the Launch opened, so a reloaded callback and the next request see it.
             match row.SessionId with
-            | Some sid -> withSession warn cs zone conn now sid state
+            | Some sid -> withSession warn db zone conn now sid state
             | None -> state
 
 
@@ -1958,34 +1962,27 @@ module SqlSessions =
     /// Loads the rows a slice names into the state of a request. Each load opens a fresh connection, so a
     /// request reads the rows as they are when it starts.
     /// </summary>
-    let load
-        (warn: string -> unit)
-        (cs: string)
-        (zone: TimeZoneInfo)
-        (now: unit -> DateTime)
-        (slice: StubDatabase.Slice)
-        state
-        =
+    let load (warn: string -> unit) db (zone: TimeZoneInfo) (now: unit -> DateTime) (slice: StubDatabase.Slice) state =
         // A request without rows to read never opens the database, so a Launch with an invalid seal is
         // refused even when the database fails.
         let withConnection f =
-            use conn = new SqliteConnection(cs)
+            use conn = Database.connect db
             conn.Open()
             f conn
 
         match slice with
         | StubDatabase.Slice.Nothing -> state
         | StubDatabase.Slice.LaunchNonce nonce ->
-            withConnection (fun conn -> withLaunch warn cs zone conn (now ()) "nonce" nonce state)
+            withConnection (fun conn -> withLaunch warn db zone conn (now ()) "nonce" nonce state)
         | StubDatabase.Slice.LaunchState value ->
-            withConnection (fun conn -> withLaunch warn cs zone conn (now ()) "state" value state)
+            withConnection (fun conn -> withLaunch warn db zone conn (now ()) "state" value state)
         | StubDatabase.Slice.Login login ->
-            withConnection (fun conn -> withLogin warn cs zone conn (now ()) login state)
+            withConnection (fun conn -> withLogin warn db zone conn (now ()) login state)
         | StubDatabase.Slice.Session sid ->
-            withConnection (fun conn -> withSession warn cs zone conn (now ()) sid state)
+            withConnection (fun conn -> withSession warn db zone conn (now ()) sid state)
         | StubDatabase.Slice.Submission(sid, key) ->
             withConnection (fun conn ->
-                let state = withSession warn cs zone conn (now ()) sid state
+                let state = withSession warn db zone conn (now ()) sid state
 
                 let headOf id =
                     state.Records
@@ -2007,7 +2004,7 @@ module SqlSessions =
                 state.Enrolments
                 |> Map.tryFind attempt
                 |> Option.map _.PatientId
-                |> fun pid -> withRecord warn (now () |> LocalDate.ofUtc zone) cs pid state
+                |> fun pid -> withRecord warn (now () |> LocalDate.ofUtc zone) db pid state
             )
 
 
@@ -2016,22 +2013,16 @@ module SqlSessions =
     /// of a request in one transaction. <c>warn</c> logs every row that cannot be read. A load that throws
     /// is logged and rethrown, and the port treats it as a store failure.
     /// </summary>
-    let store
-        (warn: string -> unit)
-        (cs: string)
-        (zone: TimeZoneInfo)
-        (now: unit -> DateTime)
-        : StubDatabase.SessionStore
-        =
+    let store (warn: string -> unit) db (zone: TimeZoneInfo) (now: unit -> DateTime) : StubDatabase.SessionStore =
         {
             load =
                 fun slice s ->
                     try
-                        load warn cs zone now slice s
+                        load warn db zone now slice s
                     with e ->
                         warn $"the session store could not be read: %s{e.Message}"
                         reraise ()
-            persist = runWrites cs zone now
+            persist = runWrites db zone now
         }
 
 
@@ -2039,16 +2030,16 @@ module SqlSessions =
     /// Writes the demo credentials for each login without a credential event, so a restart adds no row and
     /// never resets a PIN the User changed. Used on demo servers only.
     /// </summary>
-    let seed (cs: string) (now: DateTime) (credentials: Map<string, Credential>) =
+    let seed db (now: DateTime) (credentials: Map<string, Credential>) =
         try
-            use conn = new SqliteConnection(cs)
+            use conn = Database.connect db
             conn.Open()
             use tx = conn.BeginTransaction()
 
             try
                 for login, credential in credentials |> Map.toList do
-                    // One statement checks and inserts, so a credential another server sets meanwhile is not
-                    // replaced by the demo PIN.
+                    // A server seeds before it serves, so a demo login has its seeded row before any server can
+                    // set its PIN, and a PIN set later is never replaced by the demo PIN.
                     exec
                         conn
                         tx
@@ -2076,5 +2067,5 @@ module SqlSessions =
 
 
     /// Makes the session port that keeps its state in the database.
-    let makeSessionPort warn cs zone now =
-        StubDatabase.makeSessionPortWith (store warn cs zone now) warn zone
+    let makeSessionPort warn db zone now =
+        StubDatabase.makeSessionPortWith (store warn db zone now) warn zone
