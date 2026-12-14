@@ -48,8 +48,7 @@ let scenario: OrderScenario =
         false
         None
         false
-        false
-        false
+        []
         [| "gpk-1" |]
         None
 
@@ -198,6 +197,21 @@ let tests =
                     |> OrderContextMapper.scenarioBack
                     |> _.FitsOnlyWithoutDivisible
                     |> Expect.equal "the same mark" fitsOnlyWithoutDivisible
+            }
+
+            test "the rule notices go to the Dto and back, in the sequence the prescription shows them" {
+                for ns in
+                    [
+                        []
+                        [ ScenarioNotice.NotRecalculated ]
+                        [ ScenarioNotice.RulesNoLongerApply ]
+                        [ ScenarioNotice.NotRecalculated; ScenarioNotice.RulesNoLongerApply ]
+                    ] do
+                    { scenario with Notices = ns }
+                    |> OrderContextMapper.scenario 0
+                    |> OrderContextMapper.scenarioBack
+                    |> _.Notices
+                    |> Expect.equal $"%A{ns}" ns
             }
 
             test "the component selection goes to the Dto and back, every component apart from none" {

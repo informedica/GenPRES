@@ -205,8 +205,8 @@ module OrderContextMapper =
             UseRenalRule = sc.UseRenalRule
             RenalRule = sc.RenalRule
             FitsOnlyWithoutDivisible = sc.FitsOnlyWithoutDivisible
-            RulesNoLongerApply = sc.RulesNoLongerApply
-            NotRecalculated = sc.NotRecalculated
+            RulesNoLongerApply = sc |> SharedScenario.hasNotice ScenarioNotice.RulesNoLongerApply
+            NotRecalculated = sc |> SharedScenario.hasNotice ScenarioNotice.NotRecalculated
             ProductsIds = sc.ProductIds
             Access =
                 sc.Access
@@ -214,6 +214,17 @@ module OrderContextMapper =
                 |> Option.defaultValue AnyAccess
                 |> AccessDevice.toString
         }
+
+
+    /// Returns the notices of a scenario Dto in the sequence the prescription shows them: an order calculated on
+    /// earlier patient data, then rules that no longer apply.
+    let notices (dto: ScenarioDto.Dto) =
+        [
+            if dto.NotRecalculated then
+                ScenarioNotice.NotRecalculated
+            if dto.RulesNoLongerApply then
+                ScenarioNotice.RulesNoLongerApply
+        ]
 
 
     let scenarioBack (dto: ScenarioDto.Dto) : OrderScenario =
@@ -237,8 +248,7 @@ module OrderContextMapper =
             dto.UseRenalRule
             dto.RenalRule
             dto.FitsOnlyWithoutDivisible
-            dto.RulesNoLongerApply
-            dto.NotRecalculated
+            (dto |> notices)
             dto.ProductsIds
             (dto.Access
              |> Option.ofObj

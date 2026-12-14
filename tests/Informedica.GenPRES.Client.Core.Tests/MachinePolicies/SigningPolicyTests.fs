@@ -134,7 +134,11 @@ let tests =
                                         Scenarios =
                                             [|
                                                 { Informedica.GenPRES.Client.Core.Tests.OrderFixtures.scenario name name with
-                                                    NotRecalculated = marked
+                                                    Notices =
+                                                        [
+                                                            if marked then
+                                                                ScenarioNotice.NotRecalculated
+                                                        ]
                                                 }
                                             |]
                                     }

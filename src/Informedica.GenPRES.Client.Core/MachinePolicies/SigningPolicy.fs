@@ -12,6 +12,8 @@ module SigningPolicy =
     open SessionMachine
     open SigningMachine
 
+    module OrderScenario = Informedica.GenPRES.Shared.Models.OrderScenario
+
 
     /// The English of the signing terms, used when the sheet has no row for a term. Other terms
     /// fall back to the session gate's English.
@@ -106,7 +108,7 @@ module SigningPolicy =
     let notRecalculatedSentence (tr: Terms -> string) (plan: OrderPlan) =
         match
             Informedica.GenPRES.Shared.Models.OrderPlan.orders plan
-            |> Array.filter _.NotRecalculated
+            |> Array.filter (OrderScenario.hasNotice ScenarioNotice.NotRecalculated)
             |> Array.map _.Name
         with
         | [||] -> None

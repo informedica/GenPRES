@@ -96,7 +96,10 @@ module PlanContextPolicyTests =
                             let marked =
                                 { order with
                                     Scenarios =
-                                        order.Scenarios |> Array.map (fun sc -> { sc with NotRecalculated = true })
+                                        order.Scenarios
+                                        |> Array.map (fun sc ->
+                                            { sc with Notices = [ ScenarioNotice.NotRecalculated ] }
+                                        )
                                 }
 
                             PlanContextPolicy.locked (plan [| order |]) order
@@ -195,7 +198,10 @@ module PlanContextPolicyTests =
                             let noticed =
                                 { para with
                                     Scenarios =
-                                        para.Scenarios |> Array.map (fun sc -> { sc with RulesNoLongerApply = true })
+                                        para.Scenarios
+                                        |> Array.map (fun sc ->
+                                            { sc with Notices = [ ScenarioNotice.RulesNoLongerApply ] }
+                                        )
                                 }
 
                             PlanContextPolicy.changed para noticed |> Expect.isTrue "the notice is new"
@@ -341,7 +347,11 @@ module PlanContextPolicyTests =
 
         /// The context as it stands when it could not be calculated on the current patient data.
         let notCalculated (ctx: OrderContext) =
-            { ctx with Scenarios = ctx.Scenarios |> Array.map (fun sc -> { sc with NotRecalculated = true }) }
+            { ctx with
+                Scenarios =
+                    ctx.Scenarios
+                    |> Array.map (fun sc -> { sc with Notices = [ ScenarioNotice.NotRecalculated ] })
+            }
 
 
         let breastMilk = linked "c-1" "MM" None

@@ -40,8 +40,8 @@ let tests =
                         [|
                             sc
                             sc |> marked IsAlert
-                            { sc with RulesNoLongerApply = true }
-                            { (sc |> marked IsWarning) with RulesNoLongerApply = true }
+                            { sc with Notices = [ ScenarioNotice.RulesNoLongerApply ] }
+                            { (sc |> marked IsWarning) with Notices = [ ScenarioNotice.RulesNoLongerApply ] }
                         |]
 
                 summaryOf (update tp) tp

@@ -1063,7 +1063,11 @@ let evaluateContextTests =
 
             test "goes nowhere for a locked context, which can still be removed" {
                 let mark (c: OrderContext) =
-                    { c with Scenarios = c.Scenarios |> Array.map (fun sc -> { sc with NotRecalculated = true }) }
+                    { c with
+                        Scenarios =
+                            c.Scenarios
+                            |> Array.map (fun sc -> { sc with Notices = [ ScenarioNotice.NotRecalculated ] })
+                    }
 
                 let locked = settled { two with OrderContexts = two.OrderContexts |> Array.map mark } None
 

@@ -562,6 +562,17 @@ module Types =
         }
 
 
+    /// A notice on an order scenario that the prescriber reviews.
+    [<RequireQualifiedAccess>]
+    type ScenarioNotice =
+        /// The order could not be calculated for the current patient data and shows the calculation for the
+        /// previous patient data; the prescriber accepts or removes the order.
+        | NotRecalculated
+        /// The order was made with rules that no longer apply to the current patient data: either no rule
+        /// applies now, or a different rule does.
+        | RulesNoLongerApply
+
+
     type OrderScenario =
         {
             Name: string
@@ -584,12 +595,8 @@ module Types =
             RenalRule: string option
             /// Whether the order fits its dose rule only when the Divisible of its products is ignored
             FitsOnlyWithoutDivisible: bool
-            /// Whether no dose rule applies to the current patient data for the picks of the order, or other
-            /// dose rules apply than for the patient data of its context
-            RulesNoLongerApply: bool
-            /// Whether the order could not be recalculated with the current patient data, so it stays as
-            /// calculated with the earlier patient data; the prescriber accepts or removes it
-            NotRecalculated: bool
+            /// The notices on the order, in the sequence the prescription shows them
+            Notices: ScenarioNotice list
             ProductIds: string[]
             /// The access device the solution rule of the scenario prepares for; none when the preparation
             /// fits any access. This is not the access of the patient.
