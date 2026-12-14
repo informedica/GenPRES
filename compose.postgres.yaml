@@ -1,0 +1,46 @@
+# Runs the session store on PostgreSQL, in a service next to GenPRES. The same override serves a demo
+# (GENPRES_PROD=0) and a production server (GENPRES_PROD=1); production refuses a SQLite store.
+#
+# Switch it on in .env, next to the password of the database:
+#
+#   COMPOSE_FILE=compose.yaml:compose.postgres.yaml   # with the share: compose.yaml:compose.share.yaml:compose.postgres.yaml
+#   GENPRES_DB_PASSWORD=<password>
+#
+# The override sets GENPRES_DB_ENGINE and GENPRES_DB_CONNECTION itself, so .env leaves both unset. The
+# database and its user are both named genpres. The password goes into the connection string, so it must
+# not hold a semicolon. GenPRES waits until the database is ready and creates the tables at its start.
+#
+# The data lives in the volume genpres-db, which survives a recreated container. The port of the database
+# is not published: only the services of this compose project reach it. To look inside:
+#
+#   docker compose exec genpres-db psql -U genpres
+#
+# docker compose down -v removes the volume and starts from nothing; with compose.share.yaml switched on it
+# removes the share volume too. DEVELOPMENT.md shows a backup and its restore.
+services:
+  genpres:
+    environment:
+      GENPRES_DB_ENGINE: postgres
+      GENPRES_DB_CONNECTION: Host=genpres-db;Username=genpres;Password=${GENPRES_DB_PASSWORD:?set GENPRES_DB_PASSWORD to the password of the database};Database=genpres
+    depends_on:
+      genpres-db:
+        condition: service_healthy
+
+  genpres-db:
+    image: postgres:17
+    container_name: genpres-db
+    environment:
+      POSTGRES_USER: genpres
+      POSTGRES_DB: genpres
+      POSTGRES_PASSWORD: ${GENPRES_DB_PASSWORD:?set GENPRES_DB_PASSWORD to the password of the database}
+    volumes:
+      - genpres-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "genpres", "-d", "genpres"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+volumes:
+  genpres-db:

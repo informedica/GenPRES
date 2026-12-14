@@ -207,8 +207,9 @@ namespaces, never the root namespace, and reaches a root file through a module a
 
 ## Database Schema
 
-The SQLite session and record store, every table and column of the schema in
-`src/Informedica.GenPRES.Server/Sql/sqlite/`. A relation labelled FK is a declared foreign key,
+The session and record store, every table and column of the schema in
+`src/Informedica.GenPRES.Server/Sql/sqlite/`; `Sql/postgres/` builds the same tables and columns
+for PostgreSQL. A relation labelled FK is a declared foreign key,
 one labelled logical a join by id. No row is ever updated; the launch rows and the rows in flight
 may be deleted by a sweep, and every other table only gains rows. Where a Session or a credential
 has a history, the newest row counts.

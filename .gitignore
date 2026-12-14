@@ -8,6 +8,7 @@
 !.dockerignore
 !compose.yaml
 !compose.share.yaml
+!compose.postgres.yaml
 
 # Add license
 !LICENSE.txt

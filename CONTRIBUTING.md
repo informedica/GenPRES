@@ -152,7 +152,8 @@ A new package is noted here with the library that takes it and what for.
   file is missing. `compose.share.yaml` mounts the share as a CIFS or an NFS volume; see DEVELOPMENT.md.
 - **Npgsql** (10.0.4, Main group), in the server: the driver of the session store on PostgreSQL, the production
   database. The store tests also run on PostgreSQL when `GENPRES_TEST_PG` holds a connection string; CI starts a
-  `postgres:17` service container for them on the ubuntu leg.
+  `postgres:17` service container for them on the ubuntu leg. `compose.postgres.yaml` runs the database as a
+  `postgres:17` service next to the server; see DEVELOPMENT.md.
 
 ## Code Formatting (Pre-Commit Hook)
 
