@@ -571,6 +571,14 @@ module Types =
         /// The order was made with rules that no longer apply to the current patient data: either no rule
         /// applies now, or a different rule does.
         | RulesNoLongerApply
+        /// The last change of the dose rate also changed the dose quantity, because with the earlier dose quantity
+        /// the time fell outside its limits.
+        | DoseChangedToFitTime
+        /// The dose cannot be prepared with the divisibility of the product: the product has a divisibility but the
+        /// quantity has no maximum, or the order fits its rule only when the divisibility is left out.
+        | NotPreparable
+        /// The product has no divisibility, so the order has no preparation.
+        | NoPreparation
 
 
     type OrderScenario =
