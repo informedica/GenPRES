@@ -794,63 +794,42 @@ module Resources =
                     |> RenalRule.doseRuleWarnings (r.Get Keys.routeMappings) (r.Get Keys.doseRules)
                 )
 
-                // Reported -> ResourceState.Messages:
-                // - a dose rule with a minimum above its maximum
-                // - a dose rule with an administration time whose minimum equals its maximum
-                // - a solution rule whose diluents match no parenteral product
-                // - a solution rule without diluents whose concentration limit allows no strength of its products
-                // - a solution rule whose dose count has no maximum and no maximum on the preparation
-                // - two solution rules that apply to one dose rule and one patient
-                // - a diluent that is also a component of a dose rule the solution rule applies to
-                // - a diluent whose Formulary product is not marked IsDiluent
-                // - a generic for the same line that the Formulary does not have
-                // - a solution rule with a diluent row but no diluent
-                // - a solution rule with more than one dilution limit for the same component or substance
-                // - rows of a solution rule for the same dilution target with different dilution limits
-                // - a solution rule whose rows give different source texts
-                // - a solution rule with HPKs that are not trade products of its GPKs
-                // - a solution rule with a volume or a quantity per adjust but no adjust unit
-                // - the rows of a solution rule that give different adjust units
-                // - a dose rule and a solution rule with different adjust units
-                // - a dose rule and a solution rule whose ranges for a component no order can meet
-                // - a product of a dose rule without a Divisible, or products whose Divisible disagree
+                // Runs the checks across the dose rules, the solution rules and the products. The value is unit;
+                // the checks report their findings as warnings.
                 Keys.ruleChecks.Name,
                 deriveWith (fun r ->
+                    let doseRules = r.Get Keys.doseRules
+                    let solutionRules = r.Get Keys.solutionRules
+                    let solutionRows = r.Get Keys.solutionRuleData
+                    let routeMappings = r.Get Keys.routeMappings
+                    let parenteralMeds = r.Get Keys.parenteralMeds
+                    let formularyProducts = r.Get Keys.formularyProducts
+                    let genPresProducts = r.Get Keys.genPresProducts
+
                     (),
-                    (r.Get Keys.solutionRuleData
-                     |> SolutionRule.missingDiluents (r.Get Keys.parenteralMeds))
-                    @ (r.Get Keys.solutionRuleData
-                       |> SolutionRule.unmarkedDiluents (r.Get Keys.formularyProducts))
-                    @ (r.Get Keys.solutionRuleData
-                       |> SolutionRule.unknownLineGenerics (r.Get Keys.formularyProducts))
-                    @ (r.Get Keys.solutionRuleData
-                       |> SolutionRule.diluentRowsWithoutDiluent (r.Get Keys.parenteralMeds))
-                    @ (r.Get Keys.solutionRuleData
-                       |> SolutionRule.missingAdjustUnits (r.Get Keys.parenteralMeds))
-                    @ (r.Get Keys.solutionRuleData
-                       |> SolutionRule.mixedAdjustUnits (r.Get Keys.parenteralMeds))
-                    @ (r.Get Keys.solutionRuleData |> SolutionRule.mixedSourceTexts)
-                    @ (r.Get Keys.solutionRuleData
-                       |> SolutionRule.hpksOutsideGpks (r.Get Keys.genPresProducts))
-                    @ (r.Get Keys.solutionRuleData
-                       |> SolutionRule.duplicateRows (r.Get Keys.parenteralMeds))
-                    @ (r.Get Keys.solutionRules
-                       |> SolutionRule.diluentsThatAreComponents (r.Get Keys.routeMappings) (r.Get Keys.doseRules))
-                    @ (r.Get Keys.doseRules |> DoseRule.invertedRanges)
-                    @ (r.Get Keys.doseRules |> DoseRule.fixedAdministrationTimes)
-                    @ (r.Get Keys.doseRules |> DoseRule.divisibleWarnings)
-                    @ (r.Get Keys.solutionRules |> SolutionRule.openDoseCounts)
-                    @ (r.Get Keys.solutionRules |> SolutionRule.repeatedTargets)
-                    @ (r.Get Keys.solutionRules
-                       |> SolutionRule.competingRules (r.Get Keys.routeMappings) (r.Get Keys.doseRules))
-                    @ (r.Get Keys.solutionRules
-                       |> SolutionRule.undilutedRulesWithoutAllowedStrength
-                           (r.Get Keys.routeMappings)
-                           (r.Get Keys.doseRules))
-                    @ (r.Get Keys.solutionRules
-                       |> SolutionRule.conflictingLimits (r.Get Keys.routeMappings) (r.Get Keys.doseRules))
-                    @ (r.Get Keys.solutionRules
-                       |> SolutionRule.adjustUnitMismatches (r.Get Keys.routeMappings) (r.Get Keys.doseRules))
+                    List.concat
+                        [
+                            solutionRows |> SolutionRule.missingDiluents parenteralMeds
+                            solutionRows |> SolutionRule.unmarkedDiluents formularyProducts
+                            solutionRows |> SolutionRule.unknownLineGenerics formularyProducts
+                            solutionRows |> SolutionRule.diluentRowsWithoutDiluent parenteralMeds
+                            solutionRows |> SolutionRule.missingAdjustUnits parenteralMeds
+                            solutionRows |> SolutionRule.mixedAdjustUnits parenteralMeds
+                            solutionRows |> SolutionRule.mixedSourceTexts
+                            solutionRows |> SolutionRule.hpksOutsideGpks genPresProducts
+                            solutionRows |> SolutionRule.duplicateRows parenteralMeds
+                            solutionRules |> SolutionRule.diluentsThatAreComponents routeMappings doseRules
+                            doseRules |> DoseRule.invertedRanges
+                            doseRules |> DoseRule.fixedAdministrationTimes
+                            doseRules |> DoseRule.divisibleWarnings
+                            solutionRules |> SolutionRule.openDoseCounts
+                            solutionRules |> SolutionRule.repeatedTargets
+                            solutionRules |> SolutionRule.competingRules routeMappings doseRules
+                            solutionRules
+                            |> SolutionRule.undilutedRulesWithoutAllowedStrength routeMappings doseRules
+                            solutionRules |> SolutionRule.conflictingLimits routeMappings doseRules
+                            solutionRules |> SolutionRule.adjustUnitMismatches routeMappings doseRules
+                        ]
                 )
 
                 // The G-Standaard dose rules as a function that depends only on the route mappings;
