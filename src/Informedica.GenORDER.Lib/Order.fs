@@ -343,6 +343,25 @@ module Order =
                 create qty ptm rte tot qty_adj ptm_adj rte_adj tot_adj
 
 
+            /// Converts every variable of a dose to the dose unit of the rule, the first unit of the first dose
+            /// variable with defined constraints. A dose without defined constraints stays as it is.
+            let toDefinedDoseUnit dos =
+                [
+                    (dos |> inf).Quantity |> Quantity.toOrdVar
+                    dos.PerTime |> PerTime.toOrdVar
+                    dos.Rate |> Rate.toOrdVar
+                    dos.Total |> Total.toOrdVar
+                    dos.QuantityAdjust |> QuantityAdjust.toOrdVar
+                    dos.PerTimeAdjust |> PerTimeAdjust.toOrdVar
+                    dos.RateAdjust |> RateAdjust.toOrdVar
+                    dos.TotalAdjust |> TotalAdjust.toOrdVar
+                ]
+                |> List.tryPick OrderVariable.definedFirstUnit
+                |> function
+                    | Some du -> dos |> setDoseUnit du
+                    | None -> dos
+
+
             /// Prints the quantity, per time and rate of a dose, plain or adjusted, as plain text or Markdown, and the
             /// defined constraints of each as plain text.
             module Print =
@@ -704,11 +723,8 @@ module Order =
             let getDose itm = (itm |> inf).Dose
 
 
-            let setDoseUnit sn du itm =
-                if itm |> getName |> Name.toStringList |> List.exists ((=) sn) |> not then
-                    itm
-                else
-                    { itm with Dose = itm.Dose |> Dose.setDoseUnit du }
+            /// Converts the dose of an item to the dose unit of the rule.
+            let toDefinedDoseUnit itm = { (itm |> inf) with Dose = itm.Dose |> Dose.toDefinedDoseUnit }
 
 
             let isDoseSolved = getDose >> Dose.isSolved
@@ -1211,7 +1227,8 @@ module Order =
                 }
 
 
-            let setDoseUnit sn du = applyToAllItems (Item.setDoseUnit sn du)
+            /// Converts the dose of every item of a component to the dose unit of the rule.
+            let toDefinedDoseUnit = applyToAllItems Item.toDefinedDoseUnit
 
 
             let isDoseSolved = getDose >> Dose.isSolved
@@ -1774,8 +1791,9 @@ module Order =
                         | _ -> orb
 
 
-        let setDoseUnit sn du (orb: Orderable) =
-            { orb with Components = orb.Components |> List.map (Component.setDoseUnit sn du) }
+        /// Converts the dose of every item of an orderable to the dose unit of the rule.
+        let toDefinedDoseUnit (orb: Orderable) =
+            { orb with Components = orb.Components |> List.map Component.toDefinedDoseUnit }
 
 
         /// Prints the orderable quantity, the order quantity, the order count and the dose values of an orderable as
@@ -3426,9 +3444,15 @@ module Order =
     let equations ord = ord |> mapToOrderEquations (ord |> equationMapping)
 
 
+    /// Converts the dose of every item of an order to the dose unit of the rule.
+    let toDefinedDoseUnit ord =
+        { (ord |> inf) with Orderable = ord.Orderable |> Orderable.toDefinedDoseUnit }
+
+
     /// <summary>
-    /// Solves an order. After each solve the item concentrations are narrowed to the products that apply,
-    /// and the order is solved again when that removed a value.
+    /// Solves an order. After each solve the item doses are converted to the dose unit of the rule, the item
+    /// concentrations are narrowed to the products that apply, and the order is solved again when that removed a
+    /// value.
     /// </summary>
     /// <param name="msg">A message for logging</param>
     /// <param name="minMax">Whether to solve only for the minimum and maximum</param>
@@ -3469,7 +3493,13 @@ module Order =
                 else
                     eqs |> Solver.solve logger
             |> function
-                | Ok eqs -> eqs |> Solver.mapToOrderEqs oEqs |> mapFromOrderEquations ord |> narrow
+                | Ok eqs ->
+                    eqs
+                    |> Solver.mapToOrderEqs oEqs
+                    |> mapFromOrderEquations ord
+                    // the solver gives a calculated dose the unit of the equation that reaches it first
+                    |> toDefinedDoseUnit
+                    |> narrow
                 | Error(eqs, m) ->
                     eqs
                     |> Solver.mapToOrderEqs oEqs
@@ -3820,10 +3850,6 @@ module Order =
             ord |> Ok
         else
             normDoseOrd |> solveMinMax "Solve Normal Dose" false logger
-
-
-    let setDoseUnit sn du ord =
-        { (ord |> inf) with Orderable = ord.Orderable |> Orderable.setDoseUnit sn du }
 
 
     let calcMinMax logger = solveMinMax "Calc Min Max" true logger
