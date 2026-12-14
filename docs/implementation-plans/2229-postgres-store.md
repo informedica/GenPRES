@@ -44,8 +44,7 @@ The choices are the user's, made in the issue discussion and during the prototyp
 - **A folder of migrations for each engine**, `Sql/sqlite/` and `Sql/postgres/`, embedded in the server assembly.
   Both build the same tables and columns.
 - **The migrations are reset** to one schema script for each engine, `001-schema.sql`. GenPRES is in alpha and holds
-  no production data. A SQLite file made before the reset is deleted: the runner would count its old migrations as
-  applied and run on the old tables.
+  no production data, so the reset is a breaking change with nothing to carry over.
 - **The insert-only rule is enforced in both engines** by triggers. The 13 tables that keep every row (order plan,
   sessions, credentials, enrolment, audit) refuse an update and a delete, and on PostgreSQL a truncate. The 6 tables
   that a sweep may clear (launch rows, notices, challenges, answers) refuse an update only.
@@ -113,8 +112,7 @@ A pure refactor over SQLite: no behaviour changes.
 - `Informedica.GenPRES.Server.fsproj` (line 31) embeds `Sql\sqlite\*.sql` as `Sql/sqlite/...`; `.gitignore` gets the
   `!` lines for the folder. `SqlSchema.embedded` (line 75) reads the resources under `Sql/sqlite/`.
 - `scripts/SchemaDiagram.fsx` reads `Sql/sqlite/`; the diagrams in `ARCHITECTURE.md` are regenerated with `--write`,
-  and the text above them names the folder. `.env.example` and `DEVELOPMENT.md` say to delete a SQLite file made
-  before the reset.
+  and the text above them names the folder.
 - Tests: the schema test checks the one embedded migration, the triggers (an update and a delete refused on a kept
   table, a delete allowed on a swept one) and the new checks. The tests that changed a whole row with `update` insert
   the row they need. The tests that made a row with half of its EHR or identity columns (`SqlRecordTests.fs` lines

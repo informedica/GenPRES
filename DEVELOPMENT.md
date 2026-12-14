@@ -244,8 +244,7 @@ window fails with "manifest unknown". The image itself defaults to demo mode, so
 proprietary `GENPRES_URL_ID` and the `data/cache` bind mount: production reads `*.cache`, the image
 ships only `*.demo`. `compose.yaml` forwards only the `GENPRES_*` keys. For a demo that keeps its
 signed order plans across a recreated container, set `GENPRES_DB_CONNECTION="Data Source=data/db/genpres.db"`
-in `.env`; `compose.yaml` mounts `./data/db` for it. Delete a store file made before the schema was reset
-to one script: the server counts its old migrations as applied and would run on the old tables.
+in `.env`; `compose.yaml` mounts `./data/db` for it.
 
 **Data kept outside the container**: an update or a return to a previous version replaces the
 container, and with it everything under `/app/data` that is not on a mounted volume. `compose.yaml`
