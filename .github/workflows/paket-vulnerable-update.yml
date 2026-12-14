@@ -1,0 +1,242 @@
+name: Update vulnerable Paket packages
+
+# Dependabot does not read paket.dependencies or paket.lock, so it opens no security update for a NuGet package. This
+# workflow lists the packages of the main Paket group that have a known vulnerability, updates them with Paket, runs
+# the server tests and opens one pull request with the changed paket.lock. The list reads the shipped projects only,
+# the projects under src except the client, which take their packages from the main group; the packages of the Build,
+# Test, Client and Benchmark groups do not ship and are left out, as in the NuGet audit of Directory.Build.props.
+#
+# paket update moves only a package that paket.dependencies names. A vulnerable package that comes in through another
+# package gets no update here: the issue asks to pin it in paket.dependencies, with the reason in a comment, as the pins
+# there show.
+#
+# The pull request closes an issue that the workflow files, so that it addresses an issue like any other pull request.
+# The issue and the pull request are reused while they are open. When an update cannot reach a version without a
+# known vulnerability within the constraints of paket.dependencies, a package comes in through another package, or
+# paket update or the server tests fail, the workflow opens no pull request and files an issue with the run instead.
+# A maintainer reviews and merges the pull request; the workflow never merges it.
+#
+# A pull request opened with the default GITHUB_TOKEN does not start the Build master workflow, so the workflow acts
+# with a token of a GitHub App. The App is installed on this repository with read and write access to contents, pull
+# requests and issues; its Client ID and private key are the secrets UPDATE_APP_CLIENT_ID and UPDATE_APP_PRIVATE_KEY.
+#
+# Scheduled runs use the default branch. A manual run (gh workflow run paket-vulnerable-update.yml) also needs this
+# file on the default branch.
+
+on:
+  schedule:
+    # Mondays at 06:45 UTC.
+    - cron: '45 6 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: paket-vulnerable-update
+  cancel-in-progress: false
+
+env:
+  # The titles match the format checked by issue-title-lint.yml and commit-lint.yml.
+  UPDATE_TITLE: 'build(deps): update vulnerable Paket packages'
+  FAILURE_TITLE: 'fix(deps): a vulnerable Paket package cannot be updated'
+  BRANCH: deps/paket-vulnerable-update
+  # The vulnerable packages of the shipped projects in the output of dotnet list, one entry per package.
+  VULNERABLE_JQ: >-
+    [.projects[] | select((.path | test("/src/")) and (.path | test("Informedica.GenPRES.Client") | not))
+    | .frameworks[]? | (.topLevelPackages[]?, .transitivePackages[]?) | select(.vulnerabilities)]
+    | unique_by(.id)[]
+
+jobs:
+  update:
+    name: Update the vulnerable packages of the main group
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: Create a token of the GitHub App
+      id: app
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+      with:
+        client-id: ${{ secrets.UPDATE_APP_CLIENT_ID }}
+        private-key: ${{ secrets.UPDATE_APP_PRIVATE_KEY }}
+
+    - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+      with:
+        token: ${{ steps.app.outputs.token }}
+
+    - name: Use .NET Core 10.0 SDK
+      uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
+      with:
+        global-json-file: global.json
+
+    - name: Tool restore
+      run: dotnet tool restore
+
+    - name: List the vulnerable packages of the main group
+      id: before
+      # The restore of a shipped project fails on a vulnerable package, so the restore here clears WarningsAsErrors to
+      # write the project.assets.json files that dotnet list reads.
+      run: |
+        set -euo pipefail
+        dotnet paket restore
+        dotnet restore GenPRES.sln -p:WarningsAsErrors=
+        dotnet list GenPRES.sln package --vulnerable --include-transitive --format json > "$RUNNER_TEMP/before.json"
+        jq -r "$VULNERABLE_JQ"' | [.id, .resolvedVersion,
+          ([.vulnerabilities[] | "\(.severity) \(.advisoryurl)"] | join(", "))] | @tsv' "$RUNNER_TEMP/before.json" \
+          > "$RUNNER_TEMP/vulnerable.tsv"
+        echo "count=$(wc -l < "$RUNNER_TEMP/vulnerable.tsv")" >> "$GITHUB_OUTPUT"
+        {
+          echo "### Vulnerable packages of the main Paket group"
+          if [ -s "$RUNNER_TEMP/vulnerable.tsv" ]; then
+            echo "| Package | Version | Advisories |"
+            echo "|---|---|---|"
+            awk -F'\t' '{print "| " $1 " | " $2 " | " $3 " |"}' "$RUNNER_TEMP/vulnerable.tsv"
+          else
+            echo "None."
+          fi
+        } >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Update the vulnerable packages
+      id: update
+      if: steps.before.outputs.count != '0'
+      # Paket takes the newest version that paket.dependencies allows, for the packages that the main group of
+      # paket.dependencies names, the nuget lines before the first group line. A package that still has a known
+      # vulnerability after the update is listed in remaining.tsv, with the reason.
+      run: |
+        set -euo pipefail
+        awk '/^group /{exit} $1 == "nuget" {print $2}' paket.dependencies | sort -u > "$RUNNER_TEMP/direct.txt"
+        cut -f1 "$RUNNER_TEMP/vulnerable.tsv" | while read -r package; do
+          if grep -qxF "$package" "$RUNNER_TEMP/direct.txt"; then
+            dotnet paket update "$package"
+          fi
+        done
+        dotnet restore GenPRES.sln -p:WarningsAsErrors=
+        dotnet list GenPRES.sln package --vulnerable --include-transitive --format json > "$RUNNER_TEMP/after.json"
+        jq -r "$VULNERABLE_JQ"' | [.id, .resolvedVersion] | @tsv' "$RUNNER_TEMP/after.json" \
+          | awk -F'\t' -v OFS='\t' \
+              -v direct_reason='no fixed version within the constraints of paket.dependencies' \
+              -v other_reason='comes in through another package: pin it in paket.dependencies' \
+              'NR==FNR {direct[$1]; next} {print $1, $2, ($1 in direct ? direct_reason : other_reason)}' \
+              "$RUNNER_TEMP/direct.txt" - \
+          > "$RUNNER_TEMP/remaining.tsv"
+        if [ -s "$RUNNER_TEMP/remaining.tsv" ]; then
+          echo "result=not-fixed" >> "$GITHUB_OUTPUT"
+        else
+          echo "result=fixed" >> "$GITHUB_OUTPUT"
+        fi
+
+    - name: Test execution
+      id: tests
+      if: steps.update.outputs.result == 'fixed'
+      env:
+        CI: true
+      run: dotnet run ServerTests
+
+    - name: File or reuse the update issue
+      id: issue
+      if: steps.tests.outcome == 'success'
+      env:
+        GH_TOKEN: ${{ steps.app.outputs.token }}
+      run: |
+        set -euo pipefail
+        number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$UPDATE_TITLE\" in:title" \
+          --json number,title --jq ".[] | select(.title == \"$UPDATE_TITLE\") | .number" | head -n 1)
+        {
+          echo "The main Paket group has packages with a known vulnerability. Dependabot does not read paket.lock,"
+          echo "so the workflow paket-vulnerable-update.yml updates them."
+          echo
+          echo "| Package | Version | Advisories |"
+          echo "|---|---|---|"
+          awk -F'\t' '{print "| " $1 " | " $2 " | " $3 " |"}' "$RUNNER_TEMP/vulnerable.tsv"
+        } > "$RUNNER_TEMP/issue-body.md"
+        if [ -n "$number" ]; then
+          gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/issue-body.md"
+        else
+          url=$(gh issue create --repo "$GITHUB_REPOSITORY" --title "$UPDATE_TITLE" --label dependencies \
+            --label mdr --body-file "$RUNNER_TEMP/issue-body.md")
+          number=${url##*/}
+        fi
+        echo "number=$number" >> "$GITHUB_OUTPUT"
+
+    - name: Write the pull request body
+      if: steps.tests.outcome == 'success'
+      env:
+        ISSUE: ${{ steps.issue.outputs.number }}
+      # The versions after the update come from paket.lock; the diff of paket.lock shows every package that moved.
+      run: |
+        set -euo pipefail
+        {
+          echo "Updates the packages of the main Paket group that have a known vulnerability."
+          echo
+          echo "| Package | From | To | Advisories |"
+          echo "|---|---|---|---|"
+          while IFS=$'\t' read -r package from advisories; do
+            to=$(awk -v p="$package" '/^GROUP /{exit} /^    [^ ]/ && $1 == p {gsub(/[()]/, "", $2); print $2; exit}' \
+              paket.lock)
+            echo "| $package | $from | ${to:-?} | $advisories |"
+          done < "$RUNNER_TEMP/vulnerable.tsv"
+          echo
+          echo "\`paket update\` can move other packages too; the diff of paket.lock shows them all."
+          echo "The server tests passed in the run that opened this pull request."
+          echo
+          echo "Closes #$ISSUE"
+        } > "$RUNNER_TEMP/pr-body.md"
+
+    - name: Open or update the pull request
+      if: steps.tests.outcome == 'success'
+      uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
+      with:
+        token: ${{ steps.app.outputs.token }}
+        add-paths: paket.lock
+        branch: ${{ env.BRANCH }}
+        base: master
+        commit-message: ${{ env.UPDATE_TITLE }}
+        title: ${{ env.UPDATE_TITLE }}
+        body-path: ${{ runner.temp }}/pr-body.md
+        labels: |
+          dependencies
+          mdr
+
+    - name: File or update the failure issue
+      # A package that stays vulnerable after the update, a failing paket update or restore, or failing server tests
+      # give an issue and no pull request.
+      if: >-
+        always() && (steps.update.outputs.result == 'not-fixed' || steps.update.outcome == 'failure'
+        || steps.tests.outcome == 'failure')
+      env:
+        GH_TOKEN: ${{ steps.app.outputs.token }}
+        RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        RESULT: ${{ steps.update.outputs.result }}
+        UPDATE_OUTCOME: ${{ steps.update.outcome }}
+      run: |
+        set -euo pipefail
+        number=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "\"$FAILURE_TITLE\" in:title" \
+          --json number,title --jq ".[] | select(.title == \"$FAILURE_TITLE\") | .number" | head -n 1)
+        {
+          if [ "$RESULT" = "not-fixed" ]; then
+            echo "After \`paket update\`, these packages of the main Paket group still have a known vulnerability."
+            echo
+            echo "| Package | Version | Reason |"
+            echo "|---|---|---|"
+            awk -F'\t' '{print "| " $1 " | " $2 " | " $3 " |"}' "$RUNNER_TEMP/remaining.tsv"
+          elif [ "$UPDATE_OUTCOME" = "failure" ]; then
+            echo "\`paket update\` or the restore after it failed; see the run."
+          else
+            echo "The update of the vulnerable packages of the main Paket group fails the server tests."
+          fi
+          echo
+          echo "Vulnerable before the update:"
+          echo
+          echo "| Package | Version | Advisories |"
+          echo "|---|---|---|"
+          awk -F'\t' '{print "| " $1 " | " $2 " | " $3 " |"}' "$RUNNER_TEMP/vulnerable.tsv"
+          echo
+          echo "Run of $(date -u +%F): [run]($RUN_URL)."
+        } > "$RUNNER_TEMP/failure-body.md"
+        if [ -n "$number" ]; then
+          gh issue edit "$number" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/failure-body.md"
+        else
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "$FAILURE_TITLE" --label dependencies --label mdr \
+            --body-file "$RUNNER_TEMP/failure-body.md"
+        fi
+        exit 1
