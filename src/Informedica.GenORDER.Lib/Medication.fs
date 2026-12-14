@@ -876,9 +876,10 @@ module Medication =
 
     /// Creates a product component for every component limit, with its dose limit, products and substances.
     /// The values of a list in more than one unit group keep only the largest group, with a warning. A product
-    /// that cannot be made of the substances of the component is left out.
+    /// that cannot be made of the substances of the component is left out. A component whose dose limit or one of
+    /// whose substance limits doses in applications, a count unit such as x or the unit dosis, gets no substances
+    /// and no strengths on its products, and a dose limit in applications is left out.
     let createComponents logger (limits: ComponentLimit[]) =
-
         let filterByUnitGroup (context: string) (vus: ValueUnit[]) =
             if vus.Length <= 1 then
                 vus
@@ -1024,6 +1025,20 @@ module Medication =
                     )
                     |> Array.toList
             }
+            // An order of a dose in applications calculates no amount of product, so no substance dose either.
+            |> fun pc ->
+                let inApplications =
+                    lim.Limit |> Option.exists DoseLimit.dosesInApplications
+                    || lim.SubstanceLimits |> Array.exists DoseLimit.dosesInApplications
+
+                if inApplications then
+                    { pc with
+                        Dose = pc.Dose |> Option.filter (DoseLimit.dosesInApplications >> not)
+                        Substances = []
+                        Products = pc.Products |> List.map (fun p -> { p with Strengths = [] })
+                    }
+                else
+                    pc
             // A product whose strength the unit group filter left out of its substance can never be made.
             |> fun pc -> { pc with Products = pc.Products |> List.filter (ProductComponent.madeOf pc.Substances) }
         )
