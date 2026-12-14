@@ -252,7 +252,7 @@ mounts these host folders:
 
 | Host folder | Container path | What it holds |
 |---|---|---|
-| `data/db` | `/app/data/db` | The SQLite session store for test and development, when `GENPRES_DB_CONNECTION` points there; production refuses it |
+| `data/db` | `/app/data/db` | The SQLite session store for test and development, when `GENPRES_DB_CONNECTION` points there; production refuses SQLite and runs the store on PostgreSQL |
 | `data/cache` | `/app/data/cache` | The `*.cache` files production reads; the image ships only `*.demo` |
 | `data/logs` | `/app/data/logs` | The log files, written when `GENPRES_LOG` is set; in production the only record of how a dose was calculated |
 
@@ -605,7 +605,8 @@ GENPRES_DEBUG=1                # Debug mode: 0=off, 1=on; 1 refuses the start wi
 GENPRES_LANG=nl                # Default UI language: en, nl, fr, de, es, it
 GENPRES_PASSWORD=<password>    # Admin password, see policy below
 GENPRES_ROOT=<path>            # Directory holding data/; unset resolves from .env, then data/zindex, then cwd
-GENPRES_DB_CONNECTION=<conn>   # SQLite session store; unset = in-memory
+GENPRES_DB_CONNECTION=<conn>   # Session store connection string; unset = in-memory
+GENPRES_DB_ENGINE=sqlite       # Engine of GENPRES_DB_CONNECTION: sqlite or postgres; unset = sqlite, any other value refuses the start, production refuses sqlite
 GENPRES_SESSION_IDLE_MINUTES=60 # A Session with no request this long ends; unset = 60, not a positive whole number refuses the start
 GENPRES_TIME_ZONE=Europe/Amsterdam # Time zone a patient's age is taken in; unset = Europe/Amsterdam, an unknown id refuses the start
 GENPRES_LOCATION=UMCU          # Location a patient without one gets; unset = UMCU, in production no default
@@ -704,10 +705,10 @@ reach it directly.
 The log files are not the audit trail. The audit of who did what is the `audit_entry` table of the
 session store ([ADR-0007](docs/adr/0007-session-persistence.md)): every launch, Session opening and
 ending, signature committed or refused, failed PIN entry and PIN change, written in the same
-transaction as the act, beside the signed order plan versions in `order_plan`. It is built on the
-SQLite store in demo mode only: a production server refuses launches, Sessions and signatures until
-the scope decision (#580), the in-memory store audits nothing, and nothing reads the table back yet
-(#824).
+transaction as the act, beside the signed order plan versions in `order_plan`. It is written on
+SQLite in demo mode and on PostgreSQL in production, but a production server refuses launches,
+Sessions and signatures until the scope decision (#580), the in-memory store audits nothing, and
+nothing reads the table back yet (#824).
 
 The log files record how a dose was calculated, which the store does not hold. When investigating a
 reported dosing discrepancy, start from the signed order plan version in the store where there is

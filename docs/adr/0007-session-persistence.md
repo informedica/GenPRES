@@ -10,10 +10,14 @@ database; § 1 and § 4: Accepted (2026-09-17, when plan 516 step 4b landed: a s
 SQLite runs it, `GENPRES_DB_CONNECTION` switches to it and production refuses the key); § 2:
 Accepted (2026-09-18, when plan 516 step 6 landed: two launches of one User are decided by the
 ordering of the session rows, with no lock and no uniqueness on the login); § 3 amended
-2026-09-26: GenCORE's patient among the working-state types.
+2026-09-26: GenCORE's patient among the working-state types; § 4 amended 2026-12-14
+(#2229), Proposed: PostgreSQL is the production engine, through Npgsql with hand-written SQL for
+each engine. It becomes Accepted when the PostgreSQL store is on master and CI runs the store
+tests on it.
 
 **Related Issues**: [#516 — GenPRES SessionRecord Store](https://github.com/informedica/GenPRES/issues/516),
-[#580 — Scope switch to expose only the accredited parts in production](https://github.com/informedica/GenPRES/issues/580)
+[#580 — Scope switch to expose only the accredited parts in production](https://github.com/informedica/GenPRES/issues/580),
+[#2229 — A PostgreSQL store for production](https://github.com/informedica/GenPRES/issues/2229)
 
 **Related plan**: [`docs/implementation-plans/516-sessionrecord-store.md`](../implementation-plans/516-sessionrecord-store.md)
 
@@ -100,40 +104,56 @@ version, because a restart must end nothing (Rule 32). The identity fields (`Use
 ring rule keeps the contract out of Core and Infrastructure. A session domain free of them is a
 refactor with a plan of its own, not a precondition for a store.
 
-### 4. SQLite for development and tests; the production engine is deferred — amended 2026-09-17
+### 4. SQLite for development and tests, PostgreSQL for production — amended 2026-09-17 and 2026-12-14
 
 Development and tests run on SQLite, in-process, through `Microsoft.Data.Sqlite`. SQLite is the
-test and development database and stays in that role: it is what lets the schema, the adapter
-and the race tests exist before a production engine is chosen, and what a developer and the CI
-matrix keep running afterwards. It is not a candidate for production: one file, one server
-process, so it cannot serve Rule 36, and it never runs in production. With `GENPRES_PROD=1` the
-server refuses to start when `GENPRES_DB_CONNECTION` is set; that guard stands until #580, when
-the production engine's own rule replaces it. Production keeps the session subsystem disabled
-until the scope switch (#580) decides what it exposes.
+test and development database and stays in that role: one file, one server process, so it cannot
+serve Rule 36, and it never runs in production.
 
-The production engine, the access library and the migration tooling are one linked decision,
-recorded as a dated amendment to this ADR before #580 exposes Sessions in production. The
-amendment answers: which engine, and whether operations run it; hand-written SQL, a mapper or an
-ORM; a migration runner or the scripts as they are; what the SQL as written for SQLite has to
-change (id generation, JSON, timestamps). SQLite proves the append-only shape and the machine
-over it.
-The engine's own isolation behavior is proven by running the same test suite on it.
+Production runs the store on PostgreSQL, through Npgsql. `GENPRES_DB_ENGINE` names the engine of
+`GENPRES_DB_CONNECTION`: `sqlite`, the default when unset, or `postgres`; any other word refuses
+the start. With `GENPRES_PROD=1` the server refuses to start with a SQLite store. Production
+keeps the session subsystem disabled until the scope switch (#580) decides what it exposes; the
+engine does not change that.
+
+The amendment answers the questions the 2026-09-17 text left open:
+
+- **Engine**: PostgreSQL. Whether operations run it, or the hospital does, is not decided here.
+- **Access**: one adapter, written against the generic ADO.NET types (`DbConnection`,
+  `DbTransaction`, `DbDataReader`), with hand-written SQL and named `@` parameters that both
+  drivers accept. No mapper and no ORM.
+- **Migrations**: the in-house runner, with the scripts as they are. Each engine has its own
+  folder of numbered scripts, `Sql/sqlite/` and `Sql/postgres/`, embedded in the server
+  assembly. Both build the same tables and columns. On PostgreSQL the runner holds an advisory
+  lock for the whole run, so that two servers starting together apply each migration once.
+- **What the SQL changes**: `bigint generated always as identity` replaces SQLite's
+  `integer primary key`; `bigint` replaces `integer`, `bytea` replaces `blob`, and
+  `on conflict do nothing` replaces `insert or ignore`. An `exists` is wrapped in `case when`,
+  because PostgreSQL returns a boolean. JSON stays `text` and timestamps stay Unix milliseconds in a
+  `bigint`.
+- **Append-only**: enforced in both engines by triggers that refuse an update or a delete; on
+  PostgreSQL a trigger also refuses a truncate of the tables that keep every row.
+
+Because GenPRES is in alpha and holds no production data, the migrations were reset to one
+schema script per engine.
+
+The same store tests run on both engines; CI runs them on PostgreSQL in a service container on
+the Linux leg.
 
 ## Consequences
 
 - First database dependency in the repository: `Microsoft.Data.Sqlite`, in the `Main` Paket
-  group, for development and tests.
+  group, for development and tests; `Npgsql`, in the same group, for production (amended
+  2026-12-14).
 - `GENPRES_DB_CONNECTION` is the one switch: set, the SQL adapter; unset, the in-memory stub.
-  For development and tests the value is a SQLite connection string. Production refuses the key
-  until #580, which lands the production engine's rule and the fail-closed rule that production
-  requires a store.
+  `GENPRES_DB_ENGINE` says which engine the value is for. Production refuses a SQLite store; the
+  fail-closed rule that production requires a store lands with #580 (amended 2026-12-14).
 - Demo and a bare `dotnet run` keep the stub unless the key is set; a demo on SQLite keeps its
   Sessions across a restart, as Rule 32 says.
-- The integration tests run in the normal CI matrix, on every OS, against a temporary file. No
-  container job until the engine amendment.
-- The SQL stays within the portable core: an integer id the engine generates, `TEXT` for JSON,
-  no engine-specific syntax, so that the amendment reviews a per-engine diff rather than a
-  rewrite.
+- The integration tests run in the normal CI matrix, on every OS, against a temporary file, and
+  on the Linux leg also against a PostgreSQL service container (amended 2026-12-14).
+- Each engine has its own schema script with the same tables and columns; the SQL the adapter
+  runs is shared by both engines (amended 2026-12-14).
 - Schema changes are versioned scripts from the first one. Once two server versions run side by
   side (Rule 32's drain on upgrade), a change is expand then contract.
 - Within GenPRES a changed row is tampering by definition (V8, open question 5); the store's
@@ -148,7 +168,7 @@ The engine's own isolation behavior is proven by running the same test suite on 
 | Choose the production engine now | Nothing in plan 516 depends on it; the operations question is open; an engine chosen without the answer would be chosen twice. |
 | A guarded projection with fixed-order row locks | The first draft of this ADR. Rule 40 as amended 2026-09-09: the ordering decides, no lock and no rewrite. |
 | A session library in Core | Its types carry the contract, which the ring rule keeps out of Core. |
-| An ORM, a mapper, an event store, a migration library | Not rejected: deferred to the engine amendment, which they depend on. |
+| An ORM, a mapper, an event store, a migration library | Rejected in the 2026-12-14 amendment: the hand-written SQL is small, both engines run it with few changes, and the in-house runner with an advisory lock covers the migrations. |
 
 ## References
 

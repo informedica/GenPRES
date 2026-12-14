@@ -4,7 +4,8 @@
 
 **Status**: Accepted (2026-09-16: the documents of Phase 0 of plan 725 refer to this ADR instead
 of restating it, #728 and #729, and the fitness test of rule R9 runs in CI, #731); § 6 amended
-2026-09-17: the working state's rows are kept, never dropped (ADR-0007 § 2)
+2026-09-17: the working state's rows are kept, never dropped (ADR-0007 § 2); the glossary
+entry "database" amended 2026-12-14: the store of plan 516 runs on SQLite or PostgreSQL (ADR-0007 § 4)
 
 **Related Issues**: [#725 — One data-flow pattern: contract model, domain Dto, domain-typed ports](https://github.com/informedica/GenPRES/issues/725),
 [#516 — GenPRES SessionRecord Store](https://github.com/informedica/GenPRES/issues/516),
@@ -98,7 +99,7 @@ sequenceDiagram
 | **SQL schema** | the tables and columns; changes only by a SQL migration. A Dto change never needs one, except when it adds a new stored root | plan 516 |
 | **migration number** | the number of a SQL migration, the order the runner applies it in; the database records every one applied | `schema_version.migration` in plan 516 |
 | **release** | the deployed server build; changes at a deploy | — |
-| **database** | what the server persists, behind a database adapter | today nothing is persisted and `Session.State` holds everything in memory; later, the SQL tables of plan 516 |
+| **database** | what the server persists, behind a database adapter | the SQL tables of plan 516, on SQLite in development and tests and on PostgreSQL in production ([ADR-0007](0007-session-persistence.md) § 4); the in-memory stub, which holds everything in `Session.State`, when `GENPRES_DB_CONNECTION` is unset (amended 2026-12-14) |
 
 Two mapping pairs. The domain library owns `toDto` (domain to Dto) and `fromDto` (Dto to
 domain, a `Result`), nested as `module Dto` under the type. The server owns `ofModel` (contract

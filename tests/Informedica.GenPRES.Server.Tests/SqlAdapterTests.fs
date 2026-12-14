@@ -598,7 +598,7 @@ let tests engine =
                     engine
                     (fun db ->
                         // a fresh file: the migrations and the demo credentials land
-                        Adapters.prepareStore (Some db) |> Expect.isOk "prepared"
+                        Adapters.prepareStore true (Some db) |> Expect.isOk "prepared"
 
                         use conn = Database.connect db
                         conn.Open()
@@ -607,7 +607,8 @@ let tests engine =
                         |> Expect.isSome "the demo Prescriber has a credential to sign with"
 
                         // and again on the same file: the seed writes nothing a second time
-                        Adapters.prepareStore (Some db) |> Expect.isOk "a second start prepares nothing"
+                        Adapters.prepareStore true (Some db)
+                        |> Expect.isOk "a second start prepares nothing"
                     )
 
                 // a migrated file that was never seeded and cannot be written: it is the seed
@@ -618,13 +619,29 @@ let tests engine =
                     (fun db ->
                         SqlSchema.apply db |> ignore
 
-                        match Adapters.prepareStore (Some(readOnlyOf db)) with
+                        match Adapters.prepareStore true (Some(readOnlyOf db)) with
                         | Error msg -> msg |> Expect.isNotEmpty "the reason it refused"
                         | Ok() -> failtest "the seed cannot have landed on a read-only file"
                     )
 
-                Adapters.prepareStore None
+                Adapters.prepareStore true None
                 |> Expect.isOk "a server without the setting has no store"
+            }
+
+            test "a production store gets the migrations but no demo credential" {
+                withDb
+                    engine
+                    (fun db ->
+                        Adapters.prepareStore false (Some db) |> Expect.isOk "prepared"
+
+                        schemaVersions db |> Expect.isNonEmpty "the migrations applied"
+
+                        use conn = Database.connect db
+                        conn.Open()
+
+                        SqlSessions.loadCredential conn "prescriber"
+                        |> Expect.isNone "no demo credential in production"
+                    )
             }
 
             test "makeAppEnvWith without a connection string keeps the record in memory" {
