@@ -68,8 +68,8 @@ module private Effects =
 
     /// Sends a command to the server with the Session's token and turns the outcome into the
     /// lane's message: a reply goes through answered, a refusal or a failed request comes back to
-    /// the lane as an Error.
-    let underSession call cmd lane opened =
+    /// the lane as an Error, with fail to turn the message of an exception into the error.
+    let underSessionWith fail call cmd lane opened =
         async {
             try
                 match!
@@ -82,9 +82,13 @@ module private Effects =
                 | Ok reply -> return reply |> answered lane opened
                 | Error errs -> return Msg.Lanes(lane (Error errs))
             with ex ->
-                return Msg.Lanes(lane (Error [| ex.Message |]))
+                return Msg.Lanes(lane (Error(fail [| ex.Message |])))
         }
         |> Cmd.fromAsync
+
+
+    /// Calls the server under the Session, with the message of an exception as the error, see underSessionWith.
+    let underSession call cmd lane opened = underSessionWith id call cmd lane opened
 
 
     /// Replaces the launch url with "#/session" in the address bar and the history entry, so the launch
