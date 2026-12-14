@@ -62,12 +62,14 @@ module MinMax =
         |> toString "van " "van " "tot " "tot "
 
 
-/// Reads the rows of a sheet of the spreadsheet named by the GENPRES_URL_ID setting. Raises an
-/// InvalidOperationException when the setting is absent, and returns an empty array when the sheet cannot be read.
+/// Reads the rows of a sheet of the rules workbook on the share named by the GENPRES_SHARE setting, else of the
+/// spreadsheet named by the GENPRES_URL_ID setting. Raises an InvalidOperationException when neither setting is
+/// present, and returns an empty array when the sheet cannot be read.
 module Workbook =
 
 
     open Informedica.Utils.Lib
+    open Informedica.ZIndex.Lib
 
 
     let private _genpresUrlId () =
@@ -86,12 +88,12 @@ module Workbook =
     /// </summary>
     /// <param name="sheet">The sheet name</param>
     let getDataFromSheet sheet =
-        match genpresUrlId () with
+        // The url id is read first, because reading it loads .env, which can set GENPRES_SHARE.
+        let urlId = genpresUrlId ()
+
+        match FilePath.rulesSource (FilePath.share ()) urlId with
         | None ->
-            let msg = "Cannot load the GENPRES_URL_ID"
+            let msg = "Neither GENPRES_SHARE nor GENPRES_URL_ID is set"
             ConsoleWriter.writeErrorMessage msg true false
             invalidOp msg
-        | Some urlId ->
-            sheet
-            |> Workbook.getRowsFromSheetSync (Workbook.Source.UrlId urlId)
-            |> Result.defaultValue [||]
+        | Some source -> sheet |> Workbook.getRowsFromSheetSync source |> Result.defaultValue [||]
