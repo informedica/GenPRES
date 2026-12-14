@@ -295,24 +295,24 @@ module Config =
         ]
 
 
-    /// Refuses a share that is set but is not a directory or misses a required file, so the server does not start
-    /// on rules or cache files from somewhere else. Takes the checks of the file system as functions. Returns Ok
-    /// when no share is set.
-    let validateShare dirExists fileExists (settings: Settings) =
+    /// Refuses a share that is set but is not a directory, or misses a required file or cannot read it, so the
+    /// server does not start on rules or cache files from somewhere else. Takes the checks of the file system as
+    /// functions. Returns Ok when no share is set.
+    let validateShare dirExists canRead (settings: Settings) =
         match settings.Share with
         | None -> Ok()
         | Some share when not (dirExists share) ->
             Error $"%s{FilePath.GENPRES_SHARE}=%s{share} is not a directory the server can read. Is the share mounted?"
         | Some share ->
-            match requiredShareFiles settings.IsProd share |> List.filter (fileExists >> not) with
+            match requiredShareFiles settings.IsProd share |> List.filter (canRead >> not) with
             | [] -> Ok()
-            | missing ->
-                let files = missing |> String.concat ", "
-                Error $"%s{FilePath.GENPRES_SHARE}=%s{share} misses the required files: %s{files}."
+            | unreadable ->
+                let files = unreadable |> String.concat ", "
+                Error $"%s{FilePath.GENPRES_SHARE}=%s{share} misses or cannot read the required files: %s{files}."
 
 
     /// Checks the share of the settings on the file system; see validateShare.
-    let validateShareOnDisk settings = validateShare Directory.Exists File.Exists settings
+    let validateShareOnDisk settings = validateShare Directory.Exists File.canRead settings
 
 
     /// Runs the start-up checks in order: session store, production debugging, idle lifetime, time zone,

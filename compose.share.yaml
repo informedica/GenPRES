@@ -16,9 +16,10 @@
 #   rules/rules.xlsx             the rules workbook, an xlsx export of the spreadsheet
 #   config/help.json             optional: the help settings, as data/config/help.json
 #
-# The server refuses to start when the share is not mounted or misses a required file. A change on the share
-# takes effect after a restart of the container: docker compose restart. Docker keeps the options a volume
-# was created with, so after a change of the settings above remove the volume first: docker compose down -v.
+# The server refuses to start when the share is not mounted or a required file is missing or unreadable.
+# A change on the share takes effect after a restart of the container: docker compose restart. Docker keeps
+# the options a volume was created with, so after a change of the settings above remove the volume first:
+# docker compose down -v.
 services:
   genpres:
     environment:

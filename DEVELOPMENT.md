@@ -279,10 +279,10 @@ The share holds:
 | `config/help.json` | The help settings, as `data/config/help.json` | No |
 
 With `GENPRES_SHARE` set, the server ignores `GENPRES_URL_ID` and refuses to start, with exit code
-`1` and a message that names the missing files, when the directory cannot be read or misses a
-required file. The server reads the share at start-up, so a change on the share takes effect after
-`docker compose restart`. Docker keeps the options a volume was created with: after a change of the
-share settings, remove the volume first with `docker compose down -v`.
+`1` and a message that names the files, when the directory cannot be read or a required file is
+missing or cannot be read. The server reads the share at start-up, so a change on the share takes
+effect after `docker compose restart`. Docker keeps the options a volume was created with: after a
+change of the share settings, remove the volume first with `docker compose down -v`.
 
 A CIFS password in `GENPRES_SHARE_OPTIONS` is for development and testing. The Docker daemon uses it
 to mount the volume; GenPRES never sees it. In production, keep the password out of `.env` with one of
@@ -298,9 +298,9 @@ Compose secrets cannot supply the password: they are files inside the container,
 `driver_opts` of a volume cannot read them.
 
 **Exit codes**: the image runs `tini` as PID 1. A refused start-up (short production password,
-unknown `GENPRES_LANG`, neither `GENPRES_SHARE` nor `GENPRES_URL_ID`, a share that is not mounted
-or misses a required file) prints one message and exits `1`, a crash exits `134`, and `docker stop`
-reaches Kestrel for a graceful shutdown. Read them with `docker ps -a`.
+unknown `GENPRES_LANG`, neither `GENPRES_SHARE` nor `GENPRES_URL_ID`, a share that is not mounted or
+misses or cannot read a required file) prints one message and exits `1`, a crash exits `134`, and
+`docker stop` reaches Kestrel for a graceful shutdown. Read them with `docker ps -a`.
 
 **Browser caching after an update**: the server sends `Cache-Control: no-cache` on `index.html` and
 `immutable` on the content-hashed bundles under `/assets/`, so a browser picks up a new container

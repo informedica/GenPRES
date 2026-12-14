@@ -806,7 +806,7 @@ let shareTests =
                 | Ok() -> failtest "expected Error"
             }
 
-            test "a share that misses a required file refuses the start and names the file" {
+            test "a share that misses a required file or cannot read it refuses the start and names the file" {
                 let missing = Path.Combine(share, "rules", "rules.xlsx")
 
                 match demoShare |> Config.validateShare (fun _ -> true) (fun f -> f <> missing) with

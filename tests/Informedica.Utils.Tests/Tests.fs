@@ -527,6 +527,36 @@ module Tests =
                 ]
 
 
+    module FileTests =
+
+        open System.IO
+        open Expecto.Flip
+
+        module UtilsFile = Informedica.Utils.Lib.File
+
+
+        [<Tests>]
+        let tests =
+            testList
+                "File"
+                [
+                    test "canRead is false for a file that does not exist" {
+                        Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())
+                        |> UtilsFile.canRead
+                        |> Expect.isFalse "no file"
+                    }
+
+                    test "canRead is true for a file that can be opened" {
+                        let file = Path.GetTempFileName()
+
+                        try
+                            file |> UtilsFile.canRead |> Expect.isTrue "a readable file"
+                        finally
+                            File.Delete file
+                    }
+                ]
+
+
     module PathTests =
 
         [<Tests>]
