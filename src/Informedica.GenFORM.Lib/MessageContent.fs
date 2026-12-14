@@ -20,6 +20,8 @@ module MessageContent =
         | MessageKind.PatientValuesOutOfLimits -> "Dose rules with patient values outside the limits for a patient"
         | MessageKind.DoseRuleLeftOut -> "Dose rules left out"
         | MessageKind.MinimumAboveMaximum -> "Dose rules with a minimum above the maximum"
+        | MessageKind.FixedAdministrationTime ->
+            "Dose rules with an administration time whose minimum equals the maximum"
         | MessageKind.FormRouteLeftOut -> "Form routes left out, with their dose rules"
         | MessageKind.NoDivisible -> "Products without Divisible"
         | MessageKind.ComponentWithoutDivisible -> "Components with products without Divisible, other products have one"
