@@ -150,6 +150,9 @@ A new package is noted here with the library that takes it and what for.
 - **A share in the local network** (optional), in the server: with `GENPRES_SHARE` set, the server reads the
   cache files, the rules workbook and the help settings from that directory and refuses to start when a required
   file is missing. `compose.share.yaml` mounts the share as a CIFS or an NFS volume; see DEVELOPMENT.md.
+- **Npgsql** (10.0.4, Main group), in the server: the driver of the session store on PostgreSQL, the production
+  database. The store tests also run on PostgreSQL when `GENPRES_TEST_PG` holds a connection string; CI starts a
+  `postgres:17` service container for them on the ubuntu leg.
 
 ## Code Formatting (Pre-Commit Hook)
 

@@ -3,6 +3,7 @@ Saturn
 Fable.Remoting.Giraffe
 IcedTasks
 Microsoft.Data.Sqlite
+Npgsql
 Serilog
 Serilog.Sinks.Console
 Serilog.Sinks.File

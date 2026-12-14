@@ -7,7 +7,7 @@ namespace ServerApi
 module CoreBirthDate = Informedica.GenCore.Lib.Patients.BirthDate
 
 
-/// Applies the embedded SQL scripts of the session store as numbered migrations, one script Sql/sqlite/NNN-name.sql
+/// Applies the embedded SQL scripts of the session store as numbered migrations, one script Sql/<engine>/NNN-name.sql
 /// per migration, and records each applied migration in the schema_version table.
 module SqlSchema =
 
@@ -16,6 +16,40 @@ module SqlSchema =
     open System.IO
     open System.Reflection
     open Microsoft.Data.Sqlite
+    open Npgsql
+
+
+    /// The database engine of the session store: SQLite for tests and development, PostgreSQL for production.
+    [<RequireQualifiedAccess>]
+    type Engine =
+        | Sqlite
+        | Postgres
+
+
+    module Engine =
+
+        /// The folder of the engine's migrations, under Sql/.
+        let folder engine =
+            match engine with
+            | Engine.Sqlite -> "sqlite"
+            | Engine.Postgres -> "postgres"
+
+
+    /// The database of the session store: its engine and the connection string.
+    type Database =
+        {
+            Engine: Engine
+            ConnectionString: string
+        }
+
+
+    module Database =
+
+        /// Makes a closed connection to the database.
+        let connect db : DbConnection =
+            match db.Engine with
+            | Engine.Sqlite -> new SqliteConnection(db.ConnectionString)
+            | Engine.Postgres -> new NpgsqlConnection(db.ConnectionString)
 
 
     /// Adds a named parameter to a command.
@@ -35,8 +69,8 @@ module SqlSchema =
         }
 
 
-    /// The folder, in resource names and in the source tree, that holds the migrations.
-    let prefix = "Sql/sqlite/"
+    /// The folder, in resource names and in the source tree, that holds the migrations of every engine.
+    let prefix = "Sql/"
 
 
     /// Reads the migration number from the leading integer of the file name. Returns an error when it is
@@ -80,10 +114,12 @@ module SqlSchema =
         migrations
 
 
-    /// The migrations embedded in an assembly under Sql/sqlite/.
-    let embedded (assembly: Assembly) =
+    /// Reads the migrations of an engine from the resources under Sql/<engine>/ in the assembly.
+    let embedded engine (assembly: Assembly) =
+        let folder = $"%s{prefix}%s{Engine.folder engine}/"
+
         assembly.GetManifestResourceNames()
-        |> Array.filter (fun n -> n.StartsWith(prefix, StringComparison.Ordinal) && n.EndsWith ".sql")
+        |> Array.filter (fun n -> n.StartsWith(folder, StringComparison.Ordinal) && n.EndsWith ".sql")
         |> Array.toList
         |> List.map (fun name ->
             use stream = assembly.GetManifestResourceStream name
@@ -100,20 +136,35 @@ module SqlSchema =
         cmd.ExecuteNonQuery() |> ignore
 
 
+    /// The advisory lock key every GenPRES server takes on PostgreSQL before it applies the migrations.
+    let migrationLockKey = 2229L
+
+
     /// <summary>
     /// Applies every migration above the highest number in <c>schema_version</c> and returns the applied
     /// numbers in order. Each migration runs in one transaction with its <c>schema_version</c> row and reads
-    /// the highest number inside it, so a migration another process applied meanwhile is skipped. A failing
-    /// script rolls back its migration and raises.
+    /// the highest number inside it, so a migration another process applied meanwhile is skipped. On
+    /// PostgreSQL one runner holds an advisory lock for the whole run, so a second server waits and then
+    /// finds the migrations applied. A failing script rolls back its migration and raises.
     /// </summary>
-    let applyAll (connectionString: string) (migrations: Migration list) =
-        use conn = new SqliteConnection(connectionString)
+    let applyAll db (migrations: Migration list) =
+        use conn = Database.connect db
         conn.Open()
 
-        execute
-            conn
-            null
-            "create table if not exists schema_version (migration integer primary key, applied_at integer not null)"
+        match db.Engine with
+        | Engine.Sqlite ->
+            execute
+                conn
+                null
+                "create table if not exists schema_version (migration integer primary key, applied_at integer not null)"
+        | Engine.Postgres ->
+            // The lock is released when the connection closes.
+            execute conn null $"select pg_advisory_lock(%i{migrationLockKey})"
+
+            execute
+                conn
+                null
+                "create table if not exists schema_version (migration bigint primary key, applied_at bigint not null)"
 
         [
             for m in migrations do
@@ -140,9 +191,8 @@ module SqlSchema =
         ]
 
 
-    /// Applies the migrations embedded in the server assembly.
-    let apply (connectionString: string) =
-        typeof<Migration>.Assembly |> embedded |> applyAll connectionString
+    /// Applies the migrations of the database's engine embedded in the server assembly.
+    let apply db = typeof<Migration>.Assembly |> embedded db.Engine |> applyAll db
 
 
 /// Reads and writes a stored EHR patient as JSON with its own structure version.

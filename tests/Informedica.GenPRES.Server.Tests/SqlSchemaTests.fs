@@ -1,53 +1,158 @@
-/// The migration runner of the session store's SQLite database: the embedded scripts applied in
-/// order, once each, each with its `schema_version` row, the append-only rule the schema holds, and
-/// the `order_plan` table's unique constraint as the adapter will meet it.
+/// The migration runner of the session store's database on both engines: the embedded scripts applied in
+/// order, once each, each with its `schema_version` row, the append-only rule the schema holds, and the
+/// `order_plan` table's unique constraint as the adapter will meet it. The PostgreSQL tests run when
+/// GENPRES_TEST_PG holds a connection string to a server whose user may create databases.
 module Informedica.GenPRES.Server.Tests.SqlSchemaTests
 
 open System
+open System.Data.Common
 open System.IO
 open Expecto
 open Expecto.Flip
 open Microsoft.Data.Sqlite
+open Npgsql
 open ServerApi
+open ServerApi.SqlSchema
 
 
-/// Runs `f` on the connection string of a fresh temporary database file, without pooling so
-/// that the file can be deleted on every OS, and deletes the file afterwards.
-let withDb (f: string -> 'a) =
-    let path = Path.Combine(Path.GetTempPath(), $"genpres-%s{Guid.NewGuid().ToString()}.db")
+/// The connection string of the PostgreSQL server for the tests, from GENPRES_TEST_PG.
+let testServer () =
+    Environment.GetEnvironmentVariable "GENPRES_TEST_PG"
+    |> Option.ofObj
+    |> Option.filter (String.IsNullOrWhiteSpace >> not)
 
-    let cs = SqliteConnectionStringBuilder(DataSource = path, Pooling = false).ToString()
+
+/// The engines the SQL tests run on: SQLite always, PostgreSQL when GENPRES_TEST_PG is set.
+let engines () =
+    [
+        Engine.Sqlite
+        if testServer () |> Option.isSome then
+            Engine.Postgres
+    ]
+
+
+/// Runs the tests of an engine once for each engine in engines (), in a test list named after the engine.
+let onEngines name (tests: Engine -> Test list) =
+    testList name [ for engine in engines () -> testList $"%A{engine}" (tests engine) ]
+
+
+/// The connection string of the PostgreSQL server for the tests. Raises InvalidOperationException when
+/// GENPRES_TEST_PG is not set.
+let testServerOrFail () =
+    testServer ()
+    |> Option.defaultWith (fun () -> invalidOp "GENPRES_TEST_PG is not set")
+
+
+/// Runs a statement on the PostgreSQL server of GENPRES_TEST_PG, outside any database of a test.
+let onTestServer sql =
+    use conn = new NpgsqlConnection(testServerOrFail ())
+    conn.Open()
+    use cmd = conn.CreateCommand()
+    cmd.CommandText <- sql
+    cmd.ExecuteNonQuery() |> ignore
+
+
+/// Makes a fresh, empty database of the engine. SQLite: a temporary file without pooling, so that it can be
+/// deleted on every OS. PostgreSQL: a new database on the server of GENPRES_TEST_PG.
+let freshDb engine =
+    match engine with
+    | Engine.Sqlite ->
+        let path = Path.Combine(Path.GetTempPath(), $"genpres-%s{Guid.NewGuid().ToString()}.db")
+
+        {
+            Engine = engine
+            ConnectionString = SqliteConnectionStringBuilder(DataSource = path, Pooling = false).ToString()
+        }
+    | Engine.Postgres ->
+        let id = Guid.NewGuid().ToString "N"
+        let name = $"genpres_test_%s{id}"
+        onTestServer $"create database %s{name}"
+
+        {
+            Engine = engine
+            ConnectionString =
+                NpgsqlConnectionStringBuilder(testServerOrFail (), Database = name, Pooling = false).ToString()
+        }
+
+
+/// Removes a database freshDb made: deletes the SQLite file, drops the PostgreSQL database with force.
+let removeDb db =
+    match db.Engine with
+    | Engine.Sqlite -> File.Delete(SqliteConnectionStringBuilder(db.ConnectionString).DataSource)
+    | Engine.Postgres ->
+        let name = NpgsqlConnectionStringBuilder(db.ConnectionString).Database
+        onTestServer $"drop database %s{name} with (force)"
+
+
+/// The SQLite database on the connection string.
+let sqlite cs =
+    {
+        Engine = Engine.Sqlite
+        ConnectionString = cs
+    }
+
+
+/// Runs f on a fresh database of the engine and removes the database afterwards.
+let withDb engine (f: Database -> 'a) =
+    let db = freshDb engine
 
     try
-        f cs
+        f db
     finally
-        File.Delete path
+        removeDb db
 
 
-let scalar (cs: string) (sql: string) =
-    use conn = new SqliteConnection(cs)
+/// Runs a statement with named parameters on a connection of its own and returns the count of rows it changed.
+let run db (sql: string) (parameters: (string * obj) list) =
+    use conn = Database.connect db
+    conn.Open()
+    use cmd = conn.CreateCommand()
+    cmd.CommandText <- sql
+
+    for name, value in parameters do
+        cmd |> addParameter name value
+
+    cmd.ExecuteNonQuery()
+
+
+let scalar db (sql: string) =
+    use conn = Database.connect db
     conn.Open()
     use cmd = conn.CreateCommand()
     cmd.CommandText <- sql
     cmd.ExecuteScalar()
 
 
-let insertVersion (cs: string) (versionId: string) (no: int) =
-    use conn = new SqliteConnection(cs)
+/// The names of the tables of the database.
+let tablesOf db =
+    let sql =
+        match db.Engine with
+        | Engine.Sqlite -> "select name from sqlite_master where type = 'table'"
+        | Engine.Postgres -> "select table_name from information_schema.tables where table_schema = 'public'"
+
+    use conn = Database.connect db
     conn.Open()
     use cmd = conn.CreateCommand()
+    cmd.CommandText <- sql
+    use r = cmd.ExecuteReader()
 
-    cmd.CommandText <-
+    [
+        while r.Read() do
+            r.GetString 0
+    ]
+
+
+let insertVersion db (versionId: string) (no: int64) =
+    run
+        db
         """
         insert into order_plan
             (version_id, no, patient_id, base, signed_by_user_id, signed_by_display_name,
              signed_at, verified, json_version, plan)
-        values (@id, @no, 'patient-1', null, 'user-1', 'Prescriber', 0, 1, 1, '{}')
+        values (@id, @no, 'patient-1', null, 'user-1', 'Prescriber', @at, 1, 1, '{}')
         """
-
-    cmd |> SqlSchema.addParameter "@id" versionId
-    cmd |> SqlSchema.addParameter "@no" no
-    cmd.ExecuteNonQuery() |> ignore
+        [ "@id", box versionId; "@no", box no; "@at", box 1_765_000_000_000L ]
+    |> ignore
 
 
 /// True when the database refuses what f writes.
@@ -55,35 +160,37 @@ let refusedBy (f: unit -> unit) =
     try
         f ()
         false
-    with :? SqliteException ->
+    with :? DbException ->
         true
 
 
 /// True when the database refuses the statement.
-let refuses (cs: string) (sql: string) = refusedBy (fun () -> scalar cs sql |> ignore)
+let refuses db sql = refusedBy (fun () -> run db sql [] |> ignore)
 
 
-[<Tests>]
-let tests =
-    testList
-        "SqlSchema"
-        [
-            test "a fresh file gets the embedded migrations, in order, and their tables" {
-                withDb (fun cs ->
-                    SqlSchema.apply cs |> Expect.equal "every migration, in order" [ 1 ]
+/// True when the exception is a broken constraint: a reference, a check, a not null or a unique key.
+let isConstraintFailure (e: DbException) =
+    match e with
+    | :? SqliteException as e -> e.SqliteErrorCode = 19
+    | :? PostgresException as e -> e.SqlState.StartsWith "23"
+    | _ -> false
 
-                    scalar cs "select group_concat(migration) from schema_version"
-                    |> string
-                    |> Expect.equal "schema_version records them" "1"
+
+let tests engine =
+    [
+        test "a fresh database gets the embedded migrations, in order, and their tables" {
+            withDb
+                engine
+                (fun db ->
+                    SqlSchema.apply db |> Expect.equal "every migration, in order" [ 1 ]
+
+                    scalar db "select count(*) from schema_version"
+                    |> Convert.ToInt64
+                    |> Expect.equal "schema_version records them" 1L
 
                     // named one by one, so that a migration missing from the assembly's
                     // resources fails here instead of at the first request that needs its rows
-                    let tables =
-                        scalar
-                            cs
-                            "select group_concat(name) from (select name from sqlite_master where type = 'table' order by name)"
-                        |> string
-                        |> fun names -> names.Split ','
+                    let tables = tablesOf db
 
                     for table in
                         [
@@ -109,96 +216,110 @@ let tests =
                         ] do
                         tables |> Expect.contains $"the table %s{table}" table
                 )
-            }
+        }
 
-            test "the constraints of the credential tables hold on a migrated database" {
-                withDb (fun cs ->
-                    SqlSchema.apply cs |> ignore
+        test "the constraints of the credential tables hold on a migrated database" {
+            withDb
+                engine
+                (fun db ->
+                    SqlSchema.apply db |> ignore
 
                     // the references are only worth writing while the provider enforces them:
-                    // Microsoft.Data.Sqlite turns `foreign_keys` on by default, and a release
-                    // that turned it off would make every `references` in the schema decorative
-                    scalar cs "pragma foreign_keys"
-                    |> unbox<int64>
-                    |> Expect.equal "foreign keys are enforced" 1L
+                    // Microsoft.Data.Sqlite turns foreign_keys on by default, and a release
+                    // that turned it off would make every reference in the schema decorative
+                    if engine = Engine.Sqlite then
+                        scalar db "pragma foreign_keys"
+                        |> unbox<int64>
+                        |> Expect.equal "foreign keys are enforced" 1L
 
-                    let refused what sql =
-                        use conn = new SqliteConnection(cs)
-                        conn.Open()
-                        use cmd = conn.CreateCommand()
-                        cmd.CommandText <- sql
-
+                    let refused what sql parameters =
                         try
-                            cmd.ExecuteNonQuery() |> ignore
+                            run db sql parameters |> ignore
                             failtest $"%s{what} should be refused"
-                        with :? SqliteException as e ->
-                            e.SqliteErrorCode |> Expect.equal $"%s{what} is a constraint failure" 19
+                        with :? DbException as e ->
+                            e |> isConstraintFailure |> Expect.isTrue $"%s{what} is a constraint failure"
 
                     refused
                         "a try against a code that does not exist"
                         "insert into code_try (code_id, at) values (99, 0)"
+                        []
 
                     refused
                         "a spending of a code that does not exist"
                         "insert into code_spent (code_id, at) values (99, 0)"
+                        []
 
                     refused
                         "dropping an attempt that was never made"
                         "insert into enrolment_dropped (attempt, at) values ('a-1', 0)"
+                        []
 
                     // a PIN is a salt and a hash together, or neither: half of one would verify
                     // nothing and could not be told from a credential without a PIN
                     refused
                         "a credential with a salt and no hash"
-                        "insert into credential_event (user_id, event, pin_salt, wrong_count, at) values ('u', 'pin-set', x'00', 0, 0)"
+                        "insert into credential_event (user_id, event, pin_salt, wrong_count, at) values ('u', 'pin-set', @salt, 0, 0)"
+                        [ "@salt", box [| 0uy |] ]
 
-                    use conn = new SqliteConnection(cs)
-                    conn.Open()
-                    use cmd = conn.CreateCommand()
-
-                    cmd.CommandText <-
+                    run
+                        db
                         "insert into credential_event (user_id, event, wrong_count, at) values ('u', 'seeded', 0, 0)"
-
-                    cmd.ExecuteNonQuery()
+                        []
                     |> Expect.equal "a credential without a PIN is a credential" 1
                 )
-            }
+        }
 
-            test "a second apply applies nothing" {
-                withDb (fun cs ->
-                    let applied = SqlSchema.apply cs |> List.length
+        test "a second apply applies nothing" {
+            withDb
+                engine
+                (fun db ->
+                    let applied = SqlSchema.apply db |> List.length
 
-                    SqlSchema.apply cs |> Expect.isEmpty "nothing above the highest number"
+                    SqlSchema.apply db |> Expect.isEmpty "nothing above the highest number"
 
-                    scalar cs "select count(*) from schema_version"
-                    |> unbox<int64>
+                    scalar db "select count(*) from schema_version"
+                    |> Convert.ToInt64
                     |> Expect.equal "the same rows" (int64 applied)
                 )
-            }
+        }
 
-            test "a second order plan version with the same number is a unique violation" {
-                withDb (fun cs ->
-                    SqlSchema.apply cs |> ignore
-                    insertVersion cs "plan-1" 1
+        test "unix milliseconds read back as an int64" {
+            withDb
+                engine
+                (fun db ->
+                    SqlSchema.apply db |> ignore
+                    insertVersion db "plan-1" 1L
 
-                    try
-                        insertVersion cs "plan-2" 1
-                        failtest "the insert should be refused"
-                    with :? SqliteException as e ->
-                        e.SqliteErrorCode |> Expect.equal "SQLITE_CONSTRAINT" 19
-                        e.SqliteExtendedErrorCode |> Expect.equal "SQLITE_CONSTRAINT_UNIQUE" 2067
-
-                        e.Message.Contains "order_plan.patient_id, order_plan.no"
-                        |> Expect.isTrue "the message names the two columns"
+                    scalar db "select signed_at from order_plan"
+                    |> Expect.equal "int64" (box 1_765_000_000_000L)
                 )
-            }
+        }
 
-            test "an order plan row holds all four identity columns or none, and both EHR columns or neither" {
-                withDb (fun cs ->
-                    SqlSchema.apply cs |> ignore
+        test "a PIN derivation reads back as the same bytes" {
+            withDb
+                engine
+                (fun db ->
+                    SqlSchema.apply db |> ignore
+
+                    run
+                        db
+                        "insert into credential_event (user_id, event, pin_salt, pin_hash, wrong_count, at) values ('u', 'pin-set', @s, @h, 0, 1)"
+                        [ "@s", box [| 1uy; 2uy |]; "@h", box [| 3uy; 4uy |] ]
+                    |> ignore
+
+                    scalar db "select pin_hash from credential_event"
+                    |> Expect.equal "bytes" (box [| 3uy; 4uy |])
+                )
+        }
+
+        test "an order plan row holds all four identity columns or none, and both EHR columns or neither" {
+            withDb
+                engine
+                (fun db ->
+                    SqlSchema.apply db |> ignore
 
                     refuses
-                        cs
+                        db
                         """
                         insert into order_plan
                             (version_id, no, patient_id, signed_by_user_id, signed_by_display_name,
@@ -208,7 +329,7 @@ let tests =
                     |> Expect.isTrue "a name without a birthdate is refused"
 
                     refuses
-                        cs
+                        db
                         """
                         insert into order_plan
                             (version_id, no, patient_id, signed_by_user_id, signed_by_display_name,
@@ -217,19 +338,22 @@ let tests =
                         """
                     |> Expect.isTrue "an EHR structure version without EHR data is refused"
                 )
-            }
+        }
 
-            test "a kept row cannot be updated or deleted" {
-                withDb (fun cs ->
-                    SqlSchema.apply cs |> ignore
-                    insertVersion cs "plan-1" 1
+        test "a kept row cannot be updated or deleted" {
+            withDb
+                engine
+                (fun db ->
+                    SqlSchema.apply db |> ignore
+                    insertVersion db "plan-1" 1L
 
-                    scalar cs "insert into audit_entry (at, action, outcome) values (1, 'launched', 'ok')"
+                    run db "insert into audit_entry (at, action, outcome) values (1, 'launched', 'ok')" []
                     |> ignore
 
-                    scalar
-                        cs
+                    run
+                        db
                         "insert into credential_event (user_id, event, wrong_count, at) values ('u', 'seeded', 0, 0)"
+                        []
                     |> ignore
 
                     for table, column in
@@ -238,63 +362,124 @@ let tests =
                             ("audit_entry", "outcome")
                             ("credential_event", "event")
                         ] do
-                        refuses cs $"update %s{table} set %s{column} = 'x'"
+                        refuses db $"update %s{table} set %s{column} = 'x'"
                         |> Expect.isTrue $"an update of %s{table}"
 
-                        refuses cs $"delete from %s{table}" |> Expect.isTrue $"a delete from %s{table}"
+                        refuses db $"delete from %s{table}" |> Expect.isTrue $"a delete from %s{table}"
 
-                    scalar cs "select plan from order_plan" |> Expect.equal "unchanged" (box "{}")
+                    scalar db "select plan from order_plan" |> Expect.equal "unchanged" (box "{}")
                 )
-            }
+        }
 
-            test "a launch row cannot be updated but can be swept" {
-                withDb (fun cs ->
-                    SqlSchema.apply cs |> ignore
+        test "a launch row cannot be updated but can be swept" {
+            withDb
+                engine
+                (fun db ->
+                    SqlSchema.apply db |> ignore
 
-                    scalar
-                        cs
+                    run
+                        db
                         "insert into launch_record (nonce, state, patient_id, public_key, expiry) values ('n', 's', 'p', 'k', 0)"
+                        []
                     |> ignore
 
-                    refuses cs "update launch_record set patient_id = 'q'"
+                    refuses db "update launch_record set patient_id = 'q'"
                     |> Expect.isTrue "an update"
-                    refuses cs "delete from launch_record" |> Expect.isFalse "a delete"
+                    refuses db "delete from launch_record" |> Expect.isFalse "a delete"
                 )
-            }
+        }
 
-            test "a failing migration rolls back and records nothing" {
-                withDb (fun cs ->
+        test "a failing migration rolls back and records nothing" {
+            withDb
+                engine
+                (fun db ->
                     let broken =
                         SqlSchema.ofScripts
                             [
                                 ("Sql/001-broken.sql", "create table t (a integer); create table t (a integer);")
                             ]
 
-                    Expect.throwsT<SqliteException>
-                        "the script fails"
-                        (fun () -> SqlSchema.applyAll cs broken |> ignore)
+                    refusedBy (fun () -> SqlSchema.applyAll db broken |> ignore)
+                    |> Expect.isTrue "the script fails"
 
-                    scalar cs "select count(*) from sqlite_master where type = 'table' and name = 't'"
-                    |> unbox<int64>
-                    |> Expect.equal "the first statement, which ran, is rolled back" 0L
+                    tablesOf db
+                    |> Expect.all "the first statement, which ran, is rolled back" (fun t -> t <> "t")
 
-                    scalar cs "select count(*) from schema_version"
-                    |> unbox<int64>
+                    scalar db "select count(*) from schema_version"
+                    |> Convert.ToInt64
                     |> Expect.equal "nothing recorded" 0L
                 )
+        }
+
+        if engine = Engine.Sqlite then
+            test "a second order plan version with the same number is a unique violation" {
+                withDb
+                    engine
+                    (fun db ->
+                        SqlSchema.apply db |> ignore
+                        insertVersion db "plan-1" 1L
+
+                        try
+                            insertVersion db "plan-2" 1L
+                            failtest "the insert should be refused"
+                        with :? SqliteException as e ->
+                            e.SqliteErrorCode |> Expect.equal "SQLITE_CONSTRAINT" 19
+                            e.SqliteExtendedErrorCode |> Expect.equal "SQLITE_CONSTRAINT_UNIQUE" 2067
+
+                            e.Message.Contains "order_plan.patient_id, order_plan.no"
+                            |> Expect.isTrue "the message names the two columns"
+                    )
             }
 
             test "the file is deleted after" {
                 let mutable kept = ""
-                withDb (fun cs -> kept <- SqliteConnectionStringBuilder(cs).DataSource)
+                withDb engine (fun db -> kept <- SqliteConnectionStringBuilder(db.ConnectionString).DataSource)
 
                 File.Exists kept |> Expect.isFalse "withDb deletes the file"
             }
 
-            test "the embedded migrations are the one SQLite schema" {
-                SqlSchema.embedded typeof<SqlSchema.Migration>.Assembly
-                |> List.map _.Name
-                |> Expect.equal "the schema" [ "Sql/sqlite/001-schema.sql" ]
+        if engine = Engine.Postgres then
+            test "a kept table cannot be truncated" {
+                withDb
+                    engine
+                    (fun db ->
+                        SqlSchema.apply db |> ignore
+                        insertVersion db "plan-1" 1L
+
+                        refuses db "truncate order_plan cascade" |> Expect.isTrue "a truncate"
+                    )
+            }
+
+            test "servers that start together apply each migration once" {
+                withDb
+                    engine
+                    (fun db ->
+                        [ 1..4 ]
+                        |> List.map (fun _ -> async { return SqlSchema.apply db })
+                        |> Async.Parallel
+                        |> Async.RunSynchronously
+                        |> Array.toList
+                        |> List.concat
+                        |> Expect.equal "each once" [ 1 ]
+                    )
+            }
+    ]
+
+
+[<Tests>]
+let schemaTests =
+    testList
+        "SqlSchema"
+        [
+            onEngines "on each engine" tests
+
+            test "each engine has its own embedded migrations" {
+                let assembly = typeof<Migration>.Assembly
+
+                for engine in [ Engine.Sqlite; Engine.Postgres ] do
+                    SqlSchema.embedded engine assembly
+                    |> List.map _.Name
+                    |> Expect.equal $"%A{engine}" [ $"Sql/%s{Engine.folder engine}/001-schema.sql" ]
             }
 
             test "migrations apply by name, ordinal, and the numbers must rise" {

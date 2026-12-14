@@ -17,6 +17,24 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
 
+    services:
+      # The PostgreSQL server the store tests run on, besides SQLite. Service containers run on
+      # Linux runners only; an empty image skips the service on the Windows leg, where the
+      # tests run on SQLite alone.
+      postgres:
+        image: ${{ matrix.os == 'ubuntu-latest' && 'postgres:17' || '' }}
+        env:
+          POSTGRES_USER: genpres
+          POSTGRES_PASSWORD: genpres
+          POSTGRES_DB: genpres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U genpres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
     - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
     - name: Use .NET Core 10.0 SDK
@@ -77,6 +95,8 @@ jobs:
       env:
         CI: true
         GENPRES_DEBUG: 1
+        # The store tests also run on PostgreSQL when this is set: on the ubuntu leg only.
+        GENPRES_TEST_PG: ${{ matrix.os == 'ubuntu-latest' && 'Host=localhost;Port=5432;Username=genpres;Password=genpres;Database=genpres' || '' }}
       run: dotnet run ServerTests
 
     - name: Check packaging rules

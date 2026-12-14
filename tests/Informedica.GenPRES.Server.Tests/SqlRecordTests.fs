@@ -21,10 +21,12 @@ module GenOrderTypes = Informedica.GenOrder.Lib.Types
 
 /// A fresh database file with the schema applied.
 let withRecord (f: string -> 'a) =
-    withDb (fun cs ->
-        SqlSchema.apply cs |> ignore
-        f cs
-    )
+    withDb
+        SqlSchema.Engine.Sqlite
+        (fun db ->
+            SqlSchema.apply db |> ignore
+            f db.ConnectionString
+        )
 
 
 open Informedica.GenPRES.Server.Tests.TestDates
@@ -298,11 +300,11 @@ let tests =
                     runWrites cs [ Session.WriteVersion(v1.Value, None) ]
                     |> Expect.equal "written" Session.StoreOutcome.Written
 
-                    scalar cs "select plan from order_plan"
+                    scalar (sqlite cs) "select plan from order_plan"
                     |> string
                     |> Expect.equal "the order plan" (v1.Value.Plan |> OrderPlan.Dto.toDto |> Canonical.serialize)
 
-                    scalar cs "select json_version from order_plan"
+                    scalar (sqlite cs) "select json_version from order_plan"
                     |> Expect.equal "the structure version" (box 24L)
                 )
             }

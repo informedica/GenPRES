@@ -319,7 +319,13 @@ module Adapters =
             try
                 let cs = SqlDatabase.connectionString (Informedica.Utils.Lib.AppPath.rootPath ()) value
 
-                SqlSchema.apply cs |> ignore
+                let db: SqlSchema.Database =
+                    {
+                        Engine = SqlSchema.Engine.Sqlite
+                        ConnectionString = cs
+                    }
+
+                SqlSchema.apply db |> ignore
 
                 // The session functions read credentials from the rows, so the demo logins need them in the file;
                 // without them no prescriber could sign and nothing would say why.
