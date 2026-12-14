@@ -45,7 +45,8 @@ let tests =
 
                     test "the same data after a failed update is sent again, and the plan stays on the old patient" {
                         let busy, _ = transition (OrderPlanMsg.PatientDataChanged(Some other, "r-2")) (settled one None)
-                        let failed, _ = transition (OrderPlanMsg.Answered("r-2", Error [| "no" |])) busy
+                        let failed, _ =
+                            transition (OrderPlanMsg.Answered("r-2", Error(OrderPlanFailure.Failed [| "no" |]))) busy
 
                         OrderPlanState.patient failed |> Expect.equal "the old patient" (Some patient)
 
@@ -68,7 +69,7 @@ let tests =
                     test "a failed update tells no summary, and that the plan did not follow" {
                         let busy, _ = transition (OrderPlanMsg.PatientDataChanged(Some other, "r-2")) (settled one None)
 
-                        transition (OrderPlanMsg.Answered("r-2", Error [| "no" |])) busy
+                        transition (OrderPlanMsg.Answered("r-2", Error(OrderPlanFailure.Failed [| "no" |]))) busy
                         |> snd
                         |> Expect.equal
                             "the error, and the plan behind"
@@ -273,7 +274,9 @@ let tests =
                         let busy, _ =
                             transition (OrderPlanMsg.Change(OrderPlanChange.FilterRows [| "c-1" |], "r-1")) shown
 
-                        transition (OrderPlanMsg.Answered("r-1", Error [| "no dose rules" |])) busy
+                        transition
+                            (OrderPlanMsg.Answered("r-1", Error(OrderPlanFailure.Failed [| "no dose rules" |])))
+                            busy
                         |> Expect.equal
                             "the plan in the cart, rows and totals in step"
                             (settled one None, [ OrderPlanEffect.TellError [| "no dose rules" |] ])
@@ -284,7 +287,9 @@ let tests =
                                 (OrderPlanMsg.Change(OrderPlanChange.Remove [| "c-9" |], "r-1"))
                                 (settled one (Some "c-1"))
 
-                        transition (OrderPlanMsg.Answered("r-1", Error [| "no dose rules" |])) recalculating
+                        transition
+                            (OrderPlanMsg.Answered("r-1", Error(OrderPlanFailure.Failed [| "no dose rules" |])))
+                            recalculating
                         |> Expect.equal
                             "the plan in the cart, the selection stays, the removal counted as it went out"
                             (settled one (Some "c-1") |> OrderPlanState.withWork PlanWork.Changed,
@@ -292,7 +297,9 @@ let tests =
 
                         let opening = loading patient [||] "r-1"
 
-                        transition (OrderPlanMsg.Answered("r-1", Error [| "not loaded" |])) opening
+                        transition
+                            (OrderPlanMsg.Answered("r-1", Error(OrderPlanFailure.Failed [| "not loaded" |])))
+                            opening
                         |> Expect.equal
                             "a refused open: the empty plan"
                             (settled (plan [||]) None, [ OrderPlanEffect.TellError [| "not loaded" |] ])
@@ -319,7 +326,7 @@ let tests =
 
                         let busy = recalculating one None "r-1" (OrderPlanCommand.AddOrderContext(one, workbench, [||]))
 
-                        transition (OrderPlanMsg.Answered("r-1", Error [| "down" |])) busy
+                        transition (OrderPlanMsg.Answered("r-1", Error(OrderPlanFailure.Failed [| "down" |]))) busy
                         |> Expect.equal
                             "the plan as before"
                             (settled one None, [ OrderPlanEffect.TellError [| "down" |] ])
@@ -513,7 +520,9 @@ let planTests =
                 let filtered = { one with Filtered = [| "c-1" |] }
                 let rows = OrderPlanCommand.FilterRows([| "c-1" |], one)
 
-                transition (OrderPlanMsg.Answered("r-1", Error [| "not loaded" |])) (recalculating one None "r-1" rows)
+                transition
+                    (OrderPlanMsg.Answered("r-1", Error(OrderPlanFailure.Failed [| "not loaded" |])))
+                    (recalculating one None "r-1" rows)
                 |> Expect.equal
                     "the original, told"
                     (settled one None, [ OrderPlanEffect.TellError [| "not loaded" |] ])
@@ -762,7 +771,7 @@ let versionFollowTests =
                     openedOver patient
                     |> landed two
                     |> fst
-                    |> transition (OrderPlanMsg.Answered("r-1", Error [| "no" |]))
+                    |> transition (OrderPlanMsg.Answered("r-1", Error(OrderPlanFailure.Failed [| "no" |])))
 
                 effects
                 |> List.contains OrderPlanEffect.PatientDataNotFollowed
@@ -891,7 +900,9 @@ let unsignedChangesTests =
             test "a failed change leaves the hold as it was" {
                 settled two None
                 |> OrderPlanState.withOpened one.OrderContexts
-                |> landed (OrderPlanCommand.RemoveOrderContexts(two, [| "c-2" |])) (Error [| "down" |])
+                |> landed
+                    (OrderPlanCommand.RemoveOrderContexts(two, [| "c-2" |]))
+                    (Error(OrderPlanFailure.Failed [| "down" |]))
                 |> changedOf
                 |> Expect.equal "the order added stays new" [| "c-2" |]
             }
@@ -1051,6 +1062,28 @@ let evaluateContextTests =
                 )
                 |> snd
                 |> Expect.equal "the step over the context in the plan" [ OrderPlanEffect.CallPlan(sent, "r-1") ]
+            }
+
+            test "a refusal of the rules is told with the picks of the context; other failures as errors" {
+                let busy, _ =
+                    open'
+                    |> OrderPlanState.transition (
+                        OrderPlanMsg.Change(OrderPlanChange.OrderDialogCommand("c-1", step), "r-1")
+                    )
+
+                let picks = OrderContextRefusalPolicy.picks two.OrderContexts[0].Filter
+
+                busy
+                |> OrderPlanState.transition (
+                    OrderPlanMsg.Answered("r-1", Error(OrderPlanFailure.Refused OrderContextRefusal.NoDoseRules))
+                )
+                |> snd
+                |> Expect.equal "the refusal" [ OrderPlanEffect.TellRefused(OrderContextRefusal.NoDoseRules, picks) ]
+
+                busy
+                |> OrderPlanState.transition (OrderPlanMsg.Answered("r-1", Error(OrderPlanFailure.Failed [| "down" |])))
+                |> snd
+                |> Expect.equal "the errors" [ OrderPlanEffect.TellError [| "down" |] ]
             }
 
             test "goes nowhere for a context the plan does not hold" {

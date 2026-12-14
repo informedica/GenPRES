@@ -5,6 +5,7 @@ namespace ServerApi
 module CompositionRoot =
 
     open Informedica.GenPRES.Shared.Api
+    open Informedica.GenPRES.Shared.Types
 
 
     /// Builds the server api for one request. The settings and the env are built once per host, the
@@ -55,7 +56,8 @@ module CompositionRoot =
 
             // The order plan, including nutrition.
             processOrderPlan =
-                Compute.bound
+                Compute.boundWith
+                    OrderPlanFailure.Failed
                     env
                     cookie
                     OrderPlanCommand.toString

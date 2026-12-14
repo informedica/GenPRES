@@ -207,7 +207,7 @@ module StubAdapters =
                 {
                     recalculate = fun _ -> async { return Error [| "not loaded" |] }
                     followPatientData = fun _ -> async { return Error [| "not loaded" |] }
-                    evaluateContext = fun _ _ _ _ -> async { return Error [| "not loaded" |] }
+                    evaluateContext = fun _ _ _ _ -> async { return Error(OrderPlanFailure.Failed [| "not loaded" |]) }
                     addOrderContexts = fun _ _ _ -> async { return Error [| "not loaded" |] }
                     removeOrderContexts = fun _ _ -> async { return Error [| "not loaded" |] }
                     openWith = fun _ _ _ -> async { return Error [| "not loaded" |] }
@@ -5726,7 +5726,8 @@ module PlanTests =
                                 [| (emptyCtx, [||]); (emptyCtx, [||]); (emptyCtx, [||]) |]
                             ))
 
-                    result |> Expect.equal "the refusal" (Error [| "refused" |])
+                    result
+                    |> Expect.equal "the refusal" (Error(OrderPlanFailure.Failed [| "refused" |]))
                     added.Value |> Expect.equal "the third context is not sent" 2
                 }
 
@@ -5810,6 +5811,11 @@ let ingressTests =
     let refusedAs (msg: string) (result: Result<'a, string[]>) =
         result |> Result.mapError Array.toList |> Expect.equal "refused" (Error [ msg ])
 
+
+    /// Expects an order plan command refused with the single message.
+    let planRefusedAs (msg: string) (result: Result<'a, OrderPlanFailure>) =
+        result |> Expect.equal "refused" (Error(OrderPlanFailure.Failed [| msg |]))
+
     testList
         "the ingress"
         [
@@ -5870,7 +5876,7 @@ let ingressTests =
 
                 let! recalculated =
                     OrderPlanCommand.processCmd env (Api.OrderPlanCommand.FilterRows(draft.Filtered, draft))
-                recalculated |> refusedAs Patient.noPatient
+                recalculated |> planRefusedAs Patient.noPatient
 
                 let! evaluated =
                     OrderPlanCommand.processCmd
@@ -5889,20 +5895,20 @@ let ingressTests =
                             Models.OrderContext.empty
                         ))
 
-                evaluated |> refusedAs Patient.noPatient
+                evaluated |> planRefusedAs Patient.noPatient
 
                 let! added =
                     OrderPlanCommand.processCmd env (Api.OrderPlanCommand.AddOrderContext(draft, emptyCtx, [||]))
 
-                added |> refusedAs Patient.noPatient
+                added |> planRefusedAs Patient.noPatient
 
                 let! removed =
                     OrderPlanCommand.processCmd env (Api.OrderPlanCommand.RemoveOrderContexts(draft, [| "c-1" |]))
 
-                removed |> refusedAs Patient.noPatient
+                removed |> planRefusedAs Patient.noPatient
 
                 let! opened = OrderPlanCommand.processCmd env (Api.OrderPlanCommand.Open(PatientData.empty, [||], [||]))
-                opened |> refusedAs Patient.noPatient
+                opened |> planRefusedAs Patient.noPatient
             }
 
             testAsync "a plan is refused over a context whose data is none, on an open, a change and a challenge" {
@@ -5912,11 +5918,11 @@ let ingressTests =
                 let carrying = OrderPlan.create patient [| draft |]
 
                 let! opened = OrderPlanCommand.processCmd env (Api.OrderPlanCommand.Open(patient, [| draft |], [||]))
-                opened |> refusedAs Patient.noPatient
+                opened |> planRefusedAs Patient.noPatient
 
                 let! recalculated =
                     OrderPlanCommand.processCmd env (Api.OrderPlanCommand.FilterRows(carrying.Filtered, carrying))
-                recalculated |> refusedAs Patient.noPatient
+                recalculated |> planRefusedAs Patient.noPatient
 
                 let cookie: SessionCookie =
                     {

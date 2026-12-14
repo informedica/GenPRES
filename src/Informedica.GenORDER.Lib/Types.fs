@@ -1086,6 +1086,15 @@ module Types =
         | NoDoseFitsTime
 
 
+    /// Why an evaluation gave no order context.
+    [<RequireQualifiedAccess>]
+    type EvaluationFailure =
+        /// The evaluation failed with these messages.
+        | Failed of Informedica.GenForm.Lib.Types.Message list
+        /// The rules refuse the order context.
+        | Refused of Refusal
+
+
     /// What an evaluation answers when it does not fail: the value evaluated, or the value as
     /// it was sent together with the reason it could not be evaluated.
     type Outcome<'a> =

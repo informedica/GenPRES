@@ -10,6 +10,7 @@ module ServerErrorPolicyTests =
 
     open Expecto
     open Expecto.Flip
+    open Informedica.GenPRES.Shared.Types
     open ServerErrorPolicy
 
 
@@ -46,6 +47,7 @@ module ServerErrorPolicyTests =
                                 {
                                     Source = ErrorSource.OrderPlan
                                     Errors = [| "x"; "y" |]
+                                    Refusal = None
                                 }
                         }
 
@@ -77,6 +79,12 @@ module ServerErrorPolicyTests =
                             raised ErrorSource.OrderPlan [| "x"; "y" |]
                             |> message dutch
                             |> Expect.equal "should be Dutch" "Serverfout: x; y"
+                        }
+
+                        test "a refusal of the rules says why no dose can be shown, naming the picks" {
+                            refused ErrorSource.OrderPlan OrderContextRefusal.NoDoseRules "paracetamol, oraal"
+                            |> message english
+                            |> Expect.equal "the refusal" "There is no dose rule for paracetamol, oraal"
                         }
 
                         test "the server check gives the sentence that it does not answer, whatever the error" {

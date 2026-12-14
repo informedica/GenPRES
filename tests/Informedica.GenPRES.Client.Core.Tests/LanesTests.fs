@@ -700,7 +700,12 @@ let tests =
                     lanes
                     |> Lanes.transition
                         newId
-                        (LanesMsg.Plan(OrderPlanMsg.Answered((planRequest effects).Value, Error [| "no" |])))
+                        (LanesMsg.Plan(
+                            OrderPlanMsg.Answered(
+                                (planRequest effects).Value,
+                                Error(OrderPlanFailure.Failed [| "no" |])
+                            )
+                        ))
 
                 failed |> behind |> Expect.isTrue "the update failed"
 
@@ -795,7 +800,9 @@ let tests =
                     lanes
                     |> Lanes.transition
                         newId
-                        (LanesMsg.Plan(OrderPlanMsg.Answered(requestOf effects, Error [| "no" |])))
+                        (LanesMsg.Plan(
+                            OrderPlanMsg.Answered(requestOf effects, Error(OrderPlanFailure.Failed [| "no" |]))
+                        ))
 
                 let lanes, effects, _ = lanes |> Lanes.transition newId (given "p-3")
 
@@ -1154,7 +1161,9 @@ let tests =
 
                 let after, effects, steps =
                     clicked
-                    |> Lanes.transition (counter ()) (LanesMsg.Plan(OrderPlanMsg.Answered("r-1", Error [| "down" |])))
+                    |> Lanes.transition
+                        (counter ())
+                        (LanesMsg.Plan(OrderPlanMsg.Answered("r-1", Error(OrderPlanFailure.Failed [| "down" |]))))
 
                 steps
                 |> List.exists (

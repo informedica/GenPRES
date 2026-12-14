@@ -2377,19 +2377,11 @@ let refusalTests =
                         | other -> failtest $"expected an evaluation, got %A{other}"
                     }
 
-                    test "the message-list evaluate still answers the message" {
+                    test "evaluate answers the refusal of the rules" {
                         EvaluateFixtures.pcmContext
                         |> OrderContext.UpdateOrderContext
                         |> evaluate
-                        |> Expect.equal
-                            "the message"
-                            (Error
-                                [
-                                    ErrorMsg(
-                                        MessageContent.create MessageKind.NoDoseRules [] OrderContext.noDoseRulesMessage,
-                                        None
-                                    )
-                                ])
+                        |> Expect.equal "the refusal" (Error(EvaluationFailure.Refused Refusal.NoDoseRules))
                     }
                 ]
 

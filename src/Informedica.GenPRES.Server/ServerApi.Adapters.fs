@@ -203,16 +203,24 @@ module Adapters =
                             |> Array.tryFind (fun c -> c.Id = contextId)
                             |> Option.bind PlanContext.nutritionCategory
 
-                        // A refused evaluation becomes an error with its message, as the message-list contract expects.
+                        // A refusal of the rules becomes the refusal case, so the client can say why in its language.
                         return
                             PlanContext.ruleSetOf provider pc.Context.PatientData category
                             |> RuleSets.refused
+                            |> Result.mapError OrderPlanFailure.Failed
                             |> Result.bind (fun (sets, set) ->
                                 pc
                                 |> OrderContextService.evaluateSettled (now ()) logger provider plan.Norms set cmd
-                                |> Result.bind (OrderContext.ofOutcome >> Result.mapError OrderContextService.refusal)
+                                |> Result.mapError OrderPlanFailure.Failed
+                                |> Result.bind (
+                                    OrderContext.ofOutcome
+                                    >> Result.mapError (OrderContextService.refusalToModel >> OrderPlanFailure.Refused)
+                                )
                                 |> Result.bind (fun evaluated ->
-                                    plan |> OrderPlan.updateContext sets contextId evaluated |> RuleSets.refused
+                                    plan
+                                    |> OrderPlan.updateContext sets contextId evaluated
+                                    |> RuleSets.refused
+                                    |> Result.mapError OrderPlanFailure.Failed
                                 )
                             )
                             |> Result.map recalc

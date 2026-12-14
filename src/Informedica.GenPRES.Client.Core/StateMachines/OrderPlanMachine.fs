@@ -108,8 +108,9 @@ module OrderPlanMachine =
         | OpenSignedPlan of SignedOrderPlan * request: string
         /// A change from a page, applied to the current plan.
         | Change of OrderPlanChange * request: string
-        /// The response to the request with this id; Error when the server or the call failed.
-        | Answered of request: string * Result<OrderPlan, string[]>
+        /// The response to the request with this id; Error when the rules refused the command, or the server or the
+        /// call failed.
+        | Answered of request: string * Result<OrderPlan, OrderPlanFailure>
         /// Selects the context the dialog shows, by id.
         | SelectContext of string option
         /// The recalculation list closed without a selection. Restores the state before the recalculation,
@@ -128,6 +129,8 @@ module OrderPlanMachine =
         | CheckInteractions of string list
         /// Shows these errors to the user.
         | TellError of string[]
+        /// Shows the user why the rules refused the command, naming the picks of the order context.
+        | TellRefused of OrderContextRefusal * picks: string
         /// The awaited response arrived, so an earlier error can be closed.
         | TellAnswered
         /// The orders were recalculated for new patient data; shows the prescriber one summary.
@@ -468,10 +471,14 @@ module OrderPlanMachine =
                         let state, call = state |> send (OrderPlanCommand.UpdatePatientData(current, tp)) request
                         { state with Following = true }, effects @ call
                     | None -> state, effects
-                | Error errs ->
+                | Error failure ->
                     state,
                     [
-                        OrderPlanEffect.TellError errs
+                        match failure, sent with
+                        | OrderPlanFailure.Refused refusal, OrderPlanCommand.EvaluateContext(_, _, _, ctx) ->
+                            OrderPlanEffect.TellRefused(refusal, OrderContextRefusalPolicy.picks ctx.Filter)
+                        | OrderPlanFailure.Refused refusal, _ -> OrderPlanEffect.TellRefused(refusal, "")
+                        | OrderPlanFailure.Failed errs, _ -> OrderPlanEffect.TellError errs
                         // The update failed, so the same data can be sent again.
                         if patientUpdate then
                             OrderPlanEffect.PatientDataNotFollowed

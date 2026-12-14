@@ -101,6 +101,8 @@ module ShellMachine =
         | SnackbarClosed
         /// A request of this source failed with these errors.
         | ServerErrorRaised of ServerErrorPolicy.ErrorSource * string[]
+        /// The rules refused a request of this source, for the picks named.
+        | ServerRefusalRaised of ServerErrorPolicy.ErrorSource * OrderContextRefusal * picks: string
         /// A request of this source succeeded.
         | ServerErrorCleared of ServerErrorPolicy.ErrorSource
         /// The user closed the error banner.
@@ -325,6 +327,12 @@ module ShellMachine =
         | ShellMsg.ServerErrorRaised(source, errs) ->
             { state with
                 ServerError = Some(ServerErrorPolicy.raised source errs)
+                Snackbar = Some Alert.Alert.RequestFailed
+            },
+            []
+        | ShellMsg.ServerRefusalRaised(source, refusal, picks) ->
+            { state with
+                ServerError = Some(ServerErrorPolicy.refused source refusal picks)
                 Snackbar = Some Alert.Alert.RequestFailed
             },
             []

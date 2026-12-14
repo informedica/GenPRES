@@ -170,13 +170,13 @@ let tests =
 
             test "a refusal shows the user the detail of each message, without the header of its kind" {
                 [
-                    ErrorMsg(MessageContent.create MessageKind.NoDoseRules [] OrderContext.noDoseRulesMessage, None)
+                    ErrorMsg(MessageContent.create MessageKind.NoDoseRules [] "No dose rules", None)
                     ErrorMsg(MessageContent.create MessageKind.LoadFailed [ "getData" ] "", None)
                 ]
                 |> OrderContextService.refusal
                 |> Expect.equal
                     "the detail, or the full text when the detail is blank"
-                    [| $"%s{OrderContext.noDoseRulesMessage}\nLoads that failed: getData" |]
+                    [| "No dose rules\nLoads that failed: getData" |]
             }
 
             testAsync "the port receives the verb over the parsed context, id and category included" {

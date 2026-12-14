@@ -623,7 +623,7 @@ module Api =
             processPatientData: Request<PatientDataCommand> -> Async<Result<Reply<PatientData>, string[]>>
             processInteraction: Request<InteractionCommand> -> Async<Result<Reply<InteractionResponse>, string[]>>
             // Runs a command on the order plan, nutrition included.
-            processOrderPlan: Request<OrderPlanCommand> -> Async<Result<Reply<OrderPlan>, string[]>>
+            processOrderPlan: Request<OrderPlanCommand> -> Async<Result<Reply<OrderPlan>, OrderPlanFailure>>
             // Returns the totals over the orders of the query and the volume that is left within the volume norm,
             // without changing the plan.
             processTotals: Request<TotalsQuery> -> Async<Result<Reply<TotalsAnswer>, string[]>>
