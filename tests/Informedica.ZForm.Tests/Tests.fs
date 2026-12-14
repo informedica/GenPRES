@@ -13,6 +13,9 @@ module ValueUnit = Informedica.GenUnits.Lib.ValueUnit
 
 module Helpers =
 
+    module Env = Informedica.Utils.Lib.Env
+
+
     /// Remove whitespace inside numbers (e.g. "1 000" -> "1000")
     /// so tests don't depend on thousands-separator formatting.
     let private normalizeNumbers (s: string) =
@@ -31,6 +34,19 @@ module Helpers =
 
     let vuFromStr v u =
         ValueUnit.unitFromZIndexString u |> ValueUnit.singleWithValue v |> Some
+
+
+    // Rendering a DoseRange to string and creating G-Standaard dose rules load the unit mappings from Google
+    // Sheets, which requires GENPRES_URL_ID. When it is not configured, such as in CI, where only the demo cache
+    // is available, these tests cannot run, so they are skipped. The DTO round-trip tests need no sheet data and
+    // always run. Workbook.genpresUrlId is not called here, because it is a deferred, memoized accessor, and
+    // calling it to build the test list would force it.
+    let private hasUrlId =
+        Env.loadDotEnv () |> ignore
+        Env.getItem "GENPRES_URL_ID" |> Option.isSome
+
+    /// A test when GENPRES_URL_ID is configured, otherwise a skipped test.
+    let testUrl name = if hasUrlId then test name else ptest name
 
 
 open Helpers
@@ -142,20 +158,6 @@ module DoseRangeTests =
 
     module Dto = DoseRule.DoseRange.Dto
     module DoseRange = DoseRule.DoseRange
-
-    // Rendering a DoseRange to string loads unit mappings from Google Sheets,
-    // which requires GENPRES_URL_ID. When it is not configured (e.g. CI, where
-    // only demo/cached data is available) these tests cannot run, so skip them.
-    // The DTO round-trip tests below need no sheet data and always run.
-    // Duplicates the resolution in ZForm.Lib Workbook.genpresUrlId rather than calling it:
-    // that is now a deferred, memoized accessor, and forcing it here to
-    // build the test list would defeat the deferral.
-    let private hasUrlId =
-        Informedica.Utils.Lib.Env.loadDotEnv () |> ignore
-        Informedica.Utils.Lib.Env.getItem "GENPRES_URL_ID" |> Option.isSome
-
-    /// `test` when GENPRES_URL_ID is configured, otherwise a skipped (pending) test.
-    let testUrl name = if hasUrlId then test name else ptest name
 
     let setMinNormDose = Optic.set DoseRange.Optics.inclMinNormLens
     let setMaxNormDose = Optic.set DoseRange.Optics.inclMaxNormLens
@@ -472,6 +474,41 @@ module DoseRuleDtoTests =
             ]
 
 
+module GStandTests =
+
+    module GenPresProduct = Informedica.ZIndex.Lib.GenPresProduct
+
+
+    let morfineIV () = GenPresProduct.filter "morfine" "" "INTRAVENEUS"
+
+
+    let tests =
+        testList
+            "GStand"
+            [
+                test "the ATC groups of the morfine INTRAVENEUS products repeat a product" {
+                    morfineIV ()
+                    |> Array.collect (fun gpp ->
+                        gpp |> GStand.getATCGroups None |> Array.map (fun _ -> gpp.Name, gpp.Form)
+                    )
+                    |> fun xs -> xs.Length > (xs |> Array.distinct |> Array.length)
+                    |> Expect.isTrue "a product is in more than one ATC group"
+                }
+
+                testUrl "a product listed more than once gives the same dose rule as listed once" {
+                    let gpps = morfineIV ()
+                    let dr = DoseRule.create "MORFINE" [] "N02AA01" "" "" "" "" []
+
+                    let fold gpps =
+                        GStand.foldDoseRules "INTRAVENEUS" (Some 24.) (Some 14.5) None None GStand.config dr gpps
+
+                    Array.append gpps gpps
+                    |> fold
+                    |> Expect.equal "the same dose rule" (gpps |> fold)
+                }
+            ]
+
+
 module Tests =
 
     [<Tests>]
@@ -485,4 +522,5 @@ module Tests =
                 DoseRuleTests.tests
                 DosageTests.tests
                 DoseRuleDtoTests.tests
+                GStandTests.tests
             ]

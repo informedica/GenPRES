@@ -6,6 +6,7 @@ namespace Informedica.ZIndex.Lib
 /// care never is. Returns None when the dose rules belong to no GenPres product or to more than one GenPres product.
 module RuleFinder =
 
+    open Informedica.Utils.Lib
     open Informedica.Utils.Lib.BCL
 
     type MinMax = RuleMinMax
@@ -93,6 +94,34 @@ module RuleFinder =
     let createGPKRouteFilter gpk rte = createFilter None None None gpk "" "" rte
 
 
+    /// Lists the dose rules by GPK. A dose rule is listed under each GPK of its generic products, in the order of
+    /// the dose rules.
+    let indexByGpk (rules: DoseRule[]) =
+        rules
+        |> Array.collect (fun dr ->
+            dr.GenericProduct
+            |> Array.map _.Id
+            |> Array.distinct
+            |> Array.map (fun gpk -> gpk, dr)
+        )
+        |> Array.groupBy fst
+        |> Array.map (fun (gpk, xs) -> gpk, xs |> Array.map snd)
+        |> dict
+
+
+    /// Returns the dose rules that DoseRule.get loads for a list of GPKs, indexed by GPK. The index is built once per
+    /// list of GPKs.
+    let doseRulesByGpk = Memoization.memoize (DoseRule.get >> indexByGpk)
+
+
+    /// Returns the dose rules of the GPK from the dose rules of a list of GPKs, or an empty array when no dose rule
+    /// has that GPK.
+    let doseRulesOf gpks gpk =
+        match (doseRulesByGpk gpks).TryGetValue gpk with
+        | true, rules -> rules
+        | false, _ -> [||]
+
+
     /// <summary>
     /// Find all DoseRules for a list of GPKs and a Filter.
     /// </summary>
@@ -116,11 +145,11 @@ module RuleFinder =
             GenPresProduct.filter gsr.Generic gsr.Form gsr.Route
             |> Array.collect (fun gpp -> gpp.GenericProducts |> Array.map _.Id)
         |> Array.collect (fun gpk ->
-            DoseRule.get gpks
+            gpk
+            |> doseRulesOf gpks
             |> Array.filter (fun dr ->
                 (dr.CareGroup = DoseRule.Constants.intensive
                  || dr.CareGroup = DoseRule.Constants.all)
-                && dr.GenericProduct |> Array.exists (fun gp -> gp.Id = gpk)
                 && dr.Routes |> Array.exists (String.equalsCapInsens r)
                 && dr.Age |> inRange pat.Age
                 && dr.Weight |> inRange pat.Weight

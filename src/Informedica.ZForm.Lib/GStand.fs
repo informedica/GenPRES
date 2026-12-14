@@ -988,5 +988,8 @@ module GStand =
             // create empty dose rule
             let dr = create gen [] atc tg tsg pg sg []
 
+            // ATC groups that differ only in their routes add the same product more than once.
+            let gpps = gpps |> Seq.distinctBy (fun gpp -> gpp.Name, gpp.Form)
+
             foldDoseRules rte age wght bsa gpk cfg dr gpps
         )

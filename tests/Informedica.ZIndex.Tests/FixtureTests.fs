@@ -206,7 +206,114 @@ module FixtureTests =
                 ]
 
 
+    module RuleFinderTests =
+
+        /// Finds the dose rules as find did before the GPK index, by scanning all dose rules for each GPK.
+        let findByScan gpks (filter: Filter) =
+            let pat = filter.Patient
+
+            let r =
+                match filter.Product with
+                | GPKRoute(_, route) -> route
+                | GenericFormRoute gsr -> gsr.Route
+
+            match filter.Product with
+            | GPKRoute(gpk, _) -> [| gpk |]
+            | GenericFormRoute gsr ->
+                GenPresProduct.filter gsr.Generic gsr.Form gsr.Route
+                |> Array.collect (fun gpp -> gpp.GenericProducts |> Array.map _.Id)
+            |> Array.collect (fun gpk ->
+                DoseRule.get gpks
+                |> Array.filter (fun dr ->
+                    (dr.CareGroup = DoseRule.Constants.intensive
+                     || dr.CareGroup = DoseRule.Constants.all)
+                    && dr.GenericProduct |> Array.exists (fun gp -> gp.Id = gpk)
+                    && dr.Routes |> Array.exists (String.equalsCapInsens r)
+                    && dr.Age |> RuleFinder.inRange pat.Age
+                    && dr.Weight |> RuleFinder.inRange pat.Weight
+                    && dr.BSA |> RuleFinder.inRange pat.BSA
+                )
+                |> Array.distinct
+            )
+
+
+        /// At most n items spread evenly over xs.
+        let spread n (xs: 'a[]) =
+            if xs.Length <= n then
+                xs
+            else
+                [| for i in 0 .. n - 1 -> xs[i * xs.Length / n] |]
+
+
+        /// Age in months, weight in kg and body surface area in m2.
+        let patients =
+            [
+                None, None, None
+                Some 0.5, Some 3.5, None
+                Some 24., Some 14.5, None
+                Some 240., Some 70., Some 1.8
+            ]
+
+
+        let tests =
+            testList
+                "RuleFinder (demo)"
+                [
+
+                    test "an index of no dose rules is empty" {
+                        [||] |> RuleFinder.indexByGpk |> _.Count |> Expect.equal "no GPKs" 0
+                    }
+
+                    test "the index lists each dose rule under each of its GPKs, in the order of the dose rules" {
+                        let rules = DoseRule.get []
+                        let index = rules |> RuleFinder.indexByGpk
+
+                        for KeyValue(gpk, listed) in index |> Seq.truncate 200 do
+                            rules
+                            |> Array.filter (fun dr -> dr.GenericProduct |> Array.exists (fun gp -> gp.Id = gpk))
+                            |> Expect.equal $"the dose rules of GPK %i{gpk}" listed
+                    }
+
+                    test "a GPK without dose rules has no dose rules" {
+                        -1 |> RuleFinder.doseRulesOf [] |> Expect.isEmpty "no dose rules"
+                    }
+
+                    test "find gives the dose rules of a scan of all dose rules for a product and a route" {
+                        let products =
+                            GenPresProduct.get []
+                            |> Array.collect (fun gpp -> gpp.Routes |> Array.map (fun rte -> gpp.Name, gpp.Form, rte))
+                            |> Array.distinct
+                            |> spread 200
+
+                        for gen, frm, rte in products do
+                            for age, wght, bsa in patients do
+                                let filter = RuleFinder.createFilter age wght bsa None gen frm rte
+
+                                filter
+                                |> RuleFinder.find []
+                                |> Expect.equal $"%s{gen} %s{frm} %s{rte} %A{age}" (filter |> findByScan [])
+                    }
+
+                    test "find gives the dose rules of a scan of all dose rules for a GPK and a route" {
+                        for gpp in GenPresProduct.get [] |> spread 50 do
+                            for gp in gpp.GenericProducts do
+                                for rte in gp.Route do
+                                    let filter = RuleFinder.createGPKRouteFilter (Some gp.Id) rte
+
+                                    filter
+                                    |> RuleFinder.find []
+                                    |> Expect.equal $"GPK %i{gp.Id} %s{rte}" (filter |> findByScan [])
+                    }
+
+                ]
+
+
     let tests =
         testList
             "ZIndex synthetic fixture tests"
-            [ BstTableTests.tests; SubstanceTests.tests; GenPresProductTests.tests ]
+            [
+                BstTableTests.tests
+                SubstanceTests.tests
+                GenPresProductTests.tests
+                RuleFinderTests.tests
+            ]
