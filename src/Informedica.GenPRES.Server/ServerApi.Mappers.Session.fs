@@ -10,6 +10,9 @@ open Informedica.GenPRES.Shared.Types
 /// plan error.
 module OrderPlanMapper =
 
+    module GenOrderTypes = Informedica.GenOrder.Lib.Types
+
+
     /// Maps an order plan to the Dto.
     let ofModel (plan: OrderPlan) : OrderPlan.Dto.Dto =
         {
@@ -29,6 +32,22 @@ module OrderPlanMapper =
             OrderContexts = dto.Contexts |> Array.map (OrderContextMapper.toModel demo)
             Totals = dto.Totals |> OrderContextMapper.totalsBack
             Norms = dto.Norms |> Array.map OrderContextMapper.normBack
+        }
+
+
+    /// Maps an order plan of GenORDER to the contract with the demo flag, with the dose change notices that the Dto
+    /// does not carry.
+    let ofDomain demo (plan: GenOrderTypes.OrderPlan) =
+        let model = plan |> OrderPlan.Dto.toDto |> toModel demo
+
+        { model with
+            OrderContexts =
+                Array.map2
+                    (fun (pc: GenOrderTypes.PlanContext) ctx ->
+                        ctx |> OrderContextMapper.addDoseChange pc.Context.Scenarios
+                    )
+                    plan.Contexts
+                    model.OrderContexts
         }
 
 

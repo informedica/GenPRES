@@ -217,17 +217,44 @@ module OrderContextMapper =
 
 
     /// Returns the notices of a scenario Dto in the sequence the prescription shows them: an order calculated on
-    /// earlier patient data, then rules that no longer apply.
-    let notices (dto: ScenarioDto.Dto) =
+    /// earlier patient data, rules that no longer apply, then the preparation notice of the order. The order is
+    /// absent when its Dto cannot be read, and then the scenario has no preparation notice.
+    let notices (dto: ScenarioDto.Dto) ord =
         [
             if dto.NotRecalculated then
                 ScenarioNotice.NotRecalculated
             if dto.RulesNoLongerApply then
                 ScenarioNotice.RulesNoLongerApply
+            match
+                ord
+                |> Option.bind (OrderScenario.preparationNotice dto.FitsOnlyWithoutDivisible)
+            with
+            | Some GenOrderTypes.PreparationNotice.NotPreparable -> ScenarioNotice.NotPreparable
+            | Some GenOrderTypes.PreparationNotice.NoPreparation -> ScenarioNotice.NoPreparation
+            | None -> ()
         ]
 
 
+    /// Adds the dose change notice to each scenario of a context whose GenORDER scenario, at the same place,
+    /// changed the dose to fit the time. The scenario Dto does not carry the dose change, so it comes from the
+    /// GenORDER scenarios. Sorting puts the notices in the sequence of the ScenarioNotice cases, which is the
+    /// sequence the prescription shows them.
+    let addDoseChange (scenarios: GenOrderTypes.OrderScenario[]) (ctx: OrderContext) =
+        { ctx with
+            Scenarios =
+                ctx.Scenarios
+                |> Array.mapi (fun i sc ->
+                    match scenarios |> Array.tryItem i with
+                    | Some s when s.DoseChangedToFitTime ->
+                        { sc with Notices = ScenarioNotice.DoseChangedToFitTime :: sc.Notices |> List.sort }
+                    | _ -> sc
+                )
+        }
+
+
     let scenarioBack (dto: ScenarioDto.Dto) : OrderScenario =
+        let ord = dto.Order |> Order.Dto.fromDto |> Result.toOption
+
         SharedScenario.create
             dto.Indication
             dto.Name
@@ -248,7 +275,7 @@ module OrderContextMapper =
             dto.UseRenalRule
             dto.RenalRule
             dto.FitsOnlyWithoutDivisible
-            (dto |> notices)
+            (ord |> notices dto)
             dto.ProductsIds
             (dto.Access
              |> Option.ofObj
@@ -256,8 +283,6 @@ module OrderContextMapper =
              |> Option.bind Patient.accessBack)
         // the scenario Dto stores neither the reconstitution nor the predilution, so both come from the order
         |> fun sc ->
-            let ord = dto.Order |> Order.Dto.fromDto |> Result.toOption
-
             { sc with
                 Reconstitution = ord |> Option.bind Order.reconstitutionText
                 Predilution = ord |> Option.bind Order.predilutionText

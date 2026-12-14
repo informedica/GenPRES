@@ -282,22 +282,19 @@ let tests =
                     (current |> CorePatientData.weightInKg |> Option.map ValueUnit.getValue)
             }
 
-            test "a data update puts the notice on the order and the text, and a new update takes it off" {
+            test "a data update puts the notice on the order, and a new update takes it off" {
                 let p, ctx = Fixture.start ()
 
-                let notice (c: OrderContext) =
-                    c.Scenarios[0].RulesNoLongerApply,
-                    c.Scenarios[0].Prescription
-                    |> Array.exists (Array.contains (OrderScenario.rulesNotice |> Warning))
+                let notice (c: OrderContext) = c.Scenarios[0].RulesNoLongerApply
 
                 let moved = ctx |> Fixture.onData p (Fixture.patient (21N / 2N))
 
-                moved |> notice |> Expect.equal "on" (true, true)
+                moved |> notice |> Expect.isTrue "on"
 
                 moved
                 |> Fixture.onData p (Fixture.patient (19N / 2N))
                 |> notice
-                |> Expect.equal "off" (false, false)
+                |> Expect.isFalse "off"
             }
 
             test "the order holds one dose" {

@@ -36,6 +36,10 @@ module SignDialog =
         let tr term =
             Global.getLocalizedTerm terms context.Localization (english term) term
 
+        // Translates a notice on an order, with the English of the notice policy as fallback.
+        let noticeTr term =
+            Global.getLocalizedTerm terms context.Localization (ScenarioNoticePolicy.english term) term
+
         let phase = signing.Signing
         let isOpen = dialogOpen phase
 
@@ -232,7 +236,8 @@ module SignDialog =
             orders
             |> Array.mapi (fun i (sc, difference, argumentation) ->
                 let rows =
-                    sc.Prescription
+                    sc
+                    |> ScenarioNoticePolicy.prescription noticeTr
                     |> TextBlockDisplay.flatten
                     |> Array.mapi (fun j row ->
                         let cells =

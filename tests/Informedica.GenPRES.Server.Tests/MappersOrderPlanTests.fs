@@ -47,7 +47,8 @@ let scenario name : OrderScenario =
         false
         None
         false
-        []
+        // the notice the server works out from the fixture order
+        [ ScenarioNotice.NotPreparable ]
         [| "gpk-1" |]
         None
 

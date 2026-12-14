@@ -48,7 +48,8 @@ let scenario: OrderScenario =
         false
         None
         false
-        []
+        // the notice the server works out from the fixture order
+        [ ScenarioNotice.NotPreparable ]
         [| "gpk-1" |]
         None
 
@@ -211,7 +212,42 @@ let tests =
                     |> OrderContextMapper.scenario 0
                     |> OrderContextMapper.scenarioBack
                     |> _.Notices
-                    |> Expect.equal $"%A{ns}" ns
+                    |> Expect.equal $"%A{ns}, then the preparation notice" (ns @ [ ScenarioNotice.NotPreparable ])
+            }
+
+            test "the preparation notice comes from the order" {
+                { scenario with Notices = [] }
+                |> OrderContextMapper.scenario 0
+                |> OrderContextMapper.scenarioBack
+                |> _.Notices
+                |> Expect.equal "the fixture order" [ ScenarioNotice.NotPreparable ]
+            }
+
+            test "a dose changed to fit the time adds its notice after the rule notices, and only then" {
+                let marked =
+                    { context with Scenarios = [| { scenario with Notices = [ ScenarioNotice.RulesNoLongerApply ] } |] }
+
+                match marked |> OrderContextMapper.ofModel |> PlanContext.Dto.fromDto readAt with
+                | Ok pc ->
+                    let notices changed =
+                        let sc = { pc.Context.Scenarios[0] with DoseChangedToFitTime = changed }
+
+                        { pc with Context.Scenarios = [| sc |] }
+                        |> OrderContextService.toModel false
+                        |> _.Scenarios[0].Notices
+
+                    notices true
+                    |> Expect.equal
+                        "the rules, the dose, then the preparation"
+                        [
+                            ScenarioNotice.RulesNoLongerApply
+                            ScenarioNotice.DoseChangedToFitTime
+                            ScenarioNotice.NotPreparable
+                        ]
+
+                    notices false
+                    |> Expect.equal "no dose notice" [ ScenarioNotice.RulesNoLongerApply; ScenarioNotice.NotPreparable ]
+                | Error e -> failtest $"%A{e}"
             }
 
             test "the component selection goes to the Dto and back, every component apart from none" {

@@ -903,6 +903,16 @@ module Types =
     type Product = Informedica.GenForm.Lib.Types.ProductComponent
 
 
+    /// Why an order has no preparation.
+    [<RequireQualifiedAccess>]
+    type PreparationNotice =
+        /// The product has a Divisible but the quantity has no maximum, or the order fits its rule only
+        /// without the Divisible.
+        | NotPreparable
+        /// The product has no Divisible.
+        | NoPreparation
+
+
     /// <summary>
     /// The representation of an order scenario with prescription,
     /// preparation, and administration information
