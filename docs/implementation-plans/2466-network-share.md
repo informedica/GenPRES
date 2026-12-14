@@ -78,7 +78,7 @@ start with the files that were left out. An NFS mount was not checked.
 ## Steps
 
 Each step is one pull request, with its tests moved from the prototype. Steps 1 and 2 change no behaviour. Until
-step 4 nothing sets `GENPRES_SHARE`; until step 5 a share does not hold the localization.
+step 5 nothing sets `GENPRES_SHARE`; until step 6 a share does not hold the localization.
 
 ### Step 1: rename the module Web to Workbook (utils)
 
@@ -130,9 +130,30 @@ No behaviour changes: every caller passes the spreadsheet id.
   `cacheDir ()`, which is `cache` under `GENPRES_SHARE` when that is set and not blank, else under the data
   directory. The cache paths (lines 59 to 88) use `cacheDir ()`.
 - Tests: `cacheDirIn`. `cacheDir ()` reads the process environment, which a test cannot set without touching the
-  other tests that read the cache files, so the compose check of step 4 covers it.
+  other tests that read the cache files, so the compose check of step 5 covers it.
 
-### Step 4: the server reads the share (server, docker)
+### Step 4: the unit mapping of ZForm from the rules workbook (zform)
+
+The server reaches the Units sheet outside GenFORM: the dose rule check (`ServerApi.Services.fs:99`
+`checkDoseRules`) runs `Check.gStandProvider` (GenFORM `Check.fs:231`), which calls `GStand` in ZForm. `GStand.fs:518`
+maps a substance unit with `ValueUnit.unitFromZIndexString`, which is `Mapping.stringToUnit` (`ValueUnit.fs:35`).
+That reads the memoized `Mapping.getUnitMapping` (`Mapping.fs:64`), which reads the Units sheet through
+`Workbook.getDataFromSheet` in ZForm `Utils.fs:88`, from `GENPRES_URL_ID`. With a share and no `GENPRES_URL_ID` the
+check raises `InvalidOperationException`; with both set it downloads the sheet. Either way `GENPRES_URL_ID` is not
+ignored, as step 5 says it is.
+
+- ZForm reads the Units sheet, and the Frequencies sheet (`Mapping.fs:69`) that uses the same reader, from the rules
+  workbook on the share when a share is set, else from the spreadsheet of `GENPRES_URL_ID`.
+- NKF reads `GENPRES_URL_ID` too (`NKF.Lib/Utils.fs:70`), but no project under `src/` references NKF, so the server
+  does not reach it; this step leaves it.
+- Tests: the source ZForm reads from with and without a share.
+
+Open for the user: how ZForm gets the workbook source. For example, ZForm reads `GENPRES_SHARE` itself, as ZIndex does
+for its cache directory, and builds the path of the rules workbook, which then needs the layout of the share in a
+place both ZForm and the server reach; or the source is passed in from the composition root through GenFORM's
+`Check.gStandProvider` to `GStand` and the unit mapping, which changes the memoized mapping into one per source.
+
+### Step 5: the server reads the share (server, docker)
 
 The behaviour change: with `GENPRES_SHARE` set, the server reads the cache, the rules workbook and the help settings
 from the share, and refuses a share that is absent or incomplete.
@@ -159,7 +180,7 @@ from the share, and refuses a share that is absent or incomplete.
   mode; a missing directory and a missing file refuse the start and name the setting and the files; with a share the
   rules come from the file and the banner says the URL id is ignored; without a share nothing changes.
 
-### Step 5: the localization from the share (server, api, client)
+### Step 6: the localization from the share (server, api, client)
 
 - `Server.fs`, `Config`: `parseLocalization text` splits the lines and the tabs and drops empty lines;
   `readLocalization path` returns an error for a file that cannot be read. `requiredShareFiles` adds the localization.
@@ -179,8 +200,7 @@ Closes #2466.
 
 ## Open points
 
-- GenFORM still names the parameter that now takes a `Workbook.Source` `dataUrlId`, and
-  `Api.getCachedProviderWithDataUrlId` keeps its name. A rename to `source` belongs in step 2 if it is wanted.
+- How ZForm gets the workbook source, see step 4.
 
 ## After the migration
 
