@@ -5,6 +5,7 @@ open Expecto.Flip
 open System.IO
 open Server
 open Informedica.Utils.Lib
+open Informedica.ZIndex.Lib
 
 type Environment = System.Environment
 
@@ -747,6 +748,100 @@ let bannerTests =
         ]
 
 
+let shareTests =
+    let settings (m: Map<string, string>) = Config.fromEnv (fun key -> m |> Map.tryFind key)
+
+    let share = Path.Combine("mnt", "share")
+
+    let demoShare = Map [ FilePath.GENPRES_SHARE, share ] |> settings
+
+    let required = Config.requiredShareFiles false share |> Set.ofList
+
+    let rulesOnShare: Config.Startup =
+        {
+            Rules = Workbook.Source.Path(Path.Combine(share, "rules", "rules.xlsx"))
+            Warnings = []
+        }
+
+    testList
+        "share"
+        [
+            test "fromEnv reads GENPRES_SHARE and treats a blank value as unset" {
+                demoShare.Share |> Expect.equal "the share" (Some share)
+
+                (Map [ FilePath.GENPRES_SHARE, "  " ] |> settings).Share
+                |> Expect.isNone "blank is unset"
+            }
+
+            test "a demo share needs the rules workbook and the four demo cache files" {
+                Config.requiredShareFiles false share
+                |> Expect.equal
+                    "the files"
+                    [
+                        Path.Combine(share, "rules", "rules.xlsx")
+                        Path.Combine(share, "cache", "product.demo")
+                        Path.Combine(share, "cache", "substance.demo")
+                        Path.Combine(share, "cache", "rule.demo")
+                        Path.Combine(share, "cache", "group.demo")
+                    ]
+            }
+
+            test "a production share needs the production cache files" {
+                Config.requiredShareFiles true share
+                |> List.filter (fun f -> f.Contains "cache")
+                |> List.forall (fun f -> f.EndsWith ".cache")
+                |> Expect.isTrue "only .cache files"
+            }
+
+            test "without a share there is nothing to check" {
+                Map.empty
+                |> settings
+                |> Config.validateShare (fun _ -> false) (fun _ -> false)
+                |> Expect.equal "Ok" (Ok())
+            }
+
+            test "a share that is not a directory refuses the start" {
+                match demoShare |> Config.validateShare (fun _ -> false) (fun _ -> true) with
+                | Error msg -> msg |> Expect.stringContains "names the setting" "GENPRES_SHARE"
+                | Ok() -> failtest "expected Error"
+            }
+
+            test "a share that misses a required file or cannot read it refuses the start and names the file" {
+                let missing = Path.Combine(share, "rules", "rules.xlsx")
+
+                match demoShare |> Config.validateShare (fun _ -> true) (fun f -> f <> missing) with
+                | Error msg -> msg |> Expect.stringContains "names the file" missing
+                | Ok() -> failtest "expected Error"
+            }
+
+            test "a share with every required file starts" {
+                demoShare
+                |> Config.validateShare (fun _ -> true) (fun f -> required |> Set.contains f)
+                |> Expect.equal "Ok" (Ok())
+            }
+
+            test "with a share the rules come from the workbook on the share and GENPRES_URL_ID is ignored" {
+                Map [ FilePath.GENPRES_SHARE, share; "GENPRES_URL_ID", "sheet-id" ]
+                |> settings
+                |> Config.validateStartup
+                |> Expect.equal "the workbook" (Ok rulesOnShare)
+            }
+
+            test "with a share GENPRES_URL_ID is not needed" {
+                demoShare
+                |> Config.validateStartup
+                |> Expect.equal "the workbook" (Ok rulesOnShare)
+            }
+
+            test "the banner shows the share and that GENPRES_URL_ID is ignored" {
+                let lines = demoShare |> Config.banner []
+
+                lines |> Expect.stringContains "the share" share
+                lines |> Expect.stringContains "url id ignored" "ignored (GENPRES_SHARE is set)"
+            }
+        ]
+
+
 [<Tests>]
 let tests =
     testList
@@ -764,4 +859,5 @@ let tests =
             productionDebugTests
             helpTests
             bannerTests
+            shareTests
         ]

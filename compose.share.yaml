@@ -1,0 +1,36 @@
+# Reads the cache files, the rules workbook and the help settings from a share in the local network.
+# Docker mounts the share as a CIFS or an NFS volume, read-only, at /app/share, and the server reads
+# from there and ignores GENPRES_URL_ID.
+#
+# Switch it on in .env, next to the settings of the share:
+#
+#   COMPOSE_FILE=compose.yaml:compose.share.yaml
+#   GENPRES_SHARE_TYPE=cifs                      # or nfs
+#   GENPRES_SHARE_DEVICE=//192.168.1.10/genpres  # nfs: :/export/genpres
+#   GENPRES_SHARE_OPTIONS=username=genpres,password=...,vers=3.0   # nfs: addr=192.168.1.10,nfsvers=4
+#
+# The share holds:
+#
+#   cache/                       the cache files, as data/cache: product, substance, rule and group
+#                                (.cache in production, .demo otherwise)
+#   rules/rules.xlsx             the rules workbook, an xlsx export of the spreadsheet
+#   config/help.json             optional: the help settings, as data/config/help.json
+#
+# The server refuses to start when the share is not mounted or a required file is missing or unreadable.
+# A change on the share takes effect after a restart of the container: docker compose restart. Docker keeps
+# the options a volume was created with, so after a change of the settings above remove the volume first:
+# docker compose down -v.
+services:
+  genpres:
+    environment:
+      GENPRES_SHARE: /app/share
+    volumes:
+      - share:/app/share:ro
+
+volumes:
+  share:
+    driver: local
+    driver_opts:
+      type: ${GENPRES_SHARE_TYPE:?set GENPRES_SHARE_TYPE to cifs or nfs}
+      device: ${GENPRES_SHARE_DEVICE:?set GENPRES_SHARE_DEVICE to the address of the share}
+      o: ${GENPRES_SHARE_OPTIONS:-}

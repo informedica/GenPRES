@@ -258,9 +258,49 @@ mounts these host folders:
 
 Keep these folders when you update the deployment, and back them up with the host.
 
+**Resources from a share**: the server can read the cache files, the rules workbook and the help
+settings from a share in the local network, in place of `data/cache`, the spreadsheet of
+`GENPRES_URL_ID` and `data/config/help.json`. `compose.share.yaml` mounts the share read-only at
+`/app/share` and sets `GENPRES_SHARE` to that directory. Switch it on in `.env`:
+
+```bash
+COMPOSE_FILE=compose.yaml:compose.share.yaml   # on Windows: compose.yaml;compose.share.yaml
+GENPRES_SHARE_TYPE=cifs                        # or nfs
+GENPRES_SHARE_DEVICE=//192.168.1.10/genpres    # nfs: :/export/genpres
+GENPRES_SHARE_OPTIONS=username=genpres,password=...,vers=3.0,uid=1000,gid=1000   # nfs: addr=192.168.1.10,nfsvers=4
+```
+
+The share holds:
+
+| Path on the share | What it holds | Required |
+|---|---|---|
+| `cache/` | The cache files product, substance, rule and group: `*.cache` in production, `*.demo` otherwise | Yes, the four files of the mode |
+| `rules/rules.xlsx` | The rules workbook, an xlsx export of the spreadsheet | Yes |
+| `config/help.json` | The help settings, as `data/config/help.json` | No |
+
+With `GENPRES_SHARE` set, the server ignores `GENPRES_URL_ID` and refuses to start, with exit code
+`1` and a message that names the files, when the directory cannot be read or a required file is
+missing or cannot be read. The server reads the share at start-up, so a change on the share takes
+effect after `docker compose restart`. Docker keeps the options a volume was created with: after a
+change of the share settings, remove the volume first with `docker compose down -v`.
+
+A CIFS password in `GENPRES_SHARE_OPTIONS` is for development and testing. The Docker daemon uses it
+to mount the volume; GenPRES never sees it. In production, keep the password out of `.env` with one of
+these setups:
+
+1. The host mounts the share (fstab, autofs or a systemd mount) with a credentials file that only
+   root can read, and compose bind-mounts the host directory (`type: none`, `o: bind`).
+2. Kerberos (`sec=krb5`) with the domain account of the host, set up on the host: no password.
+3. NFS with an export limited to the IP address of the host, read-only: no password.
+4. On Kubernetes, the SMB CSI driver with the password in a Kubernetes Secret.
+
+Compose secrets cannot supply the password: they are files inside the container, and the
+`driver_opts` of a volume cannot read them.
+
 **Exit codes**: the image runs `tini` as PID 1. A refused start-up (short production password,
-unknown `GENPRES_LANG`, no `GENPRES_URL_ID`) prints one message and exits `1`, a crash exits `134`,
-and `docker stop` reaches Kestrel for a graceful shutdown. Read them with `docker ps -a`.
+unknown `GENPRES_LANG`, neither `GENPRES_SHARE` nor `GENPRES_URL_ID`, a share that is not mounted or
+misses or cannot read a required file) prints one message and exits `1`, a crash exits `134`, and
+`docker stop` reaches Kestrel for a graceful shutdown. Read them with `docker ps -a`.
 
 **Browser caching after an update**: the server sends `Cache-Control: no-cache` on `index.html` and
 `immutable` on the content-hashed bundles under `/assets/`, so a browser picks up a new container
@@ -567,6 +607,7 @@ GENPRES_DB_CONNECTION=<conn>   # SQLite session store; unset = in-memory
 GENPRES_SESSION_IDLE_MINUTES=60 # A Session with no request this long ends; unset = 60, not a positive whole number refuses the start
 GENPRES_TIME_ZONE=Europe/Amsterdam # Time zone a patient's age is taken in; unset = Europe/Amsterdam, an unknown id refuses the start
 GENPRES_LOCATION=UMCU          # Location a patient without one gets; unset = UMCU, in production no default
+GENPRES_SHARE=<path>           # Share with cache/, rules/rules.xlsx and config/help.json; ignores GENPRES_URL_ID; unset = data/ and GENPRES_URL_ID
 GENPRES_TRUSTED_PROXIES=<ips>  # Comma-separated IPs whose X-Forwarded-For is believed; unset = loopback only
 SERVER_PORT=8085               # Kestrel's listen port (no GENPRES_ prefix); the Vite dev proxy targets it
 ```

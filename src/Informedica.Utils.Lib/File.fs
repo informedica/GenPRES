@@ -2,10 +2,11 @@ namespace Informedica.Utils.Lib
 
 
 /// Lists the files of a directory, reads the lines of a file, writes or appends text to a file and tests whether a file
-/// exists.
+/// exists and can be read.
 [<RequireQualifiedAccess>]
 module File =
 
+    open System
     open System.IO
 
 
@@ -31,3 +32,14 @@ module File =
 
     /// Returns true if the given file exists
     let exists path = File.Exists(path)
+
+
+    /// Returns true when the file exists and can be opened for reading. File.Exists alone is true for a file without
+    /// read access.
+    let canRead path =
+        try
+            use _ = File.OpenRead path
+            true
+        with
+        | :? IOException
+        | :? UnauthorizedAccessException -> false
