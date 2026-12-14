@@ -148,6 +148,8 @@ module SqlSchema =
 /// Reads and writes a stored EHR patient as JSON with its own structure version.
 module SqlEhrPatient =
 
+    open System.Data.Common
+
     module Canonical = Informedica.GenOrder.Lib.Canonical
     module CorePatient = Informedica.GenCore.Lib.Patients.Patient
 
@@ -181,12 +183,33 @@ module SqlEhrPatient =
         )
 
 
-    /// Reads EHR data from its version and JSON columns. Both null gives None; only one null gives an error.
-    let readEhrPatientColumns today version json =
-        match version, json with
-        | Some version, Some json -> readEhrPatient today version json |> Result.map Some
-        | None, None -> Ok None
-        | _ -> Error "the EHR data and its JSON structure version are not both present"
+    /// The EHR data of a row as its columns hold it: the JSON and its structure version. The schema keeps the two
+    /// columns both present or both null.
+    type EhrColumns =
+        {
+            JsonVersion: int
+            Json: string
+        }
+
+
+    /// Reads the EHR columns of a row at the given indexes, None for a row without EHR data. The schema keeps the
+    /// two columns both present or both null, so the JSON column decides.
+    let ehrColumns (r: DbDataReader) version json =
+        if r.IsDBNull json then
+            None
+        else
+            Some
+                {
+                    JsonVersion = r.GetInt32 version
+                    Json = r.GetString json
+                }
+
+
+    /// Reads EHR data from its columns; a row without EHR data gives None.
+    let readEhrPatientColumns today (columns: EhrColumns option) =
+        match columns with
+        | Some c -> readEhrPatient today c.JsonVersion c.Json |> Result.map Some
+        | None -> Ok None
 
 
     /// The JSON of EHR data.
@@ -220,6 +243,17 @@ module SqlDatabase =
     let toJson (v: OrderPlanVersion) = v.Plan |> OrderPlan.Dto.toDto |> Canonical.serialize
 
 
+    /// The patient's name and the parts of the birthdate as the order_plan columns hold them. The schema keeps the
+    /// four columns all present or all null.
+    type IdentityColumns =
+        {
+            Name: string
+            BirthYear: int64
+            BirthMonth: int64
+            BirthDay: int64
+        }
+
+
     /// An order_plan row as read, before its JSON is parsed.
     type Row =
         {
@@ -233,12 +267,10 @@ module SqlDatabase =
             Verified: bool
             JsonVersion: int
             Plan: string
-            EhrJsonVersion: int option
-            EhrData: string option
-            PatientName: string option
-            BirthYear: int64 option
-            BirthMonth: int64 option
-            BirthDay: int64 option
+            /// None for a version signed without EHR data.
+            Ehr: SqlEhrPatient.EhrColumns option
+            /// None for a version signed without an identified patient.
+            Identity: IdentityColumns option
         }
 
 
@@ -247,9 +279,12 @@ module SqlDatabase =
     /// from the columns in both cases.
     let readRow (today: DateTime) (row: Row) : StoredVersion =
         let identity: Result<Informedica.GenCore.Lib.Patients.PatientIdentity option, string> =
-            match row.PatientName, row.BirthYear, row.BirthMonth, row.BirthDay with
-            | Some name, _, _, _ when name |> String.isNullOrWhiteSpace -> Error "the patient's name is empty"
-            | Some name, Some y, Some m, Some d ->
+            match row.Identity with
+            | None -> Ok None
+            | Some c when c.Name |> String.isNullOrWhiteSpace -> Error "the patient's name is empty"
+            | Some c ->
+                let y, m, d = c.BirthYear, c.BirthMonth, c.BirthDay
+
                 try
                     let date = DateTime(Checked.int y, Checked.int m, Checked.int d)
 
@@ -257,7 +292,7 @@ module SqlDatabase =
                         Some
                             {
                                 Id = row.PatientId
-                                Name = name
+                                Name = c.Name
                                 BirthDate =
                                     CoreBirthDate.create
                                         (Informedica.GenCore.Lib.Conversions.yearFromInt date.Year)
@@ -268,8 +303,6 @@ module SqlDatabase =
                 with
                 | :? ArgumentOutOfRangeException
                 | :? OverflowException -> Error $"the birthdate %i{y}-%i{m}-%i{d} is no date"
-            | None, None, None, None -> Ok None
-            | _ -> Error "the patient's name and birthdate are not all present"
 
         let plan =
             upgrade row.JsonVersion row.Plan
@@ -284,7 +317,7 @@ module SqlDatabase =
                     Error $"the JSON does not read: %s{e.Message}"
             )
 
-        let ehr = SqlEhrPatient.readEhrPatientColumns today row.EhrJsonVersion row.EhrData
+        let ehr = SqlEhrPatient.readEhrPatientColumns today row.Ehr
 
         // A signed_at outside the DateTime range makes the row unreadable; the version then gets DateTime.MinValue.
         let signedAt =
@@ -355,8 +388,6 @@ module SqlDatabase =
         use r = cmd.ExecuteReader()
 
         let text i = if r.IsDBNull i then None else Some(r.GetString i)
-        let whole i = if r.IsDBNull i then None else Some(r.GetInt64 i)
-        let number i = if r.IsDBNull i then None else Some(r.GetInt32 i)
 
         [
             while r.Read() do
@@ -373,12 +404,19 @@ module SqlDatabase =
                         Verified = r.GetInt32 7 = 1
                         JsonVersion = r.GetInt32 8
                         Plan = r.GetString 9
-                        EhrJsonVersion = number 10
-                        EhrData = text 11
-                        PatientName = text 12
-                        BirthYear = whole 13
-                        BirthMonth = whole 14
-                        BirthDay = whole 15
+                        Ehr = SqlEhrPatient.ehrColumns r 10 11
+                        // The schema keeps the four identity columns all present or all null, so the name decides.
+                        Identity =
+                            if r.IsDBNull 12 then
+                                None
+                            else
+                                Some
+                                    {
+                                        Name = r.GetString 12
+                                        BirthYear = r.GetInt64 13
+                                        BirthMonth = r.GetInt64 14
+                                        BirthDay = r.GetInt64 15
+                                    }
                     }
         ]
 
@@ -599,16 +637,10 @@ module SqlSessions =
         )
 
 
-    /// Reads the EHR data of a row from the version and JSON columns at the given indexes. Both null
-    /// gives None; only one null gives an error.
-    let readEhrPatientColumns (today: DateTime) (r: DbDataReader) (version: int) (json: int) =
-        SqlEhrPatient.readEhrPatientColumns
-            today
-            (if r.IsDBNull version then
-                 None
-             else
-                 Some(r.GetInt32 version))
-            (if r.IsDBNull json then None else Some(r.GetString json))
+    /// Reads the EHR data of a row from the version and JSON columns at the given indexes.
+    let readEhrPatientColumns (today: DateTime) r version json =
+        SqlEhrPatient.ehrColumns r version json
+        |> SqlEhrPatient.readEhrPatientColumns today
 
 
     /// Returns the word a Session act is stored under.
