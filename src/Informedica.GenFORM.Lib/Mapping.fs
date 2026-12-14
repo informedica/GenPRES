@@ -65,7 +65,7 @@ module Mapping =
             Result.createError "getData" exn
 
 
-    let getData dataUrlId sheet apply = Web.getDataFromSheet dataUrlId sheet |> parseSheet apply
+    let getData dataUrlId sheet apply = Workbook.getDataFromSheet dataUrlId sheet |> parseSheet apply
 
 
     /// Map one row of the "Routes" sheet. A separate function so the column-contract test runs without IO.
@@ -243,7 +243,7 @@ module Mapping =
             (fun acc sheet ->
                 acc
                 |> Result.bind (fun rows ->
-                    Web.GoogleSheets.getRowsFromSheetSync urlId sheet
+                    Workbook.getRowsFromSheetSync urlId sheet
                     |> Result.mapError (fun e ->
                         [ ErrorMsg(MessageContent.create MessageKind.DataNotRead [ sheet ] e, None) ]
                     )

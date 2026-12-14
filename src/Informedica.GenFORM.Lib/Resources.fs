@@ -14,7 +14,7 @@ module Resources =
     module CoreEGFRBand = Informedica.GenCore.Lib.Patients.EGFRBand
     module Memoization = Informedica.Utils.Lib.Memoization
     module StopWatch = Informedica.Utils.Lib.StopWatch
-    module GoogleSheets = Informedica.Utils.Lib.Web.GoogleSheets
+    module Workbook = Informedica.Utils.Lib.Workbook
 
     type CoreNormalValueError = Informedica.GenCore.Lib.Patients.NormalValueError
     type CoreNormalValueTables = Informedica.GenCore.Lib.Patients.NormalValueTables
@@ -1013,7 +1013,7 @@ module Resources =
 
         let loadFresh () =
             // Every load downloads the workbook again, so a reload sees the edits in the spreadsheet.
-            GoogleSheets.clearWorkbookCache ()
+            Workbook.clearWorkbookCache ()
 
             match loadAllResources () with
             | Ok loaded ->

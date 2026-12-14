@@ -24,7 +24,7 @@
 #r "../../../src/Informedica.Utils.Lib/bin/Debug/net10.0/Informedica.Utils.Lib.dll"
 
 open System.IO
-open Informedica.Utils.Lib.Web
+open Informedica.Utils.Lib
 
 // The MinMax scenarios sheet. This id is intentionally NOT referenced by the
 // tests anymore — it lives only here, in the fixture refresh tool.
@@ -35,7 +35,7 @@ let outDir = Path.Combine(__SOURCE_DIRECTORY__, "..", "fixtures")
 Directory.CreateDirectory outDir |> ignore
 
 for sheet in [ "mult"; "div"; "add"; "sub" ] do
-    match GoogleSheets.getRowsFromSheetSync urlId sheet with
+    match Workbook.getRowsFromSheetSync urlId sheet with
     | Ok rows ->
         let col0 =
             rows

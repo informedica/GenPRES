@@ -97,9 +97,9 @@ module Mapping =
 
     /// Mapping of long Z-index route names to short names
     let routeMapping =
-        let dataUrlId = Web.getDataUrlIdGenPres ()
+        let dataUrlId = Workbook.getDataUrlIdGenPres ()
 
-        Web.getDataFromSheet dataUrlId "Routes"
+        Workbook.getDataFromSheet dataUrlId "Routes"
         |> fun data ->
             let getColumn = data |> Array.head |> Csv.getStringColumn
 
@@ -118,9 +118,9 @@ module Mapping =
 
     /// Mapping of long Z-index unit names to short names
     let unitMapping =
-        let dataUrlId = Web.getDataUrlIdGenPres ()
+        let dataUrlId = Workbook.getDataUrlIdGenPres ()
 
-        Web.getDataFromSheet dataUrlId "Units"
+        Workbook.getDataFromSheet dataUrlId "Units"
         |> fun data ->
             let getColumn = data |> Array.head |> Csv.getStringColumn
 
@@ -172,9 +172,9 @@ module Mapping =
 
 
     let productMapping =
-        let dataUrlId = Web.getDataUrlIdGenPres ()
+        let dataUrlId = Workbook.getDataUrlIdGenPres ()
 
-        Web.getDataFromSheet dataUrlId "Kinderformularium"
+        Workbook.getDataFromSheet dataUrlId "Kinderformularium"
         |> fun data ->
             let getColumn = data |> Array.head |> Csv.getStringColumn
 

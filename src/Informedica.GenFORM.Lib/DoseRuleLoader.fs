@@ -10,7 +10,8 @@ module DoseRuleLoader =
 
 
     let getData dataUrlId =
-        Web.getDataFromSheet dataUrlId "DoseRules" |> DoseRuleData.parseDoseRuleData
+        Workbook.getDataFromSheet dataUrlId "DoseRules"
+        |> DoseRuleData.parseDoseRuleData
 
 
     /// Returns the products whose generic equals, ignoring case, a component of one of the rows.

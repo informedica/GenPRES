@@ -25,7 +25,7 @@ module Mapping =
 
     /// Get the online unit mapping.
     let getUnits_ () =
-        Web.getDataFromSheet "Units"
+        Workbook.getDataFromSheet "Units"
         |> fun data ->
             data
             |> Array.tryHead
@@ -66,7 +66,7 @@ module Mapping =
 
     /// Get the online Frequency mapping.
     let getFrequencies_ () =
-        Web.getDataFromSheet "Frequencies"
+        Workbook.getDataFromSheet "Frequencies"
         |> fun data ->
             data
             |> Array.tryHead
