@@ -1,5 +1,6 @@
 #load "../../../scripts/load-dependencies.fsx"
 #r "nuget: Microsoft.Data.Sqlite, 10.0.12"
+#r "nuget: Npgsql, 10.0.4"
 // the server logs through Serilog since the logging bridge; the sinks the composition root wires
 #r "nuget: Serilog, 4.4.0"
 #r "nuget: Serilog.Sinks.Console, 6.1.1"

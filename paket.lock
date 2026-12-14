@@ -251,6 +251,8 @@ NUGET
       Newtonsoft.Json (>= 13.0.3)
       NJsonSchema.Annotations (>= 11.6.1)
     NJsonSchema.Annotations (11.6.1)
+    Npgsql (10.0.4)
+      Microsoft.Extensions.Logging.Abstractions (>= 10.0)
     Saturn (0.17)
       FSharp.Control.Websockets (>= 0.2.2)
       Giraffe (>= 6.4)

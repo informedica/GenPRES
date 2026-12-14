@@ -19,10 +19,12 @@ open Informedica.GenPRES.Server.Tests.SqlSchemaTests
 
 /// A fresh database with every migration applied.
 let withSessions f =
-    withDb (fun cs ->
-        SqlSchema.apply cs |> Expect.equal "every migration" [ 1 ]
-        f cs
-    )
+    withDb
+        SqlSchema.Engine.Sqlite
+        (fun db ->
+            SqlSchema.apply db |> Expect.equal "every migration" [ 1 ]
+            f db.ConnectionString
+        )
 
 
 let connect (cs: string) =

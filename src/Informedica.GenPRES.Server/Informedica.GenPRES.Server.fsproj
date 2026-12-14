@@ -29,6 +29,7 @@
     <Compile Include="ServerApi.CompositionRoot.fs" />
     <Compile Include="Server.fs" />
     <EmbeddedResource Include="Sql\sqlite\*.sql" LogicalName="Sql/sqlite/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Sql\postgres\*.sql" LogicalName="Sql/postgres/%(Filename)%(Extension)" />
     <None Include="Scripts\load.fsx" />
   </ItemGroup>
   <ItemGroup>

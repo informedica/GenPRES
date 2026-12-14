@@ -547,7 +547,7 @@ let tests =
 
                     use conn = new SqliteConnection(cs)
                     conn.Open()
-                    SqlSchema.apply cs |> Expect.isNonEmpty "the schema applies"
+                    SqlSchema.apply (sqlite cs) |> Expect.isNonEmpty "the schema applies"
                 finally
                     if Directory.Exists root then
                         Directory.Delete(root, true)
@@ -584,33 +584,40 @@ let tests =
                 )
 
             test "the store is prepared before anything is hosted, and says what went wrong" {
-                Informedica.GenPRES.Server.Tests.SqlSchemaTests.withDb (fun cs ->
-                    // a fresh file: the migrations and the demo credentials land
-                    Adapters.prepareStore (Some cs) |> Expect.isOk "prepared"
+                withDb
+                    SqlSchema.Engine.Sqlite
+                    (fun db ->
+                        let cs = db.ConnectionString
+                        // a fresh file: the migrations and the demo credentials land
+                        Adapters.prepareStore (Some cs) |> Expect.isOk "prepared"
 
-                    use conn = new SqliteConnection(cs)
-                    conn.Open()
+                        use conn = new SqliteConnection(cs)
+                        conn.Open()
 
-                    SqlSessions.loadCredential conn "prescriber"
-                    |> Expect.isSome "the demo Prescriber has a credential to sign with"
+                        SqlSessions.loadCredential conn "prescriber"
+                        |> Expect.isSome "the demo Prescriber has a credential to sign with"
 
-                    // and again on the same file: the seed writes nothing a second time
-                    Adapters.prepareStore (Some cs) |> Expect.isOk "a second start prepares nothing"
-                )
+                        // and again on the same file: the seed writes nothing a second time
+                        Adapters.prepareStore (Some cs) |> Expect.isOk "a second start prepares nothing"
+                    )
 
                 // a migrated file that was never seeded and cannot be written: it is the seed
                 // that fails, and it is answered, not raised, so the start is refused with a
                 // message and an exit code rather than a crash while hosting
-                Informedica.GenPRES.Server.Tests.SqlSchemaTests.withDb (fun cs ->
-                    SqlSchema.apply cs |> ignore
+                withDb
+                    SqlSchema.Engine.Sqlite
+                    (fun db ->
+                        let cs = db.ConnectionString
+                        SqlSchema.apply db |> ignore
 
-                    let readOnly =
-                        SqliteConnectionStringBuilder(cs, Mode = SqliteOpenMode.ReadOnly, Pooling = false).ToString()
+                        let readOnly =
+                            SqliteConnectionStringBuilder(cs, Mode = SqliteOpenMode.ReadOnly, Pooling = false)
+                                .ToString()
 
-                    match Adapters.prepareStore (Some readOnly) with
-                    | Error msg -> msg |> Expect.isNotEmpty "the reason it refused"
-                    | Ok() -> failtest "the seed cannot have landed on a read-only file"
-                )
+                        match Adapters.prepareStore (Some readOnly) with
+                        | Error msg -> msg |> Expect.isNotEmpty "the reason it refused"
+                        | Ok() -> failtest "the seed cannot have landed on a read-only file"
+                    )
 
                 Adapters.prepareStore None
                 |> Expect.isOk "a server without the setting has no store"
@@ -879,7 +886,7 @@ let newSqliteStore () =
 
     let cs = SqliteConnectionStringBuilder(DataSource = path, Pooling = false).ToString()
 
-    SqlSchema.apply cs |> ignore
+    SqlSchema.apply (sqlite cs) |> ignore
     // the credentials the suites sign with, in the file the port reads them from
     SqlSessions.seed cs t0 (StubCredentials.seed salts) |> ignore
     SqlSessions.store ignore cs TimeZoneInfo.Utc (fun () -> t0)

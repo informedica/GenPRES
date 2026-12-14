@@ -57,6 +57,9 @@ nuget SQLitePCLRaw.bundle_e_sqlite3 ~> 2.1.12
 nuget SQLitePCLRaw.core ~> 2.1.12
 nuget SQLitePCLRaw.lib.e_sqlite3 ~> 2.1.12
 
+// The session store's production database (#2229).
+nuget Npgsql ~> 10
+
 // Serilog: the sink technology behind the Logger/Event/Level/IMessage port (#416). Referenced
 // only by the composition roots (Informedica.GenPRES.Server, Informedica.MCP.Server,
 // Informedica.MCP.Lib) — no core or adapter library references Serilog.
