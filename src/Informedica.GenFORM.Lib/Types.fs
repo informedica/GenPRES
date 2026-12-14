@@ -887,6 +887,8 @@ module Types =
         | DoseRuleLeftOut
         /// A dose rule with a minimum above its maximum.
         | MinimumAboveMaximum
+        /// A dose rule with an administration time whose minimum equals its maximum.
+        | FixedAdministrationTime
         /// A form and route left out, with the dose rules for it.
         | FormRouteLeftOut
         // products

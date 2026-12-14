@@ -796,6 +796,7 @@ module Resources =
 
                 // Reported -> ResourceState.Messages:
                 // - a dose rule with a minimum above its maximum
+                // - a dose rule with an administration time whose minimum equals its maximum
                 // - a solution rule whose diluents match no parenteral product
                 // - a solution rule without diluents whose concentration limit allows no strength of its products
                 // - a solution rule whose dose count has no maximum and no maximum on the preparation
@@ -836,6 +837,7 @@ module Resources =
                     @ (r.Get Keys.solutionRules
                        |> SolutionRule.diluentsThatAreComponents (r.Get Keys.routeMappings) (r.Get Keys.doseRules))
                     @ (r.Get Keys.doseRules |> DoseRule.invertedRanges)
+                    @ (r.Get Keys.doseRules |> DoseRule.fixedAdministrationTimes)
                     @ (r.Get Keys.doseRules |> DoseRule.divisibleWarnings)
                     @ (r.Get Keys.solutionRules |> SolutionRule.openDoseCounts)
                     @ (r.Get Keys.solutionRules |> SolutionRule.repeatedTargets)

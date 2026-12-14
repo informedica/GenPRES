@@ -1214,8 +1214,8 @@ module DoseRule =
         ]
 
 
-    /// Returns a warning for each range with a minimum above its maximum. A sheet row gives a dose rule per
-    /// product form, so duplicate warnings are removed.
+    /// Returns a warning for each range with a minimum above its maximum. A dose rule is expanded for each product
+    /// form, so duplicate warnings are removed.
     let invertedRanges (rules: DoseRule[]) =
         rules
         |> Array.toList
@@ -1224,6 +1224,24 @@ module DoseRule =
             |> ranges
             |> MinMax.invertedRanges
             |> List.map (MessageContent.create MessageKind.MinimumAboveMaximum (dr |> subject))
+        )
+        |> List.distinct
+        |> List.map Warning
+
+
+    /// Returns a warning for each dose rule with an inclusive minimum administration time equal to its inclusive
+    /// maximum. The time of a timed order follows from the dose quantity and the rate, so a fixed time can reject
+    /// doses. A dose rule is expanded for each product form, so duplicate warnings are removed.
+    let fixedAdministrationTimes (rules: DoseRule[]) =
+        rules
+        |> Array.toList
+        |> List.choose (fun dr ->
+            match dr.AdministrationTime.Min, dr.AdministrationTime.Max with
+            | Some(Inclusive min as minLim), Some(Inclusive max as maxLim) when min =? max ->
+                $"administration time %s{minLim |> Limit.toString true} = %s{maxLim |> Limit.toString false}"
+                |> MessageContent.create MessageKind.FixedAdministrationTime (dr |> subject)
+                |> Some
+            | _ -> None
         )
         |> List.distinct
         |> List.map Warning

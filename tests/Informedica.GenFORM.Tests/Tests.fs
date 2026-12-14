@@ -12426,6 +12426,92 @@ module Tests =
                         ]
 
                     testList
+                        "a fixed administration time"
+                        [
+                            let hour = Units.Time.hour
+
+                            let withAdminTime mm = { doseRule "vancomycine" [||] with AdministrationTime = mm }
+
+                            test
+                                "a minimum equal to the maximum is reported with the generic, the route and both limits" {
+                                [| range hour 2N 2N |> withAdminTime |]
+                                |> DoseRule.fixedAdministrationTimes
+                                |> List.map warningText
+                                |> single
+                                |> fun s ->
+                                    s |> Expect.stringContains "names the generic" "vancomycine"
+                                    s |> Expect.stringContains "names the route" "ORAAL"
+                                    s |> Expect.stringContains "names the range" "administration time Min Incl 2"
+                            }
+
+                            test "a minimum equal to the maximum in another unit of the same group is reported" {
+                                {
+                                    Min = 120N |> ValueUnit.singleWithUnit Units.Time.minute |> Limit.inclusive |> Some
+                                    Max = 2N |> ValueUnit.singleWithUnit hour |> Limit.inclusive |> Some
+                                }
+                                |> withAdminTime
+                                |> Array.singleton
+                                |> DoseRule.fixedAdministrationTimes
+                                |> List.length
+                                |> Expect.equal "one" 1
+                            }
+
+                            test "a minimum below the maximum is not reported" {
+                                [| range hour 1N 2N |> withAdminTime |]
+                                |> DoseRule.fixedAdministrationTimes
+                                |> Expect.isEmpty "none"
+                            }
+
+                            test "a minimum above the maximum is left to the inverted range check" {
+                                [| range hour 3N 2N |> withAdminTime |]
+                                |> DoseRule.fixedAdministrationTimes
+                                |> Expect.isEmpty "none"
+                            }
+
+                            test "an exclusive limit equal to the other limit is left to the inverted range check" {
+                                { range hour 2N 2N with
+                                    Max = 2N |> ValueUnit.singleWithUnit hour |> Limit.exclusive |> Some
+                                }
+                                |> withAdminTime
+                                |> Array.singleton
+                                |> DoseRule.fixedAdministrationTimes
+                                |> Expect.isEmpty "none"
+                            }
+
+                            test "an administration time with only a minimum or no limits is not reported" {
+                                let minOnly =
+                                    { MinMax.empty with
+                                        Min = 2N |> ValueUnit.singleWithUnit hour |> Limit.inclusive |> Some
+                                    }
+
+                                [| minOnly |> withAdminTime; MinMax.empty |> withAdminTime |]
+                                |> DoseRule.fixedAdministrationTimes
+                                |> Expect.isEmpty "none"
+                            }
+
+                            test "an equal minimum and maximum of the interval time is not reported" {
+                                [| { doseRule "vancomycine" [||] with IntervalTime = range hour 8N 8N } |]
+                                |> DoseRule.fixedAdministrationTimes
+                                |> Expect.isEmpty "none"
+                            }
+
+                            test "the same rule expanded for two forms gives one warning" {
+                                let dr = range hour 2N 2N |> withAdminTime
+
+                                [| dr; { dr with Id = HashId.ofFields [ "2" ] } |]
+                                |> DoseRule.fixedAdministrationTimes
+                                |> List.length
+                                |> Expect.equal "one" 1
+                            }
+
+                            test "the rule checks report a fixed administration time" {
+                                ruleCheckWarnings [| range hour 2N 2N |> withAdminTime |] [||] [||]
+                                |> List.exists (String.contains "administration time whose minimum equals the maximum")
+                                |> Expect.isTrue "reported"
+                            }
+                        ]
+
+                    testList
                         "the Divisible of the products"
                         [
                             test "products with the same Divisible give no warning" {
