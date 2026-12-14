@@ -62,19 +62,44 @@ module FilePath =
     let cacheDirIn dir = Path.Combine(dir, CacheDirName)
 
 
-    /// The name of the environment variable that holds the directory of the share, from which the cache files are
-    /// read when it is set.
+    /// The name of the environment variable that holds the directory of the share, from which the cache files and
+    /// the rules workbook are read when it is set.
     [<Literal>]
     let GENPRES_SHARE = "GENPRES_SHARE"
 
 
-    /// Returns the cache directory: cache under the share when GENPRES_SHARE is set and not blank, else data/cache.
-    let cacheDir () =
+    /// Returns the directory of the share from GENPRES_SHARE, trimmed, or None when the setting is absent or blank.
+    let share () =
         Env.getItem GENPRES_SHARE
         |> Option.map _.Trim()
         |> Option.filter (String.IsNullOrWhiteSpace >> not)
-        |> Option.defaultWith AppPath.dataDir
-        |> cacheDirIn
+
+
+    /// Returns the cache directory: cache under the share when GENPRES_SHARE is set and not blank, else data/cache.
+    let cacheDir () = share () |> Option.defaultWith AppPath.dataDir |> cacheDirIn
+
+
+    /// The name of the directory of the rules workbook under the share.
+    [<Literal>]
+    let RulesDirName = "rules"
+
+
+    /// The name of the rules workbook file.
+    [<Literal>]
+    let RulesWorkbookFileName = "rules.xlsx"
+
+
+    /// The rules workbook under the directory of a share: dir/rules/rules.xlsx.
+    let rulesWorkbookIn dir = Path.Combine(dir, RulesDirName, RulesWorkbookFileName)
+
+
+    /// Returns the source of the rules workbook: the workbook on the share when a share is given, else the
+    /// spreadsheet of the url id, and None when neither is given.
+    let rulesSource share urlId =
+        match share, urlId with
+        | Some share, _ -> share |> rulesWorkbookIn |> Workbook.Source.Path |> Some
+        | None, Some urlId -> urlId |> Workbook.Source.UrlId |> Some
+        | None, None -> None
 
 
     /// Get the path to the Substance cache file

@@ -10,6 +10,7 @@ module Tests =
     open System
     open System.IO
 
+    open Informedica.Utils.Lib
     open Informedica.Utils.Lib.BCL
     open Informedica.ZIndex.Lib
 
@@ -116,6 +117,27 @@ module Tests =
                     test "cacheDirIn gives the cache directory under the given directory" {
                         FilePath.cacheDirIn "/mnt/genpres"
                         |> Expect.equal "the cache directory under the share" (Path.Combine("/mnt/genpres", "cache"))
+                    }
+
+                    test "rulesWorkbookIn puts the rules workbook under rules in the share" {
+                        FilePath.rulesWorkbookIn "/mnt/genpres"
+                        |> Expect.equal "share/rules/rules.xlsx" (Path.Combine("/mnt/genpres", "rules", "rules.xlsx"))
+                    }
+
+                    test "rulesSource takes the rules workbook on the share when a share is given" {
+                        FilePath.rulesSource (Some "/mnt/genpres") (Some "sheet-id")
+                        |> Expect.equal
+                            "the workbook on the share"
+                            (Some(Workbook.Source.Path(Path.Combine("/mnt/genpres", "rules", "rules.xlsx"))))
+                    }
+
+                    test "rulesSource takes the spreadsheet of the url id without a share" {
+                        FilePath.rulesSource None (Some "sheet-id")
+                        |> Expect.equal "the spreadsheet" (Some(Workbook.Source.UrlId "sheet-id"))
+                    }
+
+                    test "rulesSource returns None without a share and a url id" {
+                        FilePath.rulesSource None None |> Expect.isNone "no source"
                     }
 
                 ]
