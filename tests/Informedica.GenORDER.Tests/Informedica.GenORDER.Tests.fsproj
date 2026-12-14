@@ -30,6 +30,7 @@
     <Compile Include="MedicationTextTests.fs" />
     <Compile Include="PlaceholderProductTests.fs" />
     <Compile Include="ApplicationDoseTests.fs" />
+    <Compile Include="PrescriptionDoseRangeTests.fs" />
     <Compile Include="MedicationSchemaTests.fs" />
     <Compile Include="DivisibilityTests.fs" />
     <Compile Include="StrictPreparationTests.fs" />
