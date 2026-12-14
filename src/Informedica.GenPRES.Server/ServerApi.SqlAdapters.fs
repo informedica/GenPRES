@@ -1,14 +1,14 @@
 namespace ServerApi
 
 // The SQLite session store for tests and development, beside the in-memory store in ServerApi.StubAdapters.fs.
-// Production never opens it. The SQL schema lives in the Sql/*.sql scripts embedded in this assembly.
+// Production never opens it. The SQL schema lives in the Sql/sqlite/*.sql scripts embedded in this assembly.
 
 // An alias for the BirthDate module, which has the same name as a union case.
 module CoreBirthDate = Informedica.GenCore.Lib.Patients.BirthDate
 
 
-/// Applies the embedded SQL scripts of the session store as numbered migrations, one script Sql/NNN-name.sql per
-/// migration, and records each applied migration in the schema_version table.
+/// Applies the embedded SQL scripts of the session store as numbered migrations, one script Sql/sqlite/NNN-name.sql
+/// per migration, and records each applied migration in the schema_version table.
 module SqlSchema =
 
     open System
@@ -36,7 +36,7 @@ module SqlSchema =
 
 
     /// The folder, in resource names and in the source tree, that holds the migrations.
-    let prefix = "Sql/"
+    let prefix = "Sql/sqlite/"
 
 
     /// Reads the migration number from the leading integer of the file name. Returns an error when it is
@@ -80,7 +80,7 @@ module SqlSchema =
         migrations
 
 
-    /// The migrations embedded in an assembly under Sql/.
+    /// The migrations embedded in an assembly under Sql/sqlite/.
     let embedded (assembly: Assembly) =
         assembly.GetManifestResourceNames()
         |> Array.filter (fun n -> n.StartsWith(prefix, StringComparison.Ordinal) && n.EndsWith ".sql")

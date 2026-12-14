@@ -1,6 +1,6 @@
 /// The migration runner of the session store's SQLite database: the embedded scripts applied in
-/// order, once each, each with its `schema_version` row, and the `order_plan` table's unique
-/// constraint as the adapter will meet it.
+/// order, once each, each with its `schema_version` row, the append-only rule the schema holds, and
+/// the `order_plan` table's unique constraint as the adapter will meet it.
 module Informedica.GenPRES.Server.Tests.SqlSchemaTests
 
 open System
@@ -50,6 +50,19 @@ let insertVersion (cs: string) (versionId: string) (no: int) =
     cmd.ExecuteNonQuery() |> ignore
 
 
+/// True when the database refuses what f writes.
+let refusedBy (f: unit -> unit) =
+    try
+        f ()
+        false
+    with :? SqliteException ->
+        true
+
+
+/// True when the database refuses the statement.
+let refuses (cs: string) (sql: string) = refusedBy (fun () -> scalar cs sql |> ignore)
+
+
 [<Tests>]
 let tests =
     testList
@@ -57,12 +70,11 @@ let tests =
         [
             test "a fresh file gets the embedded migrations, in order, and their tables" {
                 withDb (fun cs ->
-                    SqlSchema.apply cs
-                    |> Expect.equal "every migration, in order" [ 1; 2; 3; 4; 5; 6; 7; 9; 10 ]
+                    SqlSchema.apply cs |> Expect.equal "every migration, in order" [ 1 ]
 
                     scalar cs "select group_concat(migration) from schema_version"
                     |> string
-                    |> Expect.equal "schema_version records them" "1,2,3,4,5,6,7,9,10"
+                    |> Expect.equal "schema_version records them" "1"
 
                     // named one by one, so that a migration missing from the assembly's
                     // resources fails here instead of at the first request that needs its rows
@@ -181,6 +193,75 @@ let tests =
                 )
             }
 
+            test "an order plan row holds all four identity columns or none, and both EHR columns or neither" {
+                withDb (fun cs ->
+                    SqlSchema.apply cs |> ignore
+
+                    refuses
+                        cs
+                        """
+                        insert into order_plan
+                            (version_id, no, patient_id, signed_by_user_id, signed_by_display_name,
+                             signed_at, verified, json_version, plan, patient_name)
+                        values ('v-1', 1, 'p', 'u', 'U', 0, 1, 1, '{}', 'Name')
+                        """
+                    |> Expect.isTrue "a name without a birthdate is refused"
+
+                    refuses
+                        cs
+                        """
+                        insert into order_plan
+                            (version_id, no, patient_id, signed_by_user_id, signed_by_display_name,
+                             signed_at, verified, json_version, plan, ehr_json_version)
+                        values ('v-1', 1, 'p', 'u', 'U', 0, 1, 1, '{}', 2)
+                        """
+                    |> Expect.isTrue "an EHR structure version without EHR data is refused"
+                )
+            }
+
+            test "a kept row cannot be updated or deleted" {
+                withDb (fun cs ->
+                    SqlSchema.apply cs |> ignore
+                    insertVersion cs "plan-1" 1
+
+                    scalar cs "insert into audit_entry (at, action, outcome) values (1, 'launched', 'ok')"
+                    |> ignore
+
+                    scalar
+                        cs
+                        "insert into credential_event (user_id, event, wrong_count, at) values ('u', 'seeded', 0, 0)"
+                    |> ignore
+
+                    for table, column in
+                        [
+                            ("order_plan", "plan")
+                            ("audit_entry", "outcome")
+                            ("credential_event", "event")
+                        ] do
+                        refuses cs $"update %s{table} set %s{column} = 'x'"
+                        |> Expect.isTrue $"an update of %s{table}"
+
+                        refuses cs $"delete from %s{table}" |> Expect.isTrue $"a delete from %s{table}"
+
+                    scalar cs "select plan from order_plan" |> Expect.equal "unchanged" (box "{}")
+                )
+            }
+
+            test "a launch row cannot be updated but can be swept" {
+                withDb (fun cs ->
+                    SqlSchema.apply cs |> ignore
+
+                    scalar
+                        cs
+                        "insert into launch_record (nonce, state, patient_id, public_key, expiry) values ('n', 's', 'p', 'k', 0)"
+                    |> ignore
+
+                    refuses cs "update launch_record set patient_id = 'q'"
+                    |> Expect.isTrue "an update"
+                    refuses cs "delete from launch_record" |> Expect.isFalse "a delete"
+                )
+            }
+
             test "a failing migration rolls back and records nothing" {
                 withDb (fun cs ->
                     let broken =
@@ -208,6 +289,12 @@ let tests =
                 withDb (fun cs -> kept <- SqliteConnectionStringBuilder(cs).DataSource)
 
                 File.Exists kept |> Expect.isFalse "withDb deletes the file"
+            }
+
+            test "the embedded migrations are the one SQLite schema" {
+                SqlSchema.embedded typeof<SqlSchema.Migration>.Assembly
+                |> List.map _.Name
+                |> Expect.equal "the schema" [ "Sql/sqlite/001-schema.sql" ]
             }
 
             test "migrations apply by name, ordinal, and the numbers must rise" {

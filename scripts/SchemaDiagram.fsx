@@ -1,6 +1,6 @@
 // Database schema diagrams, generated from the SQL migrations.
 //
-// Reads every migration in src/Informedica.GenPRES.Server/Sql/ in order: each `create table`
+// Reads every migration in src/Informedica.GenPRES.Server/Sql/sqlite/ in order: each `create table`
 // gives a table, its columns and their keys, each `alter table ... add column` a column added
 // later, and each `references` a declared foreign key. A table rebuilt to change a check, made
 // anew, the old one dropped and the new one renamed to the old name, reads as the new table
@@ -21,7 +21,7 @@ open System.Text.RegularExpressions
 
 
 let repoRoot = Path.GetFullPath(Path.Combine(__SOURCE_DIRECTORY__, ".."))
-let sqlDir = Path.Combine(repoRoot, "src", "Informedica.GenPRES.Server", "Sql")
+let sqlDir = Path.Combine(repoRoot, "src", "Informedica.GenPRES.Server", "Sql", "sqlite")
 let architecturePath = Path.Combine(repoRoot, "ARCHITECTURE.md")
 let startMarker = "<!-- db-schema:start -->"
 let endMarker = "<!-- db-schema:end -->"

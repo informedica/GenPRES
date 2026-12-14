@@ -148,6 +148,36 @@ let reasonOf =
     | StoredVersion.Readable _ -> None
 
 
+/// Inserts the order plan version plan-1 of the current fixture under the structure version given, with the
+/// patient's name and the parts of the birthdate as given; null leaves a column empty.
+let insertNamedRow (cs: string) (jsonVersion: int) (name: obj) (year: obj) (month: obj) (day: obj) =
+    use conn = new SqliteConnection(cs)
+    conn.Open()
+    use cmd = conn.CreateCommand()
+
+    cmd.CommandText <-
+        """
+        insert into order_plan
+            (version_id, no, patient_id, base, signed_by_user_id, signed_by_display_name,
+             signed_at, verified, json_version, plan, patient_name, birth_year, birth_month, birth_day)
+        values ('plan-1', 1, 'stub-patient', null, 'prescriber', 'Stub Prescriber', @at, 1, @jv, @plan,
+                @name, @year, @month, @day)
+        """
+
+    let orNull (value: obj) = if isNull value then box DBNull.Value else value
+
+    cmd
+    |> SqlSchema.addParameter "@at" (DateTimeOffset(t0, TimeSpan.Zero).ToUnixTimeMilliseconds())
+
+    cmd |> SqlSchema.addParameter "@jv" jsonVersion
+    cmd |> SqlSchema.addParameter "@plan" (currentFixtureText ())
+    cmd |> SqlSchema.addParameter "@name" (orNull name)
+    cmd |> SqlSchema.addParameter "@year" (orNull year)
+    cmd |> SqlSchema.addParameter "@month" (orNull month)
+    cmd |> SqlSchema.addParameter "@day" (orNull day)
+    cmd.ExecuteNonQuery() |> ignore
+
+
 /// Runs one SQL statement on the database.
 let run (cs: string) (sql: string) =
     use conn = new SqliteConnection(cs)
@@ -162,82 +192,74 @@ let tests =
     testList
         "SqlDatabase"
         [
-            test "whom a version names is in its columns, both cases; a row from before names none; half is a reason" {
+            test "whom a version names is in its columns, both cases; a row from before names none" {
                 withRecord (fun cs ->
                     let whom = StubEhrPatient.patient StubEhrPatient.measuredOn "stub-patient" |> _.Identity
 
                     runWrites cs [ Session.WriteVersion(v1.Value, whom) ]
                     |> Expect.equal "written" Session.StoreOutcome.Written
 
-                    let identityOf () =
-                        SqlDatabase.loadRecords readAt cs "stub-patient"
-                        |> List.map StoredVersion.identity
+                    SqlDatabase.loadRecords readAt cs "stub-patient"
+                    |> List.map StoredVersion.identity
+                    |> Expect.equal "the identity, on the readable version" [ whom ]
+                )
 
-                    identityOf () |> Expect.equal "the identity, on the readable version" [ whom ]
+                // the same identity under a structure version this release does not know keeps
+                // naming its patient
+                withRecord (fun cs ->
+                    let whom =
+                        StubEhrPatient.patient StubEhrPatient.measuredOn "stub-patient"
+                        |> _.Identity
+                        |> Option.get
 
-                    let run = run cs
-
-                    // the same row under a structure version this release does not know keeps
-                    // naming its patient
-                    run "update order_plan set json_version = 25"
+                    insertNamedRow
+                        cs
+                        25
+                        (box whom.Name)
+                        (box (int64 whom.BirthDate.Year))
+                        (box (int64 whom.BirthDate.Month))
+                        (box (int64 whom.BirthDate.Day))
 
                     (SqlDatabase.loadRecords readAt cs "stub-patient"
                      |> List.map reasonOf
                      |> List.map Option.isSome,
-                     identityOf ())
-                    |> Expect.equal "unreadable, and still the identity" ([ true ], [ whom ])
+                     SqlDatabase.loadRecords readAt cs "stub-patient"
+                     |> List.map StoredVersion.identity)
+                    |> Expect.equal "unreadable, and still the identity" ([ true ], [ Some whom ])
+                )
 
-                    // a row from before the columns: none
-                    run
-                        "update order_plan set json_version = 24, patient_name = null, birth_year = null, birth_month = null, birth_day = null"
-                    identityOf () |> Expect.equal "none" [ None ]
-
-                    // the columns half present, and a date the calendar does not have: a reason
-                    run "update order_plan set patient_name = 'Stub'"
+                // a row without the columns: none
+                withRecord (fun cs ->
+                    insertRow cs "plan-1" 1 24 (currentFixtureText ())
 
                     SqlDatabase.loadRecords readAt cs "stub-patient"
-                    |> List.map reasonOf
-                    |> Expect.equal "not all present" [ Some "the patient's name and birthdate are not all present" ]
-
-                    run "update order_plan set birth_year = 2016, birth_month = 2, birth_day = 30"
-
-                    SqlDatabase.loadRecords readAt cs "stub-patient"
-                    |> List.map reasonOf
-                    |> Expect.equal "no date" [ Some "the birthdate 2016-2-30 is no date" ]
-
-                    // a year too wide for the calendar, as SQLite lets a column hold: a reason,
-                    // not a failed load of the whole record
-                    run "update order_plan set birth_year = 9999999999, birth_day = 28"
-
-                    SqlDatabase.loadRecords readAt cs "stub-patient"
-                    |> List.map reasonOf
-                    |> Expect.equal "too wide" [ Some "the birthdate 9999999999-2-28 is no date" ]
-
-                    // all four present but the name blank: nobody is named so
-                    run "update order_plan set birth_year = 2016, patient_name = ' '"
-
-                    SqlDatabase.loadRecords readAt cs "stub-patient"
-                    |> List.map reasonOf
-                    |> Expect.equal "empty name" [ Some "the patient's name is empty" ]
+                    |> List.map StoredVersion.identity
+                    |> Expect.equal "none" [ None ]
                 )
             }
 
-            test "a row written before the identity columns loads, naming none, once they are added" {
-                withDb (fun cs ->
-                    SqlSchema.embedded typeof<SqlSchema.Migration>.Assembly
-                    |> List.filter (fun m -> m.Number <= 7)
-                    |> SqlSchema.applyAll cs
-                    |> Expect.equal "the file at the version before the columns" [ 1; 2; 3; 4; 5; 6; 7 ]
-
-                    SqlSchema.apply cs |> Expect.equal "migrations 9 and 10" [ 9; 10 ]
-
-                    insertRow cs "plan-1" 1 24 (currentFixtureText ())
-
-                    match SqlDatabase.loadRecords readAt cs "stub-patient" with
-                    | [ StoredVersion.Readable(v, whom) ] ->
-                        (v.Id, whom) |> Expect.equal "readable, naming none" ("plan-1", None)
-                    | other -> failtest $"expected one readable row, got %A{other}"
+            test "the identity columns: half present is refused; an impossible date or a blank name is a reason" {
+                withRecord (fun cs ->
+                    refusedBy (fun () -> insertNamedRow cs 24 (box "Stub") null null null)
+                    |> Expect.isTrue "the columns half present are refused by the database"
                 )
+
+                for name, year, day, reason in
+                    [
+                        ("Stub", 2016L, 30L, "the birthdate 2016-2-30 is no date")
+                        // a year too wide for the calendar, as the column can hold it: a reason,
+                        // not a failed load of the whole record
+                        ("Stub", 9999999999L, 30L, "the birthdate 9999999999-2-30 is no date")
+                        // all four present but the name blank: nobody is named so
+                        (" ", 2016L, 28L, "the patient's name is empty")
+                    ] do
+                    withRecord (fun cs ->
+                        insertNamedRow cs 24 (box name) (box year) (box 2L) (box day)
+
+                        SqlDatabase.loadRecords readAt cs "stub-patient"
+                        |> List.map reasonOf
+                        |> Expect.equal reason [ Some reason ]
+                    )
             }
 
             test "a persisted order plan version loads back as written" {
@@ -285,26 +307,26 @@ let tests =
                 )
             }
 
-            test "EHR data that do not read, or one EHR column without the other, leave the row unreadable" {
+            test "EHR data that do not read leave the row unreadable; one EHR column without the other is refused" {
                 withRecord (fun cs ->
                     insertRow cs "plan-1" 1 24 (currentFixtureText ())
 
                     let run = run cs
 
-                    let reason () =
-                        SqlDatabase.loadRecords readAt cs "stub-patient"
-                        |> List.exactlyOne
-                        |> reasonOf
-                        |> Option.defaultValue ""
-
                     run
-                        $"update order_plan set ehr_json_version = %i{SqlEhrPatient.ehrPatientJsonVersion}, ehr_data = 'no json'"
-                    reason () |> Expect.stringContains "the reason" "the JSON does not read"
+                        $"insert into order_plan (version_id, no, patient_id, signed_by_user_id, signed_by_display_name, signed_at, verified, json_version, plan, ehr_json_version, ehr_data) select 'plan-2', 2, patient_id, signed_by_user_id, signed_by_display_name, signed_at, 1, 24, plan, %i{SqlEhrPatient.ehrPatientJsonVersion}, 'no json' from order_plan"
 
-                    run "update order_plan set ehr_data = null"
+                    SqlDatabase.loadRecords readAt cs "stub-patient"
+                    |> List.head
+                    |> reasonOf
+                    |> Option.defaultValue ""
+                    |> Expect.stringContains "the reason" "the JSON does not read"
 
-                    reason ()
-                    |> Expect.equal "half" "the EHR data and its JSON structure version are not both present"
+                    refusedBy (fun () ->
+                        run
+                            "insert into order_plan (version_id, no, patient_id, signed_by_user_id, signed_by_display_name, signed_at, verified, json_version, plan, ehr_json_version) select 'plan-3', 3, patient_id, signed_by_user_id, signed_by_display_name, signed_at, 1, 24, plan, 2 from order_plan where no = 1"
+                    )
+                    |> Expect.isTrue "the EHR structure version without the EHR data is refused by the database"
                 )
             }
 
