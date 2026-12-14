@@ -98,7 +98,8 @@ A pure refactor over SQLite: no behaviour changes.
   `CreateParameter`, in place of the SQLite-only `AddWithValue`.
 - `insert or ignore` becomes `on conflict do nothing` (lines 977, 1008, 1015, 1063, 1084). The `exists` selects of
   `loadCode` (line 1365) and `loadChallenge` (line 1490) are wrapped in `case when ... then 1 else 0 end`.
-- `isSameNumber` (line 427) takes an `exn`, and `runWrites` (line 1307) catches a `DbException`.
+- `isSameNumber` (line 427) takes an `exn` and tests its type itself, so `runWrites` (line 1307) passes it any
+  failure.
 - Tests: `SqlSchemaTests.fs`, `SqlRecordTests.fs`, `SqlSessionTests.fs` and `SqlAdapterTests.fs` name their
   parameters with `@` and add them with `addParameter`.
 

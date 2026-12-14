@@ -50,11 +50,11 @@ let insertLaunch (cs: string) (nonce: string) (expiry: DateTime) =
         SqlSessions.command
             conn
             null
-            "insert into launch_record (nonce, state, patient_id, public_key, expiry) values ($n, $s, 'stub-patient', 'key-a', $e)"
+            "insert into launch_record (nonce, state, patient_id, public_key, expiry) values (@n, @s, 'stub-patient', 'key-a', @e)"
             [
-                "$n", box nonce
-                "$s", box $"state-%s{nonce}"
-                "$e", box (SqlSessions.ms expiry)
+                "@n", box nonce
+                "@s", box $"state-%s{nonce}"
+                "@e", box (SqlSessions.ms expiry)
             ]
 
     cmd.ExecuteNonQuery() |> ignore
@@ -67,12 +67,12 @@ let insertOutcome (cs: string) (nonce: string) (outcome: string) (attempt: strin
         SqlSessions.command
             conn
             null
-            "insert into launch_outcome (nonce, outcome, session_id, attempt, at) values ($n, $o, null, $a, $at)"
+            "insert into launch_outcome (nonce, outcome, session_id, attempt, at) values (@n, @o, null, @a, @at)"
             [
-                "$n", box nonce
-                "$o", box outcome
-                "$a", attempt |> Option.map box |> Option.defaultValue (box DBNull.Value)
-                "$at", box (SqlSessions.ms t0)
+                "@n", box nonce
+                "@o", box outcome
+                "@a", attempt |> Option.map box |> Option.defaultValue (box DBNull.Value)
+                "@at", box (SqlSessions.ms t0)
             ]
 
     cmd.ExecuteNonQuery() |> ignore
@@ -97,13 +97,13 @@ let insertSession (cs: string) (sid: string) (login: string option) (role: strin
             """
             insert into session
                 (session_id, login, user_id, user_display, user_role, patient_id, key_thumbprint, opened_at)
-            values ($sid, $login, 'user-1', 'Stub Prescriber', $role, 'stub-patient', 'thumb', $at)
+            values (@sid, @login, 'user-1', 'Stub Prescriber', @role, 'stub-patient', 'thumb', @at)
             """
             [
-                "$sid", box sid
-                "$login", login |> Option.map box |> Option.defaultValue (box DBNull.Value)
-                "$role", box role
-                "$at", box (SqlSessions.ms t0)
+                "@sid", box sid
+                "@login", login |> Option.map box |> Option.defaultValue (box DBNull.Value)
+                "@role", box role
+                "@at", box (SqlSessions.ms t0)
             ]
 
     cmd.ExecuteNonQuery() |> ignore
@@ -119,13 +119,13 @@ let insertOpenedWith (cs: string) (sid: string) (versionId: string option) =
             """
             insert into session_opened_with
                 (session_id, act, version_id, head_id, opened_token, at)
-            values ($sid, 'opened', $v, $v, $token, $at)
+            values (@sid, 'opened', @v, @v, @token, @at)
             """
             [
-                "$sid", box sid
-                "$v", versionId |> Option.map box |> Option.defaultValue (box DBNull.Value)
-                "$token", box $"opened-%s{sid}"
-                "$at", box (SqlSessions.ms t0)
+                "@sid", box sid
+                "@v", versionId |> Option.map box |> Option.defaultValue (box DBNull.Value)
+                "@token", box $"opened-%s{sid}"
+                "@at", box (SqlSessions.ms t0)
             ]
 
     cmd.ExecuteNonQuery() |> ignore
@@ -142,14 +142,14 @@ let insertOpenedWithEhr (cs: string) (sid: string) (jsonVersion: int) (json: str
             """
             insert into session_opened_with
                 (session_id, act, opened_token, ehr_json_version, ehr_data, at)
-            values ($sid, 'opened', $token, $jv, $ehr, $at)
+            values (@sid, 'opened', @token, @jv, @ehr, @at)
             """
             [
-                "$sid", box sid
-                "$token", box $"opened-%s{sid}"
-                "$jv", box jsonVersion
-                "$ehr", box json
-                "$at", box (SqlSessions.ms t0)
+                "@sid", box sid
+                "@token", box $"opened-%s{sid}"
+                "@jv", box jsonVersion
+                "@ehr", box json
+                "@at", box (SqlSessions.ms t0)
             ]
 
     cmd.ExecuteNonQuery() |> ignore
@@ -320,13 +320,13 @@ let sessionTests =
 
                     insertRow
                         cs
-                        "insert into session_seen (session_id, at) values ('s-1', $at)"
-                        [ "$at", box (SqlSessions.ms later) ]
+                        "insert into session_seen (session_id, at) values ('s-1', @at)"
+                        [ "@at", box (SqlSessions.ms later) ]
 
                     insertRow
                         cs
-                        "insert into session_seen (session_id, at) values ('s-1', $at)"
-                        [ "$at", box (SqlSessions.ms (t0.AddMinutes 1.0)) ]
+                        "insert into session_seen (session_id, at) values ('s-1', @at)"
+                        [ "@at", box (SqlSessions.ms (t0.AddMinutes 1.0)) ]
 
                     match loadedSession cs "s-1" with
                     | Some(Choice1Of2(Ok session)) ->
@@ -352,8 +352,8 @@ let sessionTests =
                     // closing the newer one does not hand the login back to the older
                     insertRow
                         cs
-                        "insert into session_ending (session_id, ending, at) values ('s-2', 'closed', $at)"
-                        [ "$at", box (SqlSessions.ms t0) ]
+                        "insert into session_ending (session_id, ending, at) values ('s-2', 'closed', @at)"
+                        [ "@at", box (SqlSessions.ms t0) ]
 
                     match loadedSession cs "s-1" with
                     | Some(Choice2Of2(Some(SessionEnding.SupersededByLaunch, _))) -> ()
@@ -383,13 +383,13 @@ let sessionTests =
 
                         insertRow
                             cs
-                            "insert into session_ending (session_id, ending, at) values ($sid, $e, $at)"
-                            [ "$sid", box sid; "$e", box ending; "$at", box (SqlSessions.ms t0) ]
+                            "insert into session_ending (session_id, ending, at) values (@sid, @e, @at)"
+                            [ "@sid", box sid; "@e", box ending; "@at", box (SqlSessions.ms t0) ]
 
                     insertRow
                         cs
-                        "insert into session_acknowledged (session_id, at) values ('s-3', $at)"
-                        [ "$at", box (SqlSessions.ms t0) ]
+                        "insert into session_acknowledged (session_id, at) values ('s-3', @at)"
+                        [ "@at", box (SqlSessions.ms t0) ]
 
                     match loadedSession cs "s-1" with
                     | Some(Choice2Of2(Some(SessionEnding.WrongPinLimit, _))) -> ()
@@ -422,8 +422,8 @@ let sessionTests =
 
                     insertRow
                         cs
-                        "insert into session_ending (session_id, ending, at) values ('s-1', 'wrong-pin-limit', $at)"
-                        [ "$at", box (SqlSessions.ms t0) ]
+                        "insert into session_ending (session_id, ending, at) values ('s-1', 'wrong-pin-limit', @at)"
+                        [ "@at", box (SqlSessions.ms t0) ]
 
                     match loadedSession cs "s-1" with
                     | Some(Choice2Of2(Some(SessionEnding.WrongPinLimit, _))) -> ()
@@ -432,8 +432,8 @@ let sessionTests =
                     // the User was told and asked to leave: the Session is gone, not open again
                     insertRow
                         cs
-                        "insert into session_acknowledged (session_id, at) values ('s-1', $at)"
-                        [ "$at", box (SqlSessions.ms t0) ]
+                        "insert into session_acknowledged (session_id, at) values ('s-1', @at)"
+                        [ "@at", box (SqlSessions.ms t0) ]
 
                     match loadedSession cs "s-1" with
                     | Some(Choice2Of2 None) -> ()
@@ -448,8 +448,8 @@ let sessionTests =
 
                     insertRow
                         cs
-                        "insert into session_ending (session_id, ending, at) values ('s-1', 'left-the-building', $at)"
-                        [ "$at", box (SqlSessions.ms t0) ]
+                        "insert into session_ending (session_id, ending, at) values ('s-1', 'left-the-building', @at)"
+                        [ "@at", box (SqlSessions.ms t0) ]
 
                     match loadedSession cs "s-1" with
                     | Some(Choice2Of2(Some(SessionEnding.Unreadable, at))) -> at |> Expect.equal "when it ended" t0
@@ -894,15 +894,15 @@ let writerTests =
                         SqlSessions.command
                             conn
                             null
-                            "update session_opened_with set ehr_data = $ehr where session_id = $sid"
+                            "update session_opened_with set ehr_data = @ehr where session_id = @sid"
                             [
-                                "$ehr",
+                                "@ehr",
                                 box (
                                     SqlEhrPatient.ehrPatientJson (
                                         StubEhrPatient.patient StubEhrPatient.measuredOn "stub-patient"
                                     )
                                 )
-                                "$sid", box "s-1"
+                                "@sid", box "s-1"
                             ]
 
                     cmd.ExecuteNonQuery() |> ignore
@@ -1327,10 +1327,10 @@ module SqlCredentialsLoad =
                 null
                 """
                 select c.code_mac from confirmation_code c
-                where c.user_id = $u and not exists (select 1 from code_spent s where s.code_id = c.id)
+                where c.user_id = @u and not exists (select 1 from code_spent s where s.code_id = c.id)
                 order by c.id desc limit 1
                 """
-                [ ("$u", box userId) ]
+                [ ("@u", box userId) ]
 
         match cmd.ExecuteScalar() with
         | null -> None
@@ -1725,13 +1725,13 @@ let flightWriteTests =
                         SqlSessions.command
                             conn
                             null
-                            "insert into challenge (session_id, nonce, digest, expiry, at) values ($sid, $n, $d, $e, $at)"
+                            "insert into challenge (session_id, nonce, digest, expiry, at) values (@sid, @n, @d, @e, @at)"
                             [
-                                "$sid", box "s-1"
-                                "$n", box "c-0"
-                                "$d", box "digest-0"
-                                "$e", box (SqlSessions.ms (t0.AddMinutes 2.0))
-                                "$at", box (SqlSessions.ms t0)
+                                "@sid", box "s-1"
+                                "@n", box "c-0"
+                                "@d", box "digest-0"
+                                "@e", box (SqlSessions.ms (t0.AddMinutes 2.0))
+                                "@at", box (SqlSessions.ms t0)
                             ]
 
                     cmd.ExecuteNonQuery() |> ignore

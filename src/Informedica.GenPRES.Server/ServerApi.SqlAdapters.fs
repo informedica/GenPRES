@@ -12,9 +12,18 @@ module CoreBirthDate = Informedica.GenCore.Lib.Patients.BirthDate
 module SqlSchema =
 
     open System
+    open System.Data.Common
     open System.IO
     open System.Reflection
     open Microsoft.Data.Sqlite
+
+
+    /// Adds a named parameter to a command.
+    let addParameter name value (cmd: DbCommand) =
+        let p = cmd.CreateParameter()
+        p.ParameterName <- name
+        p.Value <- value
+        cmd.Parameters.Add p |> ignore
 
 
     /// A migration script with its number, name and SQL.
@@ -84,7 +93,7 @@ module SqlSchema =
         |> ofScripts
 
 
-    let private execute (conn: SqliteConnection) (tx: SqliteTransaction) (sql: string) =
+    let private execute (conn: DbConnection) (tx: DbTransaction) (sql: string) =
         use cmd = conn.CreateCommand()
         cmd.Transaction <- tx
         cmd.CommandText <- sql
@@ -120,11 +129,9 @@ module SqlSchema =
 
                     use row = conn.CreateCommand()
                     row.Transaction <- tx
-                    row.CommandText <- "insert into schema_version (migration, applied_at) values ($m, $at)"
-                    row.Parameters.AddWithValue("$m", m.Number) |> ignore
-
-                    row.Parameters.AddWithValue("$at", DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
-                    |> ignore
+                    row.CommandText <- "insert into schema_version (migration, applied_at) values (@m, @at)"
+                    row |> addParameter "@m" m.Number
+                    row |> addParameter "@at" (DateTimeOffset.UtcNow.ToUnixTimeMilliseconds())
 
                     row.ExecuteNonQuery() |> ignore
 
@@ -192,8 +199,10 @@ module SqlEhrPatient =
 module SqlDatabase =
 
     open System
+    open System.Data.Common
     open System.IO
     open Microsoft.Data.Sqlite
+    open SqlSchema
     open Informedica.GenOrder.Lib
     open Informedica.Utils.Lib.BCL
 
@@ -339,10 +348,10 @@ module SqlDatabase =
             select version_id, no, patient_id, base, signed_by_user_id, signed_by_display_name,
                    signed_at, verified, json_version, plan, ehr_json_version, ehr_data,
                    patient_name, birth_year, birth_month, birth_day
-            from order_plan where patient_id = $patient order by no desc
+            from order_plan where patient_id = @patient order by no desc
             """
 
-        cmd.Parameters.AddWithValue("$patient", patientId) |> ignore
+        cmd |> addParameter "@patient" patientId
         use r = cmd.ExecuteReader()
 
         let text i = if r.IsDBNull i then None else Some(r.GetString i)
@@ -377,8 +386,8 @@ module SqlDatabase =
     /// Inserts a version in the transaction given: its fields, the order plan and the EHR data as
     /// JSON, and the identity of the patient.
     let insertVersion
-        (conn: SqliteConnection)
-        (tx: SqliteTransaction)
+        (conn: DbConnection)
+        (tx: DbTransaction)
         (v: OrderPlanVersion)
         (whom: Informedica.GenCore.Lib.Patients.PatientIdentity option)
         =
@@ -391,42 +400,46 @@ module SqlDatabase =
                 (version_id, no, patient_id, base, signed_by_user_id, signed_by_display_name,
                  signed_at, verified, json_version, plan, ehr_json_version, ehr_data,
                  patient_name, birth_year, birth_month, birth_day)
-            values ($id, $no, $patient, $base, $user, $name, $at, $verified, $json_version, $plan,
-                    $ehr_json_version, $ehr_data, $patient_name, $birth_year, $birth_month, $birth_day)
+            values (@id, @no, @patient, @base, @user, @name, @at, @verified, @json_version, @plan,
+                    @ehr_json_version, @ehr_data, @patient_name, @birth_year, @birth_month, @birth_day)
             """
 
-        let add (name: string) (value: obj) = cmd.Parameters.AddWithValue(name, value) |> ignore
+        let add name value = cmd |> addParameter name value
 
         let orNull (value: 'a option) =
             value |> Option.map box |> Option.defaultValue (box DBNull.Value)
 
-        add "$id" v.Id
-        add "$no" v.No
-        add "$patient" v.PatientId
-        add "$base" (v.Base |> orNull)
-        add "$user" v.SignedBy.UserId
-        add "$name" v.SignedBy.DisplayName
-        add "$at" (DateTimeOffset(v.SignedAt, TimeSpan.Zero).ToUnixTimeMilliseconds())
-        add "$verified" (if v.Verified then 1 else 0)
-        add "$json_version" jsonVersion
-        add "$plan" (toJson v)
+        add "@id" v.Id
+        add "@no" v.No
+        add "@patient" v.PatientId
+        add "@base" (v.Base |> orNull)
+        add "@user" v.SignedBy.UserId
+        add "@name" v.SignedBy.DisplayName
+        add "@at" (DateTimeOffset(v.SignedAt, TimeSpan.Zero).ToUnixTimeMilliseconds())
+        add "@verified" (if v.Verified then 1 else 0)
+        add "@json_version" jsonVersion
+        add "@plan" (toJson v)
         add
-            "$ehr_json_version"
+            "@ehr_json_version"
             (v.EhrPatient
              |> Option.map (fun _ -> SqlEhrPatient.ehrPatientJsonVersion)
              |> orNull)
-        add "$ehr_data" (v.EhrPatient |> Option.map SqlEhrPatient.ehrPatientJson |> orNull)
-        add "$patient_name" (whom |> Option.map _.Name |> orNull)
-        add "$birth_year" (whom |> Option.map (fun w -> int w.BirthDate.Year) |> orNull)
-        add "$birth_month" (whom |> Option.map (fun w -> int w.BirthDate.Month) |> orNull)
-        add "$birth_day" (whom |> Option.map (fun w -> int w.BirthDate.Day) |> orNull)
+        add "@ehr_data" (v.EhrPatient |> Option.map SqlEhrPatient.ehrPatientJson |> orNull)
+        add "@patient_name" (whom |> Option.map _.Name |> orNull)
+        add "@birth_year" (whom |> Option.map (fun w -> int w.BirthDate.Year) |> orNull)
+        add "@birth_month" (whom |> Option.map (fun w -> int w.BirthDate.Month) |> orNull)
+        add "@birth_day" (whom |> Option.map (fun w -> int w.BirthDate.Day) |> orNull)
         cmd.ExecuteNonQuery() |> ignore
 
 
-    /// True when a failure is another server's sign of the same order plan version number.
-    let isSameNumber (e: SqliteException) =
-        e.SqliteExtendedErrorCode = 2067
-        && e.Message.Contains "order_plan.patient_id, order_plan.no"
+    /// True when the failure is a unique violation on (patient_id, no): another server signed a version with the
+    /// same number.
+    let isSameNumber (e: exn) =
+        match e with
+        | :? SqliteException as e ->
+            e.SqliteExtendedErrorCode = 2067
+            && e.Message.Contains "order_plan.patient_id, order_plan.no"
+        | _ -> false
 
 
     /// <summary>
@@ -458,7 +471,9 @@ module SqlDatabase =
 module SqlSessions =
 
     open System
+    open System.Data.Common
     open Microsoft.Data.Sqlite
+    open SqlSchema
     open Informedica.GenPRES.Shared.Types
     // Opens Canonical, the serializer of the stored Dtos.
     open Informedica.GenOrder.Lib
@@ -507,18 +522,18 @@ module SqlSessions =
 
 
     /// Makes a command with parameters on a connection, in the transaction when one is given.
-    let command (conn: SqliteConnection) (tx: SqliteTransaction) (sql: string) (parameters: (string * obj) list) =
+    let command (conn: DbConnection) (tx: DbTransaction) (sql: string) (parameters: (string * obj) list) =
         let cmd = conn.CreateCommand()
         cmd.Transaction <- tx
         cmd.CommandText <- sql
 
         for name, value in parameters do
-            cmd.Parameters.AddWithValue(name, value) |> ignore
+            cmd |> addParameter name value
 
         cmd
 
 
-    let rows (conn: SqliteConnection) sql parameters (read: SqliteDataReader -> 'a) =
+    let rows (conn: DbConnection) sql parameters (read: DbDataReader -> 'a) =
         use cmd = command conn null sql parameters
         use r = cmd.ExecuteReader()
 
@@ -528,14 +543,14 @@ module SqlSessions =
         ]
 
 
-    let textOrNull (r: SqliteDataReader) (i: int) = if r.IsDBNull i then None else Some(r.GetString i)
+    let textOrNull (r: DbDataReader) (i: int) = if r.IsDBNull i then None else Some(r.GetString i)
 
 
     /// <summary>
     /// Loads the Launch with the nonce, or with the callback <c>state</c> when by is not "nonce", and its
     /// outcome. A Launch past its expiry loads as None. The caller rebuilds the Session an outcome names.
     /// </summary>
-    let loadLaunch (conn: SqliteConnection) (now: DateTime) (by: string) (value: string) =
+    let loadLaunch (conn: DbConnection) (now: DateTime) (by: string) (value: string) =
         // the column is chosen here, never interpolated from a caller's string
         let column = if by = "nonce" then "l.nonce" else "l.state"
 
@@ -544,9 +559,9 @@ module SqlSessions =
             $"""
             select l.nonce, l.state, l.patient_id, l.public_key, l.expiry, o.outcome, o.session_id, o.attempt
             from launch_record l left join launch_outcome o on o.nonce = l.nonce
-            where {column} = $value
+            where {column} = @value
             """
-            [ "$value", box value ]
+            [ "@value", box value ]
             (fun r ->
                 {|
                     Nonce = r.GetString 0
@@ -586,7 +601,7 @@ module SqlSessions =
 
     /// Reads the EHR data of a row from the version and JSON columns at the given indexes. Both null
     /// gives None; only one null gives an error.
-    let readEhrPatientColumns (today: DateTime) (r: SqliteDataReader) (version: int) (json: int) =
+    let readEhrPatientColumns (today: DateTime) (r: DbDataReader) (version: int) (json: int) =
         SqlEhrPatient.readEhrPatientColumns
             today
             (if r.IsDBNull version then
@@ -618,14 +633,14 @@ module SqlSessions =
     /// Loads the newest opened-with row of a Session: the act, the opened token, the version and head ids
     /// and the EHR data. An act or EHR data that cannot be read is an error, which makes the Session
     /// unreadable.
-    let loadOpenedWith (conn: SqliteConnection) (today: DateTime) (sid: string) =
+    let loadOpenedWith (conn: DbConnection) (today: DateTime) (sid: string) =
         rows
             conn
             """
             select version_id, head_id, opened_token, act, ehr_json_version, ehr_data
-            from session_opened_with where session_id = $sid order by id desc limit 1
+            from session_opened_with where session_id = @sid order by id desc limit 1
             """
-            [ "$sid", box sid ]
+            [ "@sid", box sid ]
             (fun r ->
                 {|
                     VersionId = textOrNull r 0
@@ -638,11 +653,11 @@ module SqlSessions =
         |> List.tryHead
 
 
-    let loadSeen (conn: SqliteConnection) (sid: string) =
+    let loadSeen (conn: DbConnection) (sid: string) =
         rows
             conn
-            "select at from session_seen where session_id = $sid order by id desc limit 1"
-            [ "$sid", box sid ]
+            "select at from session_seen where session_id = @sid order by id desc limit 1"
+            [ "@sid", box sid ]
             (fun r -> at (r.GetInt64 0))
         |> List.tryHead
 
@@ -650,17 +665,17 @@ module SqlSessions =
     /// Loads the ending of a Session and whether the Session is gone. The ending is a stored ending, or a
     /// supersession when the login has a newer Session, even one that has since closed. A closed or
     /// acknowledged Session is gone and has no ending.
-    let loadEnding (conn: SqliteConnection) (sid: string) (login: string option) (id: int64) =
+    let loadEnding (conn: DbConnection) (sid: string) (login: string option) (id: int64) =
         let acknowledged =
-            rows conn "select 1 from session_acknowledged where session_id = $sid" [ "$sid", box sid ] ignore
+            rows conn "select 1 from session_acknowledged where session_id = @sid" [ "@sid", box sid ] ignore
             |> List.isEmpty
             |> not
 
         let ending =
             rows
                 conn
-                "select ending, at from session_ending where session_id = $sid"
-                [ "$sid", box sid ]
+                "select ending, at from session_ending where session_id = @sid"
+                [ "@sid", box sid ]
                 (fun r -> r.GetString 0, at (r.GetInt64 1))
             |> List.tryHead
 
@@ -669,8 +684,8 @@ module SqlSessions =
             |> Option.bind (fun login ->
                 rows
                     conn
-                    "select opened_at from session where login = $login and id > $id order by id desc limit 1"
-                    [ "$login", box login; "$id", box id ]
+                    "select opened_at from session where login = @login and id > @id order by id desc limit 1"
+                    [ "@login", box login; "@id", box id ]
                     (fun r -> at (r.GetInt64 0))
                 |> List.tryHead
             )
@@ -714,14 +729,14 @@ module SqlSessions =
     /// Loads the Session with the id and finds its head with headOf. Returns Choice1Of2 with the Session, or
     /// with the error when it cannot be read; Choice2Of2 with the ending of an ended Session, or None for a
     /// closed or acknowledged one. Returns None when there is no row.
-    let loadSession (conn: SqliteConnection) (today: DateTime) (headOf: string -> StoredVersion option) (sid: string) =
+    let loadSession (conn: DbConnection) (today: DateTime) (headOf: string -> StoredVersion option) (sid: string) =
         rows
             conn
             """
             select id, login, user_id, user_display, user_role, patient_id, key_thumbprint, opened_at
-            from session where session_id = $sid
+            from session where session_id = @sid
             """
-            [ "$sid", box sid ]
+            [ "@sid", box sid ]
             (fun r ->
                 {|
                     Id = r.GetInt64 0
@@ -798,7 +813,7 @@ module SqlSessions =
         | Session.StoredEnding.Ended SessionEnding.InactiveTab -> "inactive-tab"
 
 
-    let exec (conn: SqliteConnection) (tx: SqliteTransaction) sql parameters =
+    let exec (conn: DbConnection) (tx: DbTransaction) sql parameters =
         use cmd = command conn tx sql parameters
         cmd.ExecuteNonQuery() |> ignore
 
@@ -826,7 +841,7 @@ module SqlSessions =
 
 
     /// Inserts the rows of one write in the transaction.
-    let run (conn: SqliteConnection) (tx: SqliteTransaction) (write: Session.Persist) =
+    let run (conn: DbConnection) (tx: DbTransaction) (write: Session.Persist) =
         match write with
         | Session.WriteVersion(v, whom) -> SqlDatabase.insertVersion conn tx v whom
         | Session.RecordLaunch r ->
@@ -835,13 +850,13 @@ module SqlSessions =
             exec
                 conn
                 tx
-                "insert into launch_record (nonce, state, patient_id, public_key, expiry) values ($n, $s, $p, $k, $e)"
+                "insert into launch_record (nonce, state, patient_id, public_key, expiry) values (@n, @s, @p, @k, @e)"
                 [
-                    "$n", box r.Nonce
-                    "$s", box r.State
-                    "$p", box r.PatientId
-                    "$k", box key
-                    "$e", box (ms r.Expiry)
+                    "@n", box r.Nonce
+                    "@s", box r.State
+                    "@p", box r.PatientId
+                    "@k", box key
+                    "@e", box (ms r.Expiry)
                 ]
         | Session.RecordLaunchOutcome(nonce, outcome, at) ->
             let word, sessionId, attempt =
@@ -855,13 +870,13 @@ module SqlSessions =
             exec
                 conn
                 tx
-                "insert into launch_outcome (nonce, outcome, session_id, attempt, at) values ($n, $o, $s, $a, $at)"
+                "insert into launch_outcome (nonce, outcome, session_id, attempt, at) values (@n, @o, @s, @a, @at)"
                 [
-                    "$n", box nonce
-                    "$o", box word
-                    "$s", nullable sessionId
-                    "$a", nullable attempt
-                    "$at", box (ms at)
+                    "@n", box nonce
+                    "@o", box word
+                    "@s", nullable sessionId
+                    "@a", nullable attempt
+                    "@at", box (ms at)
                 ]
         | Session.OpenSession(sid, session) ->
             exec
@@ -870,17 +885,17 @@ module SqlSessions =
                 """
                 insert into session
                     (session_id, login, user_id, user_display, user_role, patient_id, key_thumbprint, opened_at)
-                values ($sid, $login, $uid, $name, $role, $pid, $key, $at)
+                values (@sid, @login, @uid, @name, @role, @pid, @key, @at)
                 """
                 [
-                    "$sid", box sid
-                    "$login", nullable session.Login
-                    "$uid", nullable (session.Opened.User |> Option.map _.UserId)
-                    "$name", nullable (session.Opened.User |> Option.map _.DisplayName)
-                    "$role", nullable (session.Opened.User |> Option.map (_.Role >> roleWord))
-                    "$pid", nullable session.Opened.PatientId
-                    "$key", nullable session.Opened.KeyThumbprint
-                    "$at", box (ms session.Seen)
+                    "@sid", box sid
+                    "@login", nullable session.Login
+                    "@uid", nullable (session.Opened.User |> Option.map _.UserId)
+                    "@name", nullable (session.Opened.User |> Option.map _.DisplayName)
+                    "@role", nullable (session.Opened.User |> Option.map (_.Role >> roleWord))
+                    "@pid", nullable session.Opened.PatientId
+                    "@key", nullable session.Opened.KeyThumbprint
+                    "@at", box (ms session.Seen)
                 ]
         | Session.RecordOpenedWith(sid, session, at) ->
             let token = session.Opened.OpenedToken |> Option.map (fun (OpenedToken t) -> t)
@@ -891,36 +906,36 @@ module SqlSessions =
                 """
                 insert into session_opened_with
                     (session_id, act, version_id, head_id, opened_token, ehr_json_version, ehr_data, at)
-                values ($sid, $act, $version, $head, $token, $ejv, $ehr, $at)
+                values (@sid, @act, @version, @head, @token, @ejv, @ehr, @at)
                 """
                 [
-                    "$sid", box sid
-                    "$act", box (actWord session.Opened.Act)
-                    "$version", nullable session.OpenedWith
-                    "$head", nullable (session.Opened.Head |> Option.map StoredVersion.id)
-                    "$token", nullable token
-                    "$ejv", nullable (session.Opened.EhrPatient |> Option.map (fun _ -> ehrPatientJsonVersion))
-                    "$ehr", nullable (session.Opened.EhrPatient |> Option.map ehrPatientJson)
-                    "$at", box (ms at)
+                    "@sid", box sid
+                    "@act", box (actWord session.Opened.Act)
+                    "@version", nullable session.OpenedWith
+                    "@head", nullable (session.Opened.Head |> Option.map StoredVersion.id)
+                    "@token", nullable token
+                    "@ejv", nullable (session.Opened.EhrPatient |> Option.map (fun _ -> ehrPatientJsonVersion))
+                    "@ehr", nullable (session.Opened.EhrPatient |> Option.map ehrPatientJson)
+                    "@at", box (ms at)
                 ]
         | Session.RecordSeen(sid, at) ->
             exec
                 conn
                 tx
-                "insert into session_seen (session_id, at) values ($sid, $at)"
-                [ "$sid", box sid; "$at", box (ms at) ]
+                "insert into session_seen (session_id, at) values (@sid, @at)"
+                [ "@sid", box sid; "@at", box (ms at) ]
         | Session.EndSession(sid, ending, at) ->
             exec
                 conn
                 tx
-                "insert into session_ending (session_id, ending, at) values ($sid, $e, $at)"
-                [ "$sid", box sid; "$e", box (endingWord ending); "$at", box (ms at) ]
+                "insert into session_ending (session_id, ending, at) values (@sid, @e, @at)"
+                [ "@sid", box sid; "@e", box (endingWord ending); "@at", box (ms at) ]
         | Session.AcknowledgeEnding(sid, at) ->
             exec
                 conn
                 tx
-                "insert into session_acknowledged (session_id, at) values ($sid, $at)"
-                [ "$sid", box sid; "$at", box (ms at) ]
+                "insert into session_acknowledged (session_id, at) values (@sid, @at)"
+                [ "@sid", box sid; "@at", box (ms at) ]
         | Session.WriteCredential(userId, event, credential, at) ->
             exec
                 conn
@@ -928,16 +943,16 @@ module SqlSessions =
                 """
                 insert into credential_event
                     (user_id, event, pin_salt, pin_hash, wrong_count, locked_until, at)
-                values ($u, $e, $salt, $hash, $wrong, $locked, $at)
+                values (@u, @e, @salt, @hash, @wrong, @locked, @at)
                 """
                 [
-                    "$u", box userId
-                    "$e", box event
-                    "$salt", nullable (credential.PinHash |> Option.map _.Salt)
-                    "$hash", nullable (credential.PinHash |> Option.map _.Hash)
-                    "$wrong", box credential.WrongCount
-                    "$locked", nullable (credential.LockedUntil |> Option.map ms)
-                    "$at", box (ms at)
+                    "@u", box userId
+                    "@e", box event
+                    "@salt", nullable (credential.PinHash |> Option.map _.Salt)
+                    "@hash", nullable (credential.PinHash |> Option.map _.Hash)
+                    "@wrong", box credential.WrongCount
+                    "@locked", nullable (credential.LockedUntil |> Option.map ms)
+                    "@at", box (ms at)
                 ]
         | Session.WriteCode(code, at) ->
             exec
@@ -945,14 +960,14 @@ module SqlSessions =
                 tx
                 """
                 insert into confirmation_code (user_id, mail_address, code_mac, expiry, at)
-                values ($u, $mail, $mac, $expiry, $at)
+                values (@u, @mail, @mac, @expiry, @at)
                 """
                 [
-                    "$u", box code.UserId
-                    "$mail", box code.MailAddress
-                    "$mac", box code.CodeMac
-                    "$expiry", box (ms code.Expiry)
-                    "$at", box (ms at)
+                    "@u", box code.UserId
+                    "@mail", box code.MailAddress
+                    "@mac", box code.CodeMac
+                    "@expiry", box (ms code.Expiry)
+                    "@at", box (ms at)
                 ]
         // A try and a spend name the code by its mac, because another server may have mailed a newer
         // code meanwhile and a try of the older code must not void it. A spent code matches nothing,
@@ -963,24 +978,25 @@ module SqlSessions =
                 tx
                 """
                 insert into code_try (code_id, at)
-                select c.id, $at from confirmation_code c
-                where c.user_id = $u and c.code_mac = $mac
+                select c.id, @at from confirmation_code c
+                where c.user_id = @u and c.code_mac = @mac
                   and not exists (select 1 from code_spent s where s.code_id = c.id)
                 order by c.id desc limit 1
                 """
-                [ "$u", box userId; "$mac", box codeMac; "$at", box (ms at) ]
+                [ "@u", box userId; "@mac", box codeMac; "@at", box (ms at) ]
         | Session.SpendCode(userId, codeMac, at) ->
             exec
                 conn
                 tx
                 """
-                insert or ignore into code_spent (code_id, at)
-                select c.id, $at from confirmation_code c
-                where c.user_id = $u and c.code_mac = $mac
+                insert into code_spent (code_id, at)
+                select c.id, @at from confirmation_code c
+                where c.user_id = @u and c.code_mac = @mac
                   and not exists (select 1 from code_spent s where s.code_id = c.id)
                 order by c.id desc limit 1
+                on conflict do nothing
                 """
-                [ "$u", box userId; "$mac", box codeMac; "$at", box (ms at) ]
+                [ "@u", box userId; "@mac", box codeMac; "@at", box (ms at) ]
         | Session.WriteEnrolment(e, at) ->
             let (PublicKey key) = e.PublicKey
 
@@ -989,33 +1005,34 @@ module SqlSessions =
                 tx
                 """
                 insert into enrolment (attempt, user_id, login, display_name, patient_id, public_key, at)
-                values ($a, $u, $l, $d, $p, $k, $at)
+                values (@a, @u, @l, @d, @p, @k, @at)
                 """
                 [
-                    "$a", box e.Attempt
-                    "$u", box e.UserId
-                    "$l", box e.Login
-                    "$d", box e.DisplayName
-                    "$p", box e.PatientId
-                    "$k", box key
-                    "$at", box (ms at)
+                    "@a", box e.Attempt
+                    "@u", box e.UserId
+                    "@l", box e.Login
+                    "@d", box e.DisplayName
+                    "@p", box e.PatientId
+                    "@k", box key
+                    "@at", box (ms at)
                 ]
         // Dropping a dropped attempt is ignored, because one request can drop the same attempt twice.
         | Session.DropEnrolmentWrite(attempt, at) ->
             exec
                 conn
                 tx
-                "insert or ignore into enrolment_dropped (attempt, at) values ($a, $at)"
-                [ "$a", box attempt; "$at", box (ms at) ]
+                "insert into enrolment_dropped (attempt, at) values (@a, @at) on conflict do nothing"
+                [ "@a", box attempt; "@at", box (ms at) ]
         | Session.DropEnrolmentsOf(userId, at) ->
             exec
                 conn
                 tx
                 """
-                insert or ignore into enrolment_dropped (attempt, at)
-                select attempt, $at from enrolment where user_id = $u
+                insert into enrolment_dropped (attempt, at)
+                select attempt, @at from enrolment where user_id = @u
+                on conflict do nothing
                 """
-                [ "$u", box userId; "$at", box (ms at) ]
+                [ "@u", box userId; "@at", box (ms at) ]
         | Session.WriteNotice(sid, notice, at) ->
             exec
                 conn
@@ -1023,17 +1040,17 @@ module SqlSessions =
                 """
                 insert into data_notice
                     (session_id, nonce, json_version, data, ehr_json_version, ehr_data, expiry, at)
-                values ($sid, $n, $jv, $data, $ejv, $ehr, $e, $at)
+                values (@sid, @n, @jv, @data, @ejv, @ehr, @e, @at)
                 """
                 [
-                    "$sid", box sid
-                    "$n", box notice.Nonce
-                    "$jv", nullable (notice.PatientData |> Option.map (fun _ -> patientDataJsonVersion))
-                    "$data", nullable (notice.PatientData |> Option.map patientDataJson)
-                    "$ejv", nullable (notice.EhrPatient |> Option.map (fun _ -> ehrPatientJsonVersion))
-                    "$ehr", nullable (notice.EhrPatient |> Option.map ehrPatientJson)
-                    "$e", box (ms notice.Expiry)
-                    "$at", box (ms at)
+                    "@sid", box sid
+                    "@n", box notice.Nonce
+                    "@jv", nullable (notice.PatientData |> Option.map (fun _ -> patientDataJsonVersion))
+                    "@data", nullable (notice.PatientData |> Option.map patientDataJson)
+                    "@ejv", nullable (notice.EhrPatient |> Option.map (fun _ -> ehrPatientJsonVersion))
+                    "@ehr", nullable (notice.EhrPatient |> Option.map ehrPatientJson)
+                    "@e", box (ms notice.Expiry)
+                    "@at", box (ms at)
                 ]
         | Session.WriteChallenge(sid, challenge, at) ->
             exec
@@ -1042,16 +1059,16 @@ module SqlSessions =
                 """
                 insert into challenge
                     (session_id, nonce, digest, ehr_json_version, ehr_data, expiry, at)
-                values ($sid, $n, $d, $ejv, $ehr, $e, $at)
+                values (@sid, @n, @d, @ejv, @ehr, @e, @at)
                 """
                 [
-                    "$sid", box sid
-                    "$n", box challenge.Nonce
-                    "$d", box challenge.Digest
-                    "$ejv", nullable (challenge.EhrPatient |> Option.map (fun _ -> ehrPatientJsonVersion))
-                    "$ehr", nullable (challenge.EhrPatient |> Option.map ehrPatientJson)
-                    "$e", box (ms challenge.Expiry)
-                    "$at", box (ms at)
+                    "@sid", box sid
+                    "@n", box challenge.Nonce
+                    "@d", box challenge.Digest
+                    "@ejv", nullable (challenge.EhrPatient |> Option.map (fun _ -> ehrPatientJsonVersion))
+                    "@ehr", nullable (challenge.EhrPatient |> Option.map ehrPatientJson)
+                    "@e", box (ms challenge.Expiry)
+                    "@at", box (ms at)
                 ]
         // The commit names its challenge by nonce, because another server may have issued a newer
         // challenge that the User is answering.
@@ -1060,13 +1077,14 @@ module SqlSessions =
                 conn
                 tx
                 """
-                insert or ignore into challenge_spent (challenge_id, at)
-                select c.id, $at from challenge c
-                where c.session_id = $sid and c.nonce = $n
+                insert into challenge_spent (challenge_id, at)
+                select c.id, @at from challenge c
+                where c.session_id = @sid and c.nonce = @n
                   and not exists (select 1 from challenge_spent s where s.challenge_id = c.id)
                 order by c.id desc limit 1
+                on conflict do nothing
                 """
-                [ "$sid", box sid; "$n", box nonce; "$at", box (ms at) ]
+                [ "@sid", box sid; "@n", box nonce; "@at", box (ms at) ]
         | Session.RememberAnswer(sid, key, outcome, at) ->
             let answer, versionId, token, left, until =
                 match outcome with
@@ -1081,19 +1099,20 @@ module SqlSessions =
                 conn
                 tx
                 """
-                insert or ignore into submission_answer
+                insert into submission_answer
                     (session_id, idem_key, answer, version_id, opened_token, attempts_left, locked_until, at)
-                values ($sid, $k, $a, $v, $t, $left, $until, $at)
+                values (@sid, @k, @a, @v, @t, @left, @until, @at)
+                on conflict do nothing
                 """
                 [
-                    "$sid", box sid
-                    "$k", box key
-                    "$a", box answer
-                    "$v", nullable versionId
-                    "$t", nullable token
-                    "$left", nullable left
-                    "$until", nullable (until |> Option.map ms)
-                    "$at", box (ms at)
+                    "@sid", box sid
+                    "@k", box key
+                    "@a", box answer
+                    "@v", nullable versionId
+                    "@t", nullable token
+                    "@left", nullable left
+                    "@until", nullable (until |> Option.map ms)
+                    "@at", box (ms at)
                 ]
 
 
@@ -1257,22 +1276,22 @@ module SqlSessions =
 
 
     /// Inserts the audit entries of a request in the transaction of its writes.
-    let appendAudit (conn: SqliteConnection) (tx: SqliteTransaction) (now: DateTime) (writes: Session.Persist list) =
+    let appendAudit (conn: DbConnection) (tx: DbTransaction) (now: DateTime) (writes: Session.Persist list) =
         for e in auditOf now writes do
             exec
                 conn
                 tx
                 """
                 insert into audit_entry (at, session_id, actor, action, outcome, detail)
-                values ($at, $sid, $actor, $action, $outcome, $detail)
+                values (@at, @sid, @actor, @action, @outcome, @detail)
                 """
                 [
-                    "$at", box (ms e.At)
-                    "$sid", nullable e.SessionId
-                    "$actor", nullable e.Actor
-                    "$action", box e.Action
-                    "$outcome", box e.Outcome
-                    "$detail", nullable e.Detail
+                    "@at", box (ms e.At)
+                    "@sid", nullable e.SessionId
+                    "@actor", nullable e.Actor
+                    "@action", box e.Action
+                    "@outcome", box e.Outcome
+                    "@detail", nullable e.Detail
                 ]
 
 
@@ -1304,7 +1323,7 @@ module SqlSessions =
                 tx.Commit()
                 Session.StoreOutcome.Written
             with
-            | :? SqliteException as e when SqlDatabase.isSameNumber e ->
+            | e when SqlDatabase.isSameNumber e ->
                 tx.Rollback()
 
                 let patient =
@@ -1332,14 +1351,14 @@ module SqlSessions =
 
     /// Loads the credential of a person from the newest credential event, which holds it whole. A person
     /// without events, such as a Prescriber who never enrolled, has no credential.
-    let loadCredential (conn: SqliteConnection) (userId: string) =
+    let loadCredential (conn: DbConnection) (userId: string) =
         rows
             conn
             """
             select pin_salt, pin_hash, wrong_count, locked_until
-            from credential_event where user_id = $u order by id desc limit 1
+            from credential_event where user_id = @u order by id desc limit 1
             """
-            [ ("$u", box userId) ]
+            [ ("@u", box userId) ]
             (fun r ->
                 {
                     PinHash =
@@ -1362,18 +1381,18 @@ module SqlSessions =
     /// Loads the newest confirmation code of a person with its count of wrong tries. Returns None when
     /// that code is spent or expired; an older code never takes its place.
     /// </summary>
-    let loadCode (conn: SqliteConnection) (now: DateTime) (userId: string) =
+    let loadCode (conn: DbConnection) (now: DateTime) (userId: string) =
         rows
             conn
             """
             select c.id, c.mail_address, c.code_mac, c.expiry,
                    (select count(*) from code_try t where t.code_id = c.id),
-                   exists (select 1 from code_spent s where s.code_id = c.id)
+                   case when exists (select 1 from code_spent s where s.code_id = c.id) then 1 else 0 end
             from confirmation_code c
-            where c.user_id = $u
+            where c.user_id = @u
             order by c.id desc limit 1
             """
-            [ ("$u", box userId) ]
+            [ ("@u", box userId) ]
             (fun r ->
                 r.GetInt64 5 = 1L,
                 ({
@@ -1391,16 +1410,16 @@ module SqlSessions =
 
     /// Loads the enrolment attempts that are not dropped, by attempt id when by is "attempt" and by user id
     /// otherwise. dropEnrolment and supplyPin need every attempt of a person.
-    let loadEnrolments (conn: SqliteConnection) (by: string) (value: string) =
+    let loadEnrolments (conn: DbConnection) (by: string) (value: string) =
         rows
             conn
             $"""
             select e.attempt, e.user_id, e.login, e.display_name, e.patient_id, e.public_key
             from enrolment e
-            where e.{if by = "attempt" then "attempt" else "user_id"} = $v
+            where e.{if by = "attempt" then "attempt" else "user_id"} = @v
               and not exists (select 1 from enrolment_dropped d where d.attempt = e.attempt)
             """
-            [ ("$v", box value) ]
+            [ ("@v", box value) ]
             (fun r ->
                 {
                     Attempt = r.GetString 0
@@ -1416,7 +1435,7 @@ module SqlSessions =
 
     /// Loads an enrolment attempt into the state, with the other attempts of the same person, the live
     /// code and the credential of that person.
-    let withEnrolment (conn: SqliteConnection) (now: DateTime) (attempt: string) (state: Session.State) =
+    let withEnrolment (conn: DbConnection) (now: DateTime) (attempt: string) (state: Session.State) =
         match loadEnrolments conn "attempt" attempt |> List.tryHead with
         // The database decides: an attempt another server dropped is removed from this server's state.
         | None -> { state with Enrolments = state.Enrolments |> Map.remove attempt }
@@ -1437,7 +1456,7 @@ module SqlSessions =
 
 
     /// Loads the credential of a person into the state; a signature is checked against it.
-    let withCredential (conn: SqliteConnection) (userId: string) (state: Session.State) =
+    let withCredential (conn: DbConnection) (userId: string) (state: Session.State) =
         match loadCredential conn userId with
         | None -> { state with Credentials = state.Credentials |> Map.remove userId }
         | Some c -> { state with Credentials = state.Credentials |> Map.add userId c }
@@ -1448,14 +1467,14 @@ module SqlSessions =
     /// Loads the newest data notice of a Session while it has not expired. A notice that cannot be read is
     /// returned as an error whatever its expiry, and makes the Session unreadable. A notice with patient
     /// data but no EHR data is ignored, because it cannot be matched to an EHR read.
-    let loadNotice (conn: SqliteConnection) (now: DateTime) (today: DateTime) (sid: string) =
+    let loadNotice (conn: DbConnection) (now: DateTime) (today: DateTime) (sid: string) =
         rows
             conn
             """
             select nonce, json_version, data, expiry, ehr_json_version, ehr_data
-            from data_notice where session_id = $sid order by id desc limit 1
+            from data_notice where session_id = @sid order by id desc limit 1
             """
-            [ ("$sid", box sid) ]
+            [ ("@sid", box sid) ]
             (fun r ->
                 let data =
                     match r.IsDBNull 1, r.IsDBNull 2 with
@@ -1487,18 +1506,18 @@ module SqlSessions =
 
     /// Loads the newest challenge of a Session unless it is spent or expired. A row that cannot be read is
     /// returned as an error.
-    let loadChallenge (conn: SqliteConnection) (now: DateTime) (today: DateTime) (sid: string) =
+    let loadChallenge (conn: DbConnection) (now: DateTime) (today: DateTime) (sid: string) =
         rows
             conn
             """
             select c.nonce, c.digest, c.expiry,
-                   exists (select 1 from challenge_spent s where s.challenge_id = c.id),
+                   case when exists (select 1 from challenge_spent s where s.challenge_id = c.id) then 1 else 0 end,
                    c.ehr_json_version, c.ehr_data
             from challenge c
-            where c.session_id = $sid
+            where c.session_id = @sid
             order by c.id desc limit 1
             """
-            [ ("$sid", box sid) ]
+            [ ("@sid", box sid) ]
             (fun r ->
                 let spent = r.GetInt64 3 = 1L
 
@@ -1549,7 +1568,7 @@ module SqlSessions =
     /// unknown answer word or a version that cannot be found gives None, and the Submission runs again.
     let loadAnswer
         (zone: TimeZoneInfo)
-        (conn: SqliteConnection)
+        (conn: DbConnection)
         (headOf: string -> StoredVersion option)
         (sid: string)
         (key: string)
@@ -1559,9 +1578,9 @@ module SqlSessions =
             conn
             """
             select answer, version_id, opened_token, attempts_left, locked_until, at
-            from submission_answer where session_id = $sid and idem_key = $k
+            from submission_answer where session_id = @sid and idem_key = @k
             """
-            [ ("$sid", box sid); ("$k", box key) ]
+            [ ("@sid", box sid); ("@k", box key) ]
             (fun r ->
                 let word = r.GetString 0
                 let versionId = textOrNull r 1
@@ -1621,11 +1640,11 @@ module SqlSessions =
 
 
     /// Reads the patient id a Session was opened on, or None.
-    let patientOfSession (conn: SqliteConnection) (sid: string) =
+    let patientOfSession (conn: DbConnection) (sid: string) =
         rows
             conn
-            "select patient_id from session where session_id = $sid"
-            [ ("$sid", box sid) ]
+            "select patient_id from session where session_id = @sid"
+            [ ("@sid", box sid) ]
             (fun r -> textOrNull r 0)
         |> List.tryHead
         |> Option.flatten
@@ -1645,7 +1664,7 @@ module SqlSessions =
         (warn: string -> unit)
         (cs: string)
         (zone: TimeZoneInfo)
-        (conn: SqliteConnection)
+        (conn: DbConnection)
         (now: DateTime)
         (sid: string)
         (state: Session.State)
@@ -1705,11 +1724,11 @@ module SqlSessions =
 
 
     /// Returns the id of the newest Session of a login, ended or not. A new open supersedes that Session.
-    let newestOfLogin (conn: SqliteConnection) (login: string) =
+    let newestOfLogin (conn: DbConnection) (login: string) =
         rows
             conn
-            "select session_id from session where login = $login order by id desc limit 1"
-            [ ("$login", box login) ]
+            "select session_id from session where login = @login order by id desc limit 1"
+            [ ("@login", box login) ]
             (fun r -> r.GetString 0)
         |> List.tryHead
 
@@ -1719,11 +1738,11 @@ module SqlSessions =
     /// outcome for its lifetime, so a browser that presents the Launch again goes straight to the app.
     /// <c>loadSession</c> returns no Session for an ended Session, so this reads the rows directly.
     /// </summary>
-    let openedOf (conn: SqliteConnection) (today: DateTime) (headOf: string -> StoredVersion option) (sid: string) =
+    let openedOf (conn: DbConnection) (today: DateTime) (headOf: string -> StoredVersion option) (sid: string) =
         rows
             conn
-            "select user_id, user_display, user_role, patient_id, key_thumbprint from session where session_id = $sid"
-            [ ("$sid", box sid) ]
+            "select user_id, user_display, user_role, patient_id, key_thumbprint from session where session_id = @sid"
+            [ ("@sid", box sid) ]
             (fun r ->
                 {|
                     UserId = textOrNull r 0
@@ -1762,7 +1781,7 @@ module SqlSessions =
         warn
         (cs: string)
         (zone: TimeZoneInfo)
-        (conn: SqliteConnection)
+        (conn: DbConnection)
         (now: DateTime)
         (login: string)
         (state: Session.State)
@@ -1792,7 +1811,7 @@ module SqlSessions =
         warn
         (cs: string)
         (zone: TimeZoneInfo)
-        (conn: SqliteConnection)
+        (conn: DbConnection)
         (now: DateTime)
         (by: string)
         (value: string)
@@ -1949,15 +1968,15 @@ module SqlSessions =
                         """
                         insert into credential_event
                             (user_id, event, pin_salt, pin_hash, wrong_count, locked_until, at)
-                        select $u, 'seeded', $salt, $hash, $wrong, null, $at
-                        where not exists (select 1 from credential_event where user_id = $u)
+                        select @u, 'seeded', @salt, @hash, @wrong, null, @at
+                        where not exists (select 1 from credential_event where user_id = @u)
                         """
                         [
-                            "$u", box login
-                            "$salt", nullable (credential.PinHash |> Option.map _.Salt)
-                            "$hash", nullable (credential.PinHash |> Option.map _.Hash)
-                            "$wrong", box credential.WrongCount
-                            "$at", box (ms now)
+                            "@u", box login
+                            "@salt", nullable (credential.PinHash |> Option.map _.Salt)
+                            "@hash", nullable (credential.PinHash |> Option.map _.Hash)
+                            "@wrong", box credential.WrongCount
+                            "@at", box (ms now)
                         ]
 
                 tx.Commit()
