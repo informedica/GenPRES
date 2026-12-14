@@ -8,10 +8,11 @@ module CompositionRoot =
     open Informedica.GenPRES.Shared.Types
 
 
-    /// Builds the server api for one request. The settings and the env are built once per host, the
-    /// cookies once per request. The settings get the departments and the locations as loaded at the time of the
-    /// request.
+    /// Builds the server api for one request. The localization, the settings and the env are built once per host,
+    /// the cookies once per request. The settings get the departments and the locations as loaded at the time of
+    /// the request. The localization is None when the server reads no localization from a share.
     let compose
+        localization
         (settings: string[] -> string[] -> ServerSettings)
         (env: AppEnv)
         (cookie: SessionCookie)
@@ -113,6 +114,8 @@ module CompositionRoot =
                         return settings (env.departments ()) (env.locations ())
                     }
 
+            getLocalization = fun () -> async { return localization }
+
             getEmergencyList =
                 Compute.bound
                     env
@@ -139,6 +142,7 @@ module ApiImpl =
 
     /// Creates the IServerApi implementation for one request using the composition root.
     let createServerApi
+        localization
         (settings: string[] -> string[] -> Informedica.GenPRES.Shared.Api.ServerSettings)
         (env: AppEnv)
         (cookie: SessionCookie)
@@ -146,4 +150,4 @@ module ApiImpl =
         (enrolment: EnrolmentCookie)
         : Informedica.GenPRES.Shared.Api.IServerApi
         =
-        CompositionRoot.compose settings env cookie stateCookie enrolment
+        CompositionRoot.compose localization settings env cookie stateCookie enrolment

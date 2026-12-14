@@ -773,12 +773,13 @@ let shareTests =
                 |> Expect.isNone "blank is unset"
             }
 
-            test "a demo share needs the rules workbook and the four demo cache files" {
+            test "a demo share needs the rules workbook, the localization and the four demo cache files" {
                 Config.requiredShareFiles false share
                 |> Expect.equal
                     "the files"
                     [
                         Path.Combine(share, "rules", "rules.xlsx")
+                        Path.Combine(share, "localization", "localization.tsv")
                         Path.Combine(share, "cache", "product.demo")
                         Path.Combine(share, "cache", "substance.demo")
                         Path.Combine(share, "cache", "rule.demo")
@@ -842,6 +843,34 @@ let shareTests =
         ]
 
 
+let localizationTests =
+    testList
+        "parseLocalization"
+        [
+            test "splits the lines on tabs, the header first, and leaves out empty lines" {
+                "Term\tEnglish\tDutch\r\nHello\tHello\tHallo\n\n"
+                |> Config.parseLocalization
+                |> Expect.equal "the rows" [| [| "Term"; "English"; "Dutch" |]; [| "Hello"; "Hello"; "Hallo" |] |]
+            }
+
+            test "the localization file of the repository has a header and a row per term" {
+                let rows =
+                    Path.Combine(__SOURCE_DIRECTORY__, "..", "..", "data", "localization", "localization.tsv")
+                    |> Config.readLocalization
+                    |> Result.defaultWith failtest
+
+                rows[0][0] |> Expect.equal "the header" "Term"
+                rows |> Array.length > 1 |> Expect.isTrue "a row per term"
+            }
+
+            test "a missing localization file is an error" {
+                Path.Combine(Path.GetTempPath(), "no-such-dir", "localization.tsv")
+                |> Config.readLocalization
+                |> Expect.isError "an error"
+            }
+        ]
+
+
 [<Tests>]
 let tests =
     testList
@@ -860,4 +889,5 @@ let tests =
             helpTests
             bannerTests
             shareTests
+            localizationTests
         ]

@@ -636,6 +636,9 @@ module Api =
             // notice to receive.
             processAdmin: AdminCommand -> Async<Result<AdminResponse, string[]>>
             getSettings: unit -> Async<ServerSettings>
+            // Returns the rows of the localization the server reads from its share, the header row first, or None
+            // when the server has no share; the client then reads the Localization sheet itself.
+            getLocalization: unit -> Async<string[][] option>
             // Returns the medication rows of the emergency list for the patient, calculated from the rule set of the
             // kind EmergencyList.
             getEmergencyList: Request<PatientData> -> Async<Result<Reply<Intervention[]>, string[]>>
