@@ -331,6 +331,36 @@ module OrderVariable =
         { ovar with Variable = ovar.Variable |> Variable.convertToUnit u }
 
 
+    /// Returns the unit of the defined constraints of an order variable: the first unit other than the zero unit of
+    /// the minimum, maximum, values and increment, in that order. Returns None when there is no such unit.
+    let definedUnit (ovar: OrderVariable) =
+        [
+            ovar.DefinedConstraints
+            |> Constraints.getMin
+            |> Option.map (Minimum.toValueUnit >> ValueUnit.getUnit)
+            ovar.DefinedConstraints
+            |> Constraints.getMax
+            |> Option.map (Maximum.toValueUnit >> ValueUnit.getUnit)
+            ovar.DefinedConstraints
+            |> Constraints.getValues
+            |> Option.map (ValueSet.toValueUnit >> ValueUnit.getUnit)
+            ovar.DefinedConstraints
+            |> Constraints.getIncr
+            |> Option.map (Increment.toValueUnit >> ValueUnit.getUnit)
+        ]
+        |> List.choose id
+        |> List.tryFind ((<>) ZeroUnit)
+
+
+    /// Returns the first unit of the defined constraints of an order variable, mg for mg/kg/uur, or None when the
+    /// defined constraints have no unit.
+    let definedFirstUnit ovar =
+        ovar
+        |> definedUnit
+        |> Option.filter ((<>) NoUnit)
+        |> Option.bind (ValueUnit.getUnits >> List.tryHead)
+
+
     /// <summary>
     /// Convert the <c>Variable</c> of an <c>OrderVariable</c> to a given time <c>Unit</c>.
     /// Note the last unit is replaced by the given time unit; all other
@@ -572,25 +602,9 @@ module OrderVariable =
     /// <remarks>
     /// Uses the first unit other than the zero unit of the Min, Max, ValueSet and Incr, in that order.
     /// </remarks>
-    let setUnit (ovar: OrderVariable) =
-        [
-            ovar.DefinedConstraints
-            |> Constraints.getMin
-            |> Option.map (Minimum.toValueUnit >> ValueUnit.getUnit)
-            ovar.DefinedConstraints
-            |> Constraints.getMax
-            |> Option.map (Maximum.toValueUnit >> ValueUnit.getUnit)
-            ovar.DefinedConstraints
-            |> Constraints.getValues
-            |> Option.map (ValueSet.toValueUnit >> ValueUnit.getUnit)
-            ovar.DefinedConstraints
-            |> Constraints.getIncr
-            |> Option.map (Increment.toValueUnit >> ValueUnit.getUnit)
-        ]
-        |> List.choose id
-        |> List.filter ((<>) ZeroUnit)
-        |> List.distinct
-        |> List.tryHead
+    let setUnit ovar =
+        ovar
+        |> definedUnit
         |> function
             | None -> ovar
             | Some u -> { ovar with Variable = ovar.Variable |> Variable.convertToUnit u }

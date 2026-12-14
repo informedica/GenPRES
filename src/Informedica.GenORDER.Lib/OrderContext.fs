@@ -653,31 +653,17 @@ module OrderContext =
             }
 
 
-        /// <summary>Calculates the min and max values of an order and sets the dose units from the
-        /// substance limits of the rule.</summary>
+        /// <summary>Calculates the min and max values of an order.</summary>
         /// <param name="logger">The logger.</param>
         /// <param name="pr">The prescription rule of the order.</param>
         /// <param name="order">The order to calculate.</param>
         /// <returns>The order with the rule, or the order, the rule and the error.</returns>
-        let evaluateOrder logger (pr: PrescriptionRule) order =
+        let evaluateOrder logger pr order =
             order
             |> CalcMinMax
             |> OrderProcessor.processPipeline logger
             |> function
-                | Ok ord ->
-                    // Set dose units from substance limits
-                    let ord =
-                        pr.DoseRule.ComponentLimits
-                        |> Array.collect _.SubstanceLimits
-                        |> Array.filter DoseLimit.isSubstanceLimit
-                        |> Array.fold
-                            (fun acc dl ->
-                                let sn = dl.DoseLimitTarget |> LimitTarget.substanceTargetToString
-                                acc |> Order.setDoseUnit sn dl.DoseUnit
-                            )
-                            ord
-
-                    Ok(ord, pr)
+                | Ok ord -> Ok(ord, pr)
                 | Error(ord, m) -> Error(ord, pr, m)
 
 

@@ -344,7 +344,6 @@ DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenO
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Component.isDoseSolved
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Component.isItemsDoseSolved
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Component.pickNearestHigherElseLower
-DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Component.setDoseUnit
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Dose.Print.doseConstraints
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Dose.Print.dosePerTimeAdjustConstraints
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Dose.Print.dosePerTimeAdjustTo
@@ -380,7 +379,6 @@ DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenO
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Item.Print.orderableQuantityTo
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Item.Print.quantityTo
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Item.isDoseSolved
-DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Item.setDoseUnit
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Print.dosePerTimeAdjustTo
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Print.dosePerTimeTo
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.Print.doseQuantityAdjustTo
@@ -392,7 +390,6 @@ DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenO
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.applyToComponent
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.applyToComponents
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.hasComponent
-DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.setDoseUnit
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Orderable.toStringWithConstraints
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Print.printOrderTo
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.Print.printOrderToTableFormat
@@ -429,7 +426,6 @@ DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenO
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.print
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.printTable
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.setCalculatedConstraints
-DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.setDoseUnit
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.setMedianDoseValue
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.solveNormDose
 DOC-001	src/Informedica.GenORDER.Lib/Order.fs	value or function Informedica.GenOrder.Lib.Order.toConsoleTable

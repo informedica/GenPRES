@@ -241,11 +241,11 @@ Orderable
 [morfine.morfine.morfin]_orb_qty_adj <0 ..>
 [morfine.morfine.morfin]_cmp_cnc [1;10 mg/mL]
 [morfine.morfine.morfin]_orb_cnc [0,2 mg/mL]
-[morfine.morfine.morfin]_dos_qty [10 mg]
+[morfine.morfine.morfin]_dos_qty [10 000 microg]
 [morfine.morfine.morfin]_dos_ptm <0 ..>
-[morfine.morfine.morfin]_dos_rte [0,14;0,16;0,18 mg/uur .. 0,52;0,54;0,56 mg/uur]
+[morfine.morfine.morfin]_dos_rte [140;160;180 microg/uur .. 520;540;560 microg/uur]
 [morfine.morfine.morfin]_dos_tot <0 ..>
-[morfine.morfine.morfin]_dos_qty_adj [0,714 mg/kg]
+[morfine.morfine.morfin]_dos_qty_adj [714 microg/kg]
 [morfine.morfine.morfin]_dos_ptm_adj <0 ..>
 [morfine.morfine.morfin]_dos_rte_adj [10;11,4;12,9 microg/kg/uur .. 37,1;38,6;40 microg/kg/uur]
 [morfine.morfine.morfin]_dos_tot_adj <0 ..>
@@ -904,11 +904,11 @@ Orderable
 [Test Medication Complete.Main Component.Active Substance]_orb_cnc [2 mg/mL]
 [Test Medication Complete.Main Component.Active Substance]_dos_qty [10;12;14;16;18;20 mg]
 [Test Medication Complete.Main Component.Active Substance]_dos_ptm [16;18;20;24;28;32;36;40 mg/dag]
-[Test Medication Complete.Main Component.Active Substance]_dos_rte [5 mg/uur..0,2 mg/uur..0,667 mg/min]
+[Test Medication Complete.Main Component.Active Substance]_dos_rte [5 mg/uur..0,2 mg/uur..40 mg/uur]
 [Test Medication Complete.Main Component.Active Substance]_dos_tot <0 ..>
 [Test Medication Complete.Main Component.Active Substance]_dos_qty_adj [0,667;0,8;0,933;1,07;1,2;1,33 mg/kg]
 [Test Medication Complete.Main Component.Active Substance]_dos_ptm_adj [1,07;1,2;1,33;1,6;1,87;2,13;2,4;2,67 mg/kg/dag]
-[Test Medication Complete.Main Component.Active Substance]_dos_rte_adj [0,333 mg/kg/uur..0,0133 mg/kg/uur..0,0444 mg/kg/min]
+[Test Medication Complete.Main Component.Active Substance]_dos_rte_adj [0,333 mg/kg/uur..0,0133 mg/kg/uur..2,67 mg/kg/uur]
 [Test Medication Complete.Main Component.Active Substance]_dos_tot_adj <0 ..>
 [Test Medication Complete.Diluent Component]_cmp_qty [1 mL]
 [Test Medication Complete.Diluent Component]_orb_qty [40 mL]
