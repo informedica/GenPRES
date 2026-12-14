@@ -475,36 +475,12 @@ module Models =
             }
 
 
-    /// Creates an order scenario from the picks, the option lists, the text blocks, the order and the rule flags,
-    /// without reconstitution or predilution text.
+    /// Creates an order scenario from the picks, the option lists, the text blocks, the order, the rule flags and
+    /// the notices, without reconstitution or predilution text.
     module OrderScenario =
 
 
-        let create
-            ind
-            nme
-            frm
-            rte
-            dst
-            dil
-            cmp
-            itm
-            dils
-            cmps
-            itms
-            prs
-            prep
-            adm
-            o
-            adj
-            rr
-            rn
-            fits
-            rules
-            notRecalculated
-            ids
-            acc
-            =
+        let create ind nme frm rte dst dil cmp itm dils cmps itms prs prep adm o adj rr rn fits notices ids acc =
             {
                 Name = nme
                 Indication = ind
@@ -525,13 +501,16 @@ module Models =
                 UseRenalRule = rr
                 RenalRule = rn
                 FitsOnlyWithoutDivisible = fits
-                RulesNoLongerApply = rules
-                NotRecalculated = notRecalculated
+                Notices = notices
                 ProductIds = ids
                 Access = acc
                 Reconstitution = None
                 Predilution = None
             }
+
+
+        /// Whether the scenario has the notice.
+        let hasNotice notice (sc: OrderScenario) = sc.Notices |> List.contains notice
 
 
     /// Returns the Dutch display name of a nutrition category.

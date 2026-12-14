@@ -454,8 +454,7 @@ module SessionStubTests =
             false
             None
             false
-            false
-            false
+            []
             [||]
             None
 

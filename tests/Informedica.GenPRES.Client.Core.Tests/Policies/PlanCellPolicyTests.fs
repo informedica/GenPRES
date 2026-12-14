@@ -155,7 +155,10 @@ module PlanCellPolicyTests =
                             let notCalculated (ctx: OrderContext) =
                                 { ctx with
                                     Scenarios =
-                                        ctx.Scenarios |> Array.map (fun sc -> { sc with NotRecalculated = true })
+                                        ctx.Scenarios
+                                        |> Array.map (fun sc ->
+                                            { sc with Notices = [ ScenarioNotice.NotRecalculated ] }
+                                        )
                                 }
 
                             let main = contextOf discontinuous

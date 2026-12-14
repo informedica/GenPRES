@@ -81,7 +81,16 @@ module IntakePolicyTests =
                                     Id = id
                                     Category = OrderCategory.Nutrition NutritionCategory.TPN
                                     LinkedTo = linkedTo
-                                    Scenarios = [| { scenario with NotRecalculated = marked } |]
+                                    Scenarios =
+                                        [|
+                                            { scenario with
+                                                Notices =
+                                                    [
+                                                        if marked then
+                                                            ScenarioNotice.NotRecalculated
+                                                    ]
+                                            }
+                                        |]
                                 }
 
                             let main = ctx "c-1" None
@@ -175,7 +184,11 @@ module IntakePolicyTests =
         let scenario =
             { OrderFixtures.scenario "o-1" "tpn" with
                 Order = order
-                NotRecalculated = marked
+                Notices =
+                    [
+                        if marked then
+                            ScenarioNotice.NotRecalculated
+                    ]
             }
 
         let ctx =

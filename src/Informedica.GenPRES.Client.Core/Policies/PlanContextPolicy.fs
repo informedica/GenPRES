@@ -7,6 +7,8 @@ module PlanContextPolicy =
     open Informedica.GenPRES.Client.Core.Models
     open Informedica.GenPRES.Shared.Types
 
+    module OrderScenario = Informedica.GenPRES.Shared.Models.OrderScenario
+
 
     /// Whether the intake slider of an order in the plan can set its dose as a share of the full intake.
     [<RequireQualifiedAccess>]
@@ -45,7 +47,7 @@ module PlanContextPolicy =
     /// Whether the order a context contributes could not be calculated on the current patient data.
     let notCalculated (ctx: OrderContext) =
         Informedica.GenPRES.Shared.Models.OrderContext.contribution ctx
-        |> Option.exists _.NotRecalculated
+        |> Option.exists (OrderScenario.hasNotice ScenarioNotice.NotRecalculated)
 
 
     /// The contexts of the plan linked to the main order with this id.
@@ -163,7 +165,9 @@ module PlanContextPolicy =
     let notifications (ctx: OrderContext) =
         Informedica.GenPRES.Shared.Models.OrderContext.contribution ctx
         |> Option.map (fun sc ->
-            sc.RulesNoLongerApply, sc.NotRecalculated, sc.Order |> ArgumentationPolicy.variables |> List.map _.Level
+            sc |> OrderScenario.hasNotice ScenarioNotice.RulesNoLongerApply,
+            sc |> OrderScenario.hasNotice ScenarioNotice.NotRecalculated,
+            sc.Order |> ArgumentationPolicy.variables |> List.map _.Level
         )
 
 

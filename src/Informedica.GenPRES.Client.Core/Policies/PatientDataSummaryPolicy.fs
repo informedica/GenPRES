@@ -13,8 +13,8 @@ module PatientDataSummaryPolicy =
 
     /// Whether the order has a general notice, or a value the rules mark.
     let isMarked (sc: OrderScenario) =
-        sc.RulesNoLongerApply
-        || sc.NotRecalculated
+        sc |> OrderScenario.hasNotice ScenarioNotice.RulesNoLongerApply
+        || sc |> OrderScenario.hasNotice ScenarioNotice.NotRecalculated
         || sc.Order |> ArgumentationPolicy.marked
 
 
