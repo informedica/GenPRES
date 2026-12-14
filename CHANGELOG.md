@@ -1,5 +1,5 @@
 ---
-last_commit_released: a3e96d825b3e3d60614072a8842037f7e34083b4
+last_commit_released: 834ca6aa51b46dcfde3b224c7629960131b07ed0
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,32 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.76 - 2026-12-14
+
+### 🚀 Features
+
+* *(client)* Add the scenario notice terms and policy ([11fba226](https://github.com/informedica/GenPRES/commit/11fba226f17eff9d240e9ed14a1c9504895ceb96))
+* *(server)* Send the order notices as cases, word them in the client ([332d879a](https://github.com/informedica/GenPRES/commit/332d879ad0cef545e6dd4a7d2f8f4faed455f8a5))
+* *(server)* Answer an order plan refusal as a case ([1b84646f](https://github.com/informedica/GenPRES/commit/1b84646fa7030a5e59fea010eda752920254259a))
+* *(server)* Read the cache, rules and help from a share ([b467c015](https://github.com/informedica/GenPRES/commit/b467c015869f5d3f8412d48ce50e25eaacb433dc))
+* *(server)* Read the localization from the share ([3903e2b2](https://github.com/informedica/GenPRES/commit/3903e2b2d4a3f9845b41bc4ce560f9c5f0cf0319))
+
+### 🐞 Bug Fixes
+
+* *(genform)* Warn about a fixed administration time ([c4d4c33c](https://github.com/informedica/GenPRES/commit/c4d4c33ce953af4996343bff91d84ab231c60e05))
+* *(genform)* Warn about a substance dose outside the preparation ([11efc966](https://github.com/informedica/GenPRES/commit/11efc9662a916c29a69662d57457e529ed1da0c9))
+* *(genorder)* Leave out substances of a dose in applications ([3bb1c5be](https://github.com/informedica/GenPRES/commit/3bb1c5be1eeba2deddd5049734d3b9ad5e0c1b5b))
+* *(genorder)* Print the dose rule range of one component ([09bd8bcf](https://github.com/informedica/GenPRES/commit/09bd8bcf521a3326f9b43f8026eb9fdbcbc76ce6))
+* *(genorder)* Keep item doses in the dose rule unit ([3f72df3a](https://github.com/informedica/GenPRES/commit/3f72df3ad01e55da99cee1e7eda71e9ad7dbca1c))
+* *(github)* Restore Build.fsproj before listing vulnerable packages ([3147caf2](https://github.com/informedica/GenPRES/commit/3147caf27a37bf0856174fedc0c679b2c2672629))
+* *(server)* Refuse a share file the server cannot read ([9c102a5c](https://github.com/informedica/GenPRES/commit/9c102a5c396796bada842e3f708da4d878512ddf))
+
+### ⚡ Performance Improvements
+
+* *(zform)* Speed up the G-Standaard dose rule lookup ([bf27bd7c](https://github.com/informedica/GenPRES/commit/bf27bd7c3b645cbe990588878b6f950d57539438))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/a3e96d825b3e3d60614072a8842037f7e34083b4..834ca6aa51b46dcfde3b224c7629960131b07ed0)</small></strong>
 
 ## 0.1.2-alpha.75 - 2026-12-13
 
