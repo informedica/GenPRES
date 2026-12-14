@@ -8875,6 +8875,7 @@ module Tests =
     /// (incl. live load parity); these are the in-CI unit checks.
     module DepartmentsTests =
 
+        open Informedica.Utils.Lib
         open Expecto
         open Expecto.Flip
         open Informedica.GenUnits.Lib
@@ -9020,7 +9021,7 @@ module Tests =
                     }
 
                     test "the normal-value rows and tables are registered resources over the four sheets" {
-                        let registry = defaultRegistry Informedica.Logging.Lib.Logging.noOp ""
+                        let registry = defaultRegistry Informedica.Logging.Lib.Logging.noOp (Workbook.Source.UrlId "")
 
                         [ Keys.normalValueRows.Name; Keys.normalValueTables.Name ]
                         |> List.forall (fun name -> registry |> Map.containsKey name)
@@ -9082,7 +9083,7 @@ module Tests =
                     }
 
                     test "the calculation weights and heights are a registered resource over two sheets" {
-                        defaultRegistry Informedica.Logging.Lib.Logging.noOp ""
+                        defaultRegistry Informedica.Logging.Lib.Logging.noOp (Workbook.Source.UrlId "")
                         |> Map.containsKey Keys.calculationWeightsAndHeights.Name
                         |> Expect.isTrue "registered"
 
@@ -9114,7 +9115,7 @@ module Tests =
                     }
 
                     test "the eGFR band rows and options are registered resources" {
-                        let registry = defaultRegistry Informedica.Logging.Lib.Logging.noOp ""
+                        let registry = defaultRegistry Informedica.Logging.Lib.Logging.noOp (Workbook.Source.UrlId "")
 
                         [ Keys.egfrBandRows.Name; Keys.egfrBandOptions.Name ]
                         |> List.forall (fun name -> registry |> Map.containsKey name)
@@ -9174,6 +9175,7 @@ module Tests =
                     test
                         "the registry derives it from the dose-rule rows, the solution-rule rows and the reconstitutions, once" {
                         let mutable loads = 0
+                        let defaults = defaultRegistry Informedica.Logging.Lib.Logging.noOp (Workbook.Source.UrlId "")
 
                         let registry =
                             Map
@@ -9191,8 +9193,7 @@ module Tests =
                                                 reconstitutionOf None (Some "ICC")
                                             |]
                                     )
-                                    Keys.departments.Name,
-                                    (defaultRegistry Informedica.Logging.Lib.Logging.noOp "")[Keys.departments.Name]
+                                    Keys.departments.Name, defaults[Keys.departments.Name]
                                 ]
 
                         let engine = LoadEngine registry
@@ -10217,6 +10218,7 @@ module Tests =
 
     module RenalUnitTests =
 
+        open Informedica.Utils.Lib
         open Informedica.GenForm.Lib.Resources
 
 
@@ -10552,7 +10554,7 @@ module Tests =
                             }
 
                         let wrong = { renalRow with AdjustUnit = "" }
-                        let defaults = defaultRegistry noLogger ""
+                        let defaults = defaultRegistry noLogger (Workbook.Source.UrlId "")
 
                         let reg =
                             Map
@@ -11926,6 +11928,7 @@ module Tests =
 
     module RuleCheckTests =
 
+        open Informedica.Utils.Lib
         open Informedica.GenForm.Lib.Resources
 
 
@@ -12259,7 +12262,8 @@ module Tests =
             let reg =
                 Map
                     [
-                        Keys.ruleChecks.Name, (Resources.defaultRegistry FormLogging.noOp "")[Keys.ruleChecks.Name]
+                        Keys.ruleChecks.Name,
+                        (Resources.defaultRegistry FormLogging.noOp (Workbook.Source.UrlId ""))[Keys.ruleChecks.Name]
                         Keys.parenteralMeds.Name, ofResult (fun () -> Ok(Array.empty<ProductComponent>))
                         Keys.solutionRuleData.Name, ofResult (fun () -> Ok rows)
                         Keys.genPresProducts.Name, ofResult (fun () -> Ok genPresProducts)
@@ -13659,11 +13663,12 @@ module Tests =
 
                             // the entry of the default registry, run on a hand-built Formulary
                             let lookup formulary =
+                                let defaults = Resources.defaultRegistry FormLogging.noOp (Workbook.Source.UrlId "")
+
                                 let reg =
                                     Map
                                         [
-                                            Keys.isAdditive.Name,
-                                            (Resources.defaultRegistry FormLogging.noOp "")[Keys.isAdditive.Name]
+                                            Keys.isAdditive.Name, defaults[Keys.isAdditive.Name]
                                             Keys.formularyProducts.Name, ofResult (fun () -> Ok formulary)
                                         ]
 
@@ -13872,11 +13877,12 @@ module Tests =
                         [
                             // The entry of the default registry, run on hand-built dependencies.
                             let warnings (doseRules: DoseRule[]) (solutionRules: SolutionRule[]) rows =
+                                let defaults = Resources.defaultRegistry FormLogging.noOp (Workbook.Source.UrlId "")
+
                                 let reg =
                                     Map
                                         [
-                                            Keys.ruleChecks.Name,
-                                            (Resources.defaultRegistry FormLogging.noOp "")[Keys.ruleChecks.Name]
+                                            Keys.ruleChecks.Name, defaults[Keys.ruleChecks.Name]
                                             Keys.parenteralMeds.Name,
                                             ofResult (fun () -> Ok [| parenteral "NaCl 0,9%" |])
                                             Keys.solutionRuleData.Name, ofResult (fun () -> Ok rows)
@@ -13945,6 +13951,7 @@ module Tests =
 
     module RuleSetTests =
 
+        open Informedica.Utils.Lib
         open Informedica.GenForm.Lib.Resources
 
         module CorePatientData = Informedica.GenCore.Lib.Patients.PatientData
@@ -14678,7 +14685,7 @@ module Tests =
                     }
 
                     test "the rule set rows, their expansion and their check are registered resources" {
-                        let registry = defaultRegistry FormLogging.noOp ""
+                        let registry = defaultRegistry FormLogging.noOp (Workbook.Source.UrlId "")
                         registry |> Map.containsKey Keys.ruleSetRows.Name |> Expect.isTrue "the rows"
                         registry
                         |> Map.containsKey Keys.ruleSetData.Name
@@ -14688,6 +14695,7 @@ module Tests =
 
                     test "the check of the registry gives the warnings over the rows" {
                         let rows = [| row "TPN" "Totale Parenterale Voeding" "Neonatale Parenterale Voeding" "" |]
+                        let defaults = defaultRegistry FormLogging.noOp (Workbook.Source.UrlId "")
 
                         let eng =
                             Map
@@ -14696,8 +14704,7 @@ module Tests =
                                     Keys.routeMappings.Name, ofResult (fun () -> Ok([||]: RouteMapping[]))
                                     Keys.products.Name, ofResult (fun () -> Ok([||]: ProductComponent[]))
                                     Keys.ruleSetRows.Name, ofResult (fun () -> Ok rows)
-                                    Keys.ruleSetChecks.Name,
-                                    (defaultRegistry FormLogging.noOp "")[Keys.ruleSetChecks.Name]
+                                    Keys.ruleSetChecks.Name, defaults[Keys.ruleSetChecks.Name]
                                 ]
                             |> LoadEngine
 
@@ -14720,6 +14727,7 @@ module Tests =
 
     module LinkRuleTests =
 
+        open Informedica.Utils.Lib
         open Informedica.GenForm.Lib.Resources
 
 
@@ -15213,7 +15221,7 @@ module Tests =
                     }
 
                     test "the link rule rows, the rules and their check are registered resources" {
-                        let registry = defaultRegistry FormLogging.noOp ""
+                        let registry = defaultRegistry FormLogging.noOp (Workbook.Source.UrlId "")
                         registry |> Map.containsKey Keys.linkRuleRows.Name |> Expect.isTrue "the rows"
                         registry |> Map.containsKey Keys.linkRules.Name |> Expect.isTrue "the rules"
                         registry
@@ -15226,7 +15234,8 @@ module Tests =
                             Map
                                 [
                                     Keys.linkRuleRows.Name, ofResult (fun () -> Ok [| { row with DoseType = "" } |])
-                                    Keys.linkRules.Name, (defaultRegistry FormLogging.noOp "")[Keys.linkRules.Name]
+                                    Keys.linkRules.Name,
+                                    (defaultRegistry FormLogging.noOp (Workbook.Source.UrlId ""))[Keys.linkRules.Name]
                                 ]
                             |> LoadEngine
 
@@ -15238,7 +15247,8 @@ module Tests =
                             Map
                                 [
                                     Keys.linkRuleRows.Name, ofResult (fun () -> Ok [| row; blank; ataluren |])
-                                    Keys.linkRules.Name, (defaultRegistry FormLogging.noOp "")[Keys.linkRules.Name]
+                                    Keys.linkRules.Name,
+                                    (defaultRegistry FormLogging.noOp (Workbook.Source.UrlId ""))[Keys.linkRules.Name]
                                 ]
                             |> LoadEngine
 
@@ -17482,6 +17492,7 @@ module Tests =
 
     module FormRouteRangeTests =
 
+        open Informedica.Utils.Lib
         open Informedica.GenForm.Lib.Resources
 
 
@@ -17796,7 +17807,7 @@ module Tests =
                                 MaxDoseQty = mgOf 0N
                             }
                         let valid = { tablet () with Form = "zetpil" }
-                        let defaults = defaultRegistry noLogger ""
+                        let defaults = defaultRegistry noLogger (Workbook.Source.UrlId "")
 
                         let reg =
                             Map

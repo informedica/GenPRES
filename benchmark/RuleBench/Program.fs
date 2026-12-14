@@ -82,7 +82,7 @@ module Fixture =
         let urlId =
             Env.getItem "GENPRES_URL_ID"
             |> Option.defaultWith (fun () -> invalidOp "GENPRES_URL_ID is not set")
-        let provider = FormApi.getCachedProviderWithDataUrlId logger urlId
+        let provider = FormApi.getCachedProvider logger (Workbook.Source.UrlId urlId)
 
         [|
             for name, pat in patients do

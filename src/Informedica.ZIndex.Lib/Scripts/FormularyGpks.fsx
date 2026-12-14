@@ -44,7 +44,7 @@ let dataUrlId () =
 
 /// The header row and the GPKs of the Formulary sheet.
 let readFormulary dataUrlId =
-    Workbook.getRowsFromSheetSync dataUrlId "Formulary"
+    Workbook.getRowsFromSheetSync (Workbook.Source.UrlId dataUrlId) "Formulary"
     |> Result.map (fun rows ->
         let header = rows |> Array.head
         let gpkColumn = header |> Array.findIndex ((=) "GPKODE")

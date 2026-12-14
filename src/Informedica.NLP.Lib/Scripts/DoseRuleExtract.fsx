@@ -160,7 +160,7 @@ module Config =
 
     /// Resource provider used by `buildDoseRules`.
     let provider: Resources.IResourceProvider =
-        Api.getCachedProviderWithDataUrlId FormLogging.noOp dataUrlId
+        Api.getCachedProvider FormLogging.noOp (Workbook.Source.UrlId dataUrlId)
 
 
 // =======================================================

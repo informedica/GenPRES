@@ -535,19 +535,19 @@ module Resources =
     let renalRuleDataLoader fetch = ofResult fetch
 
 
-    /// The default registry, which reads the sheets of dataUrlId. A loader names its dependencies with
+    /// The default registry, which reads the sheets of source. A loader names its dependencies with
     /// r.Get, and the engine loads each resource once. The parenteral, enteral and other products all
     /// read the formularyProducts resource, so the Formulary sheet is read once.
-    let defaultRegistry logger dataUrlId : ResourceRegistry =
+    let defaultRegistry logger source : ResourceRegistry =
         Map
             [
-                Keys.unitMappings.Name, ofResult (fun () -> Mapping.getUnitMapping dataUrlId)
-                Keys.routeMappings.Name, ofResult (fun () -> Mapping.getRouteMapping dataUrlId)
-                Keys.validForms.Name, ofResult (fun () -> Mapping.getValidForms dataUrlId)
+                Keys.unitMappings.Name, ofResult (fun () -> Mapping.getUnitMapping source)
+                Keys.routeMappings.Name, ofResult (fun () -> Mapping.getRouteMapping source)
+                Keys.validForms.Name, ofResult (fun () -> Mapping.getValidForms source)
 
                 Keys.formRouteData.Name,
                 (fun r ->
-                    Mapping.getFormRoutes dataUrlId (r.Get Keys.unitMappings)
+                    Mapping.getFormRoutes source (r.Get Keys.unitMappings)
                     |> Result.map (fun v -> box v, [])
                 )
 
@@ -567,9 +567,9 @@ module Resources =
                     )
                 )
 
-                Keys.formularyProducts.Name, ofResult (fun () -> Product.getFormularyProducts dataUrlId)
-                Keys.reconstitution.Name, ofResult (fun () -> Product.Reconstitution.get dataUrlId)
-                Keys.predilution.Name, ofResult (fun () -> Product.Predilution.get dataUrlId)
+                Keys.formularyProducts.Name, ofResult (fun () -> Product.getFormularyProducts source)
+                Keys.reconstitution.Name, ofResult (fun () -> Product.Reconstitution.get source)
+                Keys.predilution.Name, ofResult (fun () -> Product.Predilution.get source)
 
                 // The parenteral and enteral products have no sheet of their own: they are the Formulary
                 // rows of that Type, with the Formulary nutrition columns as their substances.
@@ -601,9 +601,9 @@ module Resources =
                         Utils.Result.createError "GetGenPresProducts" exn
                 )
 
-                Keys.doseRuleData.Name, ofResult (fun () -> DoseRuleLoader.getData dataUrlId)
-                Keys.solutionRuleData.Name, ofResult (fun () -> SolutionRule.getData dataUrlId)
-                Keys.renalRuleData.Name, renalRuleDataLoader (fun () -> RenalRule.getData dataUrlId)
+                Keys.doseRuleData.Name, ofResult (fun () -> DoseRuleLoader.getData source)
+                Keys.solutionRuleData.Name, ofResult (fun () -> SolutionRule.getData source)
+                Keys.renalRuleData.Name, renalRuleDataLoader (fun () -> RenalRule.getData source)
 
                 // The departments the rules name.
                 Keys.departments.Name,
@@ -629,7 +629,7 @@ module Resources =
                 ofResultOrDefault
                     "Normal values not loaded"
                     Map.empty
-                    (fun () -> Mapping.getSheetRows dataUrlId CoreNormalValueTables.sheets)
+                    (fun () -> Mapping.getSheetRows source CoreNormalValueTables.sheets)
 
                 // Rows that do not parse give no normal-value tables and a warning per error, and do not
                 // empty the rules.
@@ -639,7 +639,7 @@ module Resources =
                 // load, because the estimates and the options need it.
                 Keys.calculationWeightsAndHeights.Name,
                 ofResultWith (fun () ->
-                    Mapping.getSheetRows dataUrlId CoreCalculationWeightsAndHeights.sheets
+                    Mapping.getSheetRows source CoreCalculationWeightsAndHeights.sheets
                     |> Result.bind calculationWeightsAndHeightsOf
                 )
 
@@ -650,7 +650,7 @@ module Resources =
                     "eGFR bands not loaded"
                     ([||]: string[][])
                     (fun () ->
-                        Mapping.getSheetRows dataUrlId [ CoreEGFRBandOptions.sheet ]
+                        Mapping.getSheetRows source [ CoreEGFRBandOptions.sheet ]
                         |> Result.map (Map.find CoreEGFRBandOptions.sheet)
                     )
 
@@ -662,14 +662,14 @@ module Resources =
                 ofResultOrDefault
                     "Totals resource not loaded"
                     ([||]: Result<TotalsData, Mapping.TotalsRowError>[])
-                    (fun () -> Mapping.getTotals dataUrlId)
+                    (fun () -> Mapping.getTotals source)
 
                 // A row without an x in exactly one of IsNutr, IsMicr and IsExc is left out with a warning.
                 Keys.totalsData.Name, deriveWith (fun r -> r.Get Keys.totalsRows |> Mapping.validTotals)
 
                 // A RuleSets sheet that fails to load fails the whole load, because a category without
                 // a rule set is refused.
-                Keys.ruleSetRows.Name, ofResult (fun () -> Mapping.getRuleSets dataUrlId)
+                Keys.ruleSetRows.Name, ofResult (fun () -> Mapping.getRuleSets source)
 
                 Keys.ruleSetData.Name,
                 derive (fun r ->
@@ -684,7 +684,7 @@ module Resources =
                     |> RuleSet.checkData (r.Get Keys.routeMappings) (r.Get Keys.doseRuleData) (r.Get Keys.products)
                 )
 
-                Keys.linkRuleRows.Name, ofResult (fun () -> Mapping.getLinkRules dataUrlId)
+                Keys.linkRuleRows.Name, ofResult (fun () -> Mapping.getLinkRules source)
 
                 // An invalid link rule row fails the whole load, because a Required link that is left
                 // out would let the linked order be prescribed alone.
@@ -940,9 +940,9 @@ module Resources =
 
     /// Loads every resource of the default registry, and writes to the console the own time of each resource that
     /// takes at least slowResourceTime and the time of the whole load.
-    let loadAllResources logger dataUrlId =
+    let loadAllResources logger source =
         let clock = StopWatch.startClock ()
-        let eng = LoadEngine(defaultRegistry logger dataUrlId, clock)
+        let eng = LoadEngine(defaultRegistry logger source, clock)
         let result = eng |> loadWithEngine
 
         eng.Timings
@@ -1012,7 +1012,8 @@ module Resources =
             | Some ttlMinutes -> DateTime.UtcNow.Subtract(timestamp).TotalMinutes > float ttlMinutes
 
         let loadFresh () =
-            // Every load downloads the workbook again, so a reload sees the edits in the spreadsheet.
+            // Every load reads the workbook again, so a reload sees the edits
+            // in the spreadsheet or in the workbook file.
             Workbook.clearWorkbookCache ()
 
             match loadAllResources () with

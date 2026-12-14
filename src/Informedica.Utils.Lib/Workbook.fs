@@ -1,7 +1,7 @@
 namespace Informedica.Utils.Lib
 
 
-/// Downloads a Google spreadsheet as an xlsx workbook, caches the workbook by spreadsheet id and reads its sheets.
+/// Loads a workbook from an xlsx file or a Google spreadsheet, caches it by source and reads its sheets.
 [<RequireQualifiedAccess>]
 module Workbook =
 
@@ -10,6 +10,22 @@ module Workbook =
     open System.Collections.Generic
     open System.Threading.Tasks
     open Informedica.Utils.Lib.BCL
+
+
+    /// Where a workbook is loaded from.
+    [<RequireQualifiedAccess>]
+    type Source =
+        /// The path of an xlsx file, an export of the spreadsheet.
+        | Path of string
+        /// The id of a Google spreadsheet, downloaded as an xlsx workbook.
+        | UrlId of string
+
+
+    /// Returns the path or the spreadsheet id of a workbook source as text, for a message.
+    let sourceText source =
+        match source with
+        | Source.Path path -> $"file '%s{path}'"
+        | Source.UrlId id -> $"URL ID '%s{id}'"
 
 
     /// Downloads a Google spreadsheet as an xlsx workbook.
@@ -73,26 +89,40 @@ module Workbook =
             }
 
 
-    // The workbooks read since the last clear, by spreadsheet id. Callers that ask at the same time share
-    // one download.
+    /// Reads the workbook in the xlsx file at path. Returns an error when the file cannot be read or is not
+    /// an xlsx workbook.
+    let readFile path =
+        async {
+            try
+                let! bytes = IO.File.ReadAllBytesAsync path |> Async.AwaitTask
+                return bytes |> Xlsx.read |> Result.mapError (fun err -> $"%s{err}\nFile: %s{path}")
+            with
+            | :? IO.IOException
+            | :? UnauthorizedAccessException as e ->
+                return Error $"The workbook file %s{path} cannot be read: %s{e.Message}"
+        }
+
+
+    // The workbooks read since the last clear, by source. Callers that ask at the same time share
+    // one load.
     let private workbooks =
-        ConcurrentDictionary<string, Lazy<Task<Result<Map<string, Xlsx.Sheet>, string>>>>()
+        ConcurrentDictionary<Source, Lazy<Task<Result<Map<string, Xlsx.Sheet>, string>>>>()
 
 
-    /// Forgets the workbooks read so far, so the next sheet read downloads the workbook again.
+    /// Forgets the workbooks read so far, so the next sheet read loads the workbook again.
     let clearWorkbookCache () = workbooks.Clear()
 
 
-    /// Returns the workbook of the spreadsheet with the given id, loaded with load on the first call after
-    /// a clear. A failed load is not kept, so the next call tries again.
-    let getWorkbookWith load dataUrlId =
+    /// Returns the workbook of the source, loaded with load on the first call after a clear. A failed load is
+    /// not kept, so the next call tries again.
+    let getWorkbookWith load source =
         async {
-            let entry = workbooks.GetOrAdd(dataUrlId, fun id -> lazy (load id |> Async.StartAsTask))
+            let entry = workbooks.GetOrAdd(source, fun s -> lazy (load s |> Async.StartAsTask))
 
             let! result = entry.Value |> Async.AwaitTask
 
             if Result.isError result then
-                workbooks.TryRemove(KeyValuePair(dataUrlId, entry)) |> ignore
+                workbooks.TryRemove(KeyValuePair(source, entry)) |> ignore
 
             return result
         }
@@ -103,16 +133,18 @@ module Workbook =
     let sheetRows rows = rows |> Array.map (Array.map (String.replace "\"" ""))
 
 
-    /// Returns a sheet of the workbook of the spreadsheet with the given id, and writes the time of the workbook
-    /// download to the console when the call downloads it. Returns an error when the workbook cannot be loaded
-    /// or has no sheet with that name.
-    let getSheet dataUrlId name =
+    /// Returns a sheet of the workbook of the source, and writes the time of the load to the console when the
+    /// call loads the workbook. Returns an error when the workbook cannot be loaded or has no sheet with that
+    /// name.
+    let getSheet source name =
         async {
-            // The workbook cache runs the download once, so the time is written once per download.
-            let download id =
-                GoogleSheets.downloadWorkbook id |> StopWatch.clockAsync "workbook download"
+            // The workbook cache runs the load once, so the time is written once per load.
+            let load source =
+                match source with
+                | Source.Path path -> readFile path |> StopWatch.clockAsync "workbook read"
+                | Source.UrlId id -> GoogleSheets.downloadWorkbook id |> StopWatch.clockAsync "workbook download"
 
-            let! workbook = getWorkbookWith download dataUrlId
+            let! workbook = getWorkbookWith load source
 
             return
                 workbook
@@ -124,7 +156,7 @@ module Workbook =
                         Error $"The workbook has no sheet '%s{name}'. The sheets are: %s{names}."
                 )
                 |> Result.mapError (fun err ->
-                    $"Failed to load sheet '%s{name}' using URL ID '%s{dataUrlId}'.\n%s{err}"
+                    $"Failed to load sheet '%s{name}' from the %s{sourceText source}.\n%s{err}"
                 )
         }
 
@@ -141,8 +173,8 @@ module Workbook =
     /// Returns the rows of a sheet as text, the header row first, waiting for the result. Returns an error
     /// when the workbook cannot be loaded or has no sheet with that name. Writes an error to the console, and
     /// a warning when the sheet has hidden rows.
-    let getRowsFromSheetSync dataUrlId name =
-        getSheet dataUrlId name
+    let getRowsFromSheetSync source name =
+        getSheet source name
         |> Async.RunSynchronously
         |> function
             | Ok sheet ->

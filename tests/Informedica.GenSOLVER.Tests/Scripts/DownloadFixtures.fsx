@@ -35,7 +35,7 @@ let outDir = Path.Combine(__SOURCE_DIRECTORY__, "..", "fixtures")
 Directory.CreateDirectory outDir |> ignore
 
 for sheet in [ "mult"; "div"; "add"; "sub" ] do
-    match Workbook.getRowsFromSheetSync urlId sheet with
+    match Workbook.getRowsFromSheetSync (Workbook.Source.UrlId urlId) sheet with
     | Ok rows ->
         let col0 =
             rows

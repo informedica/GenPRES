@@ -4,6 +4,7 @@ open Expecto
 open Expecto.Flip
 open System.IO
 open Server
+open Informedica.Utils.Lib
 
 type Environment = System.Environment
 
@@ -80,7 +81,7 @@ let passwordTests =
 /// A start-up with nothing to warn about.
 let startup urlId : Config.Startup =
     {
-        UrlId = urlId
+        Rules = Workbook.Source.UrlId urlId
         Warnings = []
     }
 
@@ -113,7 +114,7 @@ let validateStartupTests =
                     |> Config.validateStartup
                 with
                 | Ok s ->
-                    s.UrlId |> Expect.equal "url id" "sheet-id"
+                    s.Rules |> Expect.equal "url id" (Workbook.Source.UrlId "sheet-id")
                     s.Warnings |> List.length |> Expect.equal "one warning" 1
 
                     s.Warnings.Head

@@ -35,6 +35,7 @@
 #r "../../Informedica.GenFORM.Lib/bin/Debug/net10.0/Informedica.GenFORM.Lib.dll"
 
 open System
+open Informedica.Utils.Lib
 open Informedica.Utils.Lib.BCL
 open Informedica.GenForm.Lib
 open Informedica.GenForm.Lib.Resources
@@ -480,7 +481,7 @@ module Formulary =
         Informedica.Utils.Lib.Env.loadDotEnv () |> ignore
         let dataUrlId = System.Environment.GetEnvironmentVariable("GENPRES_URL_ID")
 
-        Api.getCachedProviderWithDataUrlId FormLogging.noOp dataUrlId
+        Api.getCachedProvider FormLogging.noOp (Workbook.Source.UrlId dataUrlId)
 
 
     /// Extract the sorted list of unique generic names from the formulary dose rules, without the form or brand

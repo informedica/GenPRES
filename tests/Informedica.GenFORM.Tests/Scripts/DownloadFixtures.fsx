@@ -44,6 +44,7 @@ let dataUrlId = Environment.GetEnvironmentVariable("GENPRES_URL_ID")
 open System.IO
 open MathNet.Numerics
 open Newtonsoft.Json
+open Informedica.Utils.Lib
 open Informedica.Utils.Lib.BCL
 open Informedica.GenForm.Lib
 
@@ -56,7 +57,7 @@ open Informedica.GenForm.Tests
 
 
 let provider: Resources.IResourceProvider =
-    Api.getCachedProviderWithDataUrlId Informedica.Logging.Lib.Logging.noOp dataUrlId
+    Api.getCachedProvider Informedica.Logging.Lib.Logging.noOp (Workbook.Source.UrlId dataUrlId)
 
 let rm = provider.GetRouteMappings ()
 let fr = provider.GetFormRoutes ()

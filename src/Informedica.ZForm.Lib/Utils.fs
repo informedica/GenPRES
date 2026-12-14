@@ -91,4 +91,7 @@ module Workbook =
             let msg = "Cannot load the GENPRES_URL_ID"
             ConsoleWriter.writeErrorMessage msg true false
             invalidOp msg
-        | Some urlId -> sheet |> Workbook.getRowsFromSheetSync urlId |> Result.defaultValue [||]
+        | Some urlId ->
+            sheet
+            |> Workbook.getRowsFromSheetSync (Workbook.Source.UrlId urlId)
+            |> Result.defaultValue [||]
