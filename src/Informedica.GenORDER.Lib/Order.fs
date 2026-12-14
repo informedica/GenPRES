@@ -4051,6 +4051,20 @@ module Order =
 
             let addPerDosis s = if s |> String.isNullOrWhiteSpace then s else $"{s}/dosis"
 
+            // With one component, the range of the dose rule is on the component and the range on the orderable is
+            // the dose range of the route and form, so the range of the component is printed when it has one.
+            let doseRange printRange =
+                let orbRange = ord.Orderable.Dose |> printRange
+
+                match ord.Orderable.Components with
+                | [ c ] ->
+                    let cmpRange = c.Dose |> printRange
+                    if cmpRange |> String.isNullOrWhiteSpace then
+                        orbRange
+                    else
+                        cmpRange
+                | _ -> orbRange
+
             let freq =
                 let tb =
                     if
@@ -4122,10 +4136,7 @@ module Order =
                                     if
                                         ord.Orderable.Dose.RateAdjust |> RateAdjust.toOrdVar |> OrderVariable.isSolved
                                     then
-                                        ord.Orderable.Dose
-                                        |> Dose.Print.doseRateAdjustConstraints 3
-                                        |> withParens
-                                        |> Valid
+                                        doseRange (Dose.Print.doseRateAdjustConstraints 3) |> withParens |> Valid
                                 else
                                     // orderable dose rate
                                     ord.Orderable
@@ -4133,7 +4144,7 @@ module Order =
                                     |> wrap Alert [ ord.Orderable.Dose.Rate |> Rate.toOrdVar ]
 
                                     if ord.Orderable.Dose.Rate |> Rate.toOrdVar |> OrderVariable.isSolved then
-                                        ord.Orderable.Dose |> Dose.Print.doseRateConstraints 3 |> withParens |> Valid
+                                        doseRange (Dose.Print.doseRateConstraints 3) |> withParens |> Valid
                             |]
                         |]
                     else
@@ -4203,11 +4214,8 @@ module Order =
                                         |> OrderVariable.isSolved
                                     then
                                         [
-                                            ord.Orderable.Dose
-                                            |> Dose.Print.dosePerTimeAdjustConstraints 3
-                                            |> withParens
-                                            ord.Orderable.Dose
-                                            |> Dose.Print.doseQuantityAdjustConstraints 3
+                                            doseRange (Dose.Print.dosePerTimeAdjustConstraints 3) |> withParens
+                                            doseRange (Dose.Print.doseQuantityAdjustConstraints 3)
                                             |> addPerDosis
                                             |> withParens
                                         ]
@@ -4226,9 +4234,8 @@ module Order =
 
                                     if ord.Orderable.Dose.PerTime |> PerTime.toOrdVar |> OrderVariable.isSolved then
                                         [
-                                            ord.Orderable.Dose |> Dose.Print.dosePerTimeConstraints 3 |> withParens
-                                            ord.Orderable.Dose
-                                            |> Dose.Print.doseQuantityConstraints 3
+                                            doseRange (Dose.Print.dosePerTimeConstraints 3) |> withParens
+                                            doseRange (Dose.Print.doseQuantityConstraints 3)
                                             |> addPerDosis
                                             |> withParens
                                         ]
@@ -4360,14 +4367,12 @@ module Order =
                                         |> QuantityAdjust.toOrdVar
                                         |> OrderVariable.isSolved
                                     then
-                                        ord.Orderable.Dose
-                                        |> Dose.Print.doseQuantityAdjustConstraints 3
+                                        doseRange (Dose.Print.doseQuantityAdjustConstraints 3)
                                         |> addPerDosis
                                         |> withParens
                                         |> Valid
                                 else if ord.Orderable.Dose.Quantity |> Quantity.toOrdVar |> OrderVariable.isSolved then
-                                    ord.Orderable.Dose
-                                    |> Dose.Print.doseQuantityConstraints 3
+                                    doseRange (Dose.Print.doseQuantityConstraints 3)
                                     |> addPerDosis
                                     |> withParens
                                     |> Valid
