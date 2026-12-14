@@ -115,6 +115,10 @@ No behaviour changes: the policy is not used yet.
 The behaviour change: GenORDER no longer adds text, the server adds the preparation and dose change notices, and the
 views show the translated notices.
 
+An order plan saved before this step keeps the Dutch notices in its stored prescription text, and the client would
+show them next to the translated ones. No production database exists yet, so no saved plan needs this; the step reads
+no old notice text back and has no migration.
+
 - GenORDER `Types.fs`: `PreparationNotice` (`NotPreparable | NoPreparation`) before the order scenario type (line
   907).
 - `OrderContext.fs`: the five strings (lines 118 to 145) go; `preparationNotice` (line 166) returns a
