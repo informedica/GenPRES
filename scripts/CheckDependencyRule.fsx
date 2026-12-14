@@ -90,7 +90,7 @@ let bannedTokens =
         "eprintfn"
         "File."
         "Directory."
-        "Web."
+        "Workbook."
         "Env."
         "AppPath"
         "StopWatch."
@@ -122,7 +122,7 @@ let allowances =
         allowFile "src/Informedica.Utils.Lib/AppPath.fs" utilsSplit
         allowFile "src/Informedica.Utils.Lib/Console.fs" utilsSplit
         allowFile "src/Informedica.Utils.Lib/StopWatch.fs" utilsSplit
-        allowFile "src/Informedica.Utils.Lib/Web.fs" utilsSplit
+        allowFile "src/Informedica.Utils.Lib/Workbook.fs" utilsSplit
         allowToken "src/Informedica.Utils.Lib/Path.fs" "System.IO" "Permanent: System.IO.Path string helpers only, no filesystem access"
         allowToken "src/Informedica.Utils.Lib/Xlsx.fs" "System.IO" "Permanent: reads a zip archive from bytes in memory, no filesystem access"
         allowToken "src/Informedica.Utils.Lib/Memoization.fs" "Stopwatch" "Permanent: timing in an example function, no IO"
@@ -133,16 +133,16 @@ let allowances =
         allowToken "src/Informedica.GenSOLVER.Lib/Utils.fs" "Environment.ProcessorCount" chunking
         // GenFORM.Lib
         allowToken "src/Informedica.GenFORM.Lib/Utils.fs" "Environment.ProcessorCount" chunking
-        allowToken "src/Informedica.GenFORM.Lib/Utils.fs" "Web." evict
-        allowToken "src/Informedica.GenFORM.Lib/Mapping.fs" "Web." evict
-        allowToken "src/Informedica.GenFORM.Lib/Product.fs" "Web." evict
+        allowToken "src/Informedica.GenFORM.Lib/Utils.fs" "Workbook." evict
+        allowToken "src/Informedica.GenFORM.Lib/Mapping.fs" "Workbook." evict
+        allowToken "src/Informedica.GenFORM.Lib/Product.fs" "Workbook." evict
         allowToken "src/Informedica.GenFORM.Lib/Product.fs" "Async.RunSynchronously" evict
-        allowToken "src/Informedica.GenFORM.Lib/DoseRuleLoader.fs" "Web." evict
+        allowToken "src/Informedica.GenFORM.Lib/DoseRuleLoader.fs" "Workbook." evict
         allowToken "src/Informedica.GenFORM.Lib/DoseRuleLoader.fs" "Async.RunSynchronously" evict
         allowFile "src/Informedica.GenFORM.Lib/SourceLoader.fs" evict
-        allowToken "src/Informedica.GenFORM.Lib/SolutionRule.fs" "Web." evict
-        allowToken "src/Informedica.GenFORM.Lib/RenalRule.fs" "Web." evict
-        allowToken "src/Informedica.GenFORM.Lib/Resources.fs" "Web." evict
+        allowToken "src/Informedica.GenFORM.Lib/SolutionRule.fs" "Workbook." evict
+        allowToken "src/Informedica.GenFORM.Lib/RenalRule.fs" "Workbook." evict
+        allowToken "src/Informedica.GenFORM.Lib/Resources.fs" "Workbook." evict
         allowToken "src/Informedica.GenFORM.Lib/Resources.fs" "StopWatch." evict
         allowToken "src/Informedica.GenFORM.Lib/Resources.fs" "DateTime.UtcNow" "CachedResourceProvider TTL clock; provider moves to the adapter project (Phase 2)"
         allowToken "src/Informedica.GenFORM.Lib/Resources.fs" "Memoization.memoize" "prescription rule cache per resource load; moves with the providers to the adapter project (Phase 2)"

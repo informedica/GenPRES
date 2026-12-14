@@ -144,7 +144,7 @@ module RenalRule =
 
 
     let getData dataUrlId : Result<_, Message list> =
-        Web.getDataFromSheet dataUrlId "RenalRules" |> parseRenalRuleData
+        Workbook.getDataFromSheet dataUrlId "RenalRules" |> parseRenalRuleData
 
 
     let fromTupleInclExcl = MinMax.fromTuple Inclusive Exclusive

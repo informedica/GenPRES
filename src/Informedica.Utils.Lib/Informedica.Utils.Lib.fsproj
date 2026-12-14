@@ -41,7 +41,7 @@
     <Compile Include="ConsoleTables.fs" />
     <Compile Include="StopWatch.fs" />
     <Compile Include="Xlsx.fs" />
-    <Compile Include="Web.fs" />
+    <Compile Include="Workbook.fs" />
     <None Include="Scripts/load.fsx" />
   </ItemGroup>
   <Import Project="..\..\.paket\Paket.Restore.targets" />

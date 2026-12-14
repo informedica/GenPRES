@@ -147,7 +147,7 @@ module DoseRangeTests =
     // which requires GENPRES_URL_ID. When it is not configured (e.g. CI, where
     // only demo/cached data is available) these tests cannot run, so skip them.
     // The DTO round-trip tests below need no sheet data and always run.
-    // Duplicates the resolution in ZForm.Lib Web.genpresUrlId rather than calling it:
+    // Duplicates the resolution in ZForm.Lib Workbook.genpresUrlId rather than calling it:
     // that is now a deferred, memoized accessor, and forcing it here to
     // build the test list would defeat the deferral.
     let private hasUrlId =

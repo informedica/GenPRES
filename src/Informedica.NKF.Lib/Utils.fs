@@ -61,7 +61,7 @@ module Utils =
         let deSerialize<'T> (s: string) = JsonConvert.DeserializeObject<'T>(s)
 
 
-    module Web =
+    module Workbook =
 
         open Informedica.Utils.Lib
 
@@ -84,7 +84,7 @@ module Utils =
         /// <param name="sheet">The specific sheet</param>
         /// <returns>The data as a table of string array array</returns>
         let getDataFromSheet urlId sheet =
-            Web.GoogleSheets.getRowsFromSheetSync urlId sheet |> Result.defaultValue [||]
+            Workbook.getRowsFromSheetSync urlId sheet |> Result.defaultValue [||]
 
 
     module Units =

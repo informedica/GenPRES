@@ -66,14 +66,14 @@ module Utils =
 
 
     /// Reads a sheet of a Google spreadsheet as rows of cells. A failed read gives an empty array.
-    module Web =
+    module Workbook =
 
         /// <summary>Reads a sheet of a Google spreadsheet as rows of cells.</summary>
         /// <param name="urlId">The id of the spreadsheet.</param>
         /// <param name="sheet">The name of the sheet.</param>
         /// <returns>The rows of cells; an empty array when the read fails.</returns>
         let getDataFromSheet urlId sheet =
-            Web.GoogleSheets.getRowsFromSheetSync urlId sheet |> Result.defaultValue [||]
+            Workbook.getRowsFromSheetSync urlId sheet |> Result.defaultValue [||]
 
 
     /// Cleans a text for a TSV cell by replacing each tab and line break with a space. A null text gives an empty text.

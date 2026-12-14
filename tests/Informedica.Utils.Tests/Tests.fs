@@ -3185,7 +3185,7 @@ module Tests =
                 ]
 
 
-    module WebTests =
+    module WorkbookTests =
 
         open Expecto.Flip
 
@@ -3193,14 +3193,14 @@ module Tests =
         [<Tests>]
         let tests =
             testList
-                "Web.GoogleSheets"
+                "Workbook"
                 [
                     testList
                         "sheetRows"
                         [
                             test "the sheet rows have no double quotes" {
                                 [| [| "Name" |]; [| "BOTULINE A TOXINE \"MERZ\"" |] |]
-                                |> Web.GoogleSheets.sheetRows
+                                |> Workbook.sheetRows
                                 |> Expect.equal "quotes removed" [| [| "Name" |]; [| "BOTULINE A TOXINE MERZ" |] |]
                             }
                         ]
@@ -3213,7 +3213,7 @@ module Tests =
                                     Xlsx.Rows = [||]
                                     Xlsx.HiddenRows = 248
                                 }
-                                |> Web.GoogleSheets.hiddenRowsWarning "RenalRules"
+                                |> Workbook.hiddenRowsWarning "RenalRules"
                                 |> Expect.equal
                                     "warning"
                                     (Some "Sheet 'RenalRules': 248 rows are hidden, so those rows are not loaded.")
@@ -3224,7 +3224,7 @@ module Tests =
                                     Xlsx.Rows = [||]
                                     Xlsx.HiddenRows = 0
                                 }
-                                |> Web.GoogleSheets.hiddenRowsWarning "Units"
+                                |> Workbook.hiddenRowsWarning "Units"
                                 |> Expect.isNone "no warning"
                             }
                         ]
@@ -3244,50 +3244,50 @@ module Tests =
                                     }
 
                             test "the workbook is loaded once until the cache is cleared" {
-                                Web.GoogleSheets.clearWorkbookCache ()
+                                Workbook.clearWorkbookCache ()
                                 let calls = ref 0
                                 let load = countingLoad calls 0 (Ok Map.empty)
 
-                                Web.GoogleSheets.getWorkbookWith load "id" |> Async.RunSynchronously |> ignore
-                                Web.GoogleSheets.getWorkbookWith load "id" |> Async.RunSynchronously |> ignore
+                                Workbook.getWorkbookWith load "id" |> Async.RunSynchronously |> ignore
+                                Workbook.getWorkbookWith load "id" |> Async.RunSynchronously |> ignore
                                 calls.Value |> Expect.equal "one load" 1
 
-                                Web.GoogleSheets.clearWorkbookCache ()
-                                Web.GoogleSheets.getWorkbookWith load "id" |> Async.RunSynchronously |> ignore
+                                Workbook.clearWorkbookCache ()
+                                Workbook.getWorkbookWith load "id" |> Async.RunSynchronously |> ignore
                                 calls.Value |> Expect.equal "a second load after the clear" 2
                             }
 
                             test "each spreadsheet id has its own workbook" {
-                                Web.GoogleSheets.clearWorkbookCache ()
+                                Workbook.clearWorkbookCache ()
                                 let calls = ref 0
                                 let load = countingLoad calls 0 (Ok Map.empty)
 
-                                Web.GoogleSheets.getWorkbookWith load "id1" |> Async.RunSynchronously |> ignore
-                                Web.GoogleSheets.getWorkbookWith load "id2" |> Async.RunSynchronously |> ignore
+                                Workbook.getWorkbookWith load "id1" |> Async.RunSynchronously |> ignore
+                                Workbook.getWorkbookWith load "id2" |> Async.RunSynchronously |> ignore
                                 calls.Value |> Expect.equal "two loads" 2
                             }
 
                             test "a failed load is not kept" {
-                                Web.GoogleSheets.clearWorkbookCache ()
+                                Workbook.clearWorkbookCache ()
                                 let calls = ref 0
                                 let load = countingLoad calls 0 (Error "network down")
 
-                                Web.GoogleSheets.getWorkbookWith load "id"
+                                Workbook.getWorkbookWith load "id"
                                 |> Async.RunSynchronously
                                 |> Expect.isError "failed"
 
-                                Web.GoogleSheets.getWorkbookWith load "id" |> Async.RunSynchronously |> ignore
+                                Workbook.getWorkbookWith load "id" |> Async.RunSynchronously |> ignore
                                 calls.Value |> Expect.equal "the load is tried again" 2
                             }
 
                             test "callers at the same time share one load" {
-                                Web.GoogleSheets.clearWorkbookCache ()
+                                Workbook.clearWorkbookCache ()
                                 let calls = ref 0
 
                                 // The delay makes the ten callers overlap.
                                 let load = countingLoad calls 200 (Ok Map.empty)
 
-                                List.replicate 10 (Web.GoogleSheets.getWorkbookWith load "id")
+                                List.replicate 10 (Workbook.getWorkbookWith load "id")
                                 |> Async.Parallel
                                 |> Async.RunSynchronously
                                 |> ignore

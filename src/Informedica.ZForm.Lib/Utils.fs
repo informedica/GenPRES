@@ -64,7 +64,7 @@ module MinMax =
 
 /// Reads the rows of a sheet of the spreadsheet named by the GENPRES_URL_ID setting. Raises an
 /// InvalidOperationException when the setting is absent, and returns an empty array when the sheet cannot be read.
-module Web =
+module Workbook =
 
 
     open Informedica.Utils.Lib
@@ -91,4 +91,4 @@ module Web =
             let msg = "Cannot load the GENPRES_URL_ID"
             ConsoleWriter.writeErrorMessage msg true false
             invalidOp msg
-        | Some urlId -> sheet |> Web.GoogleSheets.getRowsFromSheetSync urlId |> Result.defaultValue [||]
+        | Some urlId -> sheet |> Workbook.getRowsFromSheetSync urlId |> Result.defaultValue [||]

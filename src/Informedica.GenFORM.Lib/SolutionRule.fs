@@ -160,7 +160,7 @@ module SolutionRule =
 
 
     let getData dataUrlId =
-        Web.getDataFromSheet dataUrlId "SolutionRules" |> parseSolutionRuleData
+        Workbook.getDataFromSheet dataUrlId "SolutionRules" |> parseSolutionRuleData
 
 
     /// The Component value of a SolutionRules row that limits the diluent of the rule, whichever diluent
