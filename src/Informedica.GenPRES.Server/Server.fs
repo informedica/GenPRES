@@ -272,18 +272,34 @@ module Config =
         let HelpFileName = "help.json"
 
 
+        /// The name of the directory of the localization file under the data directory or the share.
+        [<Literal>]
+        let LocalizationDirName = "localization"
+
+
+        /// The name of the localization file.
+        [<Literal>]
+        let LocalizationFileName = "localization.tsv"
+
+
     /// The help settings file under a directory: dir/config/help.json.
     let helpFileIn dir = Path.Combine(dir, Literals.ConfigDirName, Literals.HelpFileName)
 
 
-    /// Returns the files a share must hold: the rules workbook and the four cache files of the mode, the .cache
-    /// files in production and the .demo files otherwise. The help settings are optional, as they are in the data
-    /// directory.
+    /// The localization file under a directory: dir/localization/localization.tsv.
+    let localizationFileIn dir =
+        Path.Combine(dir, Literals.LocalizationDirName, Literals.LocalizationFileName)
+
+
+    /// Returns the files a share must hold: the rules workbook, the localization and the four cache files of the
+    /// mode, the .cache files in production and the .demo files otherwise. The help settings are optional, as they
+    /// are in the data directory.
     let requiredShareFiles isProd share =
         let cache = share |> FilePath.cacheDirIn
 
         [
             share |> FilePath.rulesWorkbookIn
+            share |> localizationFileIn
             yield!
                 [
                     FilePath.productCache
@@ -430,6 +446,23 @@ module Config =
             | :? UnauthorizedAccessException as e -> Error e.Message
         else
             Ok Map.empty
+
+
+    /// Parses the text of a localization file: a line per term, the cells separated by tabs, the header line first.
+    /// Leaves out empty lines.
+    let parseLocalization (text: string) =
+        text.Split([| "\r\n"; "\n" |], StringSplitOptions.None)
+        |> Array.filter String.notEmpty
+        |> Array.map _.Split('\t')
+
+
+    /// Reads the localization file at path. Returns an error when the file cannot be read.
+    let readLocalization path =
+        try
+            path |> File.ReadAllText |> parseLocalization |> Ok
+        with
+        | :? IOException as e -> Error $"The localization file %s{path} cannot be read: %s{e.Message}"
+        | :? UnauthorizedAccessException as e -> Error $"The localization file %s{path} cannot be read: %s{e.Message}"
 
 
     /// Returns the locations that have help settings, or "none" when no location has them.
@@ -762,7 +795,7 @@ module Host =
         provider
 
 
-    let build (settings: Config.Settings) (provider: Informedica.GenForm.Lib.Resources.IResourceProvider) =
+    let build (settings: Config.Settings) localization (provider: Informedica.GenForm.Lib.Resources.IResourceProvider) =
         // These values hold the stub session state, so they are built once per host and not inside
         // Remoting.fromContext, which runs per request. A new launch key per start refuses a launch
         // token from an earlier run.
@@ -805,6 +838,7 @@ module Host =
             Remoting.createApi ()
             |> Remoting.fromContext (fun ctx ->
                 createServerApi
+                    localization
                     serverSettings
                     env
                     (Http.sessionCookie ctx)
@@ -1001,12 +1035,22 @@ let main _ =
         // the store is made ready here, for the same reason: a file that cannot be migrated or
         // seeded is a refused start with a message and an exit code, not a crash while hosting
         |> Result.bind (fun startup -> Adapters.prepareStore settings.DbConnection |> Result.map (fun () -> startup))
+        // With a share, the localization is read once here; a change on the share takes effect after a restart.
+        |> Result.bind (fun startup ->
+            match settings.Share with
+            | None -> Ok(startup, None)
+            | Some share ->
+                share
+                |> Config.localizationFileIn
+                |> Config.readLocalization
+                |> Result.map (fun rows -> startup, Some rows)
+        )
     with
     | Error msg ->
         writeErrorMessage msg
         1
-    | Ok startup ->
+    | Ok(startup, localization) ->
         // a degraded but permitted configuration is written once, before hosting
         startup.Warnings |> List.iter writeWarningMessage
-        Host.build settings (Host.resourceProvider startup.Rules) |> run
+        Host.build settings localization (Host.resourceProvider startup.Rules) |> run
         0

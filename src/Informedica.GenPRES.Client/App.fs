@@ -124,6 +124,19 @@ module private Effects =
         | _ -> Cmd.none
 
 
+    /// Loads the localization from the server when the server reads it from its share, else from the
+    /// Localization sheet. A failed call to the server returns the error and does not fall back.
+    let loadLocalization () =
+        async {
+            try
+                match! serverApi.getLocalization () with
+                | Some rows -> return Ok rows
+                | None -> return! GoogleDocs.loadLocalization ()
+            with ex ->
+                return Error ex.Message
+        }
+
+
     /// Carries out a loader effect: a call whose answer returns as a loader message, also when the call
     /// fails on a dropped connection or an HTTP error; a delayed message; or a log of a reported failure.
     let loader effect opened =
@@ -154,7 +167,7 @@ module private Effects =
                 (Ok >> landed LoaderMachine.Landing.Settings)
                 (fun ex -> Error ex.Message |> landed LoaderMachine.Landing.Settings)
         | LoaderMachine.LoaderEffect.FetchLocalization ->
-            Cmd.OfAsync.perform GoogleDocs.loadLocalization () (landed LoaderMachine.Landing.Localization)
+            Cmd.OfAsync.perform loadLocalization () (landed LoaderMachine.Landing.Localization)
         | LoaderMachine.LoaderEffect.FetchFormulary form ->
             call serverApi.processFormulary form (fun result -> LoaderMachine.Landing.Formulary(opened, result))
         | LoaderMachine.LoaderEffect.FetchParenteralia par ->

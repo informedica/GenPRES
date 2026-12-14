@@ -3979,7 +3979,7 @@ module SessionStubTests =
                     let _, env = envWithStub newStore ()
                     let cookie, _ = memoryCookie None
                     let stateCookie, _ = memoryStateCookie None
-                    let api = CompositionRoot.compose withNames env cookie stateCookie (noEnrolment ())
+                    let api = CompositionRoot.compose None withNames env cookie stateCookie (noEnrolment ())
                     let! answer = api.getSettings ()
 
                     answer
@@ -4014,7 +4014,7 @@ module SessionStubTests =
 
                     let cookie, _ = memoryCookie None
                     let stateCookie, _ = memoryStateCookie None
-                    let api = CompositionRoot.compose withNames env cookie stateCookie (noEnrolment ())
+                    let api = CompositionRoot.compose None withNames env cookie stateCookie (noEnrolment ())
                     let! answer = api.getSettings ()
 
                     answer
@@ -4024,6 +4024,29 @@ module SessionStubTests =
                             Departments = [| Some "ICC"; Some "ICK"; Some "NEO" |]
                             Locations = [| "AMC"; "UMCU" |]
                         }
+                }
+
+                testAsync "getLocalization answers the rows the host composed with" {
+                    let rows = [| [| "Term"; "English" |]; [| "Hello"; "Hello" |] |]
+                    let settings _ _ = Unchecked.defaultof<ServerSettings>
+                    let _, env = envWithStub newStore ()
+                    let cookie, _ = memoryCookie None
+                    let stateCookie, _ = memoryStateCookie None
+                    let api = CompositionRoot.compose (Some rows) settings env cookie stateCookie (noEnrolment ())
+                    let! answer = api.getLocalization ()
+
+                    answer |> Expect.equal "the rows" (Some rows)
+                }
+
+                testAsync "getLocalization answers None when the host composed without a localization" {
+                    let settings _ _ = Unchecked.defaultof<ServerSettings>
+                    let _, env = envWithStub newStore ()
+                    let cookie, _ = memoryCookie None
+                    let stateCookie, _ = memoryStateCookie None
+                    let api = CompositionRoot.compose None settings env cookie stateCookie (noEnrolment ())
+                    let! answer = api.getLocalization ()
+
+                    answer |> Expect.isNone "no localization"
                 }
 
                 testAsync
@@ -4996,7 +5019,7 @@ module SessionStubTests =
                     let _, env = envWithStub newStore ()
                     let cookie, _ = memoryCookie None
                     let stateCookie, _ = memoryStateCookie None
-                    let api = CompositionRoot.compose (fun _ _ -> settings) env cookie stateCookie (noEnrolment ())
+                    let api = CompositionRoot.compose None (fun _ _ -> settings) env cookie stateCookie (noEnrolment ())
 
                     match! api.processFormulary (request None) with
                     | Ok reply ->
@@ -5023,7 +5046,7 @@ module SessionStubTests =
                             "prescriber"
 
                     let! opened = sessionOf env cookie
-                    let api = CompositionRoot.compose (fun _ _ -> settings) env cookie stateCookie (noEnrolment ())
+                    let api = CompositionRoot.compose None (fun _ _ -> settings) env cookie stateCookie (noEnrolment ())
 
                     match! api.processFormulary (request opened.OpenedToken) with
                     | Ok reply -> reply.Notice |> Expect.isNone "nothing told"
@@ -5060,7 +5083,8 @@ module SessionStubTests =
                             keyB
                             "prescriber"
 
-                    let api = CompositionRoot.compose (fun _ _ -> settings) env cookieA stateCookie (noEnrolment ())
+                    let api =
+                        CompositionRoot.compose None (fun _ _ -> settings) env cookieA stateCookie (noEnrolment ())
 
                     match! api.processFormulary (request openedA.OpenedToken) with
                     | Ok reply ->
@@ -5075,7 +5099,7 @@ module SessionStubTests =
                     let directory, env = envWithStub newStore ()
                     let cookie, _ = memoryCookie None
                     let stateCookie, _ = memoryStateCookie None
-                    let api = CompositionRoot.compose (fun _ _ -> settings) env cookie stateCookie (noEnrolment ())
+                    let api = CompositionRoot.compose None (fun _ _ -> settings) env cookie stateCookie (noEnrolment ())
 
                     let! before = api.processSession (SessionCommand.OpenVersion("plan-1", None))
                     before |> Expect.equal "no session" (SessionResponse.SessionResp None)
@@ -5372,6 +5396,7 @@ module AdminTests =
 
                     let api =
                         CompositionRoot.compose
+                            None
                             (fun _ _ -> settings)
                             env
                             cookie

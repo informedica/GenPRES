@@ -1,6 +1,6 @@
-# Reads the cache files, the rules workbook and the help settings from a share in the local network.
-# Docker mounts the share as a CIFS or an NFS volume, read-only, at /app/share, and the server reads
-# from there and ignores GENPRES_URL_ID.
+# Reads the cache files, the rules workbook, the localization and the help settings from a share in the
+# local network. Docker mounts the share as a CIFS or an NFS volume, read-only, at /app/share, and the
+# server reads from there and ignores GENPRES_URL_ID.
 #
 # Switch it on in .env, next to the settings of the share:
 #
@@ -14,6 +14,7 @@
 #   cache/                       the cache files, as data/cache: product, substance, rule and group
 #                                (.cache in production, .demo otherwise)
 #   rules/rules.xlsx             the rules workbook, an xlsx export of the spreadsheet
+#   localization/localization.tsv  the localization, as data/localization/localization.tsv
 #   config/help.json             optional: the help settings, as data/config/help.json
 #
 # The server refuses to start when the share is not mounted or a required file is missing or unreadable.

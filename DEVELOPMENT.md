@@ -258,10 +258,11 @@ mounts these host folders:
 
 Keep these folders when you update the deployment, and back them up with the host.
 
-**Resources from a share**: the server can read the cache files, the rules workbook and the help
-settings from a share in the local network, in place of `data/cache`, the spreadsheet of
-`GENPRES_URL_ID` and `data/config/help.json`. `compose.share.yaml` mounts the share read-only at
-`/app/share` and sets `GENPRES_SHARE` to that directory. Switch it on in `.env`:
+**Resources from a share**: the server can read the cache files, the rules workbook, the
+localization and the help settings from a share in the local network, in place of `data/cache`, the
+spreadsheet of `GENPRES_URL_ID`, the Localization sheet and `data/config/help.json`.
+`compose.share.yaml` mounts the share read-only at `/app/share` and sets `GENPRES_SHARE` to that
+directory. Switch it on in `.env`:
 
 ```bash
 COMPOSE_FILE=compose.yaml:compose.share.yaml   # on Windows: compose.yaml;compose.share.yaml
@@ -276,6 +277,7 @@ The share holds:
 |---|---|---|
 | `cache/` | The cache files product, substance, rule and group: `*.cache` in production, `*.demo` otherwise | Yes, the four files of the mode |
 | `rules/rules.xlsx` | The rules workbook, an xlsx export of the spreadsheet | Yes |
+| `localization/localization.tsv` | The localization, as `data/localization/localization.tsv` | Yes |
 | `config/help.json` | The help settings, as `data/config/help.json` | No |
 
 With `GENPRES_SHARE` set, the server ignores `GENPRES_URL_ID` and refuses to start, with exit code
