@@ -28,7 +28,7 @@
     <Compile Include="ServerApi.Commands.fs" />
     <Compile Include="ServerApi.CompositionRoot.fs" />
     <Compile Include="Server.fs" />
-    <EmbeddedResource Include="Sql\*.sql" LogicalName="Sql/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Sql\sqlite\*.sql" LogicalName="Sql/sqlite/%(Filename)%(Extension)" />
     <None Include="Scripts\load.fsx" />
   </ItemGroup>
   <ItemGroup>

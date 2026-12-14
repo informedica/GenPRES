@@ -20,8 +20,7 @@ open Informedica.GenPRES.Server.Tests.SqlSchemaTests
 /// A fresh database with every migration applied.
 let withSessions f =
     withDb (fun cs ->
-        SqlSchema.apply cs
-        |> Expect.equal "every migration" [ 1; 2; 3; 4; 5; 6; 7; 9; 10 ]
+        SqlSchema.apply cs |> Expect.equal "every migration" [ 1 ]
         f cs
     )
 
@@ -883,35 +882,36 @@ let writerTests =
                 )
             }
 
-            test "a row with the EHR data but not its version, or the other way round, makes the Session unreadable" {
+            test "a row with the EHR data but not its version, or the other way round, is refused by the database" {
                 withSessions (fun cs ->
                     insertSession cs "s-1" (Some "prescriber") "prescriber"
-                    insertOpenedWith cs "s-1" (Some "plan-1")
 
-                    use conn = connect cs
+                    let ehr =
+                        SqlEhrPatient.ehrPatientJson (StubEhrPatient.patient StubEhrPatient.measuredOn "stub-patient")
 
-                    use cmd =
-                        SqlSessions.command
-                            conn
-                            null
-                            "update session_opened_with set ehr_data = @ehr where session_id = @sid"
-                            [
-                                "@ehr",
-                                box (
-                                    SqlEhrPatient.ehrPatientJson (
-                                        StubEhrPatient.patient StubEhrPatient.measuredOn "stub-patient"
-                                    )
-                                )
-                                "@sid", box "s-1"
-                            ]
+                    let refused sql parameters = refusedBy (fun () -> insertRow cs sql parameters)
 
-                    cmd.ExecuteNonQuery() |> ignore
+                    let at = box (SqlSessions.ms t0)
 
-                    match loadedSession cs "s-1" with
-                    | Some(Choice1Of2(Error reason)) ->
-                        reason
-                        |> Expect.stringContains "the reason names the columns" "not both present"
-                    | other -> failtest $"expected an unreadable Session, got %A{other}"
+                    for columns, values, parameters in
+                        [
+                            ("ehr_data", "@ehr", [ "@ehr", box ehr ])
+                            ("ehr_json_version", "@v", [ "@v", box SqlEhrPatient.ehrPatientJsonVersion ])
+                        ] do
+                        refused
+                            $"insert into session_opened_with (session_id, act, opened_token, %s{columns}, at) values ('s-1', 'opened', 't', %s{values}, @at)"
+                            (("@at", at) :: parameters)
+                        |> Expect.isTrue $"an opened-with row with only %s{columns}"
+
+                        refused
+                            $"insert into data_notice (session_id, nonce, expiry, %s{columns}, at) values ('s-1', 'n', @at, %s{values}, @at)"
+                            (("@at", at) :: parameters)
+                        |> Expect.isTrue $"a notice with only %s{columns}"
+
+                        refused
+                            $"insert into challenge (session_id, nonce, digest, expiry, %s{columns}, at) values ('s-1', 'c', 'd', @at, %s{values}, @at)"
+                            (("@at", at) :: parameters)
+                        |> Expect.isTrue $"a challenge with only %s{columns}"
                 )
             }
 
@@ -1740,17 +1740,22 @@ let flightWriteTests =
                     |> Option.map (Result.map (fun c -> c.Nonce, c.EhrPatient))
                     |> Expect.equal "the newest, with no read" (Some(Ok("c-0", None)))
 
-                    // the notice row as one from before the columns holds it: patient data, no
-                    // read; it is no live notice, so that the Session tells a fresh one instead
-                    // of matching it to a read that has since become none
-                    use cmd =
-                        SqlSessions.command
-                            conn
-                            null
-                            "update data_notice set ehr_json_version = null, ehr_data = null"
-                            []
-
-                    cmd.ExecuteNonQuery() |> ignore
+                    // a newer notice row as one from before the columns holds it: patient data,
+                    // no read; it is no live notice, so that the Session tells a fresh one
+                    // instead of matching it to a read that has since become none
+                    insertRow
+                        cs
+                        """
+                        insert into data_notice (session_id, nonce, json_version, data, expiry, at)
+                        values (@sid, 'n-0', @jv, @data, @e, @at)
+                        """
+                        [
+                            "@sid", box "s-1"
+                            "@jv", box SqlSessions.patientDataJsonVersion
+                            "@data", box patientDataJson
+                            "@e", box (SqlSessions.ms (t0.AddMinutes 2.0))
+                            "@at", box (SqlSessions.ms t0)
+                        ]
 
                     SqlSessions.loadNotice conn t0 t0 "s-1"
                     |> Expect.isNone "a notice told before the store kept the read is not held"
