@@ -48,16 +48,14 @@ let insertRowAt (cs: string) (signedAt: int64) (versionId: string) (no: int) (js
         insert into order_plan
             (version_id, no, patient_id, base, signed_by_user_id, signed_by_display_name,
              signed_at, verified, json_version, plan)
-        values ($id, $no, 'stub-patient', null, 'prescriber', 'Stub Prescriber', $at, 1, $jv, $plan)
+        values (@id, @no, 'stub-patient', null, 'prescriber', 'Stub Prescriber', @at, 1, @jv, @plan)
         """
 
-    cmd.Parameters.AddWithValue("$id", versionId) |> ignore
-    cmd.Parameters.AddWithValue("$no", no) |> ignore
-
-    cmd.Parameters.AddWithValue("$at", signedAt) |> ignore
-
-    cmd.Parameters.AddWithValue("$jv", jsonVersion) |> ignore
-    cmd.Parameters.AddWithValue("$plan", plan) |> ignore
+    cmd |> SqlSchema.addParameter "@id" versionId
+    cmd |> SqlSchema.addParameter "@no" no
+    cmd |> SqlSchema.addParameter "@at" signedAt
+    cmd |> SqlSchema.addParameter "@jv" jsonVersion
+    cmd |> SqlSchema.addParameter "@plan" plan
     cmd.ExecuteNonQuery() |> ignore
 
 

@@ -42,11 +42,11 @@ let insertVersion (cs: string) (versionId: string) (no: int) =
         insert into order_plan
             (version_id, no, patient_id, base, signed_by_user_id, signed_by_display_name,
              signed_at, verified, json_version, plan)
-        values ($id, $no, 'patient-1', null, 'user-1', 'Prescriber', 0, 1, 1, '{}')
+        values (@id, @no, 'patient-1', null, 'user-1', 'Prescriber', 0, 1, 1, '{}')
         """
 
-    cmd.Parameters.AddWithValue("$id", versionId) |> ignore
-    cmd.Parameters.AddWithValue("$no", no) |> ignore
+    cmd |> SqlSchema.addParameter "@id" versionId
+    cmd |> SqlSchema.addParameter "@no" no
     cmd.ExecuteNonQuery() |> ignore
 
 
