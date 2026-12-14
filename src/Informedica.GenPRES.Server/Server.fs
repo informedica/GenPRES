@@ -33,6 +33,8 @@ module Config =
     open System.IO
     open System.Text.Json
 
+    open Informedica.ZIndex.Lib
+
     /// The GENPRES_* settings (and SERVER_PORT) as the server uses them, and the help settings from the help settings
     /// file.
     type Settings =
@@ -63,6 +65,9 @@ module Config =
             TimeZone: string option
             /// GENPRES_LOCATION; None when unset or blank. Read by defaultLocation.
             Location: string option
+            /// GENPRES_SHARE, the directory of the share; None when unset or blank. When set, the cache files, the
+            /// rules workbook and the help settings are read from it, and GENPRES_URL_ID is ignored.
+            Share: string option
             /// The help settings per location, read from the help settings file and not from the environment.
             Help: Map<string, HelpSettings>
         }
@@ -147,7 +152,7 @@ module Config =
     /// to print before hosting.
     type Startup =
         {
-            /// The rules workbook: the spreadsheet of GENPRES_URL_ID.
+            /// The rules workbook: the file on the share, else the spreadsheet of GENPRES_URL_ID.
             Rules: Workbook.Source
             Warnings: string list
         }
@@ -253,9 +258,67 @@ module Config =
         )
 
 
+    /// The names of the directories and files in the data directory or on the share.
+    [<RequireQualifiedAccess>]
+    module Literals =
+
+        /// The name of the directory of the help settings file under the data directory or the share.
+        [<Literal>]
+        let ConfigDirName = "config"
+
+
+        /// The name of the help settings file.
+        [<Literal>]
+        let HelpFileName = "help.json"
+
+
+    /// The help settings file under a directory: dir/config/help.json.
+    let helpFileIn dir = Path.Combine(dir, Literals.ConfigDirName, Literals.HelpFileName)
+
+
+    /// Returns the files a share must hold: the rules workbook and the four cache files of the mode, the .cache
+    /// files in production and the .demo files otherwise. The help settings are optional, as they are in the data
+    /// directory.
+    let requiredShareFiles isProd share =
+        let cache = share |> FilePath.cacheDirIn
+
+        [
+            share |> FilePath.rulesWorkbookIn
+            yield!
+                [
+                    FilePath.productCache
+                    FilePath.substanceCache
+                    FilePath.ruleCache
+                    FilePath.groupCache
+                ]
+                |> List.map (fun cacheFile -> Path.Combine(cache, cacheFile (not isProd) |> Path.GetFileName))
+        ]
+
+
+    /// Refuses a share that is set but is not a directory or misses a required file, so the server does not start
+    /// on rules or cache files from somewhere else. Takes the checks of the file system as functions. Returns Ok
+    /// when no share is set.
+    let validateShare dirExists fileExists (settings: Settings) =
+        match settings.Share with
+        | None -> Ok()
+        | Some share when not (dirExists share) ->
+            Error $"%s{FilePath.GENPRES_SHARE}=%s{share} is not a directory the server can read. Is the share mounted?"
+        | Some share ->
+            match requiredShareFiles settings.IsProd share |> List.filter (fileExists >> not) with
+            | [] -> Ok()
+            | missing ->
+                let files = missing |> String.concat ", "
+                Error $"%s{FilePath.GENPRES_SHARE}=%s{share} misses the required files: %s{files}."
+
+
+    /// Checks the share of the settings on the file system; see validateShare.
+    let validateShareOnDisk settings = validateShare Directory.Exists File.Exists settings
+
+
     /// Runs the start-up checks in order: session store, production debugging, idle lifetime, time zone,
-    /// password, language, then GENPRES_URL_ID. Returns the spreadsheet of GENPRES_URL_ID as the source of the
-    /// rules workbook and the warnings to print, or the message the server exits with.
+    /// password, language, then the rules workbook: the file on the share, else the spreadsheet of
+    /// GENPRES_URL_ID. Returns the source of the rules workbook and the warnings to print, or the message the
+    /// server exits with.
     let validateStartup (settings: Settings) : Result<Startup, string> =
         validateStore settings.IsProd settings.DbConnection
         |> Result.bind (fun () -> validateProductionDebug settings.IsProd settings.Log settings.Debug)
@@ -265,14 +328,14 @@ module Config =
         |> Result.bind (fun warning ->
             language settings
             |> Result.bind (fun _ ->
-                match settings.UrlId with
-                | Some urlId ->
+                match FilePath.rulesSource settings.Share settings.UrlId with
+                | Some rules ->
                     Ok
                         {
-                            Rules = Workbook.Source.UrlId urlId
+                            Rules = rules
                             Warnings = warning |> Option.toList
                         }
-                | None -> Error "No GENPRES_URL_ID (or value is empty)"
+                | None -> Error "Neither GENPRES_SHARE nor GENPRES_URL_ID is set"
             )
         )
 
@@ -318,12 +381,9 @@ module Config =
             SessionIdle = getEnv "GENPRES_SESSION_IDLE_MINUTES" |> nonBlank
             TimeZone = getEnv "GENPRES_TIME_ZONE" |> nonBlank
             Location = getEnv "GENPRES_LOCATION" |> nonBlank
+            Share = getEnv FilePath.GENPRES_SHARE |> Option.map _.Trim() |> nonBlank
             Help = Map.empty
         }
-
-
-    /// The path of the help settings file, data/config/help.json.
-    let helpPath () = Path.Combine(AppPath.dataDir (), "config", "help.json")
 
 
     /// Parses the help settings file: a JSON object with an object of help settings per location. A field that is
@@ -392,7 +452,13 @@ module Config =
 
         let environment =
             [
-                "GENPRES_URL_ID", settings.UrlId |> redactUrlId
+                FilePath.GENPRES_SHARE,
+                settings.Share
+                |> Option.defaultValue "unset (data directory and GENPRES_URL_ID)"
+                "GENPRES_URL_ID",
+                (match settings.Share with
+                 | Some _ -> $"ignored (%s{FilePath.GENPRES_SHARE} is set)"
+                 | None -> settings.UrlId |> redactUrlId)
                 "GENPRES_LOG", settings.Log |> unsetWhenBlank
                 "GENPRES_PROD", (if settings.IsProd then "1" else "0")
                 "GENPRES_DEBUG", settings.Debug |> unsetWhenBlank
@@ -909,16 +975,20 @@ let main _ =
     // A variable already set in the environment wins over .env.
     Env.loadDotEnv () |> ignore
 
+    let settings = Config.fromEnv Env.getItem
+
     // The help settings come from a file; one that cannot be parsed leaves the help page with its placeholders.
     let help =
-        Config.helpPath ()
+        settings.Share
+        |> Option.defaultWith AppPath.dataDir
+        |> Config.helpFileIn
         |> Config.readHelp
         |> Result.defaultWith (fun msg ->
             writeWarningMessage $"The help settings file cannot be read: %s{msg}"
             Map.empty
         )
 
-    let settings = { Config.fromEnv Env.getItem with Help = help }
+    let settings = { settings with Help = help }
 
     settings |> Config.banner (Env.getSystemInfo ()) |> writeInfoMessage
 
@@ -926,7 +996,8 @@ let main _ =
     // a .NET runtime running as PID 1 in Docker can miss its own abort and leave the container up with
     // nothing listening. Other crashes stay unhandled exceptions; tini as PID 1 turns them into exit 134.
     match
-        Config.validateStartup settings
+        Config.validateShareOnDisk settings
+        |> Result.bind (fun () -> Config.validateStartup settings)
         // the store is made ready here, for the same reason: a file that cannot be migrated or
         // seeded is a refused start with a message and an exit code, not a crash while hosting
         |> Result.bind (fun startup -> Adapters.prepareStore settings.DbConnection |> Result.map (fun () -> startup))

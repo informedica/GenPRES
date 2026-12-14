@@ -7,6 +7,7 @@
 !.git-blame-ignore-revs
 !.dockerignore
 !compose.yaml
+!compose.share.yaml
 
 # Add license
 !LICENSE.txt

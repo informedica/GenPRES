@@ -147,6 +147,9 @@ A new package is noted here with the library that takes it and what for.
 - **Python 3 and the GitHub CLI** (`gh`), for the code health metrics tool in `tools/metrics/` only: it uses
   the Python standard library and reads the pull requests, issues, build logs and CI artifacts through `gh`. Nothing in the build,
   the tests or the application needs either.
+- **A share in the local network** (optional), in the server: with `GENPRES_SHARE` set, the server reads the
+  cache files, the rules workbook and the help settings from that directory and refuses to start when a required
+  file is missing. `compose.share.yaml` mounts the share as a CIFS or an NFS volume; see DEVELOPMENT.md.
 
 ## Code Formatting (Pre-Commit Hook)
 
