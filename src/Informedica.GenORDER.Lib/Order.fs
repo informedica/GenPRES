@@ -2977,6 +2977,22 @@ module Order =
         |> Option.map (_.OrderableQuantity >> OrderVariable.Quantity.toOrdVar)
 
 
+    /// Whether the orderable quantity of the main component has a defined increment, which the
+    /// Divisible gives.
+    let hasStep ord =
+        ord |> mainComponentQuantity |> Option.exists OrderVariable.hasIncrConstraint
+
+
+    /// Whether the orderable quantity of the main component has a maximum or a single value.
+    let isBounded ord =
+        ord |> mainComponentQuantity |> Option.exists OrderVariable.hasMaxValue
+
+
+    /// Whether the order has a quantity that can be made: a step, and a limit to count up to. Only
+    /// the main component counts, because a diluent has no maximum when it fills up to a volume.
+    let isPreparable ord = ord |> hasStep && ord |> isBounded
+
+
     /// Check whether every component orderable quantity is solved, so the composition of the preparation
     /// is set.
     let isComposed ord =
