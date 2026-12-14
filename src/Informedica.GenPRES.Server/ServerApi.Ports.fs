@@ -115,7 +115,7 @@ type OrderPlanPort =
                 -> string
                 -> (GenOrder.OrderContext -> GenOrderContext.Command)
                 -> GenOrder.PlanContext
-                -> Async<Result<GenOrder.OrderPlan, string[]>>
+                -> Async<Result<GenOrder.OrderPlan, OrderPlanFailure>>
         // Adds an evaluated order context with its linked orders to the plan; when one of them is refused, none of
         // them is added.
         addOrderContexts:

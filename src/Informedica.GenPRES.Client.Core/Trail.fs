@@ -543,6 +543,7 @@ module Trail =
                 $"CallPlan %s{Part.planCommand Part.contextId cmd} %s{Part.shortId request}"
             | OrderPlanEffect.CheckInteractions drugs -> $"CheckInteractions %i{drugs.Length} drugs"
             | OrderPlanEffect.TellError _ -> "TellError"
+            | OrderPlanEffect.TellRefused(r, _) -> $"TellRefused %s{Part.contextRefusal r}"
             | OrderPlanEffect.TellAnswered -> "TellAnswered"
             | OrderPlanEffect.TellPatientDataChanged summary ->
                 $"TellPatientDataChanged %i{summary.Orders} orders %i{summary.Marked} marked"
@@ -1069,6 +1070,8 @@ module Trail =
             | ShellMsg.WithdrawInteractionsFound -> "WithdrawInteractionsFound"
             | ShellMsg.SnackbarClosed -> "SnackbarClosed"
             | ShellMsg.ServerErrorRaised(s, _) -> $"ServerErrorRaised %s{Loader.source s}"
+            | ShellMsg.ServerRefusalRaised(s, r, _) ->
+                $"ServerRefusalRaised %s{Loader.source s} %s{Part.contextRefusal r}"
             | ShellMsg.ServerErrorCleared s -> $"ServerErrorCleared %s{Loader.source s}"
             | ShellMsg.ServerErrorDismissed -> "ServerErrorDismissed"
             | ShellMsg.CountingChanged c -> $"CountingChanged %b{c}"

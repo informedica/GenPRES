@@ -179,20 +179,45 @@ module OrderPlanCommand =
             (async { return Ok plan })
 
 
-    /// Runs a command on an order plan. Returns the messages for invalid patient data or an
-    /// invalid plan.
+    /// Evaluates an order view command on the plan context with the id, for the patient data of that context, and
+    /// maps the plan to the contract. Returns the refusal of the rules as the refusal case, and the messages of
+    /// invalid patient data, an invalid plan or a failed evaluation.
+    let evaluateContext (env: AppEnv) today plan contextId ctxCmd (ctx: OrderContext) =
+        async {
+            match! Patient.overAll (Patient.ofPlan plan @ [ ctx.PatientData ]) (fun () -> async { return Ok() }) with
+            | Error errs -> return Error(OrderPlanFailure.Failed errs)
+            | Ok() ->
+                match both (parsePlan today plan) (OrderContextService.parse today ctx) with
+                | Error errs -> return Error(OrderPlanFailure.Failed errs)
+                | Ok(p, pc) ->
+                    let! result =
+                        env.orderPlan.evaluateContext
+                            p
+                            contextId
+                            (OrderContextMapper.Command.toDomain ctx.Category ctxCmd)
+                            pc
+
+                    return result |> Result.map (OrderPlanMapper.ofDomain env.demo)
+        }
+
+
+    /// Runs a command on an order plan. Returns the refusal of the rules for an evaluated context, and the messages
+    /// of any other failure, such as invalid patient data or an invalid plan.
     let processCmd (env: AppEnv) (cmd: OrderPlanCommand) =
         let today = env.today ()
+        let failed run = run |> AsyncResult.mapError OrderPlanFailure.Failed
 
         match cmd with
         // the server writes the patient and the rows; the client sends the plan as answered
         | OrderPlanCommand.UpdatePatientData(pat, plan) ->
-            { plan with PatientData = pat } |> overPlan env env.orderPlan.followPatientData
-        | OrderPlanCommand.FilterRows(ids, plan) -> recalculate env { plan with Filtered = ids }
+            { plan with PatientData = pat }
+            |> overPlan env env.orderPlan.followPatientData
+            |> failed
+        | OrderPlanCommand.FilterRows(ids, plan) -> recalculate env { plan with Filtered = ids } |> failed
         | OrderPlanCommand.SetNorms(norms, plan) ->
             match norms |> validNorms with
-            | Ok norms -> recalculate env { plan with Norms = norms }
-            | Error errs -> async { return Error errs }
+            | Ok norms -> recalculate env { plan with Norms = norms } |> failed
+            | Error errs -> async { return Error(OrderPlanFailure.Failed errs) }
         | OrderPlanCommand.EvaluateContext(plan, contextId, ctxCmd, ctx) ->
             match ctxCmd with
             // the argumentation is written by the server on the plan's context, without the domain
@@ -207,8 +232,14 @@ module OrderPlanCommand =
                     else
                         c
                 recalculate env { plan with OrderContexts = Array.map written plan.OrderContexts }
+                |> failed
             | OrderViewCommand.SetArgumentationProperty _ ->
-                async { return Error [| OrderPlanMapper.words (OrderPlanError.NoSuchContext contextId) |] }
+                async {
+                    return
+                        Error(
+                            OrderPlanFailure.Failed [| OrderPlanMapper.words (OrderPlanError.NoSuchContext contextId) |]
+                        )
+                }
             | ctxCmd ->
                 // a reset clears the argumentation, on the context and on the plan's copy of it, since
                 // it puts the order back within the rules
@@ -225,20 +256,7 @@ module OrderPlanCommand =
                         { ctx with Argumentation = None }
                     | _ -> plan, ctx
 
-                Patient.overAll
-                    (Patient.ofPlan plan @ [ ctx.PatientData ])
-                    (fun () ->
-                        answer
-                            env
-                            (both (parsePlan today plan) (OrderContextService.parse today ctx))
-                            (fun (p, pc) ->
-                                env.orderPlan.evaluateContext
-                                    p
-                                    contextId
-                                    (OrderContextMapper.Command.toDomain ctx.Category ctxCmd)
-                                    pc
-                            )
-                    )
+                evaluateContext env today plan contextId ctxCmd ctx
         | OrderPlanCommand.AddOrderContext(plan, ctx, linked) ->
             Patient.overAll
                 (Patient.ofPlan plan @ ((ctx :: Array.toList linked) |> List.map _.PatientData))
@@ -250,6 +268,7 @@ module OrderPlanCommand =
                             (both (OrderContextService.parse today ctx) (parseContexts today linked)))
                         (fun (p, (pc, pcs)) -> env.orderPlan.addOrderContexts p pc pcs)
                 )
+            |> failed
         | OrderPlanCommand.AddOrderContexts(plan, contexts) ->
             let parseGroup (ctx, linked) =
                 both (OrderContextService.parse today ctx) (parseContexts today linked)
@@ -266,10 +285,12 @@ module OrderPlanCommand =
                         (both (parsePlan today plan) (contexts |> Array.traverseResultM parseGroup))
                         (fun (p, pcs) -> pcs |> addEach env.orderPlan.addOrderContexts p)
                 )
+            |> failed
         | OrderPlanCommand.RemoveOrderContexts(plan, ids) ->
             Patient.overAll
                 (Patient.ofPlan plan)
                 (fun () -> answer env (parsePlan today plan) (fun p -> env.orderPlan.removeOrderContexts p ids))
+            |> failed
         | OrderPlanCommand.Open(pat, contexts, norms) ->
             Patient.overAll
                 (pat :: (contexts |> Array.map _.PatientData |> Array.toList))
@@ -279,6 +300,7 @@ module OrderPlanCommand =
                         (both (Patient.parse today pat) (parseContexts today contexts))
                         (fun (p, pcs) -> env.orderPlan.openWith p pcs (norms |> toNorms))
                 )
+            |> failed
 
 
     /// The totals over the orders of the query and the volume that is left within the volume norm, from the

@@ -1664,10 +1664,6 @@ Scenarios: {scenarios}
         )
 
 
-    /// The error message that ofOutcome returns for a refusal without a context.
-    let noDoseRulesMessage = "Geen doseerregels gevonden voor het geselecteerde filter"
-
-
     /// Whether the patient lacks a measurement for every prescription rule: at least one rule, and
     /// none of them can be prescribed for the patient. No rules at all is not a missing measurement.
     let measurementMissing patientData prs =
@@ -2141,8 +2137,8 @@ Scenarios: {scenarios}
             |> evaluateAs UpdateOrderContext (fun ctx -> SeedFilter(ctx, source, ind, gen, rte, frm, dt))
 
 
-    /// Maps an outcome to a result with messages. An evaluated outcome and a NotSolved, NoAdjustedDose,
-    /// NoDoseFitsTime or NoDiluent refusal return their value; any other refusal returns noDoseRulesMessage.
+    /// Maps an outcome to a result. An evaluated outcome and a NotSolved, NoAdjustedDose, NoDoseFitsTime or
+    /// NoDiluent refusal return their value; any other refusal returns the refusal as the error.
     let ofOutcome outcome =
         match outcome with
         | Evaluated a
@@ -2152,16 +2148,16 @@ Scenarios: {scenarios}
         | Refused(a, Refusal.NoDoseFitsTime)
         // this refusal returns the context without scenarios
         | Refused(a, Refusal.NoDiluent) -> Ok a
-        | Refused _ ->
-            Error
-                [
-                    ErrorMsg(MessageContent.create MessageKind.NoDoseRules [] noDoseRulesMessage, None)
-                ]
+        | Refused(_, refusal) -> Error refusal
 
 
-    /// Evaluates a command and maps the outcome to a result with messages, see ofOutcome.
-    let evaluate (start: System.DateTime) logger provider cmd : Result<Command, Message list> =
-        cmd |> evaluateOutcome start logger provider |> Result.bind ofOutcome
+    /// Evaluates a command and maps the outcome to a result, see ofOutcome. Returns the messages of a failed
+    /// evaluation, or the refusal of the rules.
+    let evaluate (start: System.DateTime) logger provider cmd =
+        cmd
+        |> evaluateOutcome start logger provider
+        |> Result.mapError EvaluationFailure.Failed
+        |> Result.bind (ofOutcome >> Result.mapError EvaluationFailure.Refused)
 
 
     /// Matches the filter choices of the context against the pick lists that the rules give for its

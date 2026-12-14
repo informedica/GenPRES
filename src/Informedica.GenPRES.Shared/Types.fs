@@ -1038,6 +1038,15 @@ module Types =
         | NoDoseFitsTime
 
 
+    /// Why a command on the order plan failed.
+    [<RequireQualifiedAccess>]
+    type OrderPlanFailure =
+        /// The rules refuse the order context of the command.
+        | Refused of OrderContextRefusal
+        /// The command failed with these messages.
+        | Failed of string[]
+
+
     /// The answer to an order context command: the evaluated context, or the context as sent with the
     /// refusal. Failures go through the error channel.
     [<RequireQualifiedAccess>]

@@ -9,6 +9,7 @@ module ServerErrorPolicy =
 
     open Informedica.GenPRES.Client.Core.Models
     open Informedica.GenPRES.Client.Core.Helpers
+    open Informedica.GenPRES.Shared.Types
 
     type NutritionPart = NutritionPartPolicy.NutritionPart
 
@@ -53,6 +54,8 @@ module ServerErrorPolicy =
             Source: ErrorSource
             /// The first three errors the server gave, each cut at 200 characters.
             Errors: string[]
+            /// The refusal of the rules the server gave in place of errors, with the picks it names.
+            Refusal: (OrderContextRefusal * string) option
         }
 
 
@@ -64,6 +67,16 @@ module ServerErrorPolicy =
         {
             Source = source
             Errors = errs |> Array.truncate 3 |> Array.map cut
+            Refusal = None
+        }
+
+
+    /// Creates the error for a request of this source that the rules refused, naming the picks.
+    let refused source refusal picks =
+        {
+            Source = source
+            Errors = [||]
+            Refusal = Some(refusal, picks)
         }
 
 
@@ -75,21 +88,22 @@ module ServerErrorPolicy =
         | _ -> error
 
 
-    /// The English of the banner terms, used when the sheet has no row for a term or has not
+    /// The English of the banner terms and the refusal terms, used when the sheet has no row for a term or has not
     /// loaded. Any other term shows its name.
     let english term =
         match term with
         | Terms.``Server Error Title`` -> "Server problem"
         | Terms.``Server Error Unreachable`` -> "The server cannot be reached. Check that the server has been started."
         | Terms.``Server Error Text`` -> "Server error: {0}"
-        | _ -> $"{term}"
+        | _ -> OrderContextRefusalPolicy.english term
 
 
-    /// The sentence of the banner: for the server check, that the server does not answer; for any
-    /// other source, the errors the server gave.
+    /// The sentence of the banner: for the server check, that the server does not answer; for a refusal of the
+    /// rules, why no dose can be shown for the picks; for any other source, the errors the server gave.
     let message tr error =
-        match error.Source with
-        | ErrorSource.Server -> tr Terms.``Server Error Unreachable``
-        | _ ->
+        match error.Source, error.Refusal with
+        | ErrorSource.Server, _ -> tr Terms.``Server Error Unreachable``
+        | _, Some(refusal, picks) -> refusal |> OrderContextRefusalPolicy.bodyTerm |> tr |> TermText.fill [ picks ]
+        | _, None ->
             tr Terms.``Server Error Text``
             |> TermText.fill [ error.Errors |> String.concat "; " ]

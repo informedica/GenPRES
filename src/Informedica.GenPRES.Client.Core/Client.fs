@@ -888,6 +888,10 @@ module Client =
             [ ClientMsg.Loader(LoaderMsg.CheckInteractions drugs) ]
         | ClientEffect.Lanes(LanesEffect.Plan(OrderPlanEffect.TellError errs)) ->
             failed ServerErrorPolicy.ErrorSource.OrderPlan errs
+        | ClientEffect.Lanes(LanesEffect.Plan(OrderPlanEffect.TellRefused(refusal, picks))) ->
+            [
+                ClientMsg.Shell(ShellMsg.ServerRefusalRaised(ServerErrorPolicy.ErrorSource.OrderPlan, refusal, picks))
+            ]
         | ClientEffect.Lanes(LanesEffect.Plan OrderPlanEffect.TellAnswered) ->
             succeeded ServerErrorPolicy.ErrorSource.OrderPlan
         | ClientEffect.Lanes(LanesEffect.Plan(OrderPlanEffect.TellPatientDataChanged summary)) ->

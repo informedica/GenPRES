@@ -405,7 +405,11 @@ module private Effects =
         match effect with
         | OrderPlanEffect.CallPlan(cmd, request) ->
             opened
-            |> underSession serverApi.processOrderPlan cmd (fun r -> LanesMsg.Plan(OrderPlanMsg.Answered(request, r)))
+            |> underSessionWith
+                OrderPlanFailure.Failed
+                serverApi.processOrderPlan
+                cmd
+                (fun r -> LanesMsg.Plan(OrderPlanMsg.Answered(request, r)))
         | OrderPlanEffect.TellError errs ->
             Logging.error "error" errs
             Cmd.none

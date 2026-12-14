@@ -235,7 +235,8 @@ let tests =
                             |]
                         ))
 
-                answer |> Expect.equal "no patient" (Error [| Patient.noPatient |])
+                answer
+                |> Expect.equal "no patient" (Error(OrderPlanFailure.Failed [| Patient.noPatient |]))
                 seen.Value |> Expect.isEmpty "the port never asked"
             }
 
@@ -457,7 +458,8 @@ let tests =
                             Informedica.GenPRES.Shared.Models.OrderPlan.empty
                         ))
 
-                refused |> Expect.equal "no patient" (Error [| Patient.noPatient |])
+                refused
+                |> Expect.equal "no patient" (Error(OrderPlanFailure.Failed [| Patient.noPatient |]))
                 seen.Value |> Expect.isEmpty "the port never asked"
             }
 
@@ -497,7 +499,7 @@ let tests =
                 |> Expect.equal "no context" "The plan holds no context c-9"
             }
 
-            testAsync "the port refuses a pick the rules no longer offer, in words" {
+            testAsync "the port refuses a pick the rules no longer offer, with the refusal" {
                 let picked =
                     { ctx with
                         Category = OrderCategory.Medication
@@ -513,7 +515,8 @@ let tests =
                     let! answer = sut.orderPlan.evaluateContext p "c-1" OrderContext.UpdateOrderContext pc
 
                     match answer with
-                    | Error [| words |] -> words |> Expect.stringContains "says why" OrderContext.noDoseRulesMessage
+                    | Error(OrderPlanFailure.Refused refusal) ->
+                        refusal |> Expect.equal "says why" OrderContextRefusal.NoDoseRules
                     | other -> failtest $"expected the refusal, got %A{other}"
                 | parsed -> failtest $"expected a context and a plan, got %A{parsed}"
             }
