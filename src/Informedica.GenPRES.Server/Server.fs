@@ -210,20 +210,20 @@ module Config =
 
 
     /// Reads the session store from GENPRES_DB_ENGINE and GENPRES_DB_CONNECTION: None without a connection
-    /// string, SQLite when the engine is unset. Returns an error for an engine other than sqlite or postgres.
+    /// string, SQLite when the engine is unset. Returns an error for an engine other than sqlite or postgres,
+    /// also without a connection string, so that a wrong engine is found before a connection string is set.
     let store settings =
-        match settings.DbConnection with
-        | None -> Ok None
-        | Some cs ->
-            settings.DbEngine
-            |> parseDbEngine
-            |> Result.map (fun engine ->
-                Some
-                    {
-                        SqlSchema.Engine = engine
-                        SqlSchema.ConnectionString = cs
-                    }
+        settings.DbEngine
+        |> parseDbEngine
+        |> Result.map (fun engine ->
+            settings.DbConnection
+            |> Option.map (fun cs ->
+                {
+                    SqlSchema.Engine = engine
+                    SqlSchema.ConnectionString = cs
+                }
             )
+        )
 
 
     /// Refuses a SQLite session store in production, because SQLite is for test and development only;
@@ -534,7 +534,7 @@ module Config =
                  | Ok(Some db) when db.Engine = SqlSchema.Engine.Postgres -> "set (PostgreSQL session store)"
                  | Ok(Some _) -> "set (SQLite session store)"
                  | Ok None -> "unset (in-memory session store)"
-                 | Error _ -> "set (NOT A KNOWN GENPRES_DB_ENGINE)")
+                 | Error _ -> "NOT A KNOWN GENPRES_DB_ENGINE")
                 "GENPRES_SESSION_IDLE_MINUTES", settings.SessionIdle |> Option.defaultValue "unset (an hour)"
                 "GENPRES_TIME_ZONE", settings.TimeZone |> Option.defaultValue $"unset (%s{LocalDate.defaultZoneId})"
                 "GENPRES_LOCATION",

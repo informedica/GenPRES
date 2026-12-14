@@ -185,19 +185,22 @@ let validateStartupTests =
                 |> Expect.equal "Ok with the url id" (Ok(startup "sheet-id"))
             }
 
-            test "an engine other than sqlite or postgres is refused, naming the setting" {
-                match
-                    Map
-                        [
-                            "GENPRES_URL_ID", "sheet-id"
-                            "GENPRES_DB_ENGINE", "mysql"
-                            "GENPRES_DB_CONNECTION", "Data Source=data/db/genpres.db"
-                        ]
-                    |> settings
-                    |> Config.validateStartup
-                with
-                | Error msg -> msg |> Expect.stringContains "names the setting" "GENPRES_DB_ENGINE"
-                | Ok _ -> failtest "expected Error"
+            test "an unknown engine is refused, naming the setting, with or without a connection string" {
+                for connection in [ Some "Data Source=data/db/genpres.db"; None ] do
+                    match
+                        Map
+                            [
+                                "GENPRES_URL_ID", "sheet-id"
+                                "GENPRES_DB_ENGINE", "mysql"
+                                match connection with
+                                | Some cs -> "GENPRES_DB_CONNECTION", cs
+                                | None -> ()
+                            ]
+                        |> settings
+                        |> Config.validateStartup
+                    with
+                    | Error msg -> msg |> Expect.stringContains "names the setting" "GENPRES_DB_ENGINE"
+                    | Ok _ -> failtest $"expected Error with the connection %A{connection}"
             }
 
             test "GENPRES_DB_ENGINE accepts sqlite and postgres only, SQLite when unset or blank" {
