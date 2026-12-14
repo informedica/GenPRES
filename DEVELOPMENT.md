@@ -242,7 +242,8 @@ The image is published a few minutes after the release PR merges; a `docker comp
 window fails with "manifest unknown". The image itself defaults to demo mode, so a bare
 `docker run -p 8080:8085 informedica/genpres:<tag>` works with no flags. `GENPRES_PROD=1` needs the
 proprietary `GENPRES_URL_ID` and the `data/cache` bind mount: production reads `*.cache`, the image
-ships only `*.demo`. `compose.yaml` forwards only the `GENPRES_*` keys. For a demo that keeps its
+ships only `*.demo`. A production server with a session store runs it on PostgreSQL, see
+*Session store on PostgreSQL* below. `compose.yaml` forwards only the `GENPRES_*` keys. For a demo that keeps its
 signed order plans across a recreated container, set `GENPRES_DB_CONNECTION="Data Source=data/db/genpres.db"`
 in `.env`; `compose.yaml` mounts `./data/db` for it.
 
@@ -284,7 +285,10 @@ With `GENPRES_SHARE` set, the server ignores `GENPRES_URL_ID` and refuses to sta
 `1` and a message that names the files, when the directory cannot be read or a required file is
 missing or cannot be read. The server reads the share at start-up, so a change on the share takes
 effect after `docker compose restart`. Docker keeps the options a volume was created with: after a
-change of the share settings, remove the volume first with `docker compose down -v`.
+change of the share settings, remove the share volume first with `docker compose down`, then
+`docker volume rm <project>_share`, where the project is the name of the folder that holds
+`compose.yaml` (`docker volume ls` lists the volume). Do not use `docker compose down -v`: with
+`compose.postgres.yaml` switched on it also removes the database.
 
 A CIFS password in `GENPRES_SHARE_OPTIONS` is for development and testing. The Docker daemon uses it
 to mount the volume; GenPRES never sees it. In production, keep the password out of `.env` with one of
@@ -298,6 +302,38 @@ these setups:
 
 Compose secrets cannot supply the password: they are files inside the container, and the
 `driver_opts` of a volume cannot read them.
+
+**Session store on PostgreSQL**: production refuses a SQLite store and runs the session store on
+PostgreSQL. `compose.postgres.yaml` adds a `postgres:17` service, `genpres-db`, and points GenPRES at
+it: it sets `GENPRES_DB_ENGINE=postgres` and `GENPRES_DB_CONNECTION`, and GenPRES starts once the
+database is ready and creates the tables. The same override serves a demo and a production server.
+Switch it on in `.env`:
+
+```bash
+COMPOSE_FILE=compose.yaml:compose.postgres.yaml   # on Windows: compose.yaml;compose.postgres.yaml
+GENPRES_DB_PASSWORD=<password>                     # required
+```
+
+With the share as well, list the three files: `compose.yaml:compose.share.yaml:compose.postgres.yaml`.
+The database and its user are both named `genpres`. Its port is not published, so only the services
+of the compose project reach it; to look inside, run `docker compose exec genpres-db psql -U genpres`.
+A production server that uses a PostgreSQL server run elsewhere needs no override: set
+`GENPRES_DB_ENGINE=postgres` and an Npgsql connection string in `GENPRES_DB_CONNECTION` in `.env`.
+
+The data lives in the named volume `genpres-db`, which survives a recreated container.
+`docker compose down -v` removes it and starts from nothing; with `compose.share.yaml` switched on it
+removes the share volume too, which is recreated at the next start. Compose runs no backup;
+scheduling the backups and keeping them is up to operations. A backup and its restore into a fresh
+volume:
+
+```bash
+docker compose exec -T genpres-db pg_dump -U genpres -Fc genpres > genpres.dump   # backup
+
+docker compose down -v                    # restore: start from an empty volume
+docker compose up -d --wait genpres-db    # the database only, so GenPRES does not create the tables
+docker compose exec -T genpres-db pg_restore -U genpres -d genpres < genpres.dump
+docker compose up -d
+```
 
 **Exit codes**: the image runs `tini` as PID 1. A refused start-up (short production password,
 unknown `GENPRES_LANG`, neither `GENPRES_SHARE` nor `GENPRES_URL_ID`, a share that is not mounted or
