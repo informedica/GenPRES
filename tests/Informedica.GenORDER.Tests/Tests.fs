@@ -1018,7 +1018,7 @@ module DosePrintoutTests =
                             // Verify QuantityAdjust has constraints
                             Expect.isTrue
                                 "QuantityAdjust should have constraints"
-                                (item.Dose.QuantityAdjust |> OV.QuantityAdjust.hasConstraints)
+                                (item.Dose.QuantityAdjust |> OV.QuantityAdjust.toOrdVar |> OV.hasConstraints)
 
                             // Verify the constraint string is generated correctly
                             let constraintStr = item.Dose |> Orderable.Dose.Print.doseQuantityAdjustConstraints 3
@@ -1046,7 +1046,7 @@ module DosePrintoutTests =
 
                             Expect.isFalse
                                 "QuantityAdjust should not have constraints"
-                                (item.Dose.QuantityAdjust |> OV.QuantityAdjust.hasConstraints)
+                                (item.Dose.QuantityAdjust |> OV.QuantityAdjust.toOrdVar |> OV.hasConstraints)
                         }
 
                         test "Uses dosePerTimeAdjust path when QuantityAdjust has no constraints" {
@@ -1080,7 +1080,7 @@ module DosePrintoutTests =
 
                             Expect.isTrue
                                 "Quantity should have constraints"
-                                (item.Dose.Quantity |> OV.Quantity.hasConstraints)
+                                (item.Dose.Quantity |> OV.Quantity.toOrdVar |> OV.hasConstraints)
 
                             // Verify constraint string generation
                             let constraintStr = item.Dose |> Orderable.Dose.Print.doseQuantityConstraints 3
@@ -1095,7 +1095,7 @@ module DosePrintoutTests =
                             // When useAdj=false and Quantity has constraints, isPerDose is true
                             Expect.isTrue
                                 "Quantity should have constraints"
-                                (item.Dose.Quantity |> OV.Quantity.hasConstraints)
+                                (item.Dose.Quantity |> OV.Quantity.toOrdVar |> OV.hasConstraints)
 
                             // Should use itemDoseQuantity path
                             let qtyStr = item |> Orderable.Item.Print.itemDoseQuantityTo false 3
@@ -1120,7 +1120,7 @@ module DosePrintoutTests =
 
                             Expect.isFalse
                                 "Quantity should not have constraints"
-                                (item.Dose.Quantity |> OV.Quantity.hasConstraints)
+                                (item.Dose.Quantity |> OV.Quantity.toOrdVar |> OV.hasConstraints)
                         }
 
                         test "Uses dosePerTime path when Quantity has no constraints" {
@@ -1194,7 +1194,7 @@ module DosePrintoutTests =
 
                             Expect.isTrue
                                 "QuantityAdjust should have constraints in Once order"
-                                (item.Dose.QuantityAdjust |> OV.QuantityAdjust.hasConstraints)
+                                (item.Dose.QuantityAdjust |> OV.QuantityAdjust.toOrdVar |> OV.hasConstraints)
                         }
 
                         test "Printout correctly distinguishes between adjusted and non-adjusted modes" {
@@ -4360,7 +4360,8 @@ module OrderableQuantityAdjustTests =
         |> TestOrder.toOrder
         |> solve
         |> _.Orderable.OrderableQuantity
-        |> OrderVariable.Quantity.toString
+        |> OrderVariable.Quantity.toOrdVar
+        |> OrderVariable.toString false
 
 
     /// The orderable quantity of the first component of the solved order of the medication, as text.
@@ -4371,7 +4372,8 @@ module OrderableQuantityAdjustTests =
         |> _.Orderable.Components
         |> List.head
         |> _.OrderableQuantity
-        |> OrderVariable.Quantity.toString
+        |> OrderVariable.Quantity.toOrdVar
+        |> OrderVariable.toString false
 
 
     /// The number of orderable quantity adjust equations of the order: one for the orderable, plus one for each
@@ -4482,7 +4484,8 @@ module OrderableQuantityAdjustTests =
                     |> _.Orderable.Components
                     |> List.head
                     |> _.OrderableQuantity
-                    |> OrderVariable.Quantity.toString
+                    |> OrderVariable.Quantity.toOrdVar
+                    |> OrderVariable.toString false
                     |> Expect.equal "5 to 10 mL" "[paracetamol drank.paracetamol]_orb_qty [5;6;7;8;9;10 mL]"
                 }
 
@@ -4585,7 +4588,8 @@ module OrderableQuantityAdjustTests =
                     |> _.Orderable.Components
                     |> List.head
                     |> _.OrderableQuantity
-                    |> OrderVariable.Quantity.toString
+                    |> OrderVariable.Quantity.toOrdVar
+                    |> OrderVariable.toString false
                     |> Expect.equal "5 to 10 mL" "[paracetamol drank.paracetamol]_orb_qty [5;6;7;8;9;10 mL]"
                 }
 
@@ -4696,7 +4700,8 @@ module OrderableQuantityAdjustTests =
                     |> withOrderableMaximum 1N
                     |> solve
                     |> _.Orderable.OrderableQuantity
-                    |> OrderVariable.Quantity.toString
+                    |> OrderVariable.Quantity.toOrdVar
+                    |> OrderVariable.toString false
                     |> Expect.equal "5 to 10 mL" "[paracetamol drank]_orb_qty [5;6;7;8;9;10 mL]"
                 }
 
@@ -5125,7 +5130,7 @@ module IncreaseQuantityIncrementTests =
             yield orb.OrderableQuantity
             yield! orb.Components |> List.map _.OrderableQuantity
         ]
-        |> List.filter (OrderVariable.Quantity.isSolved >> not)
+        |> List.filter (OrderVariable.Quantity.toOrdVar >> OrderVariable.isSolved >> not)
         |> List.map incrOf
 
 

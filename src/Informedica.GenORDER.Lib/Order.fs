@@ -181,14 +181,14 @@ module Order =
             /// </summary>
             /// <param name="dos">The Dose</param>
             let applyConstraints dos =
-                let qty = (dos |> inf).Quantity |> Quantity.applyConstraints
-                let ptm = dos.PerTime |> PerTime.applyConstraints
-                let rte = dos.Rate |> Rate.applyConstraints
-                let tot = dos.Total |> Total.applyConstraints
-                let qty_adj = dos.QuantityAdjust |> QuantityAdjust.applyConstraints
-                let ptm_adj = dos.PerTimeAdjust |> PerTimeAdjust.applyConstraints
-                let rte_adj = dos.RateAdjust |> RateAdjust.applyConstraints
-                let tot_adj = dos.TotalAdjust |> TotalAdjust.applyConstraints
+                let qty = (dos |> inf).Quantity |> Quantity.apply OrderVariable.applyConstraints
+                let ptm = dos.PerTime |> PerTime.apply OrderVariable.applyConstraints
+                let rte = dos.Rate |> Rate.apply OrderVariable.applyConstraints
+                let tot = dos.Total |> Total.apply OrderVariable.applyConstraints
+                let qty_adj = dos.QuantityAdjust |> QuantityAdjust.apply OrderVariable.applyConstraints
+                let ptm_adj = dos.PerTimeAdjust |> PerTimeAdjust.apply OrderVariable.applyConstraints
+                let rte_adj = dos.RateAdjust |> RateAdjust.apply OrderVariable.applyConstraints
+                let tot_adj = dos.TotalAdjust |> TotalAdjust.apply OrderVariable.applyConstraints
 
                 create qty ptm rte tot qty_adj ptm_adj rte_adj tot_adj
 
@@ -200,14 +200,14 @@ module Order =
             /// <summary>Restricts every variable of a dose to values above zero.</summary>
             /// <param name="dos">The Dose</param>
             let setToNonZeroPositive dos =
-                let qty = (dos |> inf).Quantity |> Quantity.setToNonZeroPositive
-                let ptm = dos.PerTime |> PerTime.setToNonZeroPositive
-                let rte = dos.Rate |> Rate.setToNonZeroPositive
-                let tot = dos.Total |> Total.setToNonZeroPositive
-                let qty_adj = dos.QuantityAdjust |> QuantityAdjust.setToNonZeroPositive
-                let ptm_adj = dos.PerTimeAdjust |> PerTimeAdjust.setToNonZeroPositive
-                let rte_adj = dos.RateAdjust |> RateAdjust.setToNonZeroPositive
-                let tot_adj = dos.TotalAdjust |> TotalAdjust.setToNonZeroPositive
+                let qty = (dos |> inf).Quantity |> Quantity.apply OrderVariable.setToNonZeroPositive
+                let ptm = dos.PerTime |> PerTime.apply OrderVariable.setToNonZeroPositive
+                let rte = dos.Rate |> Rate.apply OrderVariable.setToNonZeroPositive
+                let tot = dos.Total |> Total.apply OrderVariable.setToNonZeroPositive
+                let qty_adj = dos.QuantityAdjust |> QuantityAdjust.apply OrderVariable.setToNonZeroPositive
+                let ptm_adj = dos.PerTimeAdjust |> PerTimeAdjust.apply OrderVariable.setToNonZeroPositive
+                let rte_adj = dos.RateAdjust |> RateAdjust.apply OrderVariable.setToNonZeroPositive
+                let tot_adj = dos.TotalAdjust |> TotalAdjust.apply OrderVariable.setToNonZeroPositive
 
                 create qty ptm rte tot qty_adj ptm_adj rte_adj tot_adj
 
@@ -218,8 +218,8 @@ module Order =
             /// </summary>
             let applyQuantityMinIncrConstraints dos =
                 { (dos |> inf) with
-                    Quantity = dos.Quantity |> Quantity.applyOnlyMinIncrConstraints
-                    QuantityAdjust = dos.QuantityAdjust |> QuantityAdjust.setToNonZeroPositive
+                    Quantity = dos.Quantity |> Quantity.apply OrderVariable.applyOnlyMinIncrConstraints
+                    QuantityAdjust = dos.QuantityAdjust |> QuantityAdjust.apply OrderVariable.setToNonZeroPositive
                 }
 
 
@@ -228,21 +228,27 @@ module Order =
             /// </summary>
             let applyQuantityConstraints dos =
                 { (dos |> inf) with
-                    Quantity = dos.Quantity |> Quantity.applyConstraints
-                    QuantityAdjust = dos.QuantityAdjust |> QuantityAdjust.applyConstraints
+                    Quantity = dos.Quantity |> Quantity.apply OrderVariable.applyConstraints
+                    QuantityAdjust = dos.QuantityAdjust |> QuantityAdjust.apply OrderVariable.applyConstraints
                 }
 
 
             let isQuantityWithinConstraints useCalc dos =
-                (dos |> inf).Quantity |> Quantity.isWithinConstraints useCalc
-                && dos.QuantityAdjust |> QuantityAdjust.isWithinConstraints useCalc
+                (dos |> inf).Quantity
+                |> Quantity.toOrdVar
+                |> OrderVariable.isWithinConstraints useCalc
+                && dos.QuantityAdjust
+                   |> QuantityAdjust.toOrdVar
+                   |> OrderVariable.isWithinConstraints useCalc
 
 
             /// <summary>
             /// Apply only quantity adjust constraints to a Dose
             /// </summary>
             let applyQuantityAdjustConstraints dos =
-                { (dos |> inf) with QuantityAdjust = dos.QuantityAdjust |> QuantityAdjust.applyConstraints }
+                { (dos |> inf) with
+                    QuantityAdjust = dos.QuantityAdjust |> QuantityAdjust.apply OrderVariable.applyConstraints
+                }
 
 
             /// <summary>
@@ -250,19 +256,25 @@ module Order =
             /// </summary>
             let applyPerTimeConstraints dos =
                 { (dos |> inf) with
-                    PerTime = dos.PerTime |> PerTime.applyConstraints
-                    PerTimeAdjust = dos.PerTimeAdjust |> PerTimeAdjust.applyConstraints
+                    PerTime = dos.PerTime |> PerTime.apply OrderVariable.applyConstraints
+                    PerTimeAdjust = dos.PerTimeAdjust |> PerTimeAdjust.apply OrderVariable.applyConstraints
                 }
 
 
             let isPerTimeWithinConstraints useCalc dos =
-                (dos |> inf).PerTime |> PerTime.isWithinConstraints useCalc
-                && dos.PerTimeAdjust |> PerTimeAdjust.isWithinConstraints useCalc
+                (dos |> inf).PerTime
+                |> PerTime.toOrdVar
+                |> OrderVariable.isWithinConstraints useCalc
+                && dos.PerTimeAdjust
+                   |> PerTimeAdjust.toOrdVar
+                   |> OrderVariable.isWithinConstraints useCalc
 
 
             let isRateWithinConstraints useCalc dos =
-                (dos |> inf).Rate |> Rate.isWithinConstraints useCalc
-                && dos.RateAdjust |> RateAdjust.isWithinConstraints useCalc
+                (dos |> inf).Rate |> Rate.toOrdVar |> OrderVariable.isWithinConstraints useCalc
+                && dos.RateAdjust
+                   |> RateAdjust.toOrdVar
+                   |> OrderVariable.isWithinConstraints useCalc
 
 
             /// <summary>
@@ -307,8 +319,8 @@ module Order =
 
             /// Check if the quantity or quantityAdjust of a Dose has a max constraint
             let hasQuantityMaxConstraint dos =
-                (dos |> inf).Quantity |> Quantity.hasMaxConstraint
-                || dos.QuantityAdjust |> QuantityAdjust.hasMaxConstraint
+                (dos |> inf).Quantity |> Quantity.toOrdVar |> OrderVariable.hasMaxConstraint
+                || dos.QuantityAdjust |> QuantityAdjust.toOrdVar |> OrderVariable.hasMaxConstraint
 
 
             /// <summary>
@@ -319,23 +331,16 @@ module Order =
             /// <param name="dos">The Dose</param>
             /// <returns>The Dose with the dose unit set</returns>
             let setDoseUnit du dos =
-                let qty = (dos |> inf).Quantity |> Quantity.convertFirstUnit du
-                let ptm = dos.PerTime |> PerTime.convertFirstUnit du
-                let rte = dos.Rate |> Rate.convertFirstUnit du
-                let tot = dos.Total |> Total.convertFirstUnit du
-                let qty_adj = dos.QuantityAdjust |> QuantityAdjust.convertFirstUnit du
-                let ptm_adj = dos.PerTimeAdjust |> PerTimeAdjust.convertFirstUnit du
-                let rte_adj = dos.RateAdjust |> RateAdjust.convertFirstUnit du
-                let tot_adj = dos.TotalAdjust |> TotalAdjust.convertFirstUnit du
+                let qty = (dos |> inf).Quantity |> Quantity.apply (OrderVariable.convertFirstUnit du)
+                let ptm = dos.PerTime |> PerTime.apply (OrderVariable.convertFirstUnit du)
+                let rte = dos.Rate |> Rate.apply (OrderVariable.convertFirstUnit du)
+                let tot = dos.Total |> Total.apply (OrderVariable.convertFirstUnit du)
+                let qty_adj = dos.QuantityAdjust |> QuantityAdjust.apply (OrderVariable.convertFirstUnit du)
+                let ptm_adj = dos.PerTimeAdjust |> PerTimeAdjust.apply (OrderVariable.convertFirstUnit du)
+                let rte_adj = dos.RateAdjust |> RateAdjust.apply (OrderVariable.convertFirstUnit du)
+                let tot_adj = dos.TotalAdjust |> TotalAdjust.apply (OrderVariable.convertFirstUnit du)
 
                 create qty ptm rte tot qty_adj ptm_adj rte_adj tot_adj
-
-
-            /// <summary>
-            /// Create a string list from a Dose where each string is
-            /// a variable name with the value range and the Unit
-            /// </summary>
-            let toString = toOrdVars >> List.map (OrderVariable.toString false)
 
 
             /// Prints the quantity, per time and rate of a dose, plain or adjusted, as plain text or Markdown, and the
@@ -349,97 +354,61 @@ module Order =
                 let doseQuantityTo md prec =
                     let toStr =
                         if md then
-                            Quantity.toValueUnitMarkdown prec
+                            OrderVariable.toValueUnitMarkdown Quantity.toOrdVar prec
                         else
-                            Quantity.toValueUnitString prec
+                            OrderVariable.toValueUnitString Quantity.toOrdVar prec
 
                     doseTo _.Quantity toStr
-
-
-                let doseQuantityToString = doseQuantityTo false
-
-
-                let doseQuantityToMd = doseQuantityTo true
 
 
                 let doseQuantityAdjustTo md prec =
                     let toStr =
                         if md then
-                            QuantityAdjust.toValueUnitMarkdown prec
+                            OrderVariable.toValueUnitMarkdown QuantityAdjust.toOrdVar prec
                         else
-                            QuantityAdjust.toValueUnitString prec
+                            OrderVariable.toValueUnitString QuantityAdjust.toOrdVar prec
 
                     doseTo _.QuantityAdjust toStr
-
-
-                let doseQuantityAdjustToString = doseQuantityAdjustTo false
-
-
-                let doseQuantityAdjustToMd = doseQuantityAdjustTo true
 
 
                 let dosePerTimeTo md prec =
                     let toStr =
                         if md then
-                            PerTime.toValueUnitMarkdown prec
+                            OrderVariable.toValueUnitMarkdown PerTime.toOrdVar prec
                         else
-                            PerTime.toValueUnitString prec
+                            OrderVariable.toValueUnitString PerTime.toOrdVar prec
 
                     doseTo _.PerTime toStr
-
-
-                let dosePerTimeToString = dosePerTimeTo false
-
-
-                let dosePerTimeToMd = dosePerTimeTo true
 
 
                 let dosePerTimeAdjustTo md prec =
                     let toStr =
                         if md then
-                            PerTimeAdjust.toValueUnitMarkdown prec
+                            OrderVariable.toValueUnitMarkdown PerTimeAdjust.toOrdVar prec
                         else
-                            PerTimeAdjust.toValueUnitString prec
+                            OrderVariable.toValueUnitString PerTimeAdjust.toOrdVar prec
 
                     doseTo _.PerTimeAdjust toStr
-
-
-                let dosePerTimeAdjustToString = dosePerTimeAdjustTo false
-
-
-                let dosePerTimeAdjustToMd = dosePerTimeAdjustTo true
 
 
                 let doseRateTo md prec =
                     let toStr =
                         if md then
-                            Rate.toValueUnitMarkdown prec
+                            OrderVariable.toValueUnitMarkdown Rate.toOrdVar prec
                         else
-                            Rate.toValueUnitString prec
+                            OrderVariable.toValueUnitString Rate.toOrdVar prec
 
                     doseTo _.Rate toStr
-
-
-                let doseRateToString = doseRateTo false
-
-
-                let doseRateToMd = doseRateTo true
 
 
                 let doseRateAdjustTo md prec =
                     let toStr =
                         if md then
-                            RateAdjust.toValueUnitMarkdown prec
+                            OrderVariable.toValueUnitMarkdown RateAdjust.toOrdVar prec
                         else
-                            RateAdjust.toValueUnitString prec
+                            OrderVariable.toValueUnitString RateAdjust.toOrdVar prec
 
                     doseTo _.RateAdjust toStr
-
-
-                let doseRateAdjustToString = doseRateAdjustTo false
-
-
-                let doseRateAdjustToMd = doseRateAdjustTo true
 
 
                 let doseConstraints toOvar prec =
@@ -579,15 +548,34 @@ module Order =
                         else
                             OrderVariable.Dto.IsAlert
 
-                    dto.Quantity.Level <- dos.Quantity |> Quantity.isWithinConstraints false |> getLevel
+                    dto.Quantity.Level <-
+                        dos.Quantity
+                        |> Quantity.toOrdVar
+                        |> OrderVariable.isWithinConstraints false
+                        |> getLevel
 
                     dto.QuantityAdjust.Level <-
-                        dos.QuantityAdjust |> QuantityAdjust.isWithinConstraints false |> getLevel
+                        dos.QuantityAdjust
+                        |> QuantityAdjust.toOrdVar
+                        |> OrderVariable.isWithinConstraints false
+                        |> getLevel
 
-                    dto.PerTime.Level <- dos.PerTime |> PerTime.isWithinConstraints false |> getLevel
-                    dto.PerTimeAdjust.Level <- dos.PerTimeAdjust |> PerTimeAdjust.isWithinConstraints false |> getLevel
-                    dto.Rate.Level <- dos.Rate |> Rate.isWithinConstraints false |> getLevel
-                    dto.RateAdjust.Level <- dos.RateAdjust |> RateAdjust.isWithinConstraints false |> getLevel
+                    dto.PerTime.Level <-
+                        dos.PerTime
+                        |> PerTime.toOrdVar
+                        |> OrderVariable.isWithinConstraints false
+                        |> getLevel
+                    dto.PerTimeAdjust.Level <-
+                        dos.PerTimeAdjust
+                        |> PerTimeAdjust.toOrdVar
+                        |> OrderVariable.isWithinConstraints false
+                        |> getLevel
+                    dto.Rate.Level <- dos.Rate |> Rate.toOrdVar |> OrderVariable.isWithinConstraints false |> getLevel
+                    dto.RateAdjust.Level <-
+                        dos.RateAdjust
+                        |> RateAdjust.toOrdVar
+                        |> OrderVariable.isWithinConstraints false
+                        |> getLevel
                     dto
 
                 /// Create an empty Dose Dto
@@ -700,11 +688,13 @@ module Order =
             /// </summary>
             /// <param name="itm">The Item</param>
             let applyConstraints itm =
-                let cmp_qty = (itm |> inf).ComponentQuantity |> Quantity.applyConstraints
-                let orb_qty = itm.OrderableQuantity |> Quantity.applyConstraints
-                let orb_qty_adj = itm.OrderableQuantityAdjust |> QuantityAdjust.applyConstraints
-                let cmp_cnc = itm.ComponentConcentration |> Concentration.applyConstraints
-                let orb_cnc = itm.OrderableConcentration |> Concentration.applyConstraints
+                let cmp_qty = (itm |> inf).ComponentQuantity |> Quantity.apply OrderVariable.applyConstraints
+                let orb_qty = itm.OrderableQuantity |> Quantity.apply OrderVariable.applyConstraints
+                let orb_qty_adj =
+                    itm.OrderableQuantityAdjust
+                    |> QuantityAdjust.apply OrderVariable.applyConstraints
+                let cmp_cnc = itm.ComponentConcentration |> Concentration.apply OrderVariable.applyConstraints
+                let orb_cnc = itm.OrderableConcentration |> Concentration.apply OrderVariable.applyConstraints
                 let dos = itm.Dose |> Dose.applyConstraints
 
                 create itm.Name cmp_qty orb_qty orb_qty_adj cmp_cnc orb_cnc dos
@@ -712,9 +702,6 @@ module Order =
 
             /// Get the Item dose
             let getDose itm = (itm |> inf).Dose
-
-
-            let isSolved = toOrdVars >> List.forall OrderVariable.isSolved
 
 
             let setDoseUnit sn du itm =
@@ -727,13 +714,6 @@ module Order =
             let isDoseSolved = getDose >> Dose.isSolved
 
 
-            /// <summary>
-            /// Create a string list from an Item where each string is
-            /// a variable name with the value range and the Unit
-            /// </summary>
-            let toString = toOrdVars >> List.map (OrderVariable.toString false)
-
-
             /// Prints the concentrations, the quantities and the dose values of an item as plain text or Markdown.
             module Print =
 
@@ -743,27 +723,21 @@ module Order =
 
                 let concentrationTo getConc md prec =
                     if md then
-                        Concentration.toValueUnitMarkdown prec
+                        OrderVariable.toValueUnitMarkdown Concentration.toOrdVar prec
                     else
-                        Concentration.toValueUnitString prec
+                        OrderVariable.toValueUnitString Concentration.toOrdVar prec
                     |> getToStr getConc
 
 
                 let itemComponentConcentrationTo = concentrationTo _.ComponentConcentration
 
 
-                let itemOrderableConcentrationTo = concentrationTo _.OrderableConcentration
-
-
                 let quantityTo getQty md prec =
                     if md then
-                        Quantity.toValueUnitMarkdown prec
+                        OrderVariable.toValueUnitMarkdown Quantity.toOrdVar prec
                     else
-                        Quantity.toValueUnitString prec
+                        OrderVariable.toValueUnitString Quantity.toOrdVar prec
                     |> getToStr getQty
-
-
-                let componentQuantityTo = quantityTo _.ComponentQuantity
 
 
                 let orderableQuantityTo = quantityTo _.OrderableQuantity
@@ -838,11 +812,15 @@ module Order =
                             OrderVariable.Dto.IsWarning
 
                     dto.OrderableQuantity.Level <-
-                        itm.OrderableQuantity |> Quantity.isWithinConstraints false |> getLevel
+                        itm.OrderableQuantity
+                        |> Quantity.toOrdVar
+                        |> OrderVariable.isWithinConstraints false
+                        |> getLevel
 
                     dto.ComponentConcentration.Level <-
                         itm.ComponentConcentration
-                        |> Concentration.isWithinConstraints false
+                        |> Concentration.toOrdVar
+                        |> OrderVariable.isWithinConstraints false
                         |> getLevel
 
                     dto
@@ -1103,13 +1081,15 @@ module Order =
             /// </summary>
             /// <param name="cmp">The Component</param>
             let applyConstraints cmp =
-                let cmp_qty = (cmp |> inf).ComponentQuantity |> Quantity.applyConstraints
-                let orb_qty = cmp.OrderableQuantity |> Quantity.applyConstraints
-                let orb_qty_adj = cmp.OrderableQuantityAdjust |> QuantityAdjust.applyConstraints
-                let orb_cnt = cmp.OrderableCount |> Count.applyConstraints
-                let orb_cnc = cmp.OrderableConcentration |> Concentration.applyConstraints
-                let ord_qty = cmp.OrderQuantity |> Quantity.applyConstraints
-                let ord_cnt = cmp.OrderCount |> Count.applyConstraints
+                let cmp_qty = (cmp |> inf).ComponentQuantity |> Quantity.apply OrderVariable.applyConstraints
+                let orb_qty = cmp.OrderableQuantity |> Quantity.apply OrderVariable.applyConstraints
+                let orb_qty_adj =
+                    cmp.OrderableQuantityAdjust
+                    |> QuantityAdjust.apply OrderVariable.applyConstraints
+                let orb_cnt = cmp.OrderableCount |> Count.apply OrderVariable.applyConstraints
+                let orb_cnc = cmp.OrderableConcentration |> Concentration.apply OrderVariable.applyConstraints
+                let ord_qty = cmp.OrderQuantity |> Quantity.apply OrderVariable.applyConstraints
+                let ord_cnt = cmp.OrderCount |> Count.apply OrderVariable.applyConstraints
                 let dos = cmp.Dose |> Dose.applyConstraints
 
                 cmp.Items
@@ -1120,9 +1100,6 @@ module Order =
 
             /// Get the Component dose
             let getDose cmp = (cmp |> inf).Dose
-
-
-            let isSolved = toOrdVars >> List.forall OrderVariable.isSolved
 
 
             /// The values of vals that are also values of vu; no values when the two differ in unit group.
@@ -1243,13 +1220,6 @@ module Order =
             let isItemsDoseSolved = getItems >> List.exists Item.isDoseSolved
 
 
-            /// <summary>
-            /// Create a string list from a Component where each string is
-            /// a variable name with the value range and the Unit
-            /// </summary>
-            let toString = toOrdVars >> List.map (OrderVariable.toString false)
-
-
             /// Prints the quantities, the counts, the concentration and the dose values of a component as plain text or
             /// Markdown.
             module Print =
@@ -1261,140 +1231,14 @@ module Order =
                 let quantityTo get md prec =
                     let toStr =
                         if md then
-                            Quantity.toValueUnitMarkdown prec
+                            OrderVariable.toValueUnitMarkdown Quantity.toOrdVar prec
                         else
-                            Quantity.toValueUnitString prec
+                            OrderVariable.toValueUnitString Quantity.toOrdVar prec
 
                     getToStr get toStr
-
-
-                let componentQuantityTo = quantityTo _.ComponentQuantity
-
-
-                let componentQuantityToString = componentQuantityTo false
-
-
-                let componentQuantityToMd = componentQuantityTo true
 
 
                 let componentOrderableQuantityTo = quantityTo _.OrderableQuantity
-
-
-                let componentOrderableQuantityToString = componentOrderableQuantityTo false
-
-
-                let componentOrderableQuantityToMd = componentOrderableQuantityTo true
-
-
-                let componentOrderQuantityTo = quantityTo _.OrderQuantity
-
-                let componentOrderQuantityToString = componentOrderQuantityTo false
-
-
-                let componentOrderQuantityToMd = componentOrderQuantityTo true
-
-
-                let countTo get md =
-                    let toStr =
-                        if md then
-                            Count.toValueUnitMarkdown -1
-                        else
-                            Count.toValueUnitString -1
-
-                    getToStr get toStr
-
-
-                let componentOrderableCountTo = countTo _.OrderableCount
-
-
-                let componentOrderableCountToString = componentOrderableCountTo false
-
-
-                let componentOrderableCountToMd = componentOrderableCountTo true
-
-
-                let componentOrderCountTo = countTo _.OrderCount
-
-
-                let componentOrderCountToString = componentOrderCountTo false
-
-
-                let componentOrderCountToMd = componentOrderCountTo true
-
-
-                let concentrationTo get md =
-                    let toStr =
-                        if md then
-                            Concentration.toValueUnitMarkdown -1
-                        else
-                            Concentration.toValueUnitString -1
-
-                    getToStr get toStr
-
-
-                let componentOrderableConcentrationTo = concentrationTo _.OrderableConcentration
-
-
-                let componentOrderableConcentrationToString prec = componentOrderableConcentrationTo false prec
-
-
-                let componentOrderableConcentrationToMd prec = componentOrderableConcentrationTo true prec
-
-
-                let componentDoseQuantityTo md (cmp: Component) = cmp.Dose |> Dose.Print.doseQuantityTo md -1
-
-
-                let componentDoseQuantityToString = componentDoseQuantityTo false
-
-
-                let componentDoseQuantityToMd = componentDoseQuantityTo true
-
-
-                let componentDoseQuantityAdjustTo md prec (cmp: Component) =
-                    cmp.Dose |> Dose.Print.doseQuantityTo md prec
-
-
-                let componentDoseQuantityAdjustToString = componentDoseQuantityAdjustTo false
-
-
-                let componentDoseQuantityAdjustToMd = componentDoseQuantityAdjustTo true
-
-
-                let componentDosePerTimeTo md prec (cmp: Component) = cmp.Dose |> Dose.Print.dosePerTimeTo md prec
-
-
-                let componentDosePerTimeToString = componentDosePerTimeTo false
-
-
-                let componentDosePerTimeToMd = componentDosePerTimeTo true
-
-
-                let componentDosePerTimeAdjustTo md prec (cmp: Component) =
-                    cmp.Dose |> Dose.Print.dosePerTimeAdjustTo md prec
-
-
-                let componentDosePerTimeAdjustToString = componentDosePerTimeAdjustTo false
-
-
-                let componentDosePerTimeAdjustToMd = componentDosePerTimeAdjustTo true
-
-
-                let componentDoseRateTo md prec (cmp: Component) = cmp.Dose |> Dose.Print.doseRateTo md prec
-
-
-                let componentDoseRateToString = componentDoseRateTo false
-
-
-                let componentDoseRateToMd = componentDoseRateTo true
-
-
-                let componentDoseRateAdjustTo md prec (cmp: Component) = cmp.Dose |> Dose.Print.doseRateAdjustTo md prec
-
-
-                let componentDoseRateAdjustToString = componentDoseRateAdjustTo false
-
-
-                let componentDoseRateAdjustToMd = componentDoseRateAdjustTo true
 
 
             /// Holds the serializable shapes of a component and of its products, and converts a component to and from
@@ -1690,9 +1534,6 @@ module Order =
             }
 
 
-        let applyToAllComponents = applyToComponents (fun _ -> true)
-
-
         let applyToComponent s =
             applyToComponents (_.Name >> Name.toString >> String.equalsCapInsens s)
 
@@ -1773,11 +1614,13 @@ module Order =
         /// </summary>
         /// <param name="orb">The Orderable</param>
         let applyConstraints orb =
-            let ord_qty = (orb |> inf).OrderQuantity |> Quantity.applyConstraints
-            let orb_qty = orb.OrderableQuantity |> Quantity.applyConstraints
-            let orb_qty_adj = orb.OrderableQuantityAdjust |> QuantityAdjust.applyConstraints
-            let ord_cnt = orb.OrderCount |> Count.applyConstraints
-            let dos_cnt = orb.DoseCount |> Count.applyConstraints
+            let ord_qty = (orb |> inf).OrderQuantity |> Quantity.apply OrderVariable.applyConstraints
+            let orb_qty = orb.OrderableQuantity |> Quantity.apply OrderVariable.applyConstraints
+            let orb_qty_adj =
+                orb.OrderableQuantityAdjust
+                |> QuantityAdjust.apply OrderVariable.applyConstraints
+            let ord_cnt = orb.OrderCount |> Count.apply OrderVariable.applyConstraints
+            let dos_cnt = orb.DoseCount |> Count.apply OrderVariable.applyConstraints
             let dos = orb.Dose |> Dose.applyConstraints
 
             orb.Components
@@ -1787,12 +1630,6 @@ module Order =
 
         /// Get the Orderable dose
         let getDose orb = (orb |> inf).Dose
-
-
-        let hasMaxDoseQuantityConstraint = getDose >> Dose.hasQuantityMaxConstraint
-
-
-        let isSolved = toOrdVars >> List.forall OrderVariable.isSolved
 
 
         /// <summary>
@@ -1843,7 +1680,7 @@ module Order =
 
             let fitsNow =
                 cmpQuantities
-                |> List.filter (Quantity.isSolved >> not)
+                |> List.filter (Quantity.toOrdVar >> OrderVariable.isSolved >> not)
                 |> List.forall (fun qty ->
                     qty
                     |> rangeOf
@@ -1862,9 +1699,13 @@ module Order =
                 )
 
             // A solved quantity, such as a fixed total, has no increment to change.
-            let open' = quantities |> List.filter (Quantity.isSolved >> not)
+            let open' = quantities |> List.filter (Quantity.toOrdVar >> OrderVariable.isSolved >> not)
 
-            if open' |> List.forall Quantity.hasIncrement |> not || not bounded || fitsNow then
+            if
+                open' |> List.forall (Quantity.toOrdVar >> OrderVariable.hasIncrement) |> not
+                || not bounded
+                || fitsNow
+            then
                 orb
             else
                 // Take the smallest increment on which every component quantity has at most maxCount values,
@@ -1874,7 +1715,7 @@ module Order =
                 // The value of a solved quantity, such as a fixed total, must be a multiple of the increment.
                 |> List.filter (fun incr ->
                     quantities
-                    |> List.filter Quantity.isSolved
+                    |> List.filter (Quantity.toOrdVar >> OrderVariable.isSolved)
                     |> List.forall (fun qty ->
                         qty
                         |> Quantity.toOrdVar
@@ -1937,15 +1778,6 @@ module Order =
             { orb with Components = orb.Components |> List.map (Component.setDoseUnit sn du) }
 
 
-        let isDoseSolved = getDose >> Dose.isSolved
-
-
-        let isComponentsDoseSolved = getComponents >> List.exists Component.isDoseSolved
-
-
-        let isItemsDoseSolved = getComponents >> List.exists Component.isItemsDoseSolved
-
-
         /// Prints the orderable quantity, the order quantity, the order count and the dose values of an orderable as
         /// plain text or Markdown.
         module Print =
@@ -1956,99 +1788,31 @@ module Order =
 
             let quantityTo get md prec =
                 if md then
-                    Quantity.toValueUnitMarkdown prec
+                    OrderVariable.toValueUnitMarkdown Quantity.toOrdVar prec
                 else
-                    Quantity.toValueUnitString prec
+                    OrderVariable.toValueUnitString Quantity.toOrdVar prec
                 |> getToStr get
 
 
             let orderableQuantityTo = quantityTo _.OrderableQuantity
 
 
-            let orderableQuantityToString = orderableQuantityTo false
-
-
-            let orderableQuantityToMd = orderableQuantityTo true
-
-
-            let orderQuantityTo = quantityTo _.OrderQuantity
-
-
-            let orderQuantityToString = orderQuantityTo false
-
-
-            let orderQuantityToMd = orderQuantityTo true
-
-
-            let countTo get md =
-                if md then
-                    Count.toValueUnitMarkdown -1
-                else
-                    Count.toValueUnitString -1
-                |> getToStr get
-
-
-            let orderCountTo = countTo _.OrderCount
-
-
-            let orderCountToString = orderCountTo false
-
-
-            let orderCountToMd = orderCountTo true
-
-
             let doseQuantityTo md prec = getDose >> Dose.Print.doseQuantityTo md prec
-
-
-            let doseQuantityToString = doseQuantityTo false -1
-
-
-            let doseQuantityToMd = doseQuantityTo true -1
 
 
             let doseQuantityAdjustTo md prec = getDose >> Dose.Print.doseQuantityAdjustTo md prec
 
 
-            let doseQuantityAdjustToString = doseQuantityAdjustTo false
-
-
-            let doseQuantityAdjustToMd = doseQuantityAdjustTo true
-
-
             let dosePerTimeTo md prec = getDose >> Dose.Print.dosePerTimeTo md prec
-
-
-            let dosePerTimeToString = dosePerTimeTo false -1
-
-
-            let dosePerTimeToMd = dosePerTimeTo true -1
 
 
             let dosePerTimeAdjustTo md prec = getDose >> Dose.Print.dosePerTimeAdjustTo md prec
 
 
-            let dosePerTimeAdjustToString = dosePerTimeAdjustTo false
-
-
-            let dosePerTimeAdjustToMd = dosePerTimeAdjustTo true
-
-
             let doseRateTo md prec = getDose >> Dose.Print.doseRateTo md prec
 
 
-            let doseRateToString = doseRateTo false -1
-
-
-            let doseRateToMd = doseRateTo true -1
-
-
             let doseRateAdjustTo md prec = getDose >> Dose.Print.doseRateAdjustTo md prec
-
-
-            let doseRateAdjustToString = doseRateAdjustTo false -1
-
-
-            let doseRateAdjustToMd = doseRateAdjustTo true -1
 
 
         /// Holds the serializable shape of an orderable and converts an orderable to and from the Dto.
@@ -2108,7 +1872,11 @@ module Order =
                     else
                         OrderVariable.Dto.IsCaution
 
-                dto.OrderableQuantity.Level <- orb.OrderableQuantity |> Quantity.isWithinConstraints false |> getLevel
+                dto.OrderableQuantity.Level <-
+                    orb.OrderableQuantity
+                    |> Quantity.toOrdVar
+                    |> OrderVariable.isWithinConstraints false
+                    |> getLevel
 
                 dto
 
@@ -2211,7 +1979,7 @@ module Order =
 
         let isFrequencyWithinConstraints useCalc =
             getFrequency
-            >> Option.map (Frequency.isWithinConstraints useCalc)
+            >> Option.map (Frequency.toOrdVar >> OrderVariable.isWithinConstraints useCalc)
             >> Option.defaultValue true
 
 
@@ -2232,7 +2000,7 @@ module Order =
 
         let isTimeWithinConstraints useCalc =
             getTime
-            >> Option.map (Time.isWithinConstraints useCalc)
+            >> Option.map (Time.toOrdVar >> OrderVariable.isWithinConstraints useCalc)
             >> Option.defaultValue true
 
 
@@ -2271,10 +2039,12 @@ module Order =
         let applyConstraints schedule =
             match schedule with
             | Once -> schedule
-            | Continuous tme -> tme |> Time.applyConstraints |> Continuous
-            | OnceTimed tme -> tme |> Time.applyConstraints |> OnceTimed
-            | Discontinuous frq -> frq |> Frequency.applyConstraints |> Discontinuous
-            | Timed(frq, tme) -> (frq |> Frequency.applyConstraints, tme |> Time.applyConstraints) |> Timed
+            | Continuous tme -> tme |> Time.apply OrderVariable.applyConstraints |> Continuous
+            | OnceTimed tme -> tme |> Time.apply OrderVariable.applyConstraints |> OnceTimed
+            | Discontinuous frq -> frq |> Frequency.apply OrderVariable.applyConstraints |> Discontinuous
+            | Timed(frq, tme) ->
+                (frq |> Frequency.apply OrderVariable.applyConstraints, tme |> Time.apply OrderVariable.applyConstraints)
+                |> Timed
 
 
         /// <summary>
@@ -2284,10 +2054,14 @@ module Order =
         let toString (schedule: Schedule) =
             match schedule with
             | Once -> [ "eenmalig" ]
-            | Continuous tme -> [ tme |> Time.toString ]
-            | OnceTimed tme -> [ tme |> Time.toString ]
-            | Discontinuous frq -> [ frq |> Frequency.toString ]
-            | Timed(frq, tme) -> [ frq |> Frequency.toString; tme |> Time.toString ]
+            | Continuous tme -> [ tme |> Time.toOrdVar |> OrderVariable.toString false ]
+            | OnceTimed tme -> [ tme |> Time.toOrdVar |> OrderVariable.toString false ]
+            | Discontinuous frq -> [ frq |> Frequency.toOrdVar |> OrderVariable.toString false ]
+            | Timed(frq, tme) ->
+                [
+                    frq |> Frequency.toOrdVar |> OrderVariable.toString false
+                    tme |> Time.toOrdVar |> OrderVariable.toString false
+                ]
 
 
         /// <summary>
@@ -2297,13 +2071,16 @@ module Order =
         let toStringWithConstraints (schedule: Schedule) =
             match schedule with
             | Once -> [ "eenmalig" ]
-            | Continuous tme -> [ tme |> Time.toStringWithConstraints ]
-            | OnceTimed tme -> [ tme |> Time.toStringWithConstraints ]
-            | Discontinuous frq -> [ frq |> Frequency.toStringWithConstraints ]
+            | Continuous tme -> [ tme |> Time.toOrdVar |> OrderVariable.toStringWithConstraints true false ]
+            | OnceTimed tme -> [ tme |> Time.toOrdVar |> OrderVariable.toStringWithConstraints true false ]
+            | Discontinuous frq ->
+                [
+                    frq |> Frequency.toOrdVar |> OrderVariable.toStringWithConstraints true false
+                ]
             | Timed(frq, tme) ->
                 [
-                    frq |> Frequency.toStringWithConstraints
-                    tme |> Time.toStringWithConstraints
+                    frq |> Frequency.toOrdVar |> OrderVariable.toStringWithConstraints true false
+                    tme |> Time.toOrdVar |> OrderVariable.toStringWithConstraints true false
                 ]
 
 
@@ -2355,9 +2132,9 @@ module Order =
             let frequencyTo md (p: Schedule) =
                 let toStr =
                     if md then
-                        Frequency.toValueUnitMarkdown -1
+                        OrderVariable.toValueUnitMarkdown Frequency.toOrdVar -1
                     else
-                        Frequency.toValueUnitString -1
+                        OrderVariable.toValueUnitString Frequency.toOrdVar -1
 
                 match p with
                 | Timed(frq, _)
@@ -2365,18 +2142,14 @@ module Order =
                 | _ -> ""
 
 
-            let frequencyToString = frequencyTo false
-
-
-            let frequencyToMd = frequencyTo true
-
-
             let timeTo md prec (schedule: Schedule) =
                 let toStr =
                     if md then
-                        Time.toValueUnitMarkdown prec
+                        OrderVariable.toValueUnitMarkdown Time.toOrdVar prec
                     else
-                        Time.toValueUnitMarkdown prec >> String.replace "#" "" >> String.replace "|" ""
+                        OrderVariable.toValueUnitMarkdown Time.toOrdVar prec
+                        >> String.replace "#" ""
+                        >> String.replace "|" ""
 
                 match schedule with
                 | Continuous tme -> tme |> toStr
@@ -2386,24 +2159,6 @@ module Order =
 
 
             let timeToString = timeTo false
-
-
-            let timeToMd = timeTo true
-
-
-            let prescriptionTo md (schedule: Schedule) =
-                match schedule with
-                | Once -> "eenmalig"
-                | Continuous _ -> $"continu {schedule |> timeTo md -1}"
-                | OnceTimed _ -> schedule |> timeTo md -1
-                | Discontinuous _ -> schedule |> frequencyToString
-                | Timed _ -> $"{schedule |> frequencyToString} {schedule |> timeTo md -1}"
-
-
-            let prescriptionToString = prescriptionTo false
-
-
-            let prescriptionToMd = prescriptionTo true
 
 
         /// Holds the serializable shape of a schedule, with one flag per schedule kind, and converts a schedule to and
@@ -2472,13 +2227,13 @@ module Order =
                 dto.Frequency.Level <-
                     schedule
                     |> getFrequency
-                    |> Option.map (Frequency.isWithinConstraints false >> getFreqLevel)
+                    |> Option.map (Frequency.toOrdVar >> OrderVariable.isWithinConstraints false >> getFreqLevel)
                     |> Option.defaultValue dto.Frequency.Level
 
                 dto.Time.Level <-
                     schedule
                     |> getTime
-                    |> Option.map (Time.isWithinConstraints false >> getTimeLevel)
+                    |> Option.map (Time.toOrdVar >> OrderVariable.isWithinConstraints false >> getTimeLevel)
                     |> Option.defaultValue dto.Time.Level
 
                 dto
@@ -2702,7 +2457,7 @@ module Order =
     /// a variable name with the value range and the Unit
     /// </summary>
     let toString ord =
-        [ (ord |> inf).Adjust |> Quantity.toString ]
+        [ (ord |> inf).Adjust |> Quantity.toOrdVar |> OrderVariable.toString false ]
         |> List.append ("Orderable" :: (ord.Orderable |> Orderable.toString))
         |> List.append ("Schedule" :: (ord.Schedule |> Schedule.toString))
         |> List.append ("Route" :: [ ord.Route ])
@@ -2714,7 +2469,11 @@ module Order =
     /// a variable name with the value range, the Unit and the constraints
     /// </summary>
     let toStringWithConstraints ord =
-        [ (ord |> inf).Adjust |> Quantity.toStringWithConstraints ]
+        [
+            (ord |> inf).Adjust
+            |> Quantity.toOrdVar
+            |> OrderVariable.toStringWithConstraints true false
+        ]
         |> List.append ("Orderable" :: (ord.Orderable |> Orderable.toStringWithConstraints))
         |> List.append ("Schedule" :: (ord.Schedule |> Schedule.toStringWithConstraints))
         |> List.append ("Route" :: [ ord.Route ])
@@ -2796,8 +2555,8 @@ module Order =
     /// <param name="ord">The Order</param>
     let applyConstraints ord =
         { (ord |> inf) with
-            Adjust = ord.Adjust |> Quantity.applyConstraints
-            Duration = ord.Duration |> Time.applyConstraints
+            Adjust = ord.Adjust |> Quantity.apply OrderVariable.applyConstraints
+            Duration = ord.Duration |> Time.apply OrderVariable.applyConstraints
             Schedule = ord.Schedule |> Schedule.applyConstraints
             Orderable = ord.Orderable |> Orderable.applyConstraints
         }
@@ -3319,8 +3078,9 @@ module Order =
                         |> List.collect _.Items
                         |> List.map _.Dose
                         |> List.filter (fun d ->
-                            d.Rate |> Rate.isNonZeroPositive |> not
-                            && (d.Rate |> Rate.hasConstraints || d.RateAdjust |> RateAdjust.hasConstraints)
+                            d.Rate |> Rate.toOrdVar |> OrderVariable.isNonZeroPositive |> not
+                            && (d.Rate |> Rate.toOrdVar |> OrderVariable.hasConstraints
+                                || d.RateAdjust |> RateAdjust.toOrdVar |> OrderVariable.hasConstraints)
                         )
                         |> List.map _.Rate
             ]
@@ -3333,9 +3093,11 @@ module Order =
 
                     for itm in cmp.Items do
                         if
-                            itm.Dose.Quantity |> Quantity.isNonZeroPositive |> not
-                            && (itm.Dose.Quantity |> Quantity.hasConstraints
-                                || itm.Dose.QuantityAdjust |> QuantityAdjust.hasConstraints)
+                            itm.Dose.Quantity |> Quantity.toOrdVar |> OrderVariable.isNonZeroPositive |> not
+                            && (itm.Dose.Quantity |> Quantity.toOrdVar |> OrderVariable.hasConstraints
+                                || itm.Dose.QuantityAdjust
+                                   |> QuantityAdjust.toOrdVar
+                                   |> OrderVariable.hasConstraints)
                         then
                             itm.Dose.Quantity
             ]
@@ -3348,9 +3110,9 @@ module Order =
 
                     for itm in cmp.Items do
                         if
-                            itm.Dose.PerTime |> PerTime.isNonZeroPositive |> not
-                            && (itm.Dose.PerTime |> PerTime.hasConstraints
-                                || itm.Dose.PerTimeAdjust |> PerTimeAdjust.hasConstraints)
+                            itm.Dose.PerTime |> PerTime.toOrdVar |> OrderVariable.isNonZeroPositive |> not
+                            && (itm.Dose.PerTime |> PerTime.toOrdVar |> OrderVariable.hasConstraints
+                                || itm.Dose.PerTimeAdjust |> PerTimeAdjust.toOrdVar |> OrderVariable.hasConstraints)
                         then
                             itm.Dose.PerTime
             ]
@@ -3438,51 +3200,61 @@ module Order =
             match ord.Schedule with
             | Once
             | OnceTimed _ ->
-                (ord.Orderable.Dose.QuantityAdjust |> QuantityAdjust.hasNormValue, ord.Orderable.Components)
-                ||> List.fold (fun acc cmp ->
-                    if acc then
-                        true
-                    else
-                        (cmp.Dose.QuantityAdjust |> QuantityAdjust.hasNormValue, cmp.Items)
-                        ||> List.fold (fun acc itm ->
-                            if acc then
-                                true
-                            else
-                                itm.Dose.QuantityAdjust |> QuantityAdjust.hasNormValue
-                        )
-                )
-            | Discontinuous _
-            | Timed _ ->
-                (ord.Orderable.Dose.QuantityAdjust |> QuantityAdjust.hasNormValue
-                 || ord.Orderable.Dose.PerTimeAdjust |> PerTimeAdjust.hasNormValue,
+                (ord.Orderable.Dose.QuantityAdjust
+                 |> QuantityAdjust.toOrdVar
+                 |> OrderVariable.hasNormValue,
                  ord.Orderable.Components)
                 ||> List.fold (fun acc cmp ->
                     if acc then
                         true
                     else
-                        (cmp.Dose.QuantityAdjust |> QuantityAdjust.hasNormValue
-                         || cmp.Dose.PerTimeAdjust |> PerTimeAdjust.hasNormValue,
+                        (cmp.Dose.QuantityAdjust |> QuantityAdjust.toOrdVar |> OrderVariable.hasNormValue, cmp.Items)
+                        ||> List.fold (fun acc itm ->
+                            if acc then
+                                true
+                            else
+                                itm.Dose.QuantityAdjust |> QuantityAdjust.toOrdVar |> OrderVariable.hasNormValue
+                        )
+                )
+            | Discontinuous _
+            | Timed _ ->
+                (ord.Orderable.Dose.QuantityAdjust
+                 |> QuantityAdjust.toOrdVar
+                 |> OrderVariable.hasNormValue
+                 || ord.Orderable.Dose.PerTimeAdjust
+                    |> PerTimeAdjust.toOrdVar
+                    |> OrderVariable.hasNormValue,
+                 ord.Orderable.Components)
+                ||> List.fold (fun acc cmp ->
+                    if acc then
+                        true
+                    else
+                        (cmp.Dose.QuantityAdjust |> QuantityAdjust.toOrdVar |> OrderVariable.hasNormValue
+                         || cmp.Dose.PerTimeAdjust |> PerTimeAdjust.toOrdVar |> OrderVariable.hasNormValue,
                          cmp.Items)
                         ||> List.fold (fun acc itm ->
                             if acc then
                                 true
                             else
-                                itm.Dose.QuantityAdjust |> QuantityAdjust.hasNormValue
-                                || itm.Dose.PerTimeAdjust |> PerTimeAdjust.hasNormValue
+                                itm.Dose.QuantityAdjust |> QuantityAdjust.toOrdVar |> OrderVariable.hasNormValue
+                                || itm.Dose.PerTimeAdjust |> PerTimeAdjust.toOrdVar |> OrderVariable.hasNormValue
                         )
                 )
             | Continuous _ ->
-                (ord.Orderable.Dose.RateAdjust |> RateAdjust.hasNormValue, ord.Orderable.Components)
+                (ord.Orderable.Dose.RateAdjust
+                 |> RateAdjust.toOrdVar
+                 |> OrderVariable.hasNormValue,
+                 ord.Orderable.Components)
                 ||> List.fold (fun acc cmp ->
                     if acc then
                         true
                     else
-                        (cmp.Dose.RateAdjust |> RateAdjust.hasNormValue, cmp.Items)
+                        (cmp.Dose.RateAdjust |> RateAdjust.toOrdVar |> OrderVariable.hasNormValue, cmp.Items)
                         ||> List.fold (fun acc itm ->
                             if acc then
                                 true
                             else
-                                itm.Dose.RateAdjust |> RateAdjust.hasNormValue
+                                itm.Dose.RateAdjust |> RateAdjust.toOrdVar |> OrderVariable.hasNormValue
                         )
                 )
 
@@ -3491,14 +3263,21 @@ module Order =
         match ord.Schedule with
         | Once
         | OnceTimed _ ->
-            { ord with Order.Orderable.Dose.Quantity = ord.Orderable.Dose.Quantity |> Quantity.setMedianValue }
+            { ord with
+                Order.Orderable.Dose.Quantity =
+                    ord.Orderable.Dose.Quantity |> Quantity.apply OrderVariable.setMedianValue
+            }
         | Discontinuous frq
         | Timed(frq, _) ->
-            if frq |> Frequency.isSolved |> not then
+            if frq |> Frequency.toOrdVar |> OrderVariable.isSolved |> not then
                 ord
             else
-                { ord with Order.Orderable.Dose.Quantity = ord.Orderable.Dose.Quantity |> Quantity.setMedianValue }
-        | Continuous _ -> { ord with Order.Orderable.Dose.Rate = ord.Orderable.Dose.Rate |> Rate.setMedianValue }
+                { ord with
+                    Order.Orderable.Dose.Quantity =
+                        ord.Orderable.Dose.Quantity |> Quantity.apply OrderVariable.setMedianValue
+                }
+        | Continuous _ ->
+            { ord with Order.Orderable.Dose.Rate = ord.Orderable.Dose.Rate |> Rate.apply OrderVariable.setMedianValue }
 
 
     /// An order variable that only the equations use, with the maximum max and the values vs as its constraints.
@@ -3807,7 +3586,9 @@ module Order =
 
             let dose =
                 { ord.Orderable.Dose with
-                    Quantity = ord.Orderable.Dose.Quantity |> Quantity.increaseIncrement maxCount incrs
+                    Quantity =
+                        ord.Orderable.Dose.Quantity
+                        |> Quantity.apply (OrderVariable.increaseIncrement maxCount incrs)
                 }
 
             { ord with Orderable = { ord.Orderable with Dose = dose } }
@@ -4235,8 +4016,12 @@ module Order =
                                         itmConc
 
                                     if hasCompQty then
-                                        let itmQty = itm.ComponentQuantity |> Quantity.toValueUnitString -1
-                                        let cmpQty = c.ComponentQuantity |> Quantity.toValueUnitString -1
+                                        let itmQty =
+                                            itm.ComponentQuantity
+                                            |> OrderVariable.toValueUnitString Quantity.toOrdVar -1
+                                        let cmpQty =
+                                            c.ComponentQuantity
+                                            |> OrderVariable.toValueUnitString Quantity.toOrdVar -1
                                         $"({itmQty}/{cmpQty})" |> Valid
 
                             |]
@@ -4334,7 +4119,9 @@ module Order =
                                             ord.Orderable.Dose.RateAdjust |> RateAdjust.toOrdVar
                                         ]
 
-                                    if ord.Orderable.Dose.RateAdjust |> RateAdjust.isSolved then
+                                    if
+                                        ord.Orderable.Dose.RateAdjust |> RateAdjust.toOrdVar |> OrderVariable.isSolved
+                                    then
                                         ord.Orderable.Dose
                                         |> Dose.Print.doseRateAdjustConstraints 3
                                         |> withParens
@@ -4345,7 +4132,7 @@ module Order =
                                     |> Orderable.Print.doseRateTo printMd -1
                                     |> wrap Alert [ ord.Orderable.Dose.Rate |> Rate.toOrdVar ]
 
-                                    if ord.Orderable.Dose.Rate |> Rate.isSolved then
+                                    if ord.Orderable.Dose.Rate |> Rate.toOrdVar |> OrderVariable.isSolved then
                                         ord.Orderable.Dose |> Dose.Print.doseRateConstraints 3 |> withParens |> Valid
                             |]
                         |]
@@ -4363,14 +4150,14 @@ module Order =
                                         Alert
                                         [ itm.Dose.Rate |> Rate.toOrdVar; itm.Dose.RateAdjust |> RateAdjust.toOrdVar ]
 
-                                    if itm.Dose.RateAdjust |> RateAdjust.isSolved then
+                                    if itm.Dose.RateAdjust |> RateAdjust.toOrdVar |> OrderVariable.isSolved then
                                         itm.Dose |> Dose.Print.doseRateAdjustConstraints 3 |> withParens |> Valid
                                 else
                                     itm
                                     |> Orderable.Item.Print.itemDoseRateTo printMd 3
                                     |> wrap Alert [ itm.Dose.Rate |> Rate.toOrdVar ]
 
-                                    if itm.Dose.Rate |> Rate.isSolved then
+                                    if itm.Dose.Rate |> Rate.toOrdVar |> OrderVariable.isSolved then
                                         itm.Dose |> Dose.Print.doseRateConstraints 3 |> withParens |> Valid
                             |]
                         )
@@ -4410,7 +4197,11 @@ module Order =
                                         "=" |> Valid
                                         tb
 
-                                    if ord.Orderable.Dose.PerTimeAdjust |> PerTimeAdjust.isSolved then
+                                    if
+                                        ord.Orderable.Dose.PerTimeAdjust
+                                        |> PerTimeAdjust.toOrdVar
+                                        |> OrderVariable.isSolved
+                                    then
                                         [
                                             ord.Orderable.Dose
                                             |> Dose.Print.dosePerTimeAdjustConstraints 3
@@ -4433,7 +4224,7 @@ module Order =
                                         "=" |> Valid
                                         tb
 
-                                    if ord.Orderable.Dose.PerTime |> PerTime.isSolved then
+                                    if ord.Orderable.Dose.PerTime |> PerTime.toOrdVar |> OrderVariable.isSolved then
                                         [
                                             ord.Orderable.Dose |> Dose.Print.dosePerTimeConstraints 3 |> withParens
                                             ord.Orderable.Dose
@@ -4450,7 +4241,10 @@ module Order =
                         itms
                         |> Array.mapi (fun i itm ->
                             // Check whether the constraints are per dose quantity or per dose per time.
-                            let isPerDose = itm.Dose.QuantityAdjust |> QuantityAdjust.hasConstraints
+                            let isPerDose =
+                                itm.Dose.QuantityAdjust
+                                |> QuantityAdjust.toOrdVar
+                                |> OrderVariable.hasConstraints
 
                             [|
                                 // the frequency
@@ -4489,7 +4283,7 @@ module Order =
                                         "=" |> Valid
                                         tb
 
-                                    if itm.Dose.PerTimeAdjust |> PerTimeAdjust.isSolved then
+                                    if itm.Dose.PerTimeAdjust |> PerTimeAdjust.toOrdVar |> OrderVariable.isSolved then
                                         [
                                             itm.Dose |> Dose.Print.dosePerTimeAdjustConstraints 3 |> withParens
                                             itm.Dose
@@ -4515,7 +4309,7 @@ module Order =
                                         "=" |> Valid
                                         tb
 
-                                    if itm.Dose.PerTime |> PerTime.isSolved then
+                                    if itm.Dose.PerTime |> PerTime.toOrdVar |> OrderVariable.isSolved then
                                         [
                                             itm.Dose |> Dose.Print.dosePerTimeConstraints 3 |> withParens
                                             itm.Dose
@@ -4561,13 +4355,17 @@ module Order =
                                             ord.Orderable.Dose.QuantityAdjust |> QuantityAdjust.toOrdVar
                                         ]
 
-                                    if ord.Orderable.Dose.QuantityAdjust |> QuantityAdjust.isSolved then
+                                    if
+                                        ord.Orderable.Dose.QuantityAdjust
+                                        |> QuantityAdjust.toOrdVar
+                                        |> OrderVariable.isSolved
+                                    then
                                         ord.Orderable.Dose
                                         |> Dose.Print.doseQuantityAdjustConstraints 3
                                         |> addPerDosis
                                         |> withParens
                                         |> Valid
-                                else if ord.Orderable.Dose.Quantity |> Quantity.isSolved then
+                                else if ord.Orderable.Dose.Quantity |> Quantity.toOrdVar |> OrderVariable.isSolved then
                                     ord.Orderable.Dose
                                     |> Dose.Print.doseQuantityConstraints 3
                                     |> addPerDosis
@@ -4599,14 +4397,16 @@ module Order =
                                             itm.Dose.QuantityAdjust |> QuantityAdjust.toOrdVar
                                         ]
 
-                                    if itm.Dose.QuantityAdjust |> QuantityAdjust.isSolved then
+                                    if
+                                        itm.Dose.QuantityAdjust |> QuantityAdjust.toOrdVar |> OrderVariable.isSolved
+                                    then
                                         itm.Dose
                                         |> Dose.Print.doseQuantityAdjustConstraints 3
                                         |> addPerDosis
                                         |> withParens
                                         |> Valid
 
-                                else if itm.Dose.Quantity |> Quantity.isSolved then
+                                else if itm.Dose.Quantity |> Quantity.toOrdVar |> OrderVariable.isSolved then
                                     itm.Dose
                                     |> Dose.Print.doseQuantityConstraints 3
                                     |> addPerDosis

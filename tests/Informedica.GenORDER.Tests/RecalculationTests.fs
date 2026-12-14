@@ -112,20 +112,32 @@ module Fixture =
     let componentQuantities (ord: Order) =
         let cmp = ord.Orderable.Components |> List.head
 
-        cmp.OrderableQuantity |> OrderVariable.Quantity.toString,
-        cmp.OrderableQuantityAdjust |> OrderVariable.QuantityAdjust.toString
+        cmp.OrderableQuantity
+        |> OrderVariable.Quantity.toOrdVar
+        |> OrderVariable.toString false,
+        cmp.OrderableQuantityAdjust
+        |> OrderVariable.QuantityAdjust.toOrdVar
+        |> OrderVariable.toString false
 
     /// The quantity of the orderable and its quantity per adjust unit.
     let orderableQuantities (ord: Order) =
-        ord.Orderable.OrderableQuantity |> OrderVariable.Quantity.toString,
-        ord.Orderable.OrderableQuantityAdjust |> OrderVariable.QuantityAdjust.toString
+        ord.Orderable.OrderableQuantity
+        |> OrderVariable.Quantity.toOrdVar
+        |> OrderVariable.toString false,
+        ord.Orderable.OrderableQuantityAdjust
+        |> OrderVariable.QuantityAdjust.toOrdVar
+        |> OrderVariable.toString false
 
     /// The quantity in the orderable and per adjust unit of the first item of the first component.
     let itemQuantities (ord: Order) =
         let itm = ord.Orderable.Components |> List.head |> _.Items |> List.head
 
-        itm.OrderableQuantity |> OrderVariable.Quantity.toString,
-        itm.OrderableQuantityAdjust |> OrderVariable.QuantityAdjust.toString
+        itm.OrderableQuantity
+        |> OrderVariable.Quantity.toOrdVar
+        |> OrderVariable.toString false,
+        itm.OrderableQuantityAdjust
+        |> OrderVariable.QuantityAdjust.toOrdVar
+        |> OrderVariable.toString false
 
     /// One suppository of 240 mg at 10 to 20 mg/kg: from 25 kg no allowed dose exists.
     let suppository240 =

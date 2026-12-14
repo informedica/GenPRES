@@ -138,6 +138,10 @@ module OrderVariable =
     let getNormValue ovar = ovar |> getConstraints |> Constraints.getNorm
 
 
+    /// Checks whether the constraints of an order variable have a norm value.
+    let hasNormValue ovar = ovar |> getNormValue |> Option.isSome
+
+
     /// <summary>
     /// Set the defined <c>Constraints</c> of an OrderVariable
     /// </summary>
@@ -1214,49 +1218,8 @@ module OrderVariable =
             Units.Count.times |> createNew (n |> Name.add name) |> Count.Count
 
 
-        /// Turn a Count to a string
-        let toString = toOrdVar >> (toString false)
-
-
-        /// Gets the value set of a Count as a Dutch string; None without a value set.
-        let toValueUnitStringList = toValueUnitStringList toOrdVar
-
-
-        /// Get a ValueUnit string representation of a Count
-        let toValueUnitString = toValueUnitString toOrdVar
-
-
-        /// Get a ValueUnit Markdown representation of a Count
-        let toValueUnitMarkdown = toValueUnitMarkdown toOrdVar
-
-
-        /// Check whether a Count has Constraints that
-        /// are not non-zero positive and not empty
-        let hasConstraints = toOrdVar >> hasConstraints
-
-
-        /// Check whether a Count is within its constraints
-        let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
-
-
         /// Apply a function to the OrderVariable in a Count
         let apply f = toOrdVar >> f >> count
-
-
-        /// Apply the constraints of a Count to the OrderVariable Variable
-        let applyConstraints = toOrdVar >> applyConstraints >> count
-
-
-        /// Check whether a Count is non-zero positive
-        let isNonZeroPositive = toOrdVar >> isNonZeroPositive
-
-
-        /// Check whether a Count is solved
-        let isSolved = toOrdVar >> isSolved
-
-
-        /// Set a Count to non-zero positive values
-        let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> count
 
 
     /// Wraps an order variable as a time, with the name part tme, and applies the order variable functions to it.
@@ -1295,68 +1258,8 @@ module OrderVariable =
         let create n un = un |> createNew (n |> Name.add name) |> Time.Time
 
 
-        /// Turn a Time to a string
-        let toString = toOrdVar >> (toString false)
-
-
-        /// Get a string representation of a Time (including constraints)
-        let toStringWithConstraints = toOrdVar >> (toStringWithConstraints true false)
-
-
-        /// Gets the value set of a Time as a Dutch string; None without a value set.
-        let toValueUnitStringList = toValueUnitStringList toOrdVar
-
-
-        /// Get a ValueUnit string representation of a Time
-        let toValueUnitString = toValueUnitString toOrdVar
-
-
-        /// Get a ValueUnit Markdown representation of a Time
-        let toValueUnitMarkdown = toValueUnitMarkdown toOrdVar
-
-        /// Check whether a Time has Constraints that
-        /// are not non-zero positive and not empty
-        let hasConstraints = toOrdVar >> hasConstraints
-
-
-        /// Check whether Time is within its constraints
-        let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
-
-
         /// Apply a function to the OrderVariable in a Time
         let apply f = toOrdVar >> f >> time
-
-
-        /// Apply the constraints of a Time to the OrderVariable Variable
-        let applyConstraints = toOrdVar >> applyConstraints >> time
-
-
-        /// Check whether Time is non-zero positive
-        let isNonZeroPositive = toOrdVar >> isNonZeroPositive
-
-
-        /// Check whether Time is solved
-        let isSolved = toOrdVar >> isSolved
-
-
-        /// Set the minimum value for Time
-        let setMinValue = toOrdVar >> setMinValue >> time
-
-
-        /// Set the maximum value for Time
-        let setMaxValue = toOrdVar >> setMaxValue >> time
-
-
-        /// Set the median value for Time
-        let setMedianValue = toOrdVar >> setMedianValue >> time
-
-
-        /// Set the variable to its nth value, counted from 0.
-        let setNthValue nth = toOrdVar >> setNthValue nth >> time
-
-
-        /// Set Time to non-zero positive values
-        let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> time
 
 
     /// Wraps an order variable as a frequency, with the name part frq, and applies the order variable functions to it.
@@ -1408,68 +1311,6 @@ module OrderVariable =
             |> Frequency
 
 
-        /// Turn a Frequency to a string
-        let toString = toOrdVar >> (toString false)
-
-
-        /// Get a string representation of a Frequency (including constraints)
-        let toStringWithConstraints = toOrdVar >> (toStringWithConstraints true false)
-
-
-        /// Gets the value set of a Frequency as a Dutch string; None without a value set.
-        let toValueUnitStringList = toValueUnitStringList toOrdVar
-
-
-        /// Get a ValueUnit string representation of a Frequency
-        let toValueUnitString = toValueUnitString toOrdVar
-
-
-        /// Get a ValueUnit Markdown representation of a Frequency
-        let toValueUnitMarkdown = toValueUnitMarkdown toOrdVar
-
-        /// Check whether a Frequency has Constraints that
-        /// are not non-zero positive and not empty
-        let hasConstraints = toOrdVar >> hasConstraints
-
-
-        /// Check whether a Frequency is within its constraints
-        let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
-
-
-        /// Apply the constraints of a Frequency to the OrderVariable Variable
-        let applyConstraints = apply applyConstraints
-
-        /// Check whether a Frequency is non-zero positive
-        let isNonZeroPositive = toOrdVar >> isNonZeroPositive
-
-        /// Set the Values of the Variable of a Frequency
-        /// to the minimum value
-        let setMinValue = apply setMinValue
-
-        /// Set the Values of the Variable of a Frequency
-        /// to the maximum value
-        let setMaxValue = apply setMaxValue
-
-        /// Set the Values of the Variable of a Frequency
-        /// to the median value
-        let setMedianValue = apply setMedianValue
-
-        /// Sets the values to the nth value, counted from 0, but not above the maximum.
-        let setNthValue nth = apply (setNthValue nth)
-
-
-        /// Sets the values to the value at nth percent of the way through all values.
-        let setPercValue nth = apply (setPercValue nth)
-
-
-        /// Check whether a Frequency is solved
-        let isSolved = toOrdVar >> isSolved
-
-
-        /// Set a Frequency to non-zero positive values
-        let setToNonZeroPositive = apply setToNonZeroPositive
-
-
     /// Wraps an order variable as a concentration, a quantity per quantity, with the name part cnc, and applies the
     /// order variable functions to it.
     module Concentration =
@@ -1510,71 +1351,8 @@ module OrderVariable =
             |> Concentration
 
 
-        /// Turn a Concentration to a string
-        let toString = toOrdVar >> (toString false)
-
-
-        /// Get a string representation of a Concentration (including constraints)
-        let toStringWithConstraints = toOrdVar >> (toStringWithConstraints true false)
-
-
-        /// Gets the value set of a Concentration as a Dutch string; None without a value set.
-        let toValueUnitStringList = toValueUnitStringList toOrdVar
-
-
-        /// Get a ValueUnit string representation of a Concentration
-        let toValueUnitString = toValueUnitString toOrdVar
-
-
-        /// Get a ValueUnit Markdown representation of a Concentration
-        let toValueUnitMarkdown = toValueUnitMarkdown toOrdVar
-
-
-        let hasConstraints = toOrdVar >> hasConstraints
-
-
-        /// Check whether a Concentration is within its constraints
-        let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
-
-
         /// Apply a function to the OrderVariable in a Concentration
         let apply f = toOrdVar >> f >> Concentration
-
-
-        /// Apply the constraints of a Concentration to the OrderVariable Variable
-        let applyConstraints = toOrdVar >> applyConstraints >> Concentration
-
-
-        /// Check whether a Concentration is non-zero positive
-        let isNonZeroPositive = toOrdVar >> isNonZeroPositive
-
-
-        /// Check whether a Concentration is solved
-        let isSolved = toOrdVar >> isSolved
-
-
-        /// Set the minimum value for a Concentration
-        let setMinValue = toOrdVar >> setMinValue >> Concentration
-
-
-        /// Set the maximum value for a Concentration
-        let setMaxValue = toOrdVar >> setMaxValue >> Concentration
-
-
-        /// Set the median value for a Concentration
-        let setMedianValue = toOrdVar >> setMedianValue >> Concentration
-
-
-        /// Sets the values to the nth value, counted from 0, but not above the maximum.
-        let setNthValue nth = toOrdVar >> setNthValue nth >> Concentration
-
-
-        /// Sets the values to the value at perc percent of the way through all values.
-        let setPercValue perc = toOrdVar >> setPercValue perc >> Concentration
-
-
-        /// Set a Concentration to non-zero positive values
-        let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> Concentration
 
 
     /// Wraps an order variable as a quantity, with the name part qty, and applies the order variable functions to it.
@@ -1609,104 +1387,8 @@ module OrderVariable =
         let create n un = un |> createNew (n |> Name.add name) |> Quantity
 
 
-        let convertFirstUnit u = toOrdVar >> convertFirstUnit u >> Quantity
-
-
-        /// Turn a Quantity to a string
-        let toString = toOrdVar >> (toString false)
-
-
-        /// Get a string representation of a Quantity (including constraints)
-        let toStringWithConstraints = toOrdVar >> (toStringWithConstraints true false)
-
-
-        /// Gets the value set of a Quantity as a Dutch string; None without a value set.
-        let toValueUnitStringList = toValueUnitStringList toOrdVar
-
-
-        /// Get a ValueUnit string representation of a Quantity
-        let toValueUnitString = toValueUnitString toOrdVar
-
-
-        /// Get a ValueUnit Markdown representation of a Quantity
-        let toValueUnitMarkdown = toValueUnitMarkdown toOrdVar
-
-
-        let hasConstraints = toOrdVar >> hasConstraints
-
-
-        /// Check whether a Quantity is within its constraints
-        let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
-
-
-        let applyOnlyMinIncrConstraints = toOrdVar >> applyOnlyMinIncrConstraints >> Quantity
-
-
-        /// Set the Variable of a Quantity to its defined constraints
-        let applyDefinedConstraints = toOrdVar >> applyDefinedConstraints >> Quantity
-
-
-        /// Sets an inclusive maximum on a Quantity at the value of upTo, for example to limit a dose
-        /// quantity to the quantity of the whole orderable. Leaves the Quantity unchanged when upTo has no
-        /// value set.
-        let setMaxToValueOf upTo = toOrdVar >> setMaxToValueOf (upTo |> toOrdVar) >> Quantity
-
-
         /// Apply a function to the OrderVariable in a Quantity
         let apply f = toOrdVar >> f >> Quantity
-
-
-        /// Apply the constraints of a Quantity to the OrderVariable Variable
-        let applyConstraints = toOrdVar >> applyConstraints >> Quantity
-
-
-        /// Check whether a Quantity is non-zero positive
-        let isNonZeroPositive = toOrdVar >> isNonZeroPositive
-
-
-        /// Check whether a Quantity has an increment (Min/Incr/Max)
-        let hasIncrement = toOrdVar >> hasIncrement
-
-
-        /// Check whether a Quantity has a maximum or a ValueSet constraint
-        let hasMaxConstraint = toOrdVar >> hasMaxConstraint
-
-
-        /// <summary>
-        /// Increase the increment of a Quantity until the resulting ValueRange
-        /// contains at most maxCount values.
-        /// </summary>
-        /// <param name="maxCount">The maximum number of values in the ValueRange</param>
-        /// <param name="incrs">The list of increments to choose from</param>
-        let increaseIncrement maxCount incrs = toOrdVar >> increaseIncrement maxCount incrs >> Quantity
-
-
-        /// Check whether a Quantity is solved
-        let isSolved = toOrdVar >> isSolved
-
-
-        /// Set the minimum value for a Quantity
-        let setMinValue = toOrdVar >> setMinValue >> Quantity
-
-
-        /// Set the maximum value for a Quantity
-        let setMaxValue = toOrdVar >> setMaxValue >> Quantity
-
-
-        /// Set the median value for a Quantity
-        let setMedianValue = toOrdVar >> setMedianValue >> Quantity
-
-
-        /// Sets the values to the nth value, counted from 0, but not above the maximum.
-        let setNthValue nth = toOrdVar >> setNthValue nth >> Quantity
-
-
-        /// Sets the values to the value at perc percent of the way through all values.
-        let setPercValue perc = toOrdVar >> setPercValue perc >> Quantity
-
-
-        /// Set a Quantity to non-zero positive values
-        let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> Quantity
 
 
         let pickNearestHigherElseLower qty1 qty2 =
@@ -1755,64 +1437,8 @@ module OrderVariable =
             |> PerTime
 
 
-        /// Convert the first unit of a PerTime (e.g., mg/kg/day -> g/kg/day)
-        let convertFirstUnit u = toOrdVar >> convertFirstUnit u >> PerTime
-
-
-        /// Convert the time unit of a PerTime (e.g., mg/kg/day -> mg/kg/week)
-        let convertTimeUnit u = toOrdVar >> convertTimeUnit u >> PerTime
-
-
-        /// Turn a PerTime to a string
-        let toString = toOrdVar >> (toString false)
-
-
-        /// Get a string representation of a PerTime value (including constraints)
-        let toStringWithConstraints = toOrdVar >> (toStringWithConstraints true false)
-
-
-        /// Gets the value set of a PerTime as a Dutch string; None without a value set.
-        let toValueUnitStringList = toValueUnitStringList toOrdVar
-
-
-        /// Get a ValueUnit string representation of a PerTime
-        let toValueUnitString = toValueUnitString toOrdVar
-
-
-        /// Get a ValueUnit Markdown representation of a PerTime
-        let toValueUnitMarkdown = toValueUnitMarkdown toOrdVar
-
-
-        /// Check whether a PerTime has constraints
-        let hasConstraints = toOrdVar >> hasConstraints
-
-
-        /// Check whether a PerTime is within its constraints
-        let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
-
-
         /// Apply a function to the OrderVariable in a PerTime
         let apply f = toOrdVar >> f >> PerTime
-
-
-        /// Apply the constraints of a PerTime to the OrderVariable Variable
-        let applyConstraints = toOrdVar >> applyConstraints >> PerTime
-
-
-        /// Check whether a PerTime is non-zero positive
-        let isNonZeroPositive = toOrdVar >> isNonZeroPositive
-
-
-        /// Check whether a PerTime is solved
-        let isSolved = toOrdVar >> isSolved
-
-
-        /// Set the variable to its nth value, counted from 0.
-        let setNthValue nth = toOrdVar >> setNthValue nth >> PerTime
-
-
-        /// Set a PerTime to non-zero positive values
-        let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> PerTime
 
 
     /// Wraps an order variable as a rate, with the name part rte, and applies the order variable functions to it.
@@ -1853,82 +1479,8 @@ module OrderVariable =
             |> Rate
 
 
-        /// Convert the first unit of a Rate (e.g., mg/h -> g/h)
-        let convertFirstUnit u = toOrdVar >> convertFirstUnit u >> Rate
-
-
-        /// Convert the time unit of a Rate (e.g., mg/h -> mg/min)
-        let convertTimeUnit u = toOrdVar >> convertTimeUnit u >> Rate
-
-
-        /// Turn a Rate to a string
-        let toString = toOrdVar >> (toString false)
-
-
-        /// Get a string representation of a Rate (including constraints)
-        let toStringWithConstraints = toOrdVar >> (toStringWithConstraints true false)
-
-
-        /// Gets the value set of a Rate as a Dutch string; None without a value set.
-        let toValueUnitStringList = toValueUnitStringList toOrdVar
-
-
-        /// Get a ValueUnit string representation of a Rate
-        let toValueUnitString = toValueUnitString toOrdVar
-
-
-        /// Get a ValueUnit Markdown representation of a Rate
-        let toValueUnitMarkdown = toValueUnitMarkdown toOrdVar
-
-
-        let hasConstraints = toOrdVar >> hasConstraints
-
-
-        /// Check whether a Rate is within its constraints
-        let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
-
-
         /// Apply a function to the OrderVariable in a Rate
         let apply f = toOrdVar >> f >> Rate
-
-
-        /// Apply the constraints of a Rate to the OrderVariable Variable
-        let applyConstraints = toOrdVar >> applyConstraints >> Rate
-
-
-        /// Set the Variable of a Rate to its defined constraints
-        let applyDefinedConstraints = toOrdVar >> applyDefinedConstraints >> Rate
-
-
-        let isNonZeroPositive = toOrdVar >> isNonZeroPositive
-
-
-        /// Check whether a Rate is solved
-        let isSolved = toOrdVar >> isSolved
-
-
-        /// Set the minimum value for a Rate
-        let setMinValue = toOrdVar >> setMinValue >> Rate
-
-
-        /// Set the maximum value for a Rate
-        let setMaxValue = toOrdVar >> setMaxValue >> Rate
-
-
-        /// Set the median value for a Rate
-        let setMedianValue = toOrdVar >> setMedianValue >> Rate
-
-
-        /// Sets the values to the nth value, counted from 0, but not above the maximum.
-        let setNthValue nth = toOrdVar >> setNthValue nth >> Rate
-
-
-        /// Sets the values to the value at perc percent of the way through all values.
-        let setPercValue perc = toOrdVar >> setPercValue perc >> Rate
-
-
-        /// Set a Rate to non-zero positive values
-        let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> Rate
 
 
     /// Wraps an order variable as a total, with the name part tot, and applies the order variable functions to it.
@@ -1963,52 +1515,9 @@ module OrderVariable =
         let create n un = un |> createNew (n |> Name.add name) |> Total
 
 
-        /// Convert the first unit of a Total (e.g., mg -> g)
-        let convertFirstUnit u = toOrdVar >> convertFirstUnit u >> Total
-
-
-        /// Turn a Total to a string
-        let toString = toOrdVar >> (toString false)
-
-
-        /// Get a string representation of a Total (including constraints)
-        let toStringWithConstraints = toOrdVar >> toStringWithConstraints true false
-
-
-        /// Gets the value set of a Total as a Dutch string; None without a value set.
-        let toValueUnitStringList = toValueUnitStringList toOrdVar
-
-
-        /// Get a ValueUnit string representation of a Total
-        let toValueUnitString = toValueUnitString toOrdVar
-
-
-        /// Get a ValueUnit Markdown representation of a Total
-        let toValueUnitMarkdown = toValueUnitMarkdown toOrdVar
-
-        /// Check whether a Total has constraints
-        let hasConstraints = toOrdVar >> hasConstraints
-
-        /// Check whether a Total is within its constraints
-        let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
-
-
         /// Apply a function to the OrderVariable in a Total
         let apply f = toOrdVar >> f >> Total
 
-
-        /// Apply the constraints of a Total to the OrderVariable Variable
-        let applyConstraints = toOrdVar >> applyConstraints >> Total
-
-
-        /// Check whether a Total is non-zero positive
-        let isNonZeroPositive = toOrdVar >> isNonZeroPositive
-
-        /// Check whether a Total is solved
-        let isSolved = toOrdVar >> isSolved
-
-        /// Set a Total to non-zero positive values
-        let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> Total
 
     /// Wraps an order variable as an adjusted quantity such as mg/kg, with the name part qty_adj, and applies the order
     /// variable functions to it.
@@ -2050,58 +1559,8 @@ module OrderVariable =
             |> QuantityAdjust
 
 
-        /// Convert the first unit of a QuantityAdjust (e.g., mg/kg -> g/kg)
-        let convertFirstUnit u = toOrdVar >> convertFirstUnit u >> QuantityAdjust
-
-        /// Turn a QuantityAdjust to a string
-        let toString = toOrdVar >> (toString false)
-
-
-        /// Get a string representation of a QuantityAdjust (including constraints)
-        let toStringWithConstraints = toOrdVar >> (toStringWithConstraints true false)
-
-        /// Gets the value set of a QuantityAdjust as a Dutch string; None without a value set.
-        let toValueUnitStringList = toValueUnitStringList toOrdVar
-
-        /// Get a ValueUnit string representation of a QuantityAdjust
-        let toValueUnitString = toValueUnitString toOrdVar
-
-        /// Get a ValueUnit Markdown representation of a QuantityAdjust
-        let toValueUnitMarkdown = toValueUnitMarkdown toOrdVar
-
-        let hasConstraints = toOrdVar >> hasConstraints
-
-        /// Check whether a QuantityAdjust has a maximum or a ValueSet constraint
-        let hasMaxConstraint = toOrdVar >> hasMaxConstraint
-
-        /// Check whether a QuantityAdjust is within its constraints
-        let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
-
         /// Apply a function to the OrderVariable in a QuantityAdjust
         let apply f = toOrdVar >> f >> QuantityAdjust
-
-
-        /// Apply the constraints of a QuantityAdjust to the OrderVariable Variable
-        let applyConstraints = toOrdVar >> applyConstraints >> QuantityAdjust
-
-
-        /// Set the Variable of a QuantityAdjust to its defined constraints
-        let applyDefinedConstraints = toOrdVar >> applyDefinedConstraints >> QuantityAdjust
-
-        /// Check whether a QuantityAdjust is non-zero positive
-        let isNonZeroPositive = toOrdVar >> isNonZeroPositive
-
-        /// Check whether a QuantityAdjust is solved
-        let isSolved = toOrdVar >> isSolved
-
-        /// Set the variable to its nth value, counted from 0.
-        let setNthValue nth = toOrdVar >> setNthValue nth >> QuantityAdjust
-
-        /// Set a QuantityAdjust to non-zero positive values
-        let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> QuantityAdjust
-
-
-        let hasNormValue = toOrdVar >> getNormValue >> Option.isSome
 
 
     /// Wraps an order variable as an adjusted quantity per time, with the name part ptm_adj, and applies the order
@@ -2147,64 +1606,8 @@ module OrderVariable =
             |> PerTimeAdjust
 
 
-        /// Convert the first unit of a PerTimeAdjust (e.g., mg/kg/day -> g/kg/day)
-        let convertFirstUnit u = toOrdVar >> convertFirstUnit u >> PerTimeAdjust
-
-
-        /// Convert the time unit of a PerTimeAdjust (e.g., mg/kg/day -> mg/kg/week)
-        let convertTimeUnit u = toOrdVar >> convertTimeUnit u >> PerTimeAdjust
-
-
-        let toString = toOrdVar >> (toString false)
-
-
-        /// Get a string representation of a PerTimeAdjust (including constraints)
-        let toStringWithConstraints = toOrdVar >> (toStringWithConstraints true false)
-
-
-        /// Gets the value set of a PerTimeAdjust as a Dutch string; None without a value set.
-        let toValueUnitStringList = toValueUnitStringList toOrdVar
-
-        /// Get a ValueUnit string representation of a PerTimeAdjust
-        let toValueUnitString = toValueUnitString toOrdVar
-
-
-        /// Get a ValueUnit Markdown representation of a PerTimeAdjust
-        let toValueUnitMarkdown = toValueUnitMarkdown toOrdVar
-
-        /// Check whether a PerTimeAdjust has constraints
-        let hasConstraints = toOrdVar >> hasConstraints
-
-
-        /// Check whether a PerTimeAdjust is within its constraints
-        let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
-
-
         /// Apply a function to the OrderVariable in a PerTimeAdjust
         let apply f = toOrdVar >> f >> PerTimeAdjust
-
-
-        /// Apply the constraints of a PerTimeAdjust to the OrderVariable Variable
-        let applyConstraints = toOrdVar >> applyConstraints >> PerTimeAdjust
-
-
-        /// Check whether a PerTimeAdjust is non-zero positive
-        let isNonZeroPositive = toOrdVar >> isNonZeroPositive
-
-
-        /// Check whether a PerTimeAdjust is solved
-        let isSolved = toOrdVar >> isSolved
-
-
-        /// Set the variable to its nth value, counted from 0.
-        let setNthValue nth = toOrdVar >> setNthValue nth >> PerTimeAdjust
-
-
-        /// Set a PerTimeAdjust to non-zero positive values
-        let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> PerTimeAdjust
-
-
-        let hasNormValue = toOrdVar >> getNormValue >> Option.isSome
 
 
     /// Wraps an order variable as an adjusted rate such as mL/kg/hour, with the name part rte_adj, and applies the
@@ -2250,66 +1653,8 @@ module OrderVariable =
             |> RateAdjust
 
 
-        /// Convert the first unit of a RateAdjust (e.g., mL/kg/h -> L/kg/h)
-        let convertFirstUnit u = toOrdVar >> convertFirstUnit u >> RateAdjust
-
-
-        /// Convert the time unit of a RateAdjust (e.g., mL/kg/h -> mL/kg/min)
-        let convertTimeUnit u = toOrdVar >> convertTimeUnit u >> RateAdjust
-
-
-        /// Turn a RateAdjust to a string
-        let toString = toOrdVar >> (toString false)
-
-
-        /// Get a string representation of a RateAdjust (including constraints)
-        let toStringWithConstraints = toOrdVar >> (toStringWithConstraints true false)
-
-
-        /// Gets the value set of a RateAdjust as a Dutch string; None without a value set.
-        let toValueUnitStringList = toValueUnitStringList toOrdVar
-
-
-        /// Get a ValueUnit string representation of a RateAdjust
-        let toValueUnitString = toValueUnitString toOrdVar
-
-
-        /// Get a ValueUnit Markdown representation of a RateAdjust
-        let toValueUnitMarkdown = toValueUnitMarkdown toOrdVar
-
-        /// Check whether a RateAdjust has constraints
-        let hasConstraints = toOrdVar >> hasConstraints
-
-
-        /// Check whether a RateAdjust is within its constraints
-        let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
-
-
         /// Apply a function to the OrderVariable in a RateAdjust
         let apply f = toOrdVar >> f >> RateAdjust
-
-
-        /// Apply the constraints of a RateAdjust to the OrderVariable Variable
-        let applyConstraints = toOrdVar >> applyConstraints >> RateAdjust
-
-
-        /// Check whether a RateAdjust is non-zero positive
-        let isNonZeroPositive = toOrdVar >> isNonZeroPositive
-
-
-        /// Check whether a RateAdjust is solved
-        let isSolved = toOrdVar >> isSolved
-
-
-        /// Set the variable to its nth value, counted from 0.
-        let setNthValue nth = toOrdVar >> setNthValue nth >> RateAdjust
-
-
-        /// Set a RateAdjust to non-zero positive values
-        let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> RateAdjust
-
-
-        let hasNormValue = toOrdVar >> getNormValue >> Option.isSome
 
 
     /// Wraps an order variable as an adjusted total such as mL/kg, with the name part tot_adj, and applies the order
@@ -2352,45 +1697,5 @@ module OrderVariable =
             |> TotalAdjust
 
 
-        /// Convert the first unit of a TotalAdjust (e.g., mL/kg -> L/kg)
-        let convertFirstUnit u = toOrdVar >> convertFirstUnit u >> TotalAdjust
-
-
-        /// Turn a TotalAdjust to a string
-        let toString = toOrdVar >> (toString false)
-
-
-        /// Get a string representation of a TotalAdjust with exact values and without the constraints
-        let toStringWithConstraints = toOrdVar >> (toStringWithConstraints false true)
-
-        /// Gets the value set of a TotalAdjust as a Dutch string; None without a value set.
-        let toValueUnitStringList = toValueUnitStringList toOrdVar
-
-        /// Get a ValueUnit string representation of a TotalAdjust
-        let toValueUnitString = toValueUnitString toOrdVar
-
-        /// Get a ValueUnit Markdown representation of a TotalAdjust
-        let toValueUnitMarkdown = toValueUnitMarkdown toOrdVar
-
-
-        let hasConstraints = toOrdVar >> hasConstraints
-
-        /// Check whether a TotalAdjust is within its constraints
-        let isWithinConstraints useCalc = toOrdVar >> isWithinConstraints useCalc
-
         /// Apply a function to the OrderVariable in a TotalAdjust
         let apply f = toOrdVar >> f >> TotalAdjust
-
-
-        /// Apply the constraints of a TotalAdjust to the OrderVariable Variable
-        let applyConstraints = toOrdVar >> applyConstraints >> TotalAdjust
-
-
-        /// Check whether a TotalAdjust is non-zero positive
-        let isNonZeroPositive = toOrdVar >> isNonZeroPositive
-
-        /// Check whether a TotalAdjust is solved
-        let isSolved = toOrdVar >> isSolved
-
-        /// Set a TotalAdjust to non-zero positive values
-        let setToNonZeroPositive = toOrdVar >> setToNonZeroPositive >> TotalAdjust
