@@ -87,3 +87,36 @@ type PatientDataSource =
     | Mv6 of prod: string * arch: string
     /// The data platform's copy of the MV6 database, in the schema icc_mv6, read like MV6.
     | DataPlatform of connection: string
+
+
+/// The role of a registered user.
+[<RequireQualifiedAccess>]
+type Role =
+    /// May prescribe and sign.
+    | Prescriber
+    /// May prescribe, but not sign.
+    | Reader
+
+
+/// One row of a user of the source: the Users table with the name of one user type of the user. A user with more
+/// than one profile has a row per user type.
+type UserRow =
+    {
+        /// The id of the user; the rows of one user have the same id.
+        UserId: int
+        /// The login of the user in the source, a bare login or a domain login.
+        Login: string
+        /// The first name of the user.
+        FirstName: string option
+        /// The last name of the user.
+        LastName: string option
+        /// The name of the user type (t_UsersType.UserTypeName) of a profile of the user, such as Artsen or
+        /// Verpleegkundigen; None for a user without a profile.
+        UserType: string option
+        /// The eMail column.
+        Mail: string option
+        /// A deleted user is no user of GenPRES.
+        IsDeleted: bool
+        /// A service user is no user of GenPRES.
+        IsServiceUser: bool
+    }

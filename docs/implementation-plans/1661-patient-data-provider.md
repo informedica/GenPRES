@@ -36,8 +36,9 @@ passes; or a new function takes them, and `makeAppEnvWith` calls it with neither
 The approach of the prototype:
 
 - **A new library, `Informedica.DataServices.Lib`**, in the Infrastructure ring. It references GenCORE only.
-  `Types.fs` holds the source rows; `Mapping.fs` and `Users.fs` map the rows, pure; `Sql.fs` holds the queries and the reads; `PatientDataProvider.fs` and `UserRegistry.fs` combine
-  them. A test project, `Informedica.DataServices.Tests`, goes with it.
+  `Types.fs` holds the source rows; `Mapping.fs` and `Users.fs` map the rows, pure; `Sql.fs` holds the queries and
+  the reads; `PatientDataProvider.fs` and `UserRegistry.fs` combine them. A test project,
+  `Informedica.DataServices.Tests`, goes with it.
 - **Plain ADO.NET with `Microsoft.Data.SqlClient`**, in the `Main` Paket group. Parameters are SQL parameters; the
   parameter ids are integers from the mapping file and are inlined.
 - **One query template for both sources**: the queries follow MV6 and take the schema name, `dbo` or `icc_mv6`;
@@ -51,11 +52,17 @@ The approach of the prototype:
   its signature and calls it with `None` for both, so its callers in the tests do not change.
 - **The mapping is data, in a file on the share**, read at startup like the rules, the localization and the cache
   files: the parameter id of each value (the weights by kind, the birth weight, the height, the birth date, the
-  gestational age and the gender) and the department of each logical unit. The code holds no ids and no unit names.
+  gestational age and the gender), the department of each logical unit and the role of each user type. The code
+  holds no ids, no unit names and no user types.
 - **The gender is a signal**, read by its parameter id like the other values; the `GenderID` column of `Patients` and
   the gender map of the prototype go.
 - **A read that fails gives no patient or no standing**, with a warning that never holds the patient id or the
   login: the session opens without EHR data (UC-1, 6a), and a launch without a standing is refused.
+- **The role of a user** comes from the user types of the user's profiles, read through the role tables
+  (`Roles_UserRoles`, `Roles_Profiles`, `Roles_ProfileConfigurations`, `t_UsersType`), not from `Users.UserTypeID`.
+  The mapping file gives each user type its role, prescriber or reader. A user with a prescriber type is a
+  prescriber, else a user with a reader type is a reader. A user with no listed type, or without a profile, gets no
+  role, so the launch is refused.
 - **The active patient** is the patient whose file the user has open in `UsersPatientsLog`: the entry without a
   `ToTime` with the latest `FromTime`, opened at most `UserRegistry.maxOpenAge` (24 hours) ago, so an entry left
   open by a crash does not stay active.
@@ -89,7 +96,11 @@ mapping file (the parameter ids and the unit names) is the hospital's configurat
   the log has entries other than a user opening a patient file, nor whether one of these columns tells such entries
   apart. A query on the MV6 database that lists the values of the three columns, with the hospital's explanation of
   each value, answers this.
-- Whether `t_UsersType` and `UsersPatientsLog` exist on the data platform: its cached schema does not have them.
+- Whether `t_UsersType`, the role tables and `UsersPatientsLog` exist on the data platform: its cached schema does
+  not have them.
+- Whether the user types of a user's profiles agree with the user type on the user (`Users.UserTypeID`), which
+  AfsprakenProgramma 2019 read. A query on the MV6 database that compares the two for every active user answers this;
+  it cannot be run now.
 
 Steps 5 and 6 do not wait for these answers. A change to the active-patient query that follows from them is a step
 of its own.
@@ -173,8 +184,11 @@ selects the new library, and the server behaves as before. Step 2 goes over the 
 
 ### Step 5: the user registry in the library (dataservices)
 
-- `Types.fs`: `UserRow`. `Users.fs`: `Role`, `RegisteredUser`, `prescriberTypes`, `normalizeLogin`, `role`,
-  `toRegisteredUser`.
+- `Types.fs`: `Role`; `UserRow`, a row per user type of the user, with its `UserId`. `Users.fs`: `RegisteredUser`,
+  `normalizeLogin`, `role`, `toRegisteredUser`.
+- `Mapping.fs`: `Settings.UserTypes`, the role of each user type, read from `userTypes` in the mapping file, with
+  `SettingsError.UnknownRole`; `fullName` in place of `name`, shared with `Users`. `data/config/patient-data.json`:
+  `userTypes` with Artsen and Supervisor as prescribers.
 - `Sql.fs`: `loginCondition`, `usersQuery`, `domainLoginPattern`, `addLogin`, `readUsers`, `activePatientQuery`,
   `readActivePatient`. `UserRegistry.fs`: `connectionOf`, `read`, `maxOpenAge`, `activePatient`.
 - Tests: `UsersTests.fs`, the user tests of `SqlTests.fs`, and the user test of `IntegrationTests.fs`.
@@ -188,7 +202,8 @@ selects the new library, and the server behaves as before. Step 2 goes over the 
 - `ServerApi.Session.fs`: `LocalDate.localTime` (line 406), the time in a time zone of a moment in UTC; `ofUtc`
   takes its date.
 - `Server.fs`: `Settings.UserRegistry` read from `GENPRES_USER_REGISTRY`; `Config.userRegistrySource` over
-  `sourceOf`; the check in `validateStartup`; the banner.
+  `sourceOf`; the check in `validateStartup`; the banner. The mapping file is read when either `GENPRES_PATIENT_DATA`
+  or `GENPRES_USER_REGISTRY` is set, as the user registry takes the roles of the user types from it.
 - `ServerApi.Adapters.fs`: `makeAppEnvWithSources` takes the user registry source and uses `UserRegistryAdapter.port`
   in place of `directory.registry` (line 456) when it is set; the active patient is read in the local time of `zone`
   through `LocalDate.localTime`. `makeAppEnvWith` passes `None` for it too.

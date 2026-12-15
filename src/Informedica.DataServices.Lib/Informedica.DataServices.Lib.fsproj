@@ -9,6 +9,8 @@
     <Compile Include="Mapping.fs" />
     <Compile Include="Sql.fs" />
     <Compile Include="PatientDataProvider.fs" />
+    <Compile Include="Users.fs" />
+    <Compile Include="UserRegistry.fs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Informedica.GenCORE.Lib\Informedica.GenCORE.Lib.fsproj" />
