@@ -6,6 +6,7 @@ module IntegrationTests
 //   GENPRES_PATIENT_DATA_IT_CONNECTION          the connection string (the production database for mv6)
 //   GENPRES_PATIENT_DATA_IT_ARCHIVE_CONNECTION  the mv6 archive database
 //   GENPRES_PATIENT_DATA_IT_PATIENT             a hospital number of a test patient that is admitted
+//   GENPRES_PATIENT_DATA_IT_LOGIN               a login of a user in the source
 
 open System
 open System.IO
@@ -46,9 +47,7 @@ let tests =
                 match source (), env "GENPRES_PATIENT_DATA_IT_PATIENT" with
                 | Some src, Some hn ->
                     match PatientDataProvider.read (mapping ()) (TimeSpan.FromSeconds 30.) src DateTime.Now hn with
-                    | Ok(Some pat) ->
-                        pat.Identity |> Expect.isSome "identified"
-                        printfn $"%A{pat.Data}"
+                    | Ok(Some pat) -> pat.Identity |> Expect.isSome "identified"
                     | other -> failtest $"%A{other}"
                 | _ -> skiptest "GENPRES_PATIENT_DATA_IT* not set"
             }
@@ -59,5 +58,18 @@ let tests =
                     PatientDataProvider.read (mapping ()) (TimeSpan.FromSeconds 30.) src DateTime.Now "0000000"
                     |> Expect.equal "none" (Ok None)
                 | None -> skiptest "GENPRES_PATIENT_DATA_IT* not set"
+            }
+
+            test "looks up the test login and its active patient" {
+                match source (), env "GENPRES_PATIENT_DATA_IT_LOGIN" with
+                | Some src, Some login ->
+                    match UserRegistry.read (mapping ()) (TimeSpan.FromSeconds 30.) src login with
+                    | Ok(Some _) -> ()
+                    | other -> failtest $"%A{other}"
+
+                    match UserRegistry.activePatient (TimeSpan.FromSeconds 30.) src DateTime.Now login with
+                    | Ok _ -> ()
+                    | Error e -> failtest e
+                | _ -> skiptest "GENPRES_PATIENT_DATA_IT* not set"
             }
         ]

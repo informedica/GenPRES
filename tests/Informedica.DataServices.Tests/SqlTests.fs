@@ -69,3 +69,37 @@ let tests =
                 |> Expect.stringContains "the choice" "pt.ParameterID = s.ParameterID AND pt.TextID = s.TextID"
             }
         ]
+
+
+[<Tests>]
+let userTests =
+    testList
+        "Sql users"
+        [
+            test "the users query reads the user types through the role tables and matches a domain login" {
+                let sql = Sql.usersQuery Sql.mv6
+                sql |> Expect.stringContains "profiles" "dbo.Roles_UserRoles"
+                sql |> Expect.stringContains "user type" "ut.UserTypeID = rpc.UserTypeID"
+                sql
+                |> Expect.stringContains "login" "u.Login = @login OR u.Login LIKE @domainLogin"
+            }
+
+            test "the data platform users query reads icc_mv6" {
+                let sql = Sql.usersQuery Sql.dataPlatform + Sql.activePatientQuery Sql.dataPlatform
+                sql |> Expect.stringContains "the schema" "icc_mv6.Users"
+                sql.Contains "dbo." |> Expect.isFalse "not the mv6 schema"
+            }
+
+            test "the domain login pattern escapes the LIKE characters" {
+                Sql.domainLoginPattern "jan_de%vries"
+                |> Expect.equal "escaped" @"%\jan!_de!%vries"
+            }
+
+            test "the active patient query takes the open file the login opened last" {
+                let sql = Sql.activePatientQuery Sql.mv6
+                sql |> Expect.stringContains "log" "dbo.UsersPatientsLog upl"
+                sql |> Expect.stringContains "open" "upl.ToTime IS NULL"
+                sql |> Expect.stringContains "not stale" "upl.FromTime >= @since"
+                sql |> Expect.stringContains "latest" "ORDER BY upl.FromTime DESC"
+            }
+        ]

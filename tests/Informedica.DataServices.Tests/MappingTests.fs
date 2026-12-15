@@ -33,6 +33,7 @@ let settings: Mapping.Settings =
                 "Neonatologie", Department.neonatalICU "NEO"
             ]
         Genders = [ "Man", Male; "Vrouw", Female ]
+        UserTypes = [ "Artsen", Role.Prescriber; "Verpleegkundigen", Role.Reader ]
     }
 
 
@@ -48,7 +49,8 @@ let mappingJson =
   "departments": {
     "Intensive Care Kinderen": { "kind": "pediatricICU", "name": "ICK" },
     "Neonatologie": { "kind": "neonatalICU", "name": "NEO" }
-  }
+  },
+  "userTypes": { "Artsen": "prescriber", "Verpleegkundigen": "reader" }
 }
 """
 
@@ -272,7 +274,7 @@ let settingsTests =
     testList
         "Mapping.parseSettings"
         [
-            test "the mapping file gives the parameter ids, the genders and the departments" {
+            test "the mapping file gives the parameter ids, the genders, the departments and the user types" {
                 mappingJson
                 |> Mapping.parseSettings
                 |> Expect.equal "the test settings" (Ok settings)
@@ -323,6 +325,12 @@ let settingsTests =
                             )
                         )
                     ]
+            }
+
+            test "a user type with a role other than prescriber or reader is an error" {
+                mappingJson.Replace("\"reader\"", "\"admin\"")
+                |> Mapping.parseSettings
+                |> Expect.equal "the user type" (Error(Mapping.SettingsError.UnknownRole "Verpleegkundigen"))
             }
 
             test "a file that is not JSON is an InvalidJson error" {

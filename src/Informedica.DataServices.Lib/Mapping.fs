@@ -22,6 +22,9 @@ module Mapping =
             /// The text of a gender signal, compared trimmed and without case, to the gender. A text not in the list
             /// is an unknown gender.
             Genders: (string * Gender) list
+            /// The name of a user type, compared trimmed and without case, to the role of a user of that type. A user
+            /// type not in the list gives no role.
+            UserTypes: (string * Role) list
         }
 
 
@@ -51,6 +54,8 @@ module Mapping =
         | UnknownGender of text: string
         /// The department kind is not one of the known kinds.
         | UnknownDepartmentKind of kind: string
+        /// The role of the user type with this name is not prescriber or reader.
+        | UnknownRole of userType: string
         /// The department of the logical unit with this name is wrong.
         | InvalidDepartment of logicalUnit: string * error: SettingsError
 
@@ -68,8 +73,9 @@ module Mapping =
         ]
 
 
-    /// Parses the mapping file: a JSON object with the parameter ids, the genders and the departments. A key that ends
-    /// in _comment is ignored. Returns the error of the first field that is missing or wrong.
+    /// Parses the mapping file: a JSON object with the parameter ids, the genders, the departments and the roles of
+    /// the user types. A key that ends in _comment is ignored. Returns the error of the first field that is missing or
+    /// wrong.
     let parseSettings (json: string) =
         let field (name: string) (el: JsonElement) =
             match el.TryGetProperty name with
@@ -143,6 +149,17 @@ module Mapping =
             | Some g -> Ok(p.Name, g)
             | None -> Error(SettingsError.UnknownGender p.Name)
 
+        let userType (p: JsonProperty) =
+            let value =
+                match p.Value.ValueKind with
+                | JsonValueKind.String -> p.Value.GetString()
+                | _ -> ""
+
+            match value with
+            | "prescriber" -> Ok(p.Name, Role.Prescriber)
+            | "reader" -> Ok(p.Name, Role.Reader)
+            | _ -> Error(SettingsError.UnknownRole p.Name)
+
         let department (p: JsonProperty) =
             let invalid error = SettingsError.InvalidDepartment(p.Name, error)
             let ofDepartment = Result.mapError invalid
@@ -169,11 +186,17 @@ module Mapping =
                     |> field "departments"
                     |> Result.bind (entries >> List.traverseResultM department)
 
+                let! userTypes =
+                    root
+                    |> field "userTypes"
+                    |> Result.bind (entries >> List.traverseResultM userType)
+
                 return
                     {
                         Parameters = parameters
                         Genders = genders
                         Departments = departments
+                        UserTypes = userTypes
                     }
             }
         with
@@ -207,9 +230,9 @@ module Mapping =
             |> Option.defaultValue (lu.Trim() |> Department.otherDepartment)
 
 
-    /// The full name: the first name and the last name, either may be missing.
-    let name (adm: AdmissionRow) =
-        [ adm.FirstName; adm.LastName ]
+    /// The full name: the first name and the last name, trimmed; either may be missing or blank.
+    let fullName (firstName: string option) lastName =
+        [ firstName; lastName ]
         |> List.choose (Option.map _.Trim())
         |> List.filter (String.IsNullOrWhiteSpace >> not)
         |> String.concat " "
@@ -361,7 +384,9 @@ module Mapping =
             | None -> Error MappingError.NoBirthDate
             | Some bd when bd.Date > now.Date -> Error(MappingError.BirthDateAfterNow bd)
             | Some bd ->
-                let identity = PatientIdentity.create patientId (name adm) (BirthDate.fromDate bd) |> Some
+                let identity =
+                    PatientIdentity.create patientId (fullName adm.FirstName adm.LastName) (BirthDate.fromDate bd)
+                    |> Some
 
                 PatientData.create
                     (department settings adm.LogicalUnit)

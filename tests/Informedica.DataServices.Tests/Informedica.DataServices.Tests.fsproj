@@ -11,6 +11,7 @@
   <ItemGroup>
     <Compile Include="MappingTests.fs" />
     <Compile Include="SqlTests.fs" />
+    <Compile Include="UsersTests.fs" />
     <Compile Include="IntegrationTests.fs" />
     <Compile Include="Main.fs" />
   </ItemGroup>

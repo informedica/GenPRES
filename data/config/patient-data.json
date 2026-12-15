@@ -28,5 +28,10 @@
     "Neonatologie": { "kind": "neonatalICU", "name": "NEO" },
     "Intensive Care Centrum": { "kind": "adultICU", "name": "ICC" },
     "High Care Kinderen": { "kind": "pediatricDepartment", "name": "HCK" }
+  },
+  "userTypes_comment": "The name of a user type (t_UsersType.UserTypeName) of the profiles of a user, compared trimmed and without case, to the role of a user of that type: prescriber or reader. A user with a prescriber type is a prescriber, else a user with a reader type is a reader. A user without a listed type gets no role, so GenPRES does not open for that user. Artsen and Supervisor are the user types that could send the pharmacy letters in AfsprakenProgramma 2019.",
+  "userTypes": {
+    "Artsen": "prescriber",
+    "Supervisor": "prescriber"
   }
 }
