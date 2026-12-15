@@ -123,16 +123,50 @@ module OrderDisplay =
             |> Option.defaultValue ""
 
 
+    /// Tells whether an order is solved: each quantity, the rate and the frequency the order has holds a single
+    /// value. A continuous order needs its rate solved. Its quantities are rate times run time, and a quantity
+    /// whose run time is not set has no values and no maximum; such a quantity also counts as solved.
     let isSolved (ord: Order) =
-        [
-            yield! ord.Orderable.Components |> Array.map _.OrderableQuantity
-            ord.Orderable.OrderableQuantity
-            ord.Orderable.Dose.Quantity
+        let quantities =
+            [
+                yield! ord.Orderable.Components |> Array.map _.OrderableQuantity
+                ord.Orderable.OrderableQuantity
+                ord.Orderable.Dose.Quantity
+            ]
 
-            if ord.Schedule.IsContinuous || ord.Schedule.IsOnceTimed || ord.Schedule.IsTimed then
-                ord.Orderable.Dose.Rate
+        let isOpen (ovar: OrderVariable) = ovar.Variable.Vals.IsNone && ovar.Variable.Max.IsNone
 
-            if ord.Schedule.IsDiscontinuous || ord.Schedule.IsTimed then
-                ord.Schedule.Frequency
-        ]
-        |> List.forall OrderVariable.isSolved
+        if ord.Schedule.IsContinuous then
+            ord.Orderable.Dose.Rate |> OrderVariable.isSolved
+            && quantities |> List.forall (fun q -> q |> OrderVariable.isSolved || q |> isOpen)
+        else
+            [
+                yield! quantities
+
+                if ord.Schedule.IsOnceTimed || ord.Schedule.IsTimed then
+                    ord.Orderable.Dose.Rate
+
+                if ord.Schedule.IsDiscontinuous || ord.Schedule.IsTimed then
+                    ord.Schedule.Frequency
+            ]
+            |> List.forall OrderVariable.isSolved
+
+
+    /// Turns a single value per hour into the value per day: 24 times the value, with uur or hour in the unit
+    /// replaced by dag or day. Returns None for a range, for several values and for a unit not per hour.
+    let perDay (vu: ValueUnit) =
+        let unit =
+            [ "/uur", "/dag"; "/hour", "/day" ]
+            |> List.tryFind (fun (hour, _) -> vu.Unit.EndsWith hour)
+            |> Option.map (fun (hour, day) -> vu.Unit.Substring(0, vu.Unit.Length - hour.Length) + day)
+
+        match vu.Value, unit with
+        | [| (_, v) |], Some unit ->
+            let day = v * 24m
+
+            Some
+                { vu with
+                    Value = [| string day, day |]
+                    Unit = unit
+                }
+        | _ -> None

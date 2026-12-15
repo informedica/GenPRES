@@ -4,6 +4,7 @@ namespace Informedica.GenPRES.Client.Core.Tests.Policies
 /// How the user may move the value of a quantity field: one rule for every order variable.
 module QuantityModePolicyTests =
 
+    open Informedica.GenPRES.Client.Core.Models
     open Informedica.GenPRES.Client.Core.Policies
 
     open System
@@ -86,6 +87,20 @@ module QuantityModePolicyTests =
                 (cmpQtys |> List.map cmp |> List.toArray)
 
         let schedule = Order.Prescription.create false false false true false solvedVar solvedVar
+
+        Order.create "id" solvedVar orb schedule "or" solvedVar DateTime.MinValue None
+
+
+    let openVar = minOnly |> withIncr
+    let boundedVar = range |> withIncr
+
+
+    /// A continuous order with one component whose orderable quantity is qty, an orderable quantity and a dose
+    /// quantity qty, and the rate given.
+    let continuousOrder rate qty =
+        let dose = Order.Dose.create qty solvedVar rate solvedVar solvedVar solvedVar solvedVar solvedVar
+        let orb = Order.Orderable.create "o" qty solvedVar solvedVar solvedVar solvedVar dose [| cmp qty |]
+        let schedule = Order.Prescription.create false false true false false (emptyVar |> withoutIncr) openVar
 
         Order.create "id" solvedVar orb schedule "or" solvedVar DateTime.MinValue None
 
@@ -235,6 +250,48 @@ module QuantityModePolicyTests =
                             ord.Orderable.Dose.Quantity
                             |> QuantityModePolicy.decideFor QuantityModePolicy.Field.DoseQuantity ord
                             |> Expect.equal "should be Fixed" QuantityModePolicy.Mode.Fixed
+                        }
+                    ]
+
+                testList
+                    "a continuous order"
+                    [
+                        test "is solved with a single rate and quantities without values and without a maximum" {
+                            continuousOrder solvedVar openVar
+                            |> OrderDisplay.isSolved
+                            |> Expect.isTrue "should be solved"
+                        }
+
+                        test "is solved with a single rate and single quantities" {
+                            continuousOrder solvedVar solvedVar
+                            |> OrderDisplay.isSolved
+                            |> Expect.isTrue "should be solved"
+                        }
+
+                        test "is not solved with a rate range" {
+                            continuousOrder boundedVar openVar
+                            |> OrderDisplay.isSolved
+                            |> Expect.isFalse "should not be solved"
+                        }
+
+                        test "is not solved with quantities that have a maximum" {
+                            continuousOrder solvedVar boundedVar
+                            |> OrderDisplay.isSolved
+                            |> Expect.isFalse "should not be solved"
+                        }
+
+                        test "is not solved with quantities that have several values" {
+                            continuousOrder solvedVar unsolvedVar
+                            |> OrderDisplay.isSolved
+                            |> Expect.isFalse "should not be solved"
+                        }
+
+                        test "a single rate with an increment is Stepable when the quantities are open" {
+                            let ord = continuousOrder solvedVar openVar
+
+                            ord.Orderable.Dose.Rate
+                            |> QuantityModePolicy.decideFor QuantityModePolicy.Field.DoseRate ord
+                            |> Expect.equal "should be Stepable" QuantityModePolicy.Mode.Stepable
                         }
                     ]
             ]

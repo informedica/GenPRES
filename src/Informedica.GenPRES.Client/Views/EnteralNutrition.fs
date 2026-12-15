@@ -296,7 +296,8 @@ module EnteralNutrition =
 
 
     /// Shows one feeding: its name, the filters, the frequency, the dose, the dose per time and the reset and
-    /// remove buttons on one row, and the supplements its link rules offer.
+    /// remove buttons on one row, and the supplements its link rules offer. A continuous feeding shows its rate,
+    /// and its dose quantity and dose per time per day, on that row, and has no separate row for the rate.
     [<JSX.Component>]
     let private SlotView
         (props:
@@ -376,16 +377,49 @@ module EnteralNutrition =
                 </Stack>
                 """
 
+        // A read-only field with the value per day of a rate, for a continuous feeding; empty without a single rate.
+        let perDayDisplay name (ovar: OrderVariable) =
+            let format = Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 3
+
+            match ovar.Variable.Vals |> Option.bind OrderDisplay.perDay with
+            | Some day ->
+                let value = day.Value |> Array.head |> snd |> format
+                slot.FixedDisplay $"%s{name} (%s{day.Unit})" $"%s{value} %s{day.Unit}"
+            | None -> slot.FixedDisplay name ""
+
+        // A continuous feeding shows the rate in the column of the frequency, and the dose quantity and the dose
+        // per time as the rate per day, with no row below. Any other feeding shows the frequency and the dose fields,
+        // and the rate and the run time on a row below when it is timed.
+        let rows actions =
+            match slot.Order with
+            | Some ord when ord.Schedule.IsContinuous ->
+                let doseQtyLabel = Terms.``Order Dose Quantity`` |> getTerm "dose quantity"
+                let doseQtyPerDay = ord.Orderable.Dose.Rate |> perDayDisplay doseQtyLabel
+                let dosePerDay = ord.Orderable.Dose.RateAdjust |> perDayDisplay "dosering"
+
+                // The rate can show all four buttons, so its column has the width of a field with all buttons.
+                let row =
+                    fieldRowWith
+                        Components.QuantityField.fieldWidth
+                        genericFilter
+                        slot.RateField
+                        doseQtyPerDay
+                        dosePerDay
+                        actions
+
+                row, null
+            | _ ->
+                fieldRow genericFilter frequencyControl doseQtyControl dosePerTimeAdjDisplay actions, slot.RateControl
+
         let details actions =
-            let frequencyDoseRow =
-                fieldRow genericFilter frequencyControl doseQtyControl dosePerTimeAdjDisplay actions
+            let row, rateRow = rows actions
 
             JSX.jsx
                 $"""
             import Stack from '@mui/material/Stack';
             <Stack direction={"column"} spacing={1} >
-                {frequencyDoseRow}
-                {slot.RateControl}
+                {row}
+                {rateRow}
                 {linkedItems}
             </Stack>
             """
