@@ -71,6 +71,10 @@ module Config =
             /// GENPRES_PATIENT_DATA, raw: mv6 or dataplatform, the source of the hospital patient data provider; None
             /// when unset or blank, which reads the stub EHR patients. Parsed by patientDataSource.
             PatientData: string option
+            /// GENPRES_USER_REGISTRY, raw: mv6 or dataplatform, the source of the user registry, with the connection
+            /// strings of the patient data; None when unset or blank, which uses the stub registry. Parsed by
+            /// userRegistry.
+            UserRegistry: string option
             /// GENPRES_PATIENT_DATA_CONNECTION, the connection string of the source, for mv6 the production database;
             /// None when unset or blank. A secret, never shown.
             PatientDataConnection: string option
@@ -83,8 +87,9 @@ module Config =
             Share: string option
             /// The help settings per location, read from the help settings file and not from the environment.
             Help: Map<string, HelpSettings>
-            /// The mapping of the hospital patient data provider, read from its file when GENPRES_PATIENT_DATA is set:
-            /// the mapping, or the message why the file cannot be read. None when the file was not read.
+            /// The mapping of the hospital patient data provider, read from its file when GENPRES_PATIENT_DATA or
+            /// GENPRES_USER_REGISTRY is set: the mapping, or the message why the file cannot be read. None when the
+            /// file was not read.
             PatientDataMapping: Result<Mapping.Settings, string> option
         }
 
@@ -429,22 +434,37 @@ module Config =
             failed "the file is missing"
 
 
-    /// Returns the source of the hospital patient data provider with its mapping; None reads the stub EHR patients.
-    /// An error when GENPRES_PATIENT_DATA is not valid, or when it is set and the mapping file was not read or cannot
-    /// be read.
-    let patientData (settings: Settings) =
-        match patientDataSource settings, settings.PatientDataMapping with
+    /// Pairs the source read from a setting with the patient data mapping; None uses the stub. variable is the name
+    /// of the setting, for the error. An error when the setting is not valid, or when it is set and the mapping file
+    /// was not read or cannot be read.
+    let withMapping variable source (settings: Settings) =
+        match source, settings.PatientDataMapping with
         | Error msg, _ -> Error msg
         | Ok None, _ -> Ok None
         | Ok(Some source), Some(Ok mapping) -> Ok(Some(source, mapping))
         | Ok(Some _), Some(Error msg) -> Error msg
-        | Ok(Some _), None -> Error "GENPRES_PATIENT_DATA is set, but the patient data mapping file was not read."
+        | Ok(Some _), None -> Error $"%s{variable} is set, but the patient data mapping file was not read."
+
+
+    /// Returns the source of the hospital patient data provider with its mapping; None reads the stub EHR patients.
+    /// An error when GENPRES_PATIENT_DATA is not valid, or when it is set and the mapping file was not read or cannot
+    /// be read.
+    let patientData settings =
+        withMapping "GENPRES_PATIENT_DATA" (patientDataSource settings) settings
+
+
+    /// Returns the source of the user registry with the mapping, which holds the roles of the user types; None uses
+    /// the stub registry. An error when GENPRES_USER_REGISTRY is not valid, or when it is set and the mapping file was
+    /// not read or cannot be read.
+    let userRegistry settings =
+        let source = sourceOf "GENPRES_USER_REGISTRY" settings.UserRegistry settings
+        withMapping "GENPRES_USER_REGISTRY" source settings
 
 
     /// Runs the start-up checks in order: session store, production debugging, idle lifetime, time zone, patient data
-    /// source, password, language, then the rules workbook: the file on the share, else the spreadsheet of
-    /// GENPRES_URL_ID. Returns the source of the rules workbook and the warnings to print, or the message the server
-    /// exits with.
+    /// source, user registry source, password, language, then the rules workbook: the file on the share, else the
+    /// spreadsheet of GENPRES_URL_ID. Returns the source of the rules workbook and the warnings to print, or the
+    /// message the server exits with.
     let validateStartup (settings: Settings) : Result<Startup, string> =
         store settings
         |> Result.bind (validateStore settings.IsProd)
@@ -452,6 +472,7 @@ module Config =
         |> Result.bind (fun () -> parseSessionIdle settings.SessionIdle)
         |> Result.bind (fun _ -> parseTimeZone settings.TimeZone)
         |> Result.bind (fun _ -> patientData settings)
+        |> Result.bind (fun _ -> userRegistry settings)
         |> Result.bind (fun _ -> validateProductionPassword settings.IsProd settings.Password)
         |> Result.bind (fun warning ->
             language settings
@@ -512,6 +533,7 @@ module Config =
             TimeZone = getEnv "GENPRES_TIME_ZONE" |> nonBlank
             Location = getEnv "GENPRES_LOCATION" |> nonBlank
             PatientData = getEnv "GENPRES_PATIENT_DATA" |> nonBlank
+            UserRegistry = getEnv "GENPRES_USER_REGISTRY" |> nonBlank
             PatientDataConnection = getEnv "GENPRES_PATIENT_DATA_CONNECTION" |> nonBlank
             PatientDataArchiveConnection = getEnv "GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION" |> nonBlank
             Share = getEnv FilePath.GENPRES_SHARE |> Option.map _.Trim() |> nonBlank
@@ -622,6 +644,7 @@ module Config =
                  | Ok None -> "unset (in-memory session store)"
                  | Error _ -> "NOT A KNOWN GENPRES_DB_ENGINE")
                 "GENPRES_PATIENT_DATA", settings.PatientData |> Option.defaultValue "unset (stub EHR patients)"
+                "GENPRES_USER_REGISTRY", settings.UserRegistry |> Option.defaultValue "unset (stub user registry)"
                 "GENPRES_SESSION_IDLE_MINUTES", settings.SessionIdle |> Option.defaultValue "unset (an hour)"
                 "GENPRES_TIME_ZONE", settings.TimeZone |> Option.defaultValue $"unset (%s{LocalDate.defaultZoneId})"
                 "GENPRES_LOCATION",
@@ -934,6 +957,8 @@ module Host =
                 Adapters.makeAppEnvWithSources
                     // validated at the start, so the error cannot happen
                     (Config.patientData settings |> Result.defaultWith invalidOp)
+                    // validated at the start, so the error cannot happen
+                    (Config.userRegistry settings |> Result.defaultWith invalidOp)
                     (not settings.IsProd)
                     (Config.defaultLocation settings)
                     // validated at the start, so the error cannot happen
@@ -1145,10 +1170,12 @@ let main _ =
             Map.empty
         )
 
-    // The mapping of the hospital patient data provider is read only when the provider is used, from the share when
-    // it is set; the start-up check refuses a file that cannot be read.
+    // The mapping of the hospital patient data provider is read only when the provider or the user registry is used,
+    // as the user registry takes the roles of the user types from it; from the share when it is set. The start-up
+    // check refuses a file that cannot be read.
     let patientDataMapping =
         settings.PatientData
+        |> Option.orElse settings.UserRegistry
         |> Option.map (fun _ ->
             settings.Share
             |> Option.defaultWith AppPath.dataDir

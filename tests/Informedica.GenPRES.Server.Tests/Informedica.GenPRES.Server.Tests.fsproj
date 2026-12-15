@@ -56,7 +56,7 @@
     <Compile Include="AgreementTests.fs" />
     <Compile Include="HttpTests.fs" />
     <Compile Include="ConfigTests.fs" />
-    <Compile Include="PatientDataAdapterTests.fs" />
+    <Compile Include="SourceAdaptersTests.fs" />
     <Compile Include="LoggingTests.fs" />
     <Compile Include="Program.fs" />
     <Content Include="fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />

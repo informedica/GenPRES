@@ -340,10 +340,12 @@ module Adapters =
 
 
     /// Makes the server environment. patientData is the source of the hospital patient data provider with its
-    /// mapping; None reads the stub EHR patients. store is the database of the session store: when set, the session
+    /// mapping; None reads the stub EHR patients. userRegistry is the source of the user registry with the mapping;
+    /// None uses the registry of the stub directory. store is the database of the session store: when set, the session
     /// port runs over the record in that database; when unset, over a record in memory.
     let makeAppEnvWithSources
         (patientData: (PatientDataSource * Mapping.Settings) option)
+        (userRegistry: (PatientDataSource * Mapping.Settings) option)
         (demo: bool)
         (defaultLocation: string option)
         (store: SqlSchema.Database option)
@@ -456,7 +458,20 @@ module Adapters =
                     (Session.codeMac launchKey)
                     (fun launch -> LaunchSeal.verify DateTime.UtcNow launchKey launch)
                     directory.idp
-                    directory.registry
+                    // The users of the hospital source when it is configured, else the stub registry. The source
+                    // keeps the local time of the hospital.
+                    (match userRegistry with
+                     | Some(source, mapping) ->
+                         let warn msg = ConsoleWriter.writeWarningMessage $"user registry: %s{msg}"
+
+                         let now () = DateTime.UtcNow |> LocalDate.localTime zone
+
+                         UserRegistryAdapter.port
+                             warn
+                             (UserRegistryAdapter.activePatientFrom warn source now)
+                             mapping
+                             source
+                     | None -> directory.registry)
                     // The EHR data, completed by GenCORE with the loaded resources: from the hospital patient data
                     // provider when it is configured, else the stub, whose test patients are measured on the local
                     // date.
@@ -480,6 +495,6 @@ module Adapters =
         }
 
 
-    /// Makes the server environment on the stub EHR patients; see makeAppEnvWithSources.
+    /// Makes the server environment on the stub EHR patients and the stub registry; see makeAppEnvWithSources.
     let makeAppEnvWith demo defaultLocation store zone sessionIdle launchKey directory mail provider =
-        makeAppEnvWithSources None demo defaultLocation store zone sessionIdle launchKey directory mail provider
+        makeAppEnvWithSources None None demo defaultLocation store zone sessionIdle launchKey directory mail provider

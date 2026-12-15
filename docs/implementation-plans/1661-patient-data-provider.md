@@ -195,20 +195,22 @@ selects the new library, and the server behaves as before. Step 2 goes over the 
 
 ### Step 6: the user registry port on the source (server, config)
 
-- `ServerApi.PatientDataAdapter.fs`: `UserRegistryAdapter` with `standing`, `port` and `activePatientFrom`. A user
-  without a mail address gets an empty address and a warning.
+- `ServerApi.PatientDataAdapter.fs`, renamed to `ServerApi.SourceAdapters.fs` as it holds both adapters over a
+  `PatientDataSource`, and its tests to `SourceAdaptersTests.fs`: `UserRegistryAdapter` with `standing`, `port` and
+  `activePatientFrom`. A user without a mail address gets an empty address and a warning.
 - `ServerApi.Mappers.Session.fs`: `UserMapper.toUserContext`, which maps a registered user and the identity to the
   user of a session.
 - `ServerApi.Session.fs`: `LocalDate.localTime` (line 406), the time in a time zone of a moment in UTC; `ofUtc`
   takes its date.
-- `Server.fs`: `Settings.UserRegistry` read from `GENPRES_USER_REGISTRY`; `Config.userRegistrySource` over
-  `sourceOf`; the check in `validateStartup`; the banner. The mapping file is read when either `GENPRES_PATIENT_DATA`
-  or `GENPRES_USER_REGISTRY` is set, as the user registry takes the roles of the user types from it.
+- `Server.fs`: `Settings.UserRegistry` read from `GENPRES_USER_REGISTRY`; `Config.userRegistry`, the source with the
+  mapping, through `withMapping`, which `patientData` shares; the check in `validateStartup`; the banner. The mapping
+  file is read when either `GENPRES_PATIENT_DATA` or `GENPRES_USER_REGISTRY` is set, as the user registry takes the
+  roles of the user types from it.
 - `ServerApi.Adapters.fs`: `makeAppEnvWithSources` takes the user registry source and uses `UserRegistryAdapter.port`
   in place of `directory.registry` (line 456) when it is set; the active patient is read in the local time of `zone`
   through `LocalDate.localTime`. `makeAppEnvWith` passes `None` for it too.
 - `DEVELOPMENT.md`: `GENPRES_USER_REGISTRY` in the list of environment keys.
-- Tests, written in the prototype first: `ConfigTests.fs` for `GENPRES_USER_REGISTRY`; the mapping of a registered
+- Tests: `ConfigTests.fs` for `GENPRES_USER_REGISTRY`; the mapping of a registered
   user to a standing (the role, the empty mail address with its warning); the port over a source that cannot be read
   gives no standing and a warning without the login; a launch without a standing is refused.
 

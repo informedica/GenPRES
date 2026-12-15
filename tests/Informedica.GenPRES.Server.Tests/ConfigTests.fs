@@ -1129,6 +1129,88 @@ let patientDataTests =
         ]
 
 
+let userRegistryTests =
+    let settings m =
+        let env = m |> Map.add "GENPRES_URL_ID" "sheet-id"
+        Config.fromEnv (fun key -> env |> Map.tryFind key)
+
+    let withMapping (s: Config.Settings) =
+        let file =
+            Path.Combine(__SOURCE_DIRECTORY__, "..", "..", "data")
+            |> Config.patientDataFileIn
+
+        { s with PatientDataMapping = Some(Config.readPatientDataMapping file) }
+
+    testList
+        "GENPRES_USER_REGISTRY"
+        [
+            test "unset uses the stub registry" {
+                Map.empty
+                |> settings
+                |> Config.userRegistry
+                |> Expect.equal "no source" (Ok None)
+            }
+
+            test "fromEnv reads the key, blank as unset" {
+                (Map [ "GENPRES_USER_REGISTRY", "mv6" ] |> settings).UserRegistry
+                |> Expect.equal "the source" (Some "mv6")
+
+                (Map [ "GENPRES_USER_REGISTRY", " " ] |> settings).UserRegistry
+                |> Expect.isNone "blank source"
+            }
+
+            test "a source with the mapping of the repository starts, on the patient data connection strings" {
+                let s =
+                    Map
+                        [
+                            "GENPRES_USER_REGISTRY", "dataplatform"
+                            "GENPRES_PATIENT_DATA_CONNECTION", "conn"
+                        ]
+                    |> settings
+                    |> withMapping
+
+                s |> Config.validateStartup |> Expect.isOk "a valid start"
+
+                s
+                |> Config.userRegistry
+                |> Result.map (Option.map fst)
+                |> Expect.equal "the source" (Ok(Some(PatientDataSource.DataPlatform "conn")))
+            }
+
+            test "a source without a mapping that was read refuses the start, naming the setting" {
+                match
+                    Map
+                        [
+                            "GENPRES_USER_REGISTRY", "dataplatform"
+                            "GENPRES_PATIENT_DATA_CONNECTION", "conn"
+                        ]
+                    |> settings
+                    |> Config.validateStartup
+                with
+                | Error msg -> msg |> Expect.stringContains "names the setting" "GENPRES_USER_REGISTRY"
+                | Ok _ -> failtest "expected a refused start"
+            }
+
+            test "an unknown source or a missing connection string refuses the start, naming the setting" {
+                for env in
+                    [
+                        Map [ "GENPRES_USER_REGISTRY", "epic"; "GENPRES_PATIENT_DATA_CONNECTION", "conn" ]
+                        Map [ "GENPRES_USER_REGISTRY", "mv6"; "GENPRES_PATIENT_DATA_CONNECTION", "conn" ]
+                    ] do
+                    match env |> settings |> withMapping |> Config.validateStartup with
+                    | Error msg -> msg |> Expect.stringContains "names the setting" "GENPRES_USER_REGISTRY"
+                    | Ok _ -> failtest "expected a refused start"
+            }
+
+            test "the banner shows the source" {
+                Map [ "GENPRES_USER_REGISTRY", "mv6" ]
+                |> settings
+                |> Config.banner []
+                |> Expect.stringContains "the source" "mv6"
+            }
+        ]
+
+
 [<Tests>]
 let tests =
     testList
@@ -1149,4 +1231,5 @@ let tests =
             shareTests
             localizationTests
             patientDataTests
+            userRegistryTests
         ]

@@ -649,6 +649,7 @@ GENPRES_LOCATION=UMCU          # Location a patient without one gets; unset = UM
 GENPRES_PATIENT_DATA=mv6       # Source of the hospital patient data: mv6 or dataplatform; unset = stub EHR patients, any other value refuses the start
 GENPRES_PATIENT_DATA_CONNECTION=<conn> # Connection string of the patient data source, for mv6 the production database
 GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION=<conn> # Connection string of the mv6 archive database; mv6 only
+GENPRES_USER_REGISTRY=mv6      # Source of the users: mv6 or dataplatform, with the patient data connection strings; unset = stub registry, any other value refuses the start
 GENPRES_SHARE=<path>           # Share with cache/, rules/rules.xlsx, config/help.json and config/patient-data.json; ignores GENPRES_URL_ID; unset = data/ and GENPRES_URL_ID
 GENPRES_TRUSTED_PROXIES=<ips>  # Comma-separated IPs whose X-Forwarded-For is believed; unset = loopback only
 SERVER_PORT=8085               # Kestrel's listen port (no GENPRES_ prefix); the Vite dev proxy targets it
@@ -695,6 +696,20 @@ refuse to start.
 
 A read that fails, or a patient id that is not a hospital number of seven digits, gives no patient:
 the session opens without EHR data, and the server writes a warning without the patient id.
+
+#### Hospital user registry
+
+`GENPRES_USER_REGISTRY` makes the server look up the user of a launch in the users of the hospital's
+database in place of the stub registry, with the same values and connection strings as
+`GENPRES_PATIENT_DATA`; MV6 reads the users from the production database only. The role of a user
+comes from the user types of the user, through `userTypes` in the mapping file: prescriber when one
+user type is a prescriber type, else reader when one is a reader type. A user whose types are not
+listed has no role, and the launch is refused. The mapping file is read when either setting is set.
+
+The active patient is the patient file the user has open in the source, the one opened last when more
+are open, opened within the last 24 hours in the local time of `GENPRES_TIME_ZONE`. An unknown login,
+or a source that cannot be read, refuses the launch with a warning that does not hold the login. A
+user without a mail address gets a warning, as a prescriber needs one for a confirmation code.
 
 #### Help page
 
