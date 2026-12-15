@@ -1,5 +1,5 @@
 ---
-last_commit_released: 834ca6aa51b46dcfde3b224c7629960131b07ed0
+last_commit_released: 490bc29617e5d0d80b98a074d5cdf075866ccc51
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,37 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.77 - 2026-12-15
+
+### 🚀 Features
+
+* *(dataservices)* Map the source patient record to a patient ([7faa5837](https://github.com/informedica/GenPRES/commit/7faa5837bd8e1e88e8ed3702cbe7c8ae229ccf84))
+* *(dataservices)* Read the patient from the source ([540d0bbb](https://github.com/informedica/GenPRES/commit/540d0bbbd10d1a3de9f8545b91c09beae5319c12))
+* *(dataservices)* Look up the user and the active patient ([726c326e](https://github.com/informedica/GenPRES/commit/726c326eb553dcad9f177994da0dfb5cfa46661f))
+* *(docker)* Add a PostgreSQL service to Docker Compose ([2b839208](https://github.com/informedica/GenPRES/commit/2b839208f6deb5296f377114f361472a2e022627))
+* *(server)* Reset the SQLite store schema ([2d3d6222](https://github.com/informedica/GenPRES/commit/2d3d62227ada18a7c1d707e0150a6e6f4dbbf024))
+* *(server)* Add the PostgreSQL schema and engine ([ad2accba](https://github.com/informedica/GenPRES/commit/ad2accba20c2aade53600aceffd0964fb79b82db))
+* *(server)* Run the session store on either engine ([92a2fa9a](https://github.com/informedica/GenPRES/commit/92a2fa9a65a652a06462aa957b20473ed8646992))
+* *(server)* Run the production store on PostgreSQL ([7e11756f](https://github.com/informedica/GenPRES/commit/7e11756fd00bc6c0ebe828f080f461503459eaf1))
+* *(server)* Read the EHR patient from the hospital source ([07d60b69](https://github.com/informedica/GenPRES/commit/07d60b696b8b2b96fc77d3f68cd72b55809570b2))
+* *(server)* Look up the user in the hospital source ([4ed0d143](https://github.com/informedica/GenPRES/commit/4ed0d14365857cb722d383a9f0fb5e75fa2f06a3))
+
+### 🐞 Bug Fixes
+
+* *(client)* Let the rate of a continuous feeding step ([152c22e6](https://github.com/informedica/GenPRES/commit/152c22e6dfb349e8921883f93eb0999951fc3811))
+* *(client)* Stack the continuous feeding row at its width ([efb141d8](https://github.com/informedica/GenPRES/commit/efb141d81d1588b894f8c8419012b8951067496b))
+* *(dataservices)* Reject future birth dates and unknown units ([08ec9842](https://github.com/informedica/GenPRES/commit/08ec98424198e9c3ff756ff932d6819b01de55bf))
+* *(dataservices)* Skip junk signals, cancel reads at the limit ([0cc240f2](https://github.com/informedica/GenPRES/commit/0cc240f275670436d90752009ae87f412b61761a))
+* *(dataservices)* Leave out excluded users from active patient ([bd197835](https://github.com/informedica/GenPRES/commit/bd197835481b8e81334ccadd46cbaa893252dc6c))
+* *(docker)* Keep the database on a share reset ([fe5470cd](https://github.com/informedica/GenPRES/commit/fe5470cd5ee94e8e52d8c68747dc37fa2b38b9d1))
+* *(server)* Release the migration lock on a pooled connection ([e5321f46](https://github.com/informedica/GenPRES/commit/e5321f4668b4c97e8c2957a12b6e47cb4a8d6671))
+* *(server)* Refuse an unknown engine without a store ([2bd2a510](https://github.com/informedica/GenPRES/commit/2bd2a510a793007a7ad24b151862e7f9e0b8428d))
+* *(server)* Check a callback's launch at one time ([3fce5c16](https://github.com/informedica/GenPRES/commit/3fce5c16f32fe4c441a7f86a7912edc55f46348b))
+* *(server)* Read outside the session gate ([013d915b](https://github.com/informedica/GenPRES/commit/013d915b8597a1234372f9ca934f0d5b16db2027))
+* *(server)* Share duplicate callbacks, keep store failures ([d5e58872](https://github.com/informedica/GenPRES/commit/d5e588721b3ee5399a7a54eed12bde49ee9c9899))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/834ca6aa51b46dcfde3b224c7629960131b07ed0..490bc29617e5d0d80b98a074d5cdf075866ccc51)</small></strong>
 
 ## 0.1.2-alpha.76 - 2026-12-14
 
