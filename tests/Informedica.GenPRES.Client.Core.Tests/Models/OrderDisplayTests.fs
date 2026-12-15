@@ -92,3 +92,38 @@ let tests =
                 |> Expect.equal "should render as an empty string" ""
             }
         ]
+
+
+let perDayValues vu =
+    vu
+    |> OrderDisplay.perDay
+    |> Option.map (fun day -> day.Value |> Array.map snd, day.Unit)
+
+
+[<Tests>]
+let perDayTests =
+    testList
+        "perDay"
+        [
+            test "a single value per uur gives 24 times the value per dag" {
+                vu "mL/uur" [| 6.2m |]
+                |> perDayValues
+                |> Expect.equal "should be 148.8 mL/dag" (Some([| 148.8m |], "mL/dag"))
+            }
+
+            test "a single value per kg per hour gives 24 times the value per kg per day" {
+                vu "mL/kg/hour" [| 2m |]
+                |> perDayValues
+                |> Expect.equal "should be 48 mL/kg/day" (Some([| 48m |], "mL/kg/day"))
+            }
+
+            test "several values give none" {
+                vu "mL/uur" [| 1m; 2m |] |> perDayValues |> Expect.isNone "should be none"
+            }
+
+            test "no values give none" { vu "mL/uur" [||] |> perDayValues |> Expect.isNone "should be none" }
+
+            test "a unit not per hour gives none" {
+                vu "mL/dag" [| 6m |] |> perDayValues |> Expect.isNone "should be none"
+            }
+        ]

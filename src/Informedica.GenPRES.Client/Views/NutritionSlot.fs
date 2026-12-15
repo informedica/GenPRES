@@ -129,8 +129,9 @@ module NutritionSlot =
     /// When the row is narrower than the items need, the first item and the action share the first line and
     /// every other item takes a full line below them; the items never wrap part of the way and never scroll
     /// sideways. A container query on the row width decides this, not the window width. A field that has no
-    /// buttons here drops the room for them.
-    let fieldRow
+    /// buttons here drops the room for them. The second column has at least the width frequencyMinWidth.
+    let fieldRowWith
+        (frequencyMinWidth: int)
         (first: JSX.Element)
         (frequency: JSX.Element)
         (doseQuantity: JSX.Element)
@@ -185,16 +186,15 @@ module NutritionSlot =
             |}
 
         // Each column has the least width of the widest form of its field, whatever buttons the field
-        // shows, so a feeding and its supplements get the same columns: the frequency with its inner
-        // buttons, whether it is selected or stepped; the dose with all its buttons; the dose per time
-        // without buttons.
+        // shows, so a feeding and its supplements get the same columns: the frequency or the rate at the
+        // width the caller gives; the dose with all its buttons; the dose per time without buttons.
         let columnSx minWidth =
             {|
                 flex = "1 1 0%"
                 minWidth = minWidth
             |}
 
-        let frequencyItemSx = columnSx Components.QuantityField.fieldWidthInnerSlots
+        let frequencyItemSx = columnSx frequencyMinWidth
         let doseQuantityItemSx = columnSx Components.QuantityField.fieldWidth
         let dosePerTimeItemSx = columnSx Components.QuantityField.fieldWidthWithoutSlots
 
@@ -232,6 +232,12 @@ module NutritionSlot =
             </Box>
         </Box>
         """
+
+
+    /// Lays out a field row whose second column holds the frequency, at the least width of the frequency with its
+    /// inner buttons.
+    let fieldRow first frequency doseQuantity dosePerTime action =
+        fieldRowWith Components.QuantityField.fieldWidthInnerSlots first frequency doseQuantity dosePerTime action
 
 
     /// Holds the state, the messages and the update function of a nutrition slot: the selected component and the
@@ -1573,8 +1579,8 @@ module NutritionSlot =
 
                 items |> responsiveFilter lbl sel indicationChange
 
-        // Once a composition and indication offer more than one dose type, the dose type filter stays
-        // visible after a selection, so the selection can be changed. Another composition or
+        // Remembers whether the composition and indication offered more than one dose type, so that the dose
+        // type field can stay visible after a selection; DoseTypeFieldPolicy decides that. Another composition or
         // indication resets this.
         let doseTypeChoice = React.useRef ((ctx.Filter.Generic, ctx.Filter.Indication), false)
 
@@ -1586,25 +1592,21 @@ module NutritionSlot =
 
         let lbl = Terms.``Dose Type`` |> getTerm "Dose type"
 
-        // Once a composition and an indication are chosen, a TPN or lipid slot always shows the dose type field, with
-        // the same control as the composition. The other slots show the field only while there is a dose type choice.
         let doseTypeFilter =
-            if ctx.Filter.Generic.IsNone || ctx.Filter.Indication.IsNone then
-                null
-            elif ctx |> isOneOf [ NutritionCategory.TPN; NutritionCategory.Lipid ] then
+            match ctx |> DoseTypeFieldPolicy.decide (snd doseTypeChoice.current) with
+            | DoseTypeFieldPolicy.Field.Hidden -> null
+            | DoseTypeFieldPolicy.Field.Descriptions ->
                 let sel = ctx.Filter.DoseType |> Option.map DoseTypeText.doseTypeToDescription
 
                 ctx.Filter.DoseTypes
                 |> Array.map DoseTypeText.doseTypeToDescription
                 |> responsiveFilter lbl sel doseTypeDescriptionChange
-            elif snd doseTypeChoice.current then
+            | DoseTypeFieldPolicy.Field.Choice ->
                 let sel = ctx.Filter.DoseType |> Option.map DoseTypeText.doseTypeToString
 
                 ctx.Filter.DoseTypes
                 |> Array.map (fun s -> s |> DoseTypeText.doseTypeToString, s |> DoseTypeText.doseTypeToDescription)
                 |> filterSelect lbl sel doseTypeChange
-            else
-                null
 
         {
             Label = label
