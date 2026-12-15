@@ -179,6 +179,17 @@ let tests =
                 |> Expect.equal "no birth date" (Error Mapping.MappingError.NoBirthDate)
             }
 
+            test "a birth date after now gives BirthDateAfterNow" {
+                let bd = now.AddDays 1.
+
+                { record with
+                    Signals = record.Signals |> List.filter (fun s -> s.ParameterId <> ids.BirthDate)
+                    Admissions = record.Admissions |> List.map (fun a -> { a with BirthDate = Some bd })
+                }
+                |> mapped settings
+                |> Expect.equal "after now" (Error(Mapping.MappingError.BirthDateAfterNow bd))
+            }
+
             test "the current admission is the open one" {
                 Mapping.currentAdmission record.Admissions
                 |> Option.map _.AdmissionId
@@ -237,6 +248,21 @@ let tests =
                 number 42 now 0.5m (Some "m")
                 |> Mapping.heightValue
                 |> Expect.equal "0.5 m" (Some(HeightValue.heightInMeter 0.5m))
+            }
+
+            test "a weight or a height without a unit name is in kg or in cm" {
+                number 50 now 1.2m None
+                |> Mapping.weightValue
+                |> Expect.equal "1.2 kg" (Some(WeightValue.weightInKg 1.2m))
+
+                number 42 now 38m None
+                |> Mapping.heightValue
+                |> Expect.equal "38 cm" (Some(HeightValue.heightInCm 38m))
+            }
+
+            test "a weight or a height in another unit is no weight or height" {
+                number 50 now 1200m (Some "mg") |> Mapping.weightValue |> Expect.isNone "mg"
+                number 42 now 500m (Some "mm") |> Mapping.heightValue |> Expect.isNone "mm"
             }
         ]
 

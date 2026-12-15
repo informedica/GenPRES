@@ -32,6 +32,8 @@ module Mapping =
         | NoAdmission
         /// Neither a birth date signal nor a birth date column: the patient cannot be identified.
         | NoBirthDate
+        /// The birth date is after the date the patient is mapped at.
+        | BirthDateAfterNow of DateTime
 
 
     /// Why the mapping file gives no settings.
@@ -230,6 +232,15 @@ module Mapping =
         | _ -> false
 
 
+    /// Whether the unit name of a number signal is kg; a signal without a unit name is in kg.
+    let isKilogram unit =
+        match unit |> Option.map normalize with
+        | None
+        | Some "kg"
+        | Some "kilogram" -> true
+        | _ -> false
+
+
     /// Whether the unit name of a number signal is meter.
     let isMeter unit =
         match unit |> Option.map normalize with
@@ -238,25 +249,28 @@ module Mapping =
         | _ -> false
 
 
-    /// A weight value from a number signal in kg, or in gram when the unit says so.
+    /// Whether the unit name of a number signal is cm; a signal without a unit name is in cm.
+    let isCentimeter unit =
+        match unit |> Option.map normalize with
+        | None
+        | Some "cm"
+        | Some "centimeter" -> true
+        | _ -> false
+
+
+    /// A weight value from a number signal in kg or in gram. None for a value of zero or less, and for another unit.
     let weightValue (signal: SignalRow) =
         match signal.Value with
-        | SignalValue.Number(v, unit) when v > 0m ->
-            if isGram unit then
-                v |> WeightValue.weightInGram |> Some
-            else
-                v |> WeightValue.weightInKg |> Some
+        | SignalValue.Number(v, unit) when v > 0m && isGram unit -> v |> WeightValue.weightInGram |> Some
+        | SignalValue.Number(v, unit) when v > 0m && isKilogram unit -> v |> WeightValue.weightInKg |> Some
         | _ -> None
 
 
-    /// A height value from a number signal in cm, or in meter when the unit says so.
+    /// A height value from a number signal in cm or in meter. None for a value of zero or less, and for another unit.
     let heightValue (signal: SignalRow) =
         match signal.Value with
-        | SignalValue.Number(v, unit) when v > 0m ->
-            if isMeter unit then
-                v |> HeightValue.heightInMeter |> Some
-            else
-                v |> HeightValue.heightInCm |> Some
+        | SignalValue.Number(v, unit) when v > 0m && isMeter unit -> v |> HeightValue.heightInMeter |> Some
+        | SignalValue.Number(v, unit) when v > 0m && isCentimeter unit -> v |> HeightValue.heightInCm |> Some
         | _ -> None
 
 
@@ -345,6 +359,7 @@ module Mapping =
 
             match birthDate ids adm record.Signals with
             | None -> Error MappingError.NoBirthDate
+            | Some bd when bd.Date > now.Date -> Error(MappingError.BirthDateAfterNow bd)
             | Some bd ->
                 let identity = PatientIdentity.create patientId (name adm) (BirthDate.fromDate bd) |> Some
 
