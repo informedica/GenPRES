@@ -8,6 +8,7 @@ open Expecto
 open Expecto.Flip
 open Informedica.GenPRES.Shared.Types
 open ServerApi
+open Informedica.GenPRES.Server.Tests.TestHelpers
 
 
 module Fixtures =
@@ -68,7 +69,7 @@ module Fixtures =
             n.Value <- n.Value + 1
             $"%i{n.Value}"
 
-    let refreshed (port: EhrPatientPort) (state: Session.State) = Session.refresh later (ids ()) port "s1" state
+    let refreshed (port: EhrPatientPort) (state: Session.State) = Session.Ports.refresh later (ids ()) port "s1" state
 
 
 open Fixtures

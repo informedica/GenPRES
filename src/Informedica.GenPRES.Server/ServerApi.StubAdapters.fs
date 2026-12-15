@@ -916,21 +916,44 @@ module StubDatabase =
             | Ok claims -> Slice.LaunchNonce claims.Nonce
             | Error _ -> Slice.Nothing
 
+        let ehrOf (keys: Session.ReadKeys option) = keys |> Option.bind (fun k -> ehrPatients.read k.PatientId)
+
+        let standingOf (keys: Session.ReadKeys option) = keys |> Option.bind (fun k -> registry.standing k.Identity)
+
+        // A callback that must redeem its code: the launch record and the code, or None.
+        let toRedeem cb s =
+            match Session.checkCallback (now ()) s cb with
+            | Session.CallbackCheck.Redeem(record, code) -> Some(record, code)
+            | Session.CallbackCheck.Answered _ -> None
+
+        // The identity for the code, the standing for the identity and, for the active patient of the launch only,
+        // the EHR reading.
+        let callbackReads pending =
+            let identity =
+                match pending with
+                | Some(_, Some code) -> idp.redeem code
+                | _ -> None
+
+            let standing = identity |> Option.bind registry.standing
+
+            let ehr =
+                match pending, standing with
+                | Some(record: Session.LaunchRecord, _), Some s when s |> Session.isActive record.PatientId ->
+                    ehrPatients.read record.PatientId
+                | _ -> None
+
+            identity, standing, ehr
+
         // A callback runs in two steps with the rows of the login loaded in between: redeeming the code gives the
         // login, and opening the session then finds the newest session of that login to supersede.
         let callbackStep cb s =
-            match Session.redeem (now ()) idp.redeem registry.standing s cb with
+            let identity, standing, ehr = toRedeem cb s |> callbackReads
+
+            match Session.redeem (now ()) identity standing s cb with
             | Session.Redeemed.Answered(s, result, writes) -> s, result, writes
             | Session.Redeemed.Identified(record, identity, standing) ->
                 store.load (Slice.Login identity.Login) s
-                |> Session.openAfterRedeem
-                    (now ())
-                    newId
-                    newCode
-                    codeMac
-                    ehrPatients
-                    mail.send
-                    (record, identity, standing)
+                |> Session.openAfterRedeem (now ()) newId newCode codeMac ehr mail.send (record, identity, standing)
 
         {
             present =
@@ -967,13 +990,15 @@ module StubDatabase =
                             update
                                 (Slice.Enrolment attempt)
                                 (fun s ->
+                                    let keys = s |> Session.enrolmentKeys (now ()) attempt
+
                                     Session.supplyPin
                                         (now ())
                                         newId
                                         newSalt
                                         codeMac
-                                        registry.standing
-                                        ehrPatients
+                                        (standingOf keys)
+                                        (ehrOf keys)
                                         mail.send
                                         attempt
                                         code
@@ -996,8 +1021,19 @@ module StubDatabase =
                                         idle
                                         now
                                         sid
-                                        (fun at ->
-                                            Session.challenge at newId digest ehrPatients registry.standing sid request
+                                        (fun at s ->
+                                            let keys = s |> Session.sessionKeys sid
+
+                                            Session.challenge
+                                                at
+                                                newId
+                                                digest
+                                                ehrPatients.patientData
+                                                (ehrOf keys)
+                                                (standingOf keys)
+                                                sid
+                                                request
+                                                s
                                         )))
                     }
             submit =
@@ -1012,16 +1048,9 @@ module StubDatabase =
                                         idle
                                         now
                                         sid
-                                        (fun at ->
-                                            Session.commit
-                                                zone
-                                                at
-                                                newId
-                                                digest
-                                                registry.standing
-                                                mail.send
-                                                sid
-                                                signature
+                                        (fun at s ->
+                                            let standing = s |> Session.sessionKeys sid |> standingOf
+                                            Session.commit zone at newId digest standing mail.send sid signature s
                                         )))
                     }
             seen = fun sid opened -> async { return overSession sid (fun at -> Session.seen at sid opened) }
@@ -1039,7 +1068,10 @@ module StubDatabase =
                         return
                             overSession
                                 sid
-                                (fun at -> Session.whenOwnToken sid opened (Session.refresh at newId ehrPatients sid))
+                                (fun at s ->
+                                    let ehr = s |> Session.sessionKeys sid |> ehrOf
+                                    Session.whenOwnToken sid opened (Session.refresh at newId ehr sid) s
+                                )
                     }
         }
 

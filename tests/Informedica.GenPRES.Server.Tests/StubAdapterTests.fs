@@ -25,11 +25,11 @@ module Machine =
         ServerApi.Session.present now newId verify authorizeUrl state launch |> answered
 
     let callback now newId newCode codeMac redeem standing ehrPatients send state cb =
-        Session.callback now newId newCode codeMac redeem standing ehrPatients send state cb
+        Session.Ports.callback now newId newCode codeMac redeem standing ehrPatients send state cb
         |> answered
 
     let supplyPin now newId newSalt codeMac standing ehrPatients send attempt code pin state =
-        ServerApi.Session.supplyPin now newId newSalt codeMac standing ehrPatients send attempt code pin state
+        Session.Ports.supplyPin now newId newSalt codeMac standing ehrPatients send attempt code pin state
         |> answered
 
     let find now id state = ServerApi.Session.find now id state |> answered
@@ -43,7 +43,7 @@ module Machine =
     let openVersion now newId sid id state = ServerApi.Session.openVersion now newId sid id state |> answered
 
     let challenge now newId digest ehrPatients sid request state =
-        ServerApi.Session.challenge now newId digest ehrPatients (fun _ -> None) sid request state
+        Session.Ports.challenge now newId digest ehrPatients (fun _ -> None) sid request state
         |> answered
 
 
@@ -3244,7 +3244,7 @@ module SessionStubTests =
             let submitAt now ids send state sid (s: Signature) =
                 StubDatabase.submitWith
                     StubDatabase.persistNothing
-                    (fun st -> Session.commit TimeZoneInfo.Utc now ids StubDatabase.digest registry send sid s st)
+                    (fun st -> Session.Ports.commit TimeZoneInfo.Utc now ids StubDatabase.digest registry send sid s st)
                     state
 
             let submit state sid s = submitAt t0 (counter "id") ignore state sid s

@@ -10,6 +10,7 @@ open Informedica.GenOrder.Lib
 // after Expecto, whose FocusState has a Normal case too
 open Informedica.GenPRES.Shared.Types
 open ServerApi
+open Informedica.GenPRES.Server.Tests.TestHelpers
 open Informedica.GenPRES.Server.Tests.StubAdapterTests
 open Informedica.GenPRES.Server.Tests.StubAdapterTests.StubAdapters
 open Informedica.GenPRES.Server.Tests.TestDates
@@ -156,7 +157,7 @@ let versionWritten writes =
 
 
 let commitAt now ids state sid s =
-    Session.commit TimeZoneInfo.Utc now ids StubDatabase.digest registry ignore sid s state
+    Session.Ports.commit TimeZoneInfo.Utc now ids StubDatabase.digest registry ignore sid s state
 
 let submitWith persist now ids state sid s =
     StubDatabase.submitWith persist (fun st -> commitAt now ids st sid s) state

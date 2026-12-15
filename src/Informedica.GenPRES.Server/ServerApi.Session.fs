@@ -799,14 +799,14 @@ module Session =
 
 
     /// Opens a session for a launch record at the callback, or for an enrolment once the PIN is set.
-    /// The session opens on the newest version of the record and the EHR reading. The other sessions
+    /// The session opens on the newest version of the record and the EHR reading ehr. The other sessions
     /// of the login are ended as superseded, so a user has at most one open session. When this release
     /// cannot read the newest version, the session opens without a version, so the next request
     /// reports a newer version and a signature is refused.
     let private openWith
         (now: DateTime)
         (newId: unit -> string)
-        (ehrPatients: EhrPatientPort)
+        (ehr: CorePatient option)
         (patientId: string)
         (key: PublicKey)
         (user: UserContext)
@@ -814,7 +814,6 @@ module Session =
         =
         let id = newId ()
         let head = headOf patientId state
-        let ehr = ehrPatients.read patientId
 
         let opened: OpenedSession =
             {
@@ -867,9 +866,9 @@ module Session =
     let isActive (patientId: string) (standing: UserStanding) = standing.ActivePatientId = Some patientId
 
 
-    let private openSession now newId ehrPatients (record: LaunchRecord) (standing: UserStanding) (state: State) =
+    let private openSession now newId ehr (record: LaunchRecord) (standing: UserStanding) (state: State) =
         let state, (id, session), writes =
-            openWith now newId ehrPatients record.PatientId record.PublicKey standing.User state
+            openWith now newId ehr record.PatientId record.PublicKey standing.User state
 
         let state, outcome = recordOutcome now record (LaunchResult.Opened(id, session)) state
 
@@ -947,6 +946,23 @@ module Session =
         codeWrites @ [ WriteEnrolment(enrolment, now); outcome ]
 
 
+    /// The patient whose EHR data a request reads and the identity whose standing it reads, both
+    /// known before the request runs.
+    type ReadKeys =
+        {
+            PatientId: string
+            Identity: BrowserIdentity
+        }
+
+
+    /// The result of checking a callback: an answer with its writes, or the launch record whose code
+    /// must be redeemed, with the code of the callback when it has one and no error.
+    [<RequireQualifiedAccess>]
+    type CallbackCheck =
+        | Answered of State * CallbackResult * Persist list
+        | Redeem of LaunchRecord * code: string option
+
+
     /// The result of the first half of a callback: an answer with its writes, or the identity and the
     /// user standing to open the session with.
     [<RequireQualifiedAccess>]
@@ -955,20 +971,10 @@ module Session =
         | Identified of LaunchRecord * BrowserIdentity * UserStanding
 
 
-    /// <summary>
-    /// The first half of the callback. Checks the state against the cookie, answers a reloaded callback
-    /// from the outcome of the launch, and otherwise redeems the code for the identity and asks the
-    /// registry for the role and the active patient. Reads only the launch record and the session its
-    /// outcome names, so a store can load the records of the login afterwards, for <c>openAfterRedeem</c>.
-    /// </summary>
-    let redeem
-        (now: DateTime)
-        (redeemCode: string -> BrowserIdentity option)
-        (standing: BrowserIdentity -> UserStanding option)
-        (state: State)
-        (cb: Callback)
-        : Redeemed
-        =
+    /// Checks the state against the cookie and answers a reloaded callback from the outcome of the
+    /// launch. A launch without an outcome returns Redeem, as its code must be redeemed for the identity.
+    /// Reads only the launch record and the session its outcome names.
+    let checkCallback (now: DateTime) (state: State) (cb: Callback) =
         let state = dropExpired now state
 
         let byState =
@@ -977,7 +983,7 @@ module Session =
             |> Seq.map snd
             |> Seq.tryFind (fun r -> r.State = cb.State)
 
-        let answer result = Redeemed.Answered(state, result, [])
+        let answer result = CallbackCheck.Answered(state, result, [])
 
         let invalid =
             CallbackResult.Refused(LaunchRefusal.LaunchInvalid, refusedUrl LaunchRefusal.LaunchInvalid)
@@ -1001,31 +1007,43 @@ module Session =
                     )
             | Some(LaunchResult.RedirectTo _)
             | None ->
-                let identity =
-                    match cb.Error, cb.Code with
-                    | None, Some code -> redeemCode code
-                    | _ -> None
-
-                match identity with
-                | None -> Redeemed.Answered(refuse now record LaunchRefusal.NoBrowserIdentity state)
-                | Some identity ->
-                    match standing identity with
-                    | None -> Redeemed.Answered(refuse now record LaunchRefusal.NoRole state)
-                    | Some standing -> Redeemed.Identified(record, identity, standing)
+                match cb.Error, cb.Code with
+                | None, Some code -> CallbackCheck.Redeem(record, Some code)
+                | _ -> CallbackCheck.Redeem(record, None)
         | _, None -> answer invalid
         | _ -> answer invalid
 
 
-    /// <summary>
+    /// The first half of the callback, after checkCallback. Takes the identity the code was redeemed
+    /// for and the standing the registry gave for that identity, and refuses the launch when either is
+    /// None. The store can load the records of the login afterwards, for openAfterRedeem.
+    let redeem
+        (now: DateTime)
+        (identity: BrowserIdentity option)
+        (standing: UserStanding option)
+        (state: State)
+        (cb: Callback)
+        : Redeemed
+        =
+        match checkCallback now state cb with
+        | CallbackCheck.Answered(state, result, writes) -> Redeemed.Answered(state, result, writes)
+        | CallbackCheck.Redeem(record, _) ->
+            let state = dropExpired now state
+
+            match identity, standing with
+            | None, _ -> Redeemed.Answered(refuse now record LaunchRefusal.NoBrowserIdentity state)
+            | Some _, None -> Redeemed.Answered(refuse now record LaunchRefusal.NoRole state)
+            | Some identity, Some standing -> Redeemed.Identified(record, identity, standing)
+
+
     /// The second half of the callback. Checks the active patient, makes the launch wait for a PIN when
-    /// the credential of a prescriber has no PIN, and otherwise opens the session.
-    /// </summary>
+    /// the credential of a prescriber has no PIN, and otherwise opens the session on the EHR reading ehr.
     let openAfterRedeem
         (now: DateTime)
         (newId: unit -> string)
         (newCode: unit -> string)
         (codeMac: string -> byte[])
-        (ehrPatients: EhrPatientPort)
+        (ehr: CorePatient option)
         (send: Mail -> unit)
         (record: LaunchRecord, identity: BrowserIdentity, standing: UserStanding)
         (state: State)
@@ -1041,7 +1059,7 @@ module Session =
         then
             suspend now newId newCode codeMac send record identity standing state
         else
-            openSession now newId ehrPatients record standing state
+            openSession now newId ehr record standing state
 
 
     /// Returns the enrolment of an attempt for GetSession: the name of the user and the masked mail
@@ -1107,8 +1125,8 @@ module Session =
         (newId: unit -> string)
         (newSalt: int -> byte[])
         (codeMac: string -> byte[])
-        (standing: BrowserIdentity -> UserStanding option)
-        (ehrPatients: EhrPatientPort)
+        (fresh: UserStanding option)
+        (ehr: CorePatient option)
         (send: Mail -> unit)
         (attempt: string)
         (code: string)
@@ -1144,18 +1162,10 @@ module Session =
                     SupplyPinResult.Refused(PinRefusal.WrongCode(maxTries - tries)),
                     [ CountCodeTry(e.UserId, pending.CodeMac, now) ]
             else
-                let identity =
-                    {
-                        Login = e.Login
-                        DisplayName = e.DisplayName
-                    }
-
-                // Asks the registry again for the mail address, the role and the active patient,
-                // because they may have changed during the wait. When the registry does not answer,
-                // the code has already proved the mailbox, so the PIN is set and the launch continues
-                // with the enrolment data.
-                let fresh = standing identity
-
+                // fresh is the standing the registry gives now for the identity of the enrolment, because
+                // the mail address, the role and the active patient may have changed during the wait. When
+                // the registry does not answer, the code has already proved the mailbox, so the PIN is set
+                // and the launch continues with the enrolment data.
                 let address = fresh |> Option.map _.MailAddress |> Option.defaultValue pending.MailAddress
 
                 let user =
@@ -1191,7 +1201,7 @@ module Session =
                     // longer active, and a relaunch is asked for. The PIN writes are stored either way.
                     state, SupplyPinResult.Refused PinRefusal.WrongActivePatient, settled
                 | _ ->
-                    let state, (id, session), writes = openWith now newId ehrPatients e.PatientId e.PublicKey user state
+                    let state, (id, session), writes = openWith now newId ehr e.PatientId e.PublicKey user state
 
                     state, SupplyPinResult.Opened(id, session), settled @ writes
 
@@ -1399,10 +1409,11 @@ module Session =
     /// is a separate action. Returns None for an unknown session, an anonymous session or a session
     /// without a patient. Without an EHR reading the session stays as it was, including its token and
     /// its act, and only the request time is written, so the act of the newest stored session stays true.
+    /// ehr is the EHR reading of the patient of the session.
     let refresh
         (now: DateTime)
         (newId: unit -> string)
-        (ehrPatients: EhrPatientPort)
+        (ehr: CorePatient option)
         (sid: string)
         (state: State)
         : State * OpenedSession option * Persist list
@@ -1416,7 +1427,7 @@ module Session =
             | None, _
             | _, None -> state, None, seen
             | Some _, Some patientId ->
-                match ehrPatients.read patientId with
+                match ehr with
                 | None -> state, Some record.Opened, seen
                 | Some read ->
                     let opened =
@@ -1451,6 +1462,42 @@ module Session =
         }
 
 
+    /// The read keys of a session: its patient and the identity of its user. None for an unknown
+    /// session, or a session without a user or a patient. A session keeps its patient and its user,
+    /// so values read for these keys still hold when the request runs.
+    let sessionKeys sid (state: State) =
+        state.Sessions
+        |> Map.tryFind sid
+        |> Option.bind (fun record ->
+            match record.Opened.User, record.Opened.PatientId with
+            | Some user, Some patientId ->
+                Some
+                    {
+                        PatientId = patientId
+                        Identity = identityOf record user
+                    }
+            | _ -> None
+        )
+
+
+    /// The read keys of an enrolment: the patient of its launch and the identity of its user. None
+    /// when the enrolment has expired or is gone.
+    let enrolmentKeys (now: DateTime) attempt (state: State) =
+        dropExpired now state
+        |> _.Enrolments
+        |> Map.tryFind attempt
+        |> Option.map (fun e ->
+            {
+                PatientId = e.PatientId
+                Identity =
+                    {
+                        Login = e.Login
+                        DisplayName = e.DisplayName
+                    }
+            }
+        )
+
+
     /// Whether the patient of the session is no longer the active patient in the EHR: another patient or
     /// no patient is active, the same check as at a launch. A registry that does not answer gives no
     /// warning.
@@ -1466,13 +1513,15 @@ module Session =
     /// issues a challenge over the digest of this plan, which replaces the earlier challenge and drops
     /// the notice. The patient data of the plan is what the user saw, entered or read; the patient is
     /// the patient of the session, never of the request. The PIN is not checked, so a refusal here
-    /// costs no attempt.
+    /// costs no attempt. currentEhrPatient is the new EHR reading of the patient of the session, and
+    /// standing what the registry gives now for the user of the session.
     let challenge
         (now: DateTime)
         (newId: unit -> string)
         (digest: GenOrder.OrderPlan -> string)
-        (ehrPatients: EhrPatientPort)
-        (standing: BrowserIdentity -> UserStanding option)
+        (patientData: CorePatient -> CorePatientData)
+        (currentEhrPatient: CorePatient option)
+        (standing: UserStanding option)
         (sid: string)
         (plan: GenOrder.OrderPlan, opened: OpenedToken, notice: string option)
         (state: State)
@@ -1494,8 +1543,8 @@ module Session =
                 elif record.Opened.OpenedToken <> Some opened then
                     refuse SigningRefusal.StaleToken
                 else
-                    // Reads the EHR again and compares the readings, so only a change in the EHR data gives a notice.
-                    let currentEhrPatient = ehrPatients.read patientId
+                    // Compares the new reading with the opening reading, so only a change in the EHR data
+                    // gives a notice.
                     let accepted = Reads.accepted state.Notices sid notice currentEhrPatient
 
                     // No reading, or a reading other than at the opening, gives a data notice before the challenge.
@@ -1503,7 +1552,7 @@ module Session =
                         let nonce = newId ()
 
                         // None when the EHR could not be read.
-                        let current = currentEhrPatient |> Option.map ehrPatients.patientData
+                        let current = currentEhrPatient |> Option.map patientData
 
                         let notice =
                             {
@@ -1535,7 +1584,7 @@ module Session =
                         | None, Some head -> refuse (SigningRefusal.Blocked head)
                         | None, None ->
                             let nonce = newId ()
-                            let moved = identityOf record user |> standing |> ehrMovedOn patientId
+                            let moved = standing |> ehrMovedOn patientId
 
                             let challenge =
                                 {
@@ -1563,13 +1612,13 @@ module Session =
     /// signing. The returned writes are for the adapter to run, also on a refusal. Every answer, refusals
     /// included, is stored under the key. The third wrong PIN ends the session, locks signing and mails
     /// the user; a wrong PIN while locked extends the lock; a right PIN while locked is refused and
-    /// counts nothing.
+    /// counts nothing. standing is what the registry gives now for the user of the session.
     let commit
         (zone: TimeZoneInfo)
         (now: DateTime)
         (newId: unit -> string)
         (digest: GenOrder.OrderPlan -> string)
-        (standing: BrowserIdentity -> UserStanding option)
+        (standing: UserStanding option)
         (send: Mail -> unit)
         (sid: string)
         (signature: Signature)
@@ -1599,7 +1648,7 @@ module Session =
 
                     let refuse refusal = remember state (SigningOutcome.Refused refusal) []
 
-                    match identityOf record user |> standing with
+                    match standing with
                     | Some fresh when fresh.User.Role = UserRole.Prescriber ->
                         if record.Opened.OpenedToken <> Some signature.Opened then
                             refuse SigningRefusal.StaleToken

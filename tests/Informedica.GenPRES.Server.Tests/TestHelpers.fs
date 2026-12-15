@@ -9,12 +9,82 @@ open Informedica.GenPRES.Shared.Types
 /// The session machine members the tests compose from the members the server calls.
 module Session =
 
-    /// Handles the callback from the identity provider: runs redeem and then openAfterRedeem on one state.
-    let callback now newId newCode codeMac redeemCode standing ehrPatients send state cb =
-        match Session.redeem now redeemCode standing state cb with
-        | Session.Redeemed.Answered(state, result, writes) -> state, result, writes
-        | Session.Redeemed.Identified(record, identity, standing) ->
-            Session.openAfterRedeem now newId newCode codeMac ehrPatients send (record, identity, standing) state
+    /// The Session functions over the ports: each runs the reads the session port runs before it, and then the
+    /// function on the values read.
+    module Ports =
+
+        let ehrOf (ehrPatients: EhrPatientPort) (keys: Session.ReadKeys option) =
+            keys |> Option.bind (fun k -> ehrPatients.read k.PatientId)
+
+        let standingOf standing (keys: Session.ReadKeys option) = keys |> Option.bind (fun k -> standing k.Identity)
+
+
+        /// Handles the callback from the identity provider: redeems the code, asks the registry and reads the EHR
+        /// patient of an active launch, then runs redeem and openAfterRedeem on one state.
+        let callback now newId newCode codeMac redeemCode standing (ehrPatients: EhrPatientPort) send state cb =
+            let identity, fresh, ehr =
+                match Session.checkCallback now state cb with
+                | Session.CallbackCheck.Redeem(record, Some code) ->
+                    let identity = redeemCode code
+                    let fresh = identity |> Option.bind standing
+
+                    let ehr =
+                        match fresh with
+                        | Some s when s |> Session.isActive record.PatientId -> ehrPatients.read record.PatientId
+                        | _ -> None
+
+                    identity, fresh, ehr
+                | _ -> None, None, None
+
+            match Session.redeem now identity fresh state cb with
+            | Session.Redeemed.Answered(state, result, writes) -> state, result, writes
+            | Session.Redeemed.Identified(record, identity, standing) ->
+                Session.openAfterRedeem now newId newCode codeMac ehr send (record, identity, standing) state
+
+
+        /// Sets the PIN of an enrolment with the standing and the EHR patient of the enrolment.
+        let supplyPin now newId newSalt codeMac standing ehrPatients send attempt code pin state =
+            let keys = Session.enrolmentKeys now attempt state
+
+            Session.supplyPin
+                now
+                newId
+                newSalt
+                codeMac
+                (keys |> standingOf standing)
+                (keys |> ehrOf ehrPatients)
+                send
+                attempt
+                code
+                pin
+                state
+
+
+        /// Refreshes a session with the EHR patient of the session.
+        let refresh now newId ehrPatients sid state =
+            Session.refresh now newId (Session.sessionKeys sid state |> ehrOf ehrPatients) sid state
+
+
+        /// Issues a challenge with the EHR patient and the standing of the session.
+        let challenge now newId digest (ehrPatients: EhrPatientPort) standing sid request state =
+            let keys = Session.sessionKeys sid state
+
+            Session.challenge
+                now
+                newId
+                digest
+                ehrPatients.patientData
+                (keys |> ehrOf ehrPatients)
+                (keys |> standingOf standing)
+                sid
+                request
+                state
+
+
+        /// Commits a signature with the standing of the session.
+        let commit zone now newId digest standing send sid signature state =
+            let fresh = Session.sessionKeys sid state |> standingOf standing
+            Session.commit zone now newId digest fresh send sid signature state
 
 
 /// The options of an order context the tests count.
