@@ -28,7 +28,11 @@ module PatientDataAdapter =
         {
             read =
                 fun pid ->
-                    match PatientDataProvider.read settings timeout source (now ()) pid with
+                    // Stop-gap until #2494 makes the port asynchronous: waits for the read.
+                    match
+                        PatientDataProvider.read settings timeout source (now ()) pid
+                        |> Async.RunSynchronously
+                    with
                     | Ok pat -> pat
                     | Error PatientDataProvider.ReadError.NotAHospitalNumber ->
                         warn "the patient id is not a hospital number; no patient data read"
@@ -70,7 +74,11 @@ module UserRegistryAdapter =
         {
             standing =
                 fun identity ->
-                    match UserRegistry.read settings PatientDataAdapter.timeout source identity.Login with
+                    // Stop-gap until #2494 makes the port asynchronous: waits for the read.
+                    match
+                        UserRegistry.read settings PatientDataAdapter.timeout source identity.Login
+                        |> Async.RunSynchronously
+                    with
                     | Ok(Some user) -> user |> standing warn activePatient identity |> Some
                     | Ok None ->
                         warn "the user registry has no single active user with a role for the login"
@@ -84,7 +92,11 @@ module UserRegistryAdapter =
     /// Returns the hospital number of the patient the user has open in the source, at now in the local time of the
     /// source. A source that cannot be read gives no active patient and a warning, so the launch is refused.
     let activePatientFrom warn source now (identity: BrowserIdentity) =
-        match UserRegistry.activePatient PatientDataAdapter.timeout source (now ()) identity.Login with
+        // Stop-gap until #2494 makes the port asynchronous: waits for the read.
+        match
+            UserRegistry.activePatient PatientDataAdapter.timeout source (now ()) identity.Login
+            |> Async.RunSynchronously
+        with
         | Ok pid -> pid
         | Error msg ->
             warn $"the active patient could not be read: %s{msg}"

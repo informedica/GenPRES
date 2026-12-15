@@ -47,13 +47,15 @@ module PatientDataProvider =
 
     /// Reads the patient with a patient id at now. Ok None when the source has no admission for the hospital number.
     let read (settings: Mapping.Settings) timeout source now pid =
-        if not (isHospitalNumber pid) then
-            Error ReadError.NotAHospitalNumber
-        else
-            match Sql.run timeout (fetch timeout settings.Parameters source pid) with
-            | Error msg -> Error(ReadError.SourceFailed msg)
-            | Ok record ->
-                match record |> Mapping.toPatient settings now pid with
-                | Ok pat -> Ok(Some pat)
-                | Error Mapping.MappingError.NoAdmission -> Ok None
-                | Error err -> Error(ReadError.NoPatient err)
+        async {
+            if not (isHospitalNumber pid) then
+                return Error ReadError.NotAHospitalNumber
+            else
+                match! Sql.run timeout (fetch timeout settings.Parameters source pid) with
+                | Error msg -> return Error(ReadError.SourceFailed msg)
+                | Ok record ->
+                    match record |> Mapping.toPatient settings now pid with
+                    | Ok pat -> return Ok(Some pat)
+                    | Error Mapping.MappingError.NoAdmission -> return Ok None
+                    | Error err -> return Error(ReadError.NoPatient err)
+        }
