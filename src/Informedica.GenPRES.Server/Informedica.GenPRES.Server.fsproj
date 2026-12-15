@@ -22,7 +22,7 @@
     <Compile Include="ServerApi.Services.fs" />
     <Compile Include="ServerApi.Session.fs" />
     <Compile Include="ServerApi.StubAdapters.fs" />
-    <Compile Include="ServerApi.PatientDataAdapter.fs" />
+    <Compile Include="ServerApi.SourceAdapters.fs" />
     <Compile Include="ServerApi.SqlAdapters.fs" />
     <Compile Include="ServerApi.Adapters.fs" />
     <Compile Include="ServerApi.Compute.fs" />

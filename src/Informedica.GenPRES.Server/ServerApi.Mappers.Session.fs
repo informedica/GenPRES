@@ -183,3 +183,23 @@ module SessionMapper =
                     | StoredVersion.Unreadable _ -> None
                 )
         }
+
+
+/// Maps a user of the hospital user registry to the user of a session.
+module UserMapper =
+
+    module Users = Informedica.DataServices.Lib.Users
+    type Role = Informedica.DataServices.Lib.Role
+
+
+    /// Maps a registered user to the user of a session: the login of the identity provider as the user id, the full
+    /// name from the registry and the role that matches the role in the registry.
+    let toUserContext (identity: BrowserIdentity) (user: Users.RegisteredUser) =
+        {
+            UserId = identity.Login
+            DisplayName = user.FullName
+            Role =
+                match user.Role with
+                | Role.Prescriber -> UserRole.Prescriber
+                | Role.Reader -> UserRole.Reader
+        }

@@ -401,10 +401,14 @@ module LocalDate =
     let defaultZone () = zoneOf defaultZoneId |> Result.defaultWith invalidOp
 
 
-    /// The calendar date in a time zone of a moment in UTC. The moment is taken as UTC whatever
-    /// its Kind, since a value read back from the session store has no Kind.
-    let ofUtc (zone: TimeZoneInfo) (utc: DateTime) =
-        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone).Date
+    /// The time in a time zone of a moment in UTC. The moment is taken as UTC whatever its Kind, since
+    /// a value read back from the session store has no Kind.
+    let localTime (zone: TimeZoneInfo) (utc: DateTime) =
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), zone)
+
+
+    /// The calendar date in a time zone of a moment in UTC; see localTime.
+    let ofUtc zone utc = (localTime zone utc).Date
 
 
 /// Holds the pure session lifecycle functions over a State record, from a presented launch to a signed order plan
