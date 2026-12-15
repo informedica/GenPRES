@@ -40,10 +40,10 @@ The approach of the prototype:
   them. A test project, `Informedica.DataServices.Tests`, goes with it.
 - **Plain ADO.NET with `Microsoft.Data.SqlClient`**, in the `Main` Paket group. Parameters are SQL parameters; the
   parameter ids are integers from the mapping file and are inlined.
-- **One query template for both sources**: `Sql.Schema` holds the schema name and whether rows have versions;
-  `Sql.current` adds the filter `ValidTo_UTC_x > SYSUTCDATETIME()` on the data platform. MV6 reads the patient data
-  from the production and the archive database and merges them; the users and the user log come from the
-  production database only.
+- **One query template for both sources**: the queries follow MV6 and take the schema name, `dbo` or `icc_mv6`;
+  the data platform is read like MV6, without its row version columns. MV6 reads the patient data from the
+  production and the archive database and merges them; the users and the user log come from the production
+  database only.
 - **A setting for each port**: `GENPRES_PATIENT_DATA` and `GENPRES_USER_REGISTRY`, each `mv6` or `dataplatform`;
   unset keeps the stub. Both use `GENPRES_PATIENT_DATA_CONNECTION` and, for `mv6`,
   `GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION`. An unknown value or a missing connection string refuses the start.
@@ -138,7 +138,7 @@ selects the new library, and the server behaves as before. Step 2 goes over the 
 - `paket.dependencies`: `Microsoft.Data.SqlClient ~> 6` in the `Main` group; `paket.lock`; the library's
   `paket.references`. `CONTRIBUTING.md` notes the new dependency, as it does Npgsql (line 153).
 - `Types.fs`: `PatientDataSource`, the source the patient data is read from.
-- `Sql.fs`: `Schema`, `mv6`, `dataPlatform`, `current`, `admissionsQuery`, `signalsQuery` (the parameter ids from
+- `Sql.fs`: `mv6`, `dataPlatform`, `admissionsQuery`, `idList`, `signalsQuery` (the parameter ids from
   the settings), `readAll`,
   `addHospitalNumber`, `run`, `readAdmissions`, `readSignals`, `readRecord`.
 - `PatientDataProvider.fs`: `ReadError`, `isHospitalNumber`, `merge`, `fetch`, `read`.
