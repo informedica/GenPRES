@@ -1,10 +1,14 @@
 name: SBOM vulnerability scan
 
-# Scans each GitHub Release SBOM weekly. SBOMs do not change, but advisory databases do, so vulnerabilities published
-# after a release can appear here even if the release-time scan in tag-release.yml didn't find any. A release has the SBOM
-# of its bundle, genpres-<tag>.spdx.json, and newer releases also have an SBOM of the container image for each
-# architecture, genpres-<tag>.image-<arch>.spdx.json. The name pattern below matches all of them, and they share one
+# Scans the SBOMs of the newest GitHub Release weekly. SBOMs do not change, but advisory databases do, so vulnerabilities
+# published after a release can appear here even if the release-time scan in tag-release.yml didn't find any. A release
+# has the SBOM of its bundle, genpres-<tag>.spdx.json, and newer releases also have an SBOM of the container image for
+# each architecture, genpres-<tag>.image-<arch>.spdx.json. The name pattern below matches all of them, and they share one
 # tracking issue. Releases without such an asset are skipped.
+#
+# Only the newest release with an SBOM is scanned. GenPRES is in alpha, so no older release is deployed, and a newer
+# release replaces it. An older release never changes, so a finding in it would keep the tracking issue open after a
+# newer release fixed it.
 #
 # Findings appear in the job summary and a tracking issue that this workflow creates, updates and closes. The scan is
 # report-only and fails only if osv-scanner itself fails.
@@ -41,7 +45,7 @@ env:
 
 jobs:
   scan:
-    name: Scan the SBOMs of the releases
+    name: Scan the SBOMs of the newest release
     runs-on: ubuntu-latest
 
     steps:
@@ -52,21 +56,23 @@ jobs:
         sparse-checkout: osv-scanner.toml
         sparse-checkout-cone-mode: false
 
-    - name: Download the SBOMs of the releases
+    - name: Download the SBOMs of the newest release
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       # One paginated listing of the assets of all releases tells a release without an SBOM apart from a failed request.
-      # A failed listing or download stops the job, so an incomplete scan is never reported as clean.
+      # The newest release is the one created last among the releases with an SBOM; the ISO 8601 creation times sort as
+      # text. A failed listing or download stops the job, so an incomplete scan is never reported as clean.
       run: |
         set -euo pipefail
         mkdir sboms
         gh api --paginate "repos/$GITHUB_REPOSITORY/releases" --jq '
-          .[] | select(.draft | not) | .tag_name as $tag | .assets[]
-          | select(.name | test("^genpres-.*[.]spdx[.]json$")) | [$tag, .name] | @tsv' > "$RUNNER_TEMP/sbom-assets.tsv"
-        while IFS=$'\t' read -r tag name; do
-          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern "$name" --dir sboms
-        done < "$RUNNER_TEMP/sbom-assets.tsv"
-        echo "Downloaded $(find sboms -name '*.spdx.json' | wc -l) SBOMs"
+          .[] | select(.draft | not) | select(any(.assets[]; .name | test("^genpres-.*[.]spdx[.]json$")))
+          | [.created_at, .tag_name] | @tsv' > "$RUNNER_TEMP/sbom-releases.tsv"
+        newest=$(sort -r "$RUNNER_TEMP/sbom-releases.tsv" | awk -F'\t' 'NR == 1 { print $2 }')
+        if [ -n "$newest" ]; then
+          gh release download "$newest" --repo "$GITHUB_REPOSITORY" --pattern 'genpres-*.spdx.json' --dir sboms
+        fi
+        echo "Downloaded $(find sboms -name '*.spdx.json' | wc -l) SBOMs of release ${newest:-none}"
 
     - name: Scan the SBOMs
       id: scan
@@ -105,7 +111,7 @@ jobs:
       run: |
         set -euo pipefail
         {
-          echo "### Known vulnerabilities in the SBOMs of the releases"
+          echo "### Known vulnerabilities in the SBOMs of the newest release"
           case "$RESULT" in
             found) cat "$RUNNER_TEMP/osv-report.md" ;;
             clean) echo "None found by osv-scanner in $(find sboms -name '*.spdx.json' | wc -l) SBOMs." ;;
@@ -127,7 +133,7 @@ jobs:
 
         if [ "$RESULT" = "found" ]; then
           {
-            echo "The weekly scan of the SBOMs of the releases found known vulnerabilities."
+            echo "The weekly scan of the SBOMs of the newest release found known vulnerabilities."
             echo "Scan of $(date -u +%F), [run]($RUN_URL)."
             echo
             # An issue body holds at most 65536 characters.
