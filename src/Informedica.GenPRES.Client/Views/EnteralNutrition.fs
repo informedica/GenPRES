@@ -2,6 +2,7 @@ namespace Views
 
 
 module Client = Informedica.GenPRES.Client.Core.Client
+module QuantityField = Components.QuantityField
 
 #nowarn "1104"
 
@@ -398,9 +399,13 @@ module EnteralNutrition =
                 let dosePerDay = ord.Orderable.Dose.RateAdjust |> perDayDisplay "dosering"
 
                 // The rate can show all four buttons, so its column has the width of a field with all buttons.
+                // The dose quantity per day is read-only, so its column needs no room for buttons and the row
+                // is narrower than the row of a feeding with a frequency. The row of the feeding therefore stays on
+                // one line at widths where the rows of its supplements already stack.
                 let row =
                     fieldRowWith
-                        Components.QuantityField.fieldWidth
+                        QuantityField.fieldWidth
+                        QuantityField.fieldWidthWithoutSlots
                         genericFilter
                         slot.RateField
                         doseQtyPerDay
