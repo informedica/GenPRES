@@ -3,6 +3,7 @@ namespace Views
 
 module Client = Informedica.GenPRES.Client.Core.Client
 module Trail = Informedica.GenPRES.Client.Core.Trail
+module QuantityField = Components.QuantityField
 
 #nowarn "1104"
 
@@ -102,28 +103,30 @@ module NutritionSlot =
         """
 
 
-    /// The least width of a field row whose second column has the width frequencyMinWidth: the first item with
-    /// the room for a severity mark, the second column, the dose with all its buttons, the dose per time without
-    /// buttons, the column of the action, and the gaps. A narrower row stacks its items in one column.
-    let fieldRowWidth frequencyMinWidth =
+    /// The least width of a field row whose second column has the width frequencyMinWidth and whose third column
+    /// has the width doseQuantityMinWidth: the first item with the room for a severity mark, the second and the
+    /// third column, the dose per time without buttons, the column of the action, and the gaps. A narrower row
+    /// stacks its items in one column.
+    let fieldRowWidth frequencyMinWidth doseQuantityMinWidth =
         200
-        + Components.QuantityField.markWidth
+        + QuantityField.markWidth
         + frequencyMinWidth
-        + Components.QuantityField.fieldWidth
-        + Components.QuantityField.fieldWidthWithoutSlots
+        + doseQuantityMinWidth
+        + QuantityField.fieldWidthWithoutSlots
         + actionWidth
         + 4 * 16
 
 
     /// The container query that holds when a box is narrower than a field row whose second column has the width
-    /// frequencyMinWidth, so the field row stacks its items.
-    let stackedQueryFor frequencyMinWidth =
-        $"@container (max-width: %i{fieldRowWidth frequencyMinWidth - 1}px)"
+    /// frequencyMinWidth and whose third column has the width doseQuantityMinWidth, so the field row stacks its
+    /// items.
+    let stackedQueryFor frequencyMinWidth doseQuantityMinWidth =
+        $"@container (max-width: %i{fieldRowWidth frequencyMinWidth doseQuantityMinWidth - 1}px)"
 
 
     /// The container query that holds when a box is narrower than a field row with the frequency in its second
-    /// column, so the field row stacks its items.
-    let stackedQuery = stackedQueryFor Components.QuantityField.fieldWidthInnerSlots
+    /// column and the dose with all its buttons in its third column, so the field row stacks its items.
+    let stackedQuery = stackedQueryFor QuantityField.fieldWidthInnerSlots QuantityField.fieldWidth
 
 
     /// The class of the box that lays out the items of a field row.
@@ -136,9 +139,11 @@ module NutritionSlot =
     /// When the row is narrower than the items need, the first item and the action share the first line and
     /// every other item takes a full line below them; the items never wrap part of the way and never scroll
     /// sideways. A container query on the row width decides this, not the window width. A field that has no
-    /// buttons here drops the room for them. The second column has at least the width frequencyMinWidth.
+    /// buttons here drops the room for them. The second column has at least the width frequencyMinWidth, the
+    /// third column at least the width doseQuantityMinWidth.
     let fieldRowWith
         (frequencyMinWidth: int)
+        (doseQuantityMinWidth: int)
         (first: JSX.Element)
         (frequency: JSX.Element)
         (doseQuantity: JSX.Element)
@@ -146,7 +151,7 @@ module NutritionSlot =
         (action: JSX.Element)
         =
         let containerSx =
-            {| Components.QuantityField.dropUnusedSlotsSx with
+            {| QuantityField.dropUnusedSlotsSx with
                 containerType = "inline-size"
                 width = "100%"
             |}
@@ -160,7 +165,7 @@ module NutritionSlot =
                     "flexWrap" ==> "nowrap"
                     "gap" ==> 2
                     "alignItems" ==> "flex-end"
-                    stackedQueryFor frequencyMinWidth
+                    stackedQueryFor frequencyMinWidth doseQuantityMinWidth
                     ==> createObj
                             [
                                 "display" ==> "grid"
@@ -187,14 +192,16 @@ module NutritionSlot =
             {|
                 flex = "1 1 0%"
                 minWidth = 200
-                paddingRight = $"%i{Components.QuantityField.markWidth}px"
+                paddingRight = $"%i{QuantityField.markWidth}px"
                 ``& .MuiFormControl-root`` = {| width = "100%" |}
                 ``& .MuiAutocomplete-root`` = {| minWidth = "unset" |}
             |}
 
         // Each column has the least width of the widest form of its field, whatever buttons the field
-        // shows, so a feeding and its supplements get the same columns: the frequency or the rate at the
-        // width the caller gives; the dose with all its buttons; the dose per time without buttons.
+        // shows: the frequency or the rate, and the dose, at the widths the caller gives; the dose per time
+        // without buttons. Rows given the same widths get the same columns, so a feeding with a frequency and
+        // its supplements line up. A continuous feeding has a wider rate column and a narrower dose column
+        // than its supplements, so its columns do not line up with theirs.
         let columnSx minWidth =
             {|
                 flex = "1 1 0%"
@@ -202,8 +209,8 @@ module NutritionSlot =
             |}
 
         let frequencyItemSx = columnSx frequencyMinWidth
-        let doseQuantityItemSx = columnSx Components.QuantityField.fieldWidth
-        let dosePerTimeItemSx = columnSx Components.QuantityField.fieldWidthWithoutSlots
+        let doseQuantityItemSx = columnSx doseQuantityMinWidth
+        let dosePerTimeItemSx = columnSx QuantityField.fieldWidthWithoutSlots
 
         // The last column has the same width in every row, also when it is empty, so the columns of a
         // feeding and its supplements stay in line.
@@ -242,9 +249,16 @@ module NutritionSlot =
 
 
     /// Lays out a field row whose second column holds the frequency, at the least width of the frequency with its
-    /// inner buttons.
+    /// inner buttons, and whose third column holds the dose, at the least width of the dose with all its buttons.
     let fieldRow first frequency doseQuantity dosePerTime action =
-        fieldRowWith Components.QuantityField.fieldWidthInnerSlots first frequency doseQuantity dosePerTime action
+        fieldRowWith
+            QuantityField.fieldWidthInnerSlots
+            QuantityField.fieldWidth
+            first
+            frequency
+            doseQuantity
+            dosePerTime
+            action
 
 
     /// Holds the state, the messages and the update function of a nutrition slot: the selected component and the
@@ -610,7 +624,7 @@ module NutritionSlot =
     /// The least width of a component row with its three columns side by side: the quantity column has 4.5
     /// of the 12 parts of the row and holds the quantity field with the room for its severity mark on
     /// its left, and the row has two gaps of 16px.
-    let columnsMinWidth = (cmpQtyMinWidth + Components.QuantityField.markWidth) * 12 * 2 / 9 + 2 * 16
+    let columnsMinWidth = (cmpQtyMinWidth + QuantityField.markWidth) * 12 * 2 / 9 + 2 * 16
 
 
     /// The container query that holds while the component rows show their columns side by side.
@@ -647,11 +661,7 @@ module NutritionSlot =
 
     // A quantity field ends with the room for its severity mark, so the middle column gets the same
     // padding on its left while the columns are side by side.
-    let cmpMiddleSx =
-        createObj
-            [
-                columnsQuery ==> {| paddingLeft = $"%i{Components.QuantityField.markWidth}px" |}
-            ]
+    let cmpMiddleSx = createObj [ columnsQuery ==> {| paddingLeft = $"%i{QuantityField.markWidth}px" |} ]
 
     // The controls in the right column take its full width, so they have equal widths; a field fits
     // the room for its severity mark within that width.
