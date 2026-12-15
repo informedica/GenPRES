@@ -116,7 +116,7 @@ sequenceDiagram
 sequenceDiagram
     participant S as GenPRES Server
     participant R as UserRegistry (stub)
-    participant P as PatientDataPlatform (stub)
+    participant P as PatientDataProvider (stub)
     participant D as GenPRES Database (stub)
 
     Note over S: inside Session.callback, after the code was redeemed
@@ -142,7 +142,7 @@ sequenceDiagram
 - **5.3** A Prescriber whose credential has no PIN is not refused: the launch suspends into
   [uc-02](uc-02-enrolment.md) and continues from 5.4 once the PIN is set. A Reader is never
   asked for a PIN; the credential is not read.
-- **5.4** The patient data is read from the platform, once. Nothing found is not a refusal: the
+- **5.4** The patient data is read from the hospital patient data provider, once. Nothing found is not a refusal: the
   Session opens on the patient data of the head of the record, the last seen, or on no patient
   data where there is no record, so that a data outage does not block prescribing: the User
   enters the data, and nothing is evaluated until it is a patient. A reading that is no patient
@@ -232,7 +232,7 @@ Launches contend for the per-User limit.
 | MainEHR LaunchScript (step 1) | the `/stub/launch` page | mints a Launch sealed under a key made at server start, two minutes, and answers a redirect to `#/session?launch=…`; the identity choice travels in a cookie to the stub IdentityProvider |
 | IdentityProvider (4.3, 4.4) | `/authorize` and an in-memory code store | issues a one-time code for the chosen identity, or reports `no-identity`; the code is redeemed on the Server's side of the callback and pruned after the Launch lifetime |
 | UserRegistry (5.1, 5.2) | `StubDirectory` | answers Role, active Patient and mail address per identity choice: `prescriber`, `prescriber-b`, `reader`, `prescriber-other-patient`, `no-pin`, `unknown`; the seeded Prescribers have the PIN `1234` |
-| PatientDataPlatform (5.4) | `StubPatientData` | answers one fixed patient (ten years, 32 kg, 140 cm) for every PatientId, none for `no-data` |
+| PatientDataProvider (5.4) | `StubEhrPatient` | answers the test patients the launch page offers by their PatientId, one fixed patient (ten years, 32 kg, 140 cm) for any other PatientId, none for `no-data` |
 | GenPRES Database | a SQLite file when `GENPRES_DB_CONNECTION` is set, else one `Session.State` per server start | LaunchRecords by nonce, SessionRecords, endings, credentials, codes, enrolments, the signed record, notices, challenges, remembered answers, and an audit entry per act; every transition a pure function under one lock. On the file all of it outlives a restart and a second server reads it, and nothing is ever deleted: a row past its lifetime loads as absent. The in-memory store forgets all of it |
 
 The walkthrough is in [Testing Workflows](../../user-guide/testing-workflows.md#workflow-8--launch-sequence).

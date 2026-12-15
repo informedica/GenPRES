@@ -38,7 +38,7 @@ Where the draft and the ADR use different words for the same thing, the ADR and
    exactly one composition root per executable, and only composition roots construct loggers,
    providers and caches. N module servers means N composition roots. The hosting library provides
    ports and their live adapters (session store, credential store, launch verification, signing,
-   audit, mail, registry, platform); each module server's composition root constructs and wires
+   audit, mail, registry, patient data provider); each module server's composition root constructs and wires
    them from that server's settings. The hosting library constructs nothing on load, reads no
    setting on its own and holds no singleton — a violation there is exactly the type-initializer
    failure (#523, #526) the dependency rule ends.

@@ -14,7 +14,7 @@ sequenceDiagram
     participant C as GenPRES Client
     participant S as GenPRES Server
     participant R as UserRegistry (stub)
-    participant P as PatientDataPlatform (stub)
+    participant P as PatientDataProvider (stub)
     participant D as GenPRES Database (stub)
     participant M as MailService (stub)
 

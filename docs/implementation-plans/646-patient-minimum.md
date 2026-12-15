@@ -6,7 +6,7 @@ A patient can be empty. `Patient.empty` in `src/Informedica.GenPRES.Shared/Model
 patient with every field `None`, and it is a real value on both sides of the wire: the client
 starts a patient from one keystroke in the panel (`Patient.setYear` and its siblings build one
 from a single field, `Patient.create` never returns `None`), the server opens a Session on it
-when the PatientDataPlatform has no data and no version was signed
+when the hospital patient data provider has no data and no version was signed
 (`ServerApi.Session.fs`, `sessionPatient`), and the workbench and the plan are evaluated for it
 as for any patient. Issue [#646](https://github.com/informedica/GenPRES/issues/646) names the
 consequence: a stub patient that was empty was still a patient, and when data was changed the
@@ -38,7 +38,7 @@ What the exploration for this plan found, beyond the issue:
   Safe by construction, invisible to the user. No test pins the weight-bounded case.
 - **Estimation is client-only.** `Patient.applyNormalValues` (Shared, called from `App.fs`) reads
   tables the client fetches from the emergency-list sheet. A patient with an age only that
-  reaches the server from the platform or the MCP host is filtered without a weight. Not this
+  reaches the server from the hospital patient data provider or the MCP host is filtered without a weight. Not this
   plan.
 - **The estimate is promoted into `Measured`** (`applyNormalValues`, `Option.orElse`): the root
   of [#488](https://github.com/informedica/GenPRES/issues/488), and it loses the provenance a
@@ -97,7 +97,7 @@ The rule, in full:
    rules without an age bound are offered; with an age but no estimate and no measured weight and
    height, the user is asked to enter them.
 6. The estimate never becomes `Measured`.
-7. A Session the platform has no data for opens on the data the last version was signed on, as
+7. A Session the hospital patient data provider has no data for opens on the data the last version was signed on, as
    before ([#640](https://github.com/informedica/GenPRES/issues/640)), and otherwise on no
    patient: the panel asks for data, and nothing is evaluated until it is entered.
 
@@ -156,11 +156,11 @@ authorized for this issue.
    `ServerApi.SigningCommand.fs`), so no member can forward a plan around it.
    A second check at the same place, until estimation runs server-side: the patient handed to
    the core must have a weight and a height, measured or estimated. A patient with an age only
-   and no estimate, which the platform or the MCP host can send since only the client estimates,
+   and no estimate, which the hospital patient data provider or the MCP host can send since only the client estimates,
    is answered with an `Error` naming the missing weight and height, instead of today's silent
    answer of no rules and no scenarios from `getRules`. The follow-up on server-side estimation
    lifts this check.
-   `PatientContext.Patient` becomes optional: a PatientId the platform has no data for.
+   `PatientContext.Patient` becomes optional: a PatientId the hospital patient data provider has no data for.
    `sessionPatient` answers the reading, else the head's patient, else `None`; a reading below
    the minimum counts as no data. The stub and the services lose `Patient.empty`; the client's
    session machine binds the optional patient. Tests: `no-data` without a record opens on no
@@ -189,7 +189,7 @@ authorized for this issue.
    `DEVELOPMENT.md` say "no patient data" instead of "an empty patient"; the user guide says an
    age, or a weight and a height. Follow-up issues, filed:
    [#716](https://github.com/informedica/GenPRES/issues/716) server-side estimation for patients
-   from the platform or the MCP host, which also lifts the weight-and-height check of step 3;
+   from the hospital patient data provider or the MCP host, which also lifts the weight-and-height check of step 3;
    [#717](https://github.com/informedica/GenPRES/issues/717) the department default as a hidden
    filter input; [#718](https://github.com/informedica/GenPRES/issues/718) weight alone and
    height alone once an estimate exists; [#719](https://github.com/informedica/GenPRES/issues/719)
@@ -243,7 +243,7 @@ compile, Fantomas and the dependency-rule check green.
   never lost when the patient held goes from some to none, so the edge the text accepted in step 5
   does not occur, and step 5 came down to the sentence.
 - **The ingress covers more than the text named.** Every context a plan carries, on every plan
-  command and the challenge; the formulary filter; and the challenge's reread of the platform,
+  command and the challenge; the formulary filter; and the challenge's reread of the hospital patient data provider,
   filtered as the open's is. A plan to sign whose data is no patient answers the existing
   `NoPatient` refusal, its comment widened, rather than a new wire case.
 - **The notice names the value that is missing.** Four terms instead of two: with an age, the

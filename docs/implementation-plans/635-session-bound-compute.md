@@ -253,7 +253,7 @@ and `Shared/Scripts/Localization.fsx`), the client edited directly, every step o
 - **The Blocked refusal sets the bar**; the dialog closes as before, told once, and the offer to
   open the newest version is in one place.
 - **No `SetPatient` at a reopen.** The Session's patient is unchanged; which patient data a
-  Session opens on when the platform has none is
+  Session opens on when the hospital patient data provider has none is
   [#640](https://github.com/informedica/GenPRES/issues/640).
 - **The Ended notice** reaches the gate through the existing `EndedByServer`; a second launch of
   the same identity from another browser profile shows it at the older browser's next request.

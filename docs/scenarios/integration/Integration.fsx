@@ -31,7 +31,8 @@
 //  5. GenPRES Database     [ours]   two stores, one writer: a clinical store that is copied, a private
 //                                   store that is not. Append-only in the document; see the note below
 //                                   for what this model does instead.
-//  6. PatientDataPlatform  [given]  a shared read-only copy of MainEHR's, GenPRES's and other databases.
+//  6. PatientDataProvider  [given]  the hospital's source of Patient Data, read-only to GenPRES. Which
+//                                   system it is, is the hospital's choice behind one port.
 //  7. User                          the person who uses MainEHR and GenPRES.
 //  8. IdentityProvider     [given]  says who is at a browser. No Role, no Patient.
 //  9. UserRegistry         [given]  says who a login is, what they may do, how to mail them, and which
@@ -96,13 +97,13 @@
 // Communication — what may reach what. Edges touching a [given] actor are what the
 // deployment allows; edges between [ours] actors are what we choose to build.
 //   C1.  MainEHR Workstation  -> UserRegistry
-//   C2.  MainEHR Workstation  -> PatientDataPlatform
+//   C2.  MainEHR Workstation  -> PatientDataProvider
 //   C3.  GenPRES Client       -> IdentityProvider
 //   C4.  MainEHR LaunchScript => GenPRES Client
 //   C5.  GenPRES Client       -> GenPRES Server
 //   C6.  GenPRES Server       -> IdentityProvider
 //   C7.  GenPRES Server       -> UserRegistry
-//   C8.  GenPRES Server       -> PatientDataPlatform
+//   C8.  GenPRES Server       -> PatientDataProvider
 //   C9.  GenPRES Server       -> GenPRES Database
 //   C10. GenPRES Server       -> MailService
 //
@@ -508,7 +509,7 @@ type ActorId =
     | GenPresClient of BrowserId        // Actor 3  [ours]
     | GenPresServer                     // Actor 4  [ours]
     | GenPresDatabase                   // Actor 5  [ours]
-    | PatientDataPlatform               // Actor 6  [given]
+    | PatientDataProvider               // Actor 6  [given]
     | IdentityProvider                  // Actor 8  [given]
     | UserRegistry                      // Actor 9  [given]
     | MailService                       // Actor 10 [given]
@@ -532,11 +533,11 @@ type PatientData = PatientData of string
 /// Concept 13. Where the Patient Data came from, and when. Coarser than the Concept:
 /// `PatientData` is one value here, so one source and one time cover all of it.
 type DataSource =
-    | FromPlatform of at: int
+    | FromProvider of at: int
     | ByHand of at: int
 
 /// Concept 2. Only a launch can supply the PatientId; the User can enter the data by
-/// hand. Read from the platform once, at the launch, and not refreshed after that.
+/// hand. Read from the provider once, at the launch, and not refreshed after that.
 type PatientContext =
     {
         Patient : PatientId option
@@ -608,7 +609,7 @@ type OrderPlan =
         Base    : OrderPlanId option
         Orders  : OrderContext list
         /// Concept 13. The Patient Data it was built on, and where that came from. A
-        /// plan is explained by what it holds, not by asking the platform again.
+        /// plan is explained by what it holds, not by asking the provider again.
         Data    : PatientData option
         From    : DataSource option
         /// Concept 18. The KnowledgeRuleSet the plan was checked under (Rule 44).
@@ -639,7 +640,7 @@ type TokenPurpose =
     | Opened
     /// Rule 43. The exact WorkPlan a signature would attest to.
     | Challenge
-    /// Rule 44. The Patient Data as the platform has it now, shown and accepted.
+    /// Rule 44. The Patient Data as the provider has it now, shown and accepted.
     | DataNotice
     /// Rules 2, 3. The Launch the LaunchScript sealed (Concept 3). Not a Claim — a
     /// Launch has no Session to be bound to.
@@ -677,7 +678,7 @@ type OpenedToken = Token
 /// Rule 43. This Session, this Patient, this exact WorkPlan.
 type SigningChallenge = Token
 
-/// Rule 44. The Patient Data as the platform had it at the signature, shown to the
+/// Rule 44. The Patient Data as the provider had it at the signature, shown to the
 /// User and accepted by them. Returned with the Submission, the same way.
 type DataNoticeToken = Token
 
@@ -949,7 +950,7 @@ type Msg =
     /// in MainEHR right now — `None` where they have none.
     | UserResolved of LegTag * UserContext * MailAddress * PatientId option
     | UserUnresolved of LegTag * RegistryFailure
-    // ── C8. GenPRES Server <-> PatientDataPlatform ──
+    // ── C8. GenPRES Server <-> PatientDataProvider ──
     | ReadPatientData of LegTag * PatientId
     | PatientDataRead of LegTag * PatientData
     | PatientDataUnavailable of LegTag
@@ -1047,7 +1048,7 @@ type Msg =
     /// Rule 44. The Patient Data has changed since the launch read it (Concept 2).
     /// Shown to the User, and accepted by returning the token.
     | PatientDataChanged of PatientData * DataNoticeToken
-    /// Rule 44. The platform could not be asked, so the data is unchecked. Accepted
+    /// Rule 44. The provider could not be asked, so the data is unchecked. Accepted
     /// by returning this token, the same way a change is.
     | PatientDataUnverified of DataNoticeToken
     | OrderPlanOpened of OrderPlanId * OrderContext list * OpenedToken
@@ -1114,7 +1115,7 @@ type RegistryState =
     }
 
 /// Actor 6 [given]. Read-only, and read once per launch (Concept 2).
-type PlatformState =
+type ProviderState =
     {
         Data : Map<PatientId, PatientData>
         Up   : bool
@@ -1363,7 +1364,7 @@ type Hospital =
     {
         Workstation : WorkstationState
         Registry    : RegistryState
-        Platform    : PlatformState
+        Provider    : ProviderState
         Database    : DatabaseState
         GenPres     : ServerState
         Clients     : Map<BrowserId, BrowserState>
@@ -1455,13 +1456,13 @@ module Edges =
 
             // Communication
             MainEhrWorkstation,   Request,  UserRegistry                // C1
-            MainEhrWorkstation,   Request,  PatientDataPlatform         // C2
+            MainEhrWorkstation,   Request,  PatientDataProvider         // C2
             GenPresClient(BrowserId 0), Request, IdentityProvider       // C3
             MainEhrLaunchScript,  Launch,   GenPresClient(BrowserId 0)  // C4
             GenPresClient(BrowserId 0), Request, GenPresServer          // C5
             GenPresServer,        Request,  IdentityProvider            // C6
             GenPresServer,        Request,  UserRegistry                // C7
-            GenPresServer,        Request,  PatientDataPlatform         // C8
+            GenPresServer,        Request,  PatientDataProvider         // C8
             GenPresServer,        Request,  GenPresDatabase             // C9
             GenPresServer,        Request,  MailService                 // C10
 
@@ -1819,7 +1820,7 @@ module Token =
         mint TokenPurpose.Challenge now s p [ digest; string v ]
 
     /// Rule 44. Minted with the notice that the Patient Data has moved, naming the
-    /// digest of the data as the platform now has it.
+    /// digest of the data as the provider now has it.
     let mintDataNotice now s p (digest: string) : DataNoticeToken =
         mint TokenPurpose.DataNotice now s p [ digest ]
 
@@ -1891,7 +1892,7 @@ module Hospital =
                     NextTab = 1
                 }
             Registry    = { Users = Map.empty; Active = Map.empty; Up = true }
-            Platform    = { Data = Map.empty; Up = true }
+            Provider    = { Data = Map.empty; Up = true }
             Database    =
                 {
                     Clinical = { Signed = Map.empty }
@@ -2106,7 +2107,7 @@ module Hospital =
             { h with
                 GenPres.Pending =
                     h.GenPres.Pending |> Map.add att (pend h.Env.Now (AwaitingPatientData(ctx, uc, mail))) },
-            [ send GenPresServer PatientDataPlatform (ReadPatientData(ForLaunch att, p)) ]
+            [ send GenPresServer PatientDataProvider (ReadPatientData(ForLaunch att, p)) ]
 
     /// Rule 6. A launch that cannot be honoured opens no Session. There is no silent
     /// fallback; where relaunching would not cure it, the Client is left to offer a
@@ -2378,21 +2379,21 @@ module Hospital =
         | _ -> refused h env
 
     /// Actor 6. Read-only, and read once per launch (Concept 2).
-    let private updatePlatform (h: Hospital) (env: Envelope) : Hospital * Envelope list =
+    let private updateProvider (h: Hospital) (env: Envelope) : Hospital * Envelope list =
         match env.From, env.To, env.Msg with
 
-        | Environment, PatientDataPlatform, Stop _ -> { h with Platform.Up = false }, []
+        | Environment, PatientDataProvider, Stop _ -> { h with Provider.Up = false }, []
 
-        | Environment, PatientDataPlatform, Start _ -> { h with Platform.Up = true }, []
+        | Environment, PatientDataProvider, Start _ -> { h with Provider.Up = true }, []
 
-        // ── Actor 6: the PatientDataPlatform ──
+        // ── Actor 6: the PatientDataProvider ──
 
         // Concept 2: read once, at the launch. Whether it is down or simply holds
         // nothing for this Patient makes no difference to the caller (ext 6a).
-        | GenPresServer, PatientDataPlatform, ReadPatientData(att, p) ->
-            match (if h.Platform.Up then h.Platform.Data |> Map.tryFind p else None) with
-            | Some d -> h, [ send PatientDataPlatform env.From (PatientDataRead(att, d)) ]
-            | None -> h, [ send PatientDataPlatform env.From (PatientDataUnavailable att) ]
+        | GenPresServer, PatientDataProvider, ReadPatientData(att, p) ->
+            match (if h.Provider.Up then h.Provider.Data |> Map.tryFind p else None) with
+            | Some d -> h, [ send PatientDataProvider env.From (PatientDataRead(att, d)) ]
+            | None -> h, [ send PatientDataProvider env.From (PatientDataUnavailable att) ]
 
         | _ -> refused h env
 
@@ -3290,13 +3291,13 @@ module Hospital =
 
     /// Actor 6's answers: read once at the launch (Concept 2), and once more before a
     /// challenge (Rule 44).
-    let private updateServerFromPlatform (h: Hospital) (env: Envelope) : Hospital * Envelope list =
+    let private updateServerFromProvider (h: Hospital) (env: Envelope) : Hospital * Envelope list =
         match env.From, env.To, env.Msg with
 
         // Step 6. Concept 2: read once, at the launch, and not refreshed afterwards.
         // ext 6a: unavailable is not a failure. The PatientContext carries the
         // PatientId and no data, and the User fills the data in by hand.
-        | PatientDataPlatform, GenPresServer,
+        | PatientDataProvider, GenPresServer,
           (PatientDataRead(ForLaunch att, _) | PatientDataUnavailable(ForLaunch att)) ->
             match h.GenPres.Pending |> Map.tryFind att |> Option.map _.Stage with
             | Some(AwaitingPatientData(ctx, uc, mail)) ->
@@ -3315,11 +3316,11 @@ module Hospital =
             | _ -> h, []
 
         // Rule 44. Three answers, and only one mints a challenge: the data holds, it
-        // changed, or the platform cannot say. The last two issue nothing; the User
+        // changed, or the provider cannot say. The last two issue nothing; the User
         // accepts by returning the token and asks again. Any challenge is issued under
         // the KnowledgeRuleSet published now (Concept 18), so a set published while the
         // User worked is what the signature answers for.
-        | PatientDataPlatform, GenPresServer, (PatientDataRead(ForRequest rid, _) | PatientDataUnavailable(ForRequest rid)) ->
+        | PatientDataProvider, GenPresServer, (PatientDataRead(ForRequest rid, _) | PatientDataUnavailable(ForRequest rid)) ->
             match h.GenPres.InFlight |> Map.tryFind rid with
             | Some({ Stage = AwaitingChallengeData(r, work, dataOk) } as ctx) ->
                 let challenge () =
@@ -3476,7 +3477,7 @@ module Hospital =
                         match r.Patient with
                         | Some p ->
                             h |> putFlight rid { ctx with Stage = AwaitingChallengeData(r, work, dataOk) },
-                            [ send GenPresServer PatientDataPlatform (ReadPatientData(ForRequest rid, p)) ]
+                            [ send GenPresServer PatientDataProvider (ReadPatientData(ForRequest rid, p)) ]
                         | None -> dropFlight rid h, []
                 | _ -> dropFlight rid h, []
             | _ -> h, []
@@ -3875,7 +3876,7 @@ module Hospital =
             | GenPresClient _ -> updateServerFromClient h env
             | GenPresDatabase -> updateServerFromDatabase h env
             | UserRegistry -> updateServerFromRegistry h env
-            | PatientDataPlatform -> updateServerFromPlatform h env
+            | PatientDataProvider -> updateServerFromProvider h env
             | _ -> refused h env
 
     /// Concept 15 and Rule 32. Prescribing changes the Client's own cart, and all of
@@ -4097,13 +4098,13 @@ module Hospital =
                     Sid = Some sid
                     User = user
                     Patient = pctx.Patient
-                    // Concept 13. The launch read this from the platform, now
+                    // Concept 13. The launch read this from the provider, now
                     // (Concept 2). The WorkPlan carries where it came from, so whatever
                     // is signed from it can record that.
                     Work =
                         {
                             Data = pctx.Data
-                            From = pctx.Data |> Option.map (fun _ -> FromPlatform h.Env.Now)
+                            From = pctx.Data |> Option.map (fun _ -> FromProvider h.Env.Now)
                             Orders = orders
                         }
                     Opened = Some token }), []
@@ -4245,10 +4246,10 @@ module Hospital =
                     Signing = false
                     DataOk = Some token
                     Work.Data = Some fresh
-                    Work.From = Some(FromPlatform h.Env.Now)
+                    Work.From = Some(FromProvider h.Env.Now)
                     Showing = Some "the Patient Data has changed — check it and sign again" }), []
 
-        // Rule 44, UC-1 ext 6a. The platform could not be asked. Nothing is refused:
+        // Rule 44, UC-1 ext 6a. The provider could not be asked. Nothing is refused:
         // the User is told what the signature would stand on, and accepts by signing
         // again, which returns the token.
         | GenPresServer, GenPresClient b, PatientDataUnverified token ->
@@ -4369,7 +4370,7 @@ module Hospital =
         | GenPresServer -> updateServer h env
         | GenPresDatabase -> updateDatabase h env
         | UserRegistry -> updateRegistry h env
-        | PatientDataPlatform -> updatePlatform h env
+        | PatientDataProvider -> updateProvider h env
         | MailService -> updateMailService h env
         // Actor 8 is reached by the browser and the Server, and answers with what it
         // knows: who is at a browser. That answer arrives here as a field on the
@@ -4415,7 +4416,7 @@ module Envelope =
         | GenPresClient(BrowserId i) -> $"Client%i{i}"
         | GenPresServer -> "Server"
         | GenPresDatabase -> "Database"
-        | PatientDataPlatform -> "Platform"
+        | PatientDataProvider -> "Provider"
         | IdentityProvider -> "IdentityProvider"
         | UserRegistry -> "Registry"
         | MailService -> "Mail"
@@ -4682,7 +4683,7 @@ let mkPlan n patient by baseOn orders =
         Base = baseOn
         Orders = orders
         Data = Some(PatientData $"as read for %A{patient}")
-        From = Some(FromPlatform 0)
+        From = Some(FromProvider 0)
         RuleSet = RuleSetVersion 1
         Session = None
         At = 0
@@ -4711,7 +4712,7 @@ let world =
                 ] }
     let h =
         { h with
-            Platform.Data =
+            Provider.Data =
                 Map.ofList [
                     pat1, PatientData "pat-1: 4y, 17kg"
                     pat2, PatientData "pat-2: 7y, 24kg"
@@ -5515,18 +5516,18 @@ let uc1 () =
     // First launch as a Prescriber. UC-2 is this case in full: a PIN must be set
     // before the launch continues (Rule 26).
 
-    // ── UC-1 ext 6a — the PatientDataPlatform is unreachable ──
-    let noPlatform =
-        step "UC-1 ext 6a — the PatientDataPlatform is unreachable" world
-             (envt PatientDataPlatform (Stop PatientDataPlatform) :: launchAs ucA.Login (Some pat2))
+    // ── UC-1 ext 6a — the PatientDataProvider is unreachable ──
+    let noProvider =
+        step "UC-1 ext 6a — the PatientDataProvider is unreachable" world
+             (envt PatientDataProvider (Stop PatientDataProvider) :: launchAs ucA.Login (Some pat2))
 
     expect "6a the launch continues: a PatientId and no data (Concept 2)"
-        (openCount noPlatform = 1
-         && (newestRecord noPlatform |> Option.bind _.Patient) = Some pat2
-         && dataAt 1 noPlatform = None)
+        (openCount noProvider = 1
+         && (newestRecord noProvider |> Option.bind _.Patient) = Some pat2
+         && dataAt 1 noProvider = None)
 
     expect "6a OrderPlans work as normal — the PatientId is there (Rule 12)"
-        (openedAt 1 noPlatform = Some p2Signed.Id)
+        (openedAt 1 noProvider = Some p2Signed.Id)
 
     // ── UC-1 ext 8a / 9a — A already has an open Session, or the wrong Patient ──
     // Rule 8 is per User and not per Patient, so both are the same mechanism: the
@@ -6252,18 +6253,18 @@ let uc3 () =
 
     // ── UC-3 ext 2b, Rule 44 — the Patient Data moved under the Session ──
     // Concept 2 reads the data once, at the launch. A signature is where that stops
-    // being good enough. The platform is asked again, and a signature over data it no
+    // being good enough. The provider is asked again, and a signature over data it no
     // longer holds does not land until the User has seen what changed.
     let dataMoved =
         { signedAfresh with
-            Platform.Data =
-                signedAfresh.Platform.Data |> Map.add pat2 (PatientData "pat-2: 7y, 26kg — revised") }
+            Provider.Data =
+                signedAfresh.Provider.Data |> Map.add pat2 (PatientData "pat-2: 7y, 26kg — revised") }
 
     let stoppedAtData =
-        step "UC-3 ext 2b — the platform's Patient Data has changed since the launch" dataMoved
+        step "UC-3 ext 2b — the provider's Patient Data has changed since the launch" dataMoved
              [ act 1 (Prescribes(OrderContextId "oc-8")); yield! signs 1 pinA ]
 
-    expect "2b the signature does not land: the User is shown what the platform now holds"
+    expect "2b the signature does not land: the User is shown what the provider now holds"
         (saw (function PatientDataChanged _ -> true | _ -> false)
          && never (function OrderPlanSubmitted _ -> true | _ -> false)
          && planCount pat2 stoppedAtData = planCount pat2 signedAfresh
@@ -6276,24 +6277,24 @@ let uc3 () =
         (planCount pat2 acceptedData = planCount pat2 stoppedAtData + 1)
 
     // Concept 13, and Rule 44's last sentence. The plan records the data the User was
-    // shown and accepted, not what the launch read and not what the platform holds now.
+    // shown and accepted, not what the launch read and not what the provider holds now.
     // A signed plan explains itself from its own record.
     expect "2b the signed plan records the data the User accepted, not the launch's (Concept 13)"
         (let head = (headOf pat2 acceptedData).Value
 
          head.Data = Some(PatientData "pat-2: 7y, 26kg — revised")
-         && (match head.From with Some(FromPlatform _) -> true | _ -> false))
+         && (match head.From with Some(FromProvider _) -> true | _ -> false))
 
-    // ── UC-3 ext 2b, Rule 44 — and the branch where the platform cannot be asked ──
+    // ── UC-3 ext 2b, Rule 44 — and the branch where the provider cannot be asked ──
     // UC-1 ext 6a is this outage at a launch; this is the same outage at a signature.
     // Nothing is refused: the User is told the data behind the signature is the
     // Session's own and unchecked, and signs on it only by saying so, the same shape as
     // a change. Run from a Session that has accepted nothing, because an acceptance the
     // User already gave stands for the data it names and would forgive the outage
     // rather than test it.
-    let platformSilent =
-        step "UC-3 ext 2b — the platform cannot be asked when the challenge is due" signedAfresh
-             (envt PatientDataPlatform (Stop PatientDataPlatform)
+    let providerSilent =
+        step "UC-3 ext 2b — the provider cannot be asked when the challenge is due" signedAfresh
+             (envt PatientDataProvider (Stop PatientDataProvider)
               :: [ act 1 (Prescribes(OrderContextId "oc-unchecked")) ]
               @ signs 1 pinA)
 
@@ -6301,13 +6302,13 @@ let uc3 () =
         (saw (function PatientDataUnverified _ -> true | _ -> false)
          && never (function SignChallengeIssued _ -> true | _ -> false)
          && never (function OrderPlanSubmitted _ -> true | _ -> false)
-         && planCount pat2 platformSilent = planCount pat2 signedAfresh)
+         && planCount pat2 providerSilent = planCount pat2 signedAfresh)
 
     let signedUnchecked =
-        step "UC-3 ext 2b — A says so, and signs on the data as it stands" platformSilent (signs 1 pinA)
+        step "UC-3 ext 2b — A says so, and signs on the data as it stands" providerSilent (signs 1 pinA)
 
     expect "2b accepting the unverified data is what lets the signature land"
-        (planCount pat2 signedUnchecked = planCount pat2 platformSilent + 1)
+        (planCount pat2 signedUnchecked = planCount pat2 providerSilent + 1)
 
     signed
 
@@ -6822,7 +6823,7 @@ let uc7 () =
         (saw (function NoOrderPlanHere -> true | _ -> false)
          && never (function OrderPlanSubmitted _ -> true | _ -> false))
 
-    expect "UC-7 neither the PatientRecord nor the PatientDataPlatform is ever touched"
+    expect "UC-7 neither the PatientRecord nor the PatientDataProvider is ever touched"
         (never (function ReadRecord _ -> true | _ -> false)
          && never (function ReadPatientData _ -> true | _ -> false))
 
@@ -8112,7 +8113,7 @@ let consequences () =
     // not compose. No component relays on another's behalf unless stated.
     expect "Constraints: a pair without an edge cannot exchange data at all"
         (not (Edges.permits MainEhrWorkstation GenPresServer)
-         && not (Edges.permits GenPresDatabase PatientDataPlatform)
+         && not (Edges.permits GenPresDatabase PatientDataProvider)
          && not (Edges.permits (GenPresClient(BrowserId 1)) GenPresDatabase)
          && not (Edges.permits (GenPresClient(BrowserId 1)) UserRegistry))
 
@@ -8123,7 +8124,7 @@ let consequences () =
     //
     // On the labels: C1..C10 in `actors-and-edges.md` are *edge* names, while C1, C2,
     // C3, C5 and C6 here are *Consequence* names. Doc-C2 is Workstation ->
-    // PatientDataPlatform and has nothing to do with this check.
+    // PatientDataProvider and has nothing to do with this check.
     let ehrSide = [ MainEhrWorkstation; MainEhrLaunchScript ]
 
     let isGenPres a =
@@ -8177,7 +8178,7 @@ let consequences () =
         Set.ofList
             [
                 UserRegistry
-                PatientDataPlatform
+                PatientDataProvider
                 IdentityProvider
                 GenPresClient(BrowserId 0)
                 GenPresServer
@@ -8237,7 +8238,7 @@ let consequences () =
             [
                 IdentityProvider
                 UserRegistry
-                PatientDataPlatform
+                PatientDataProvider
                 MailService
                 MainEhrWorkstation
                 MainEhrLaunchScript
@@ -8620,8 +8621,8 @@ let guarantees () =
          && auditLines |> List.pairwise |> List.forall (fun (newer, older) -> newer.At >= older.At))
 
     // ── The two stores (Actor 5) ──
-    // A copy of the Clinical store is what the PatientDataPlatform is handed (Actor
-    // 6). What it holds is signed history and nothing else: no credential, no reset
+    // A copy of the Clinical store is all the hospital may take out of GenPRES (Actor
+    // 5). What it holds is signed history and nothing else: no credential, no reset
     // code, no spent key.
     let exported = g5.Database.Clinical
 

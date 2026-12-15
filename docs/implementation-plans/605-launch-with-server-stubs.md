@@ -71,7 +71,7 @@ type CallbackResult =
   act (Rule 40): the nonce is spent, the user's other sessions are closed and marked
   `SupersededByLaunch` (Rule 8), the session is written with `KeyThumbprint` and `OpenedToken`,
   and the outcome is appended to the record. When `PatientDataPort.read` answers `None`
-  (ext 6a: the platform is unreachable or has nothing), the session still opens: the
+  (ext 6a: the hospital patient data provider is unreachable or has nothing), the session still opens: the
   `PatientContext` carries the Launch's PatientId with an empty `Patient`, and the client shows
   the patient without imported data. Refusing would let a data outage block prescribing, which
   the design keeps open on purpose.

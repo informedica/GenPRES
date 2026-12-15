@@ -14,7 +14,7 @@ sequenceDiagram
     participant C as GenPRES Client
     participant S as GenPRES Server
     participant R as UserRegistry (stub)
-    participant P as PatientDataPlatform (stub)
+    participant P as PatientDataProvider (stub)
     participant D as GenPRES Database (stub)
 
     Note over U,D: uc-01: an open Session for the Patient, the head's orders in the cart
@@ -78,13 +78,13 @@ carry exactly the plan it was issued over, the orders and the patient data compa
 and no order twice. The OpenedToken is opaque in the same way: the Session holds one, a
 Submission must present it, and the commit re-mints it over the new head.
 
-**The data notice has no token type of its own.** When the platform reads other data than the
+**The data notice has no token type of its own.** When the hospital patient data provider gives other data than the
 EHR data the Session opened on, or none, the answer is a `DataNotice` with the data as it stands
 and a token. The Client shows that data next to the plan's, and the User takes it or keeps the
 plan's. Keeping the plan's data returns the token. Taking the EHR's data ends the signature with no
 challenge: the Session reads the EHR again, the orders follow the new data, none is removed, and the
 User signs again. Data that could not be read can only be kept. The challenge then records whether
-the platform answered (`Verified`), and the version is signed as unverified when it did not. The version holds the plan's patient as signed and the EHR data as
+the hospital patient data provider answered (`Verified`), and the version is signed as unverified when it did not. The version holds the plan's patient as signed and the EHR data as
 read at the challenge; the Patient's identity is the Session's, and nothing compares the plan's
 data with the EHR's at the commit.
 

@@ -42,7 +42,7 @@ What the User does, and what they see. Each use case gives its goal, preconditio
 
 5. GenPRES Server asks the UserRegistry for the Role (Rule 5\) and for the Patient User A has active in MainEHR, which must be the Launch's (Rule 6), and checks that a PIN is set (Rule 24).  
 
-6. GenPRES Server reads Patient 1's data from the PatientDataPlatform, once (Concept 2).  
+6. GenPRES Server reads Patient 1's data from the PatientDataProvider, once (Concept 2).  
 
 7. GenPRES Server reads the GenPRES PatientRecord and picks the OrderPlan to start from (Rule 19). Patient 1 has none: the Session starts from nothing.  
 
@@ -76,7 +76,7 @@ What the User does, and what they see. Each use case gives its goal, preconditio
 
 *5d User A has no PIN yet.* UC-2.
 
-*6a The PatientDataPlatform is unreachable or empty.* The launch continues without data; User A enters it by hand (Concepts 2, 15). OrderPlans open and submit as normal: the PatientId is there (Rule 13).
+*6a The PatientDataProvider is unreachable or empty.* The launch continues without data; User A enters it by hand (Concepts 2, 15). OrderPlans open and submit as normal: the PatientId is there (Rule 13).
 
 *8a User A already has an open Session.* It is closed and User A is told at this launch (Rules 8, 11\) — unless it was in this same browser, which owes nothing (Rule 8).
 
@@ -238,7 +238,7 @@ Nothing signed is ever lost: the record is append-only and every base is kept (C
 
 3. No OrderPlan can be opened or submitted, and there is nobody to sign as (Rule 13; Concepts 7, 14). The WorkPlan dies with the browser (Concept 16).
 
-Neither the GenPRES PatientRecord nor the PatientDataPlatform is touched, and no UserRegistry check is made. Anonymous use is rate-limited and capped, and ends at an absolute limit (Rule 14). CDS for anyone; order management only through a launch.
+Neither the GenPRES PatientRecord nor the PatientDataProvider is touched, and no UserRegistry check is made. Anonymous use is rate-limited and capped, and ends at an absolute limit (Rule 14). CDS for anyone; order management only through a launch.
 
 **Extensions**
 
@@ -357,13 +357,19 @@ The kinds of participants that appear in the use cases. \[ours\] \= under constr
 
 5. GenPRES Database \[ours\]: two stores, one writer — GenPRES Server.  
 
-   - The clinical store holds the OrderPlans of the GenPRES PatientRecords, each with its base (Concept 13), and is what the PatientDataPlatform copies.  
+   - The clinical store holds the OrderPlans of the GenPRES PatientRecords, each with its base (Concept 13), and is the only store the hospital may copy out of GenPRES. How and where to is the hospital's and out of scope.  
    - The private store holds everything else — SessionRecords, UserCredentials, the LaunchRecords that carry the spent-state of Launches (Rule 2; UC-1 steps 4 and 5), the spent-state of Tokens (Concept 17) and of signed request proofs (UC-1 step 7), the audit — and is never copied anywhere.  
    - Both stores are append-only, by definition: rows are added, never changed — the record by its nature (Concept 12), Sessions and UserCredentials as chains of events, spent-marks and request keys as rows written once. Nothing is deleted: a row past its lifetime, an old heartbeat included, stays and is read as past it.
 
 
 
-6. PatientDataPlatform \[given\]: a shared, read-only copy of the databases of MainEHR, GenPRES and other applications. How data gets there is out of scope.  
+6. PatientDataProvider \[given\]: the hospital's source of Patient Data, read-only to GenPRES.  
+
+   - Which system it is, is the hospital's choice, made per deployment behind one port. Nothing in this design depends on which.  
+   - GenPRES Server only reads it: it never writes to it, and reading it is no channel to MainEHR (Constraints, edge 8). The only thing MainEHR hands GenPRES is the Launch.  
+   - How data gets into it is out of scope.  
+
+
 
 7. User: person who uses MainEHR and GenPRES.  
 
@@ -395,7 +401,7 @@ The things passed between actors, or held by them, and what each one means.
 2. **PatientContext**: PatientId and Patient Data relevant for GenPRES.  
 
    - Only a launch can supply the identification; the data the User can also enter by hand.  
-   - Launched, the data is read from the PatientDataPlatform once, at the launch, and not refreshed while the Session lives: that it may go out of date is accepted.
+   - Launched, the data is read from the PatientDataProvider once, at the launch, and not refreshed while the Session lives: that it may go out of date is accepted.
 
 
 
@@ -458,7 +464,7 @@ The things passed between actors, or held by them, and what each one means.
 13. **OrderPlan**: the Patient's order plan as it stood when signed — a set of the Patient's OrderContexts. Called TreatmentPlan in earlier versions of this design; the code's `OrderPlan` gave the name.  
 
     - Carries the UserContext of the User who signed it, the Session it was created in, and a reference to the OrderPlan it was created from — its base — if any.  
-    - Records the Patient Data it was built on: the values, where each came from (the PatientDataPlatform, or entered by hand) and when they were read (Concept 2\) — so every plan can be explained from its own record.  
+    - Records the Patient Data it was built on: the values, where each came from (the PatientDataProvider, or entered by hand) and when they were read (Concept 2\) — so every plan can be explained from its own record.  
     - Records the KnowledgeRuleSet it was checked under (Concept 18; Rule 44).  
     - Never changes (Rule 16).
 
@@ -525,7 +531,7 @@ Any pair without an edge cannot exchange data at all. Edges do not compose — n
 
 1. MainEHR Workstation \-\> UserRegistry  
 
-2. MainEHR Workstation \-\> PatientDataPlatform  
+2. MainEHR Workstation \-\> PatientDataProvider  
 
 3. GenPRES Client \-\> IdentityProvider  
 
@@ -537,7 +543,7 @@ Any pair without an edge cannot exchange data at all. Edges do not compose — n
 
 7. GenPRES Server \-\> UserRegistry  
 
-8. GenPRES Server \-\> PatientDataPlatform  
+8. GenPRES Server \-\> PatientDataProvider  
 
 9. GenPRES Server \-\> GenPRES Database  
 
@@ -568,8 +574,8 @@ Derived from the edges above — not new assertions, and not negotiable without 
 
 5. Three actors run on the User's PC: MainEHR Workstation, MainEHR LaunchScript, and the browser with GenPRES Client.  
 
-   - That one machine must reach: the UserRegistry and the PatientDataPlatform (MainEHR's own work), the key in the MainEHR database (the LaunchScript's), and GenPRES Server and the IdentityProvider (the Client's).  
-   - Everything GenPRES Server needs — the UserRegistry, the PatientDataPlatform, its Database, the IdentityProvider, the MailService — it reaches from where it runs; none of it touches the User's PC.
+   - That one machine must reach: the UserRegistry and the PatientDataProvider (MainEHR's own work), the key in the MainEHR database (the LaunchScript's), and GenPRES Server and the IdentityProvider (the Client's).  
+   - Everything GenPRES Server needs — the UserRegistry, the PatientDataProvider, its Database, the IdentityProvider, the MailService — it reaches from where it runs; none of it touches the User's PC.
 
 
 
@@ -811,7 +817,7 @@ What the \[ours\] components must enforce. Chosen, and changeable by decision. O
 
 
 
-44. Before issuing the SigningChallenge, GenPRES Server re-reads the PatientDataPlatform and takes the current KnowledgeRuleSet (Concept 18).  
+44. Before issuing the SigningChallenge, GenPRES Server re-reads the PatientDataProvider and takes the current KnowledgeRuleSet (Concept 18).  
 
     - If the data changed, or cannot be read, no challenge is issued yet: the User is shown the data as it stands, or that it is unverified, and proceeds by returning the DataNoticeToken (Concept 17).  
     - The challenge is computed under the current KnowledgeRuleSet: a set published since the User began surfaces its conflicts here, before anything is signed.  
@@ -863,7 +869,7 @@ What the Rules add up to. Derived, not asserted: each holds because the Rules ci
 
    - An OrderPlan carries the User who signed it (Concepts 13, 14; Rule 15), and every OrderContext in it carries the User whose Session last changed it (Concept 10; Rule 15).  
    - The record keeps every version: append-only, each OrderPlan with its base (Concepts 12, 13\) — a full audit trail of every version of every OrderContext, held in the clinical store.  
-   - The copy the PatientDataPlatform takes names nothing in the private store (Actors 5, 6): SessionRecords, UserCredentials and tokens are never copied.  
+   - A copy the hospital takes of the clinical store names nothing in the private store (Actor 5): SessionRecords, UserCredentials and tokens are never copied.  
    - Beside it stands the security audit (Rule 46): who launched, opened, submitted, signed, failed and changed what, and when.  
    - Reading either is out of scope for this document: no Session shows them (Rule 18).  
    - A signature proves two things: the IdentityProvider saw this person at the launch (Concept 4; Rule 4), and someone who knew this User's PIN was at the signature (Rules 23, 43; UC-5). It does not prove they were the same person — so it is not claimed as proof the signer cannot deny. That claim waits until the sign-on itself confirms the person at the moment of signing (Open Question 3).
@@ -930,7 +936,7 @@ Decisions not yet made. Each one blocks something.
 7. **Patient identity across systems.** The PatientId is the one thing no OrderPlan may change (Guarantee 1), so a MainEHR patient merge or duplicate registration cannot be reflected.  
 
    - A corrective plan fixes a wrong plan, not a wrong Patient.  
-   - Needs the PatientDataPlatform to carry merge history, which is \[given\].  
+   - Needs the PatientDataProvider to carry merge history; whether it does depends on which source the hospital provides (Actor 6).  
    - Blocks: any promise about records after a merge.
 
 

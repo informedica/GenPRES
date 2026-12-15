@@ -189,7 +189,7 @@ In production a user reaches GenPRES from the hospital EHR: a launch script open
 **Steps:**
 
 1. Open <http://localhost:5173/stub/launch>. The page has two fields:
-   - **PatientId**, default `123456` (Test Patient, born 15-03-2016, a ten-year-old of 32 kg). `no-data` stands for a patient the platform has no record for: the session then opens on the last signed data, or asks for patient data.
+   - **PatientId**, default `123456` (Test Patient, born 15-03-2016, a ten-year-old of 32 kg). `no-data` stands for a patient the hospital patient data provider has no record for: the session then opens on the last signed data, or asks for patient data.
    - **Identity at the browser**: who the stub identity provider says is signed on (table below).
 2. Press **Launch**. The server mints a launch token valid for two minutes and redirects to `#/session?launch=<token>`. The client erases the token from the address bar and presents it.
 3. **Expected**: the server redirects through `/authorize` and `/callback`, asks the stub user registry for the role and active patient, reads the patient data, and opens the session. The browser lands on `#/session`; the title bar shows the user and role, and the session menu offers **Close session**. In the middle of the title bar, centred on the whole width, one line reads `123456 · Test Patient · 15-03-2016`, in that order, for `prescriber` and for `reader` alike; the patient panel shows the id only.
@@ -259,7 +259,7 @@ A refusal arrives as `#/session?refused=<word>` with the words `expired`, `spent
 **Further checks:**
 
 - **Three wrong PINs**: the session ends at the PIN limit. A new launch within the next minute is refused as locked; every further wrong entry doubles the delay, up to a day.
-- **Launch again**: the cart opens on the order plan version just signed. A hand edit of the patient panel over a platform reading is not kept, and the next sign says the data changed.
+- **Launch again**: the cart opens on the order plan version just signed. A hand edit of the patient panel over a patient data provider reading is not kept, and the next sign says the data changed.
 - **Two browsers on one patient** ([uc-04](../scenarios/integration/uc-04-two-users.md)): launch `prescriber-b` in another browser profile, prescribe and sign there. The first browser's next server call shows a snackbar that B signed a newer version, and the **Order Plan** page a bar with **Open the newest version**. Signing without opening it is refused with the same words.
 - **The same identity twice** in another profile: the first browser's next action shows the gate.
 - **The patient without data** (`no-data`): the first **Ondertekenen** is a notice that the data could not be verified; **Doorgaan** signs the version as unverified.

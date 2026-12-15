@@ -53,7 +53,7 @@ says they rest on the last of it.
   plan's. The Server keeps nothing of the order plan between requests.
 - **Data notice.** When the EHR reads other data at the sign, the accept sets the draft to the
   notice's data and challenges over it, orders or not.
-- **Verified.** A signed version's `Verified` is whether the platform could be read at the
+- **Verified.** A signed version's `Verified` is whether the hospital patient data provider could be read at the
   challenge (`challenge.Reading.IsSome` in `Session.commit`).
 - **Age.** An identified patient's age is fixed by the Server from the open to the sign and put
   on every request; the Client's age does not count.

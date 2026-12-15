@@ -178,7 +178,7 @@ database engine, which ADR-0007 §4 defers. See [section 5](#5-blocking-decision
 |---|---|---|---|---|
 | 2.2.1 | Persistence layer: save / getLatest / latestVersionMetadata | **Partial.** In memory the API of [feature-patient-persistence.md](feature-patient-persistence.md) §5 exists: append-only `Records` (`Session.fs:492`), `OrderPlanHead` as the metadata (`Shared/Types.fs:614`), save refused without a patient | #516: the durable record, steps 2 to 4b of its plan. The code half of the closed #409; the closed #481 (the prototype of #480 moved to source) ends here | #516 |
 | 2.2.2 | Two stores: clinical and private | **Missing.** One `State` record holds records, sessions, credentials and codes together | #516, per ADR-0007 §1: the clinical store at steps 2 and 3 of its plan, the private store at steps 6 to 8 | #516 |
-| 2.2.3 | Restore patient state and treatment plan on reopen | **Partial.** The client loads the cart from `SessionOpened.Head` and the patient from the platform, else from the signed data (#640); lost at a server restart | #516: the record survives a restart at step 4b of its plan, the Session at step 6 | #516 |
+| 2.2.3 | Restore patient state and treatment plan on reopen | **Partial.** The client loads the cart from `SessionOpened.Head` and the patient from the hospital patient data provider, else from the signed data (#640); lost at a server restart | #516: the record survives a restart at step 4b of its plan, the Session at step 6 | #516 |
 | 2.2.4 | Per-order signed state and prescriber attribution | **Partial.** Each version names its prescriber (`OrderPlanHead.By`, `:618`) | Issue: signed state per order (9.8b, 10.3, 10.4) and the prescriber registry. Pillar 3 can already name the prescriber of a version | 2.1.4 |
 | 2.2.5 | Role-based authorization on every command | **Partial.** Enforced on signing only; `Compute.bound` (`ServerApi.Compute.fs:23`) gates on a loaded session, not on the role | Issue: the role check on the computing commands (10.1, 10.2) | 2.1.4 |
 | 2.2.6 | KnowledgeRuleSet version stamp on each recorded plan | **Missing**, deferred by [plan 622](../implementation-plans/622-signing-with-server-stubs.md) | Issue: Concept 18, [backlog](backlog.md) items 3-5 | #516 |
@@ -357,7 +357,7 @@ Discontinuous medication gaps (PRN 3.11, comments and remarks 3.12, non-assortme
 drugs 3.17, TallMan lettering 3.14, indication sorting 3.13) · enteral feeding beyond what
 exists · eGFR, AKI and lab integration (7.12, 7.13, 7.9, 9.11) · PICU/NICU workflow
 separation (9.13) · HIX import (9.9) · in-app formulary editing (9.14) · the patient-list
-picker (9.4, already Out of scope by design) · MetaVision sync (9.8a, likewise) · the whole
+picker (9.4, already Out of scope by design) · EHR sync (9.8a, likewise) · the whole
 of [fit-gap-clinician-workbook-vs-genpres.md](fit-gap-clinician-workbook-vs-genpres.md).
 Label, do not build.
 

@@ -22,7 +22,7 @@ flowchart LR
     subgraph Hospital
         I["IdentityProvider<br/>stub: /authorize"]
         R["UserRegistry<br/>stub: StubDirectory"]
-        P[("PatientDataPlatform<br/>stub: StubPatientData")]
+        P[("PatientDataProvider<br/>stub: StubEhrPatient")]
         M["MailService<br/>stub: outbox at /stub/mail"]
     end
 
@@ -55,7 +55,7 @@ flowchart LR
 | C3 | `GET /authorize` on the same host: the stub IdentityProvider issues a one-time code for the identity chosen on the stub page and redirects to `/callback` | `Server.fs` |
 | C6 | `IdentityProviderPort.redeem`, called inside the callback; the stub answers from its code store | `ServerApi.Ports.fs`, `StubDirectory` |
 | C7 | `UserRegistryPort.standing`, asked at the callback, again when a PIN is supplied, and again at every signature | `ServerApi.Ports.fs`, `StubDirectory` |
-| C8 | `PatientDataPort.read`, at the open and again at every challenge | `ServerApi.Ports.fs`, `StubPatientData` |
+| C8 | `EhrPatientPort.read`, at the open and again at every challenge | `ServerApi.Ports.fs`, `StubEhrPatient` |
 | C9 | `SessionPort`: every transition is a pure function over one `Session.State`, run under one lock, forgotten at a restart | `ServerApi.Session.fs`, `StubDatabase` |
 | C10 | `MailPort.send`, fire and forget; the stub appends to an outbox the tester reads at `/stub/mail` | `ServerApi.Ports.fs`, `StubMail` |
 | C1, C2 | MainEHR's own; nothing in this repository | — |
@@ -77,8 +77,9 @@ live-looking screen. The code keeps this: an ending is carried on the reply to t
 thing: the browser it opens. The only thing that crosses from one side to the other is the
 Launch itself, carried by the browser and presented by it, and the key that seals it is all
 that authenticates it (`LaunchSeal` in `ServerApi.Session.fs`: an HMAC under a key the demo
-server makes at start). Both sides reach the `PatientDataPlatform` and the `UserRegistry`, but
-those are the hospital's, not each other's: no channel runs between MainEHR and GenPRES.
+server makes at start). Both sides reach the `PatientDataProvider` and the `UserRegistry`, but
+those are the hospital's, not each other's: no channel runs between MainEHR and GenPRES. GenPRES
+Server only reads the `PatientDataProvider`, and MainEHR never calls GenPRES.
 
 **Nothing can be sent back to the LaunchScript.** C4 is one-way by construction: the stub page
 answers a redirect and is done. The script exits at the launch, and no later failure can reach
