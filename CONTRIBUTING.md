@@ -154,6 +154,8 @@ A new package is noted here with the library that takes it and what for.
   database. The store tests also run on PostgreSQL when `GENPRES_TEST_PG` holds a connection string; CI starts a
   `postgres:17` service container for them on the ubuntu leg. `compose.postgres.yaml` runs the database as a
   `postgres:17` service next to the server; see DEVELOPMENT.md.
+- **Microsoft.Data.SqlClient** (6.1.8, Main group), in Informedica.DataServices.Lib: the driver that reads the
+  patient data from the SQL Server database of the hospital patient data provider.
 
 ## Code Formatting (Pre-Commit Hook)
 

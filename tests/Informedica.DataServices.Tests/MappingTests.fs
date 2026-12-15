@@ -331,3 +331,49 @@ let settingsTests =
                 | other -> failtest $"%A{other}"
             }
         ]
+
+
+[<Tests>]
+let providerTests =
+    testList
+        "PatientDataProvider"
+        [
+            test "a hospital number is seven digits" {
+                [ "1234567"; "123456"; "12345678"; "123456a"; ""; null ]
+                |> List.map PatientDataProvider.isHospitalNumber
+                |> Expect.equal "only the first" [ true; false; false; false; false; false ]
+            }
+
+            test "a patient id that is not a hospital number never reaches the source" {
+                // An unreachable source: the read must refuse before it connects.
+                PatientDataProvider.read
+                    settings
+                    (TimeSpan.FromSeconds 1.)
+                    (PatientDataSource.DataPlatform "Server=nowhere.invalid;Connect Timeout=1")
+                    now
+                    "no-data"
+                |> Expect.equal "refused" (Error PatientDataProvider.ReadError.NotAHospitalNumber)
+            }
+
+            test "an unreachable source is a SourceFailed" {
+                match
+                    PatientDataProvider.read
+                        settings
+                        (TimeSpan.FromSeconds 2.)
+                        (PatientDataSource.DataPlatform "Server=tcp:127.0.0.1,1;Connect Timeout=1;Encrypt=false")
+                        now
+                        "1234567"
+                with
+                | Error(PatientDataProvider.ReadError.SourceFailed _) -> ()
+                | other -> failtest $"%A{other}"
+            }
+
+            test "merge keeps every admission and signal once" {
+                let merged = PatientDataProvider.merge record record
+                merged.Admissions |> List.length |> Expect.equal "two admissions" 2
+
+                merged.Signals
+                |> List.length
+                |> Expect.equal "the signals once" record.Signals.Length
+            }
+        ]

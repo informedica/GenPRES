@@ -76,3 +76,14 @@ type SourceRecord =
         /// The signals of the parameters the mapping reads, from every admission.
         Signals: SignalRow list
     }
+
+
+/// Where the hospital patient data provider is read from. Each case carries the connection strings, which come from
+/// the configuration of the server and are never logged.
+[<RequireQualifiedAccess>]
+type PatientDataSource =
+    /// The MV6 database: the production database and the archive database. A patient's earlier admissions, and the
+    /// birth data recorded during them, can be in the archive.
+    | Mv6 of prod: string * arch: string
+    /// The data platform's copy of the MV6 database, in the schema icc_mv6, read like MV6.
+    | DataPlatform of connection: string

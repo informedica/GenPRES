@@ -1,0 +1,59 @@
+namespace Informedica.DataServices.Lib
+
+
+/// Reads a patient from the hospital patient data provider: the queries of Sql on the configured source, mapped by
+/// Mapping.
+module PatientDataProvider =
+
+    open System
+
+
+    /// Why a read gives no patient.
+    [<RequireQualifiedAccess>]
+    type ReadError =
+        /// The patient id is not a hospital number (seven digits); the source is not asked.
+        | NotAHospitalNumber
+        /// The source has the hospital number, but it gives no patient.
+        | NoPatient of Mapping.MappingError
+        /// The source could not be read: unreachable, refused, timed out.
+        | SourceFailed of message: string
+
+
+    /// A hospital number is seven digits.
+    let isHospitalNumber (pid: string) =
+        not (isNull pid) && pid.Length = 7 && pid |> Seq.forall Char.IsDigit
+
+
+    /// Merges the records of the production and the archive database: every admission and every signal once.
+    let merge a b =
+        {
+            Admissions = a.Admissions @ b.Admissions |> List.distinctBy _.AdmissionId
+            Signals = a.Signals @ b.Signals |> List.distinct
+        }
+
+
+    /// Reads the record of a hospital number, with the signals of the parameter ids, from the source: MV6 from both
+    /// its databases, the data platform from its single database. The token cancels the read.
+    let fetch timeout ids source hn ct =
+        task {
+            match source with
+            | PatientDataSource.Mv6(prod, arch) ->
+                let! p = Sql.readRecord prod timeout Sql.mv6 ids hn ct
+                let! a = Sql.readRecord arch timeout Sql.mv6 ids hn ct
+                return merge p a
+            | PatientDataSource.DataPlatform conn -> return! Sql.readRecord conn timeout Sql.dataPlatform ids hn ct
+        }
+
+
+    /// Reads the patient with a patient id at now. Ok None when the source has no admission for the hospital number.
+    let read (settings: Mapping.Settings) timeout source now pid =
+        if not (isHospitalNumber pid) then
+            Error ReadError.NotAHospitalNumber
+        else
+            match Sql.run timeout (fetch timeout settings.Parameters source pid) with
+            | Error msg -> Error(ReadError.SourceFailed msg)
+            | Ok record ->
+                match record |> Mapping.toPatient settings now pid with
+                | Ok pat -> Ok(Some pat)
+                | Error Mapping.MappingError.NoAdmission -> Ok None
+                | Error err -> Error(ReadError.NoPatient err)
