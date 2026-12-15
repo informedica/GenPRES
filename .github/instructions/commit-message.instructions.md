@@ -34,7 +34,7 @@ The commit-msg hook (`.husky/scripts/commit-lint.fsx`) rejects a heading whose t
 
 ## Scopes
 
-Libraries: `agents`, `logging`, `nlp`, `genunits`, `gensolver`, `gencore`, `zindex`, `zform`, `nkf`, `ftk`, `genform`, `genorder`, `geninteract`, `mcp`, `utils`.
+Libraries: `agents`, `logging`, `nlp`, `genunits`, `gensolver`, `gencore`, `zindex`, `zform`, `nkf`, `ftk`, `genform`, `genorder`, `geninteract`, `dataservices`, `mcp`, `utils`.
 Applications: `client`, `server`, `api`, `ui`, `config`.
 Infrastructure: `deps`, `deps-dev`, `docker`, `github`, `deploy`.
 

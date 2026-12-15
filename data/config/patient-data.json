@@ -1,0 +1,32 @@
+{
+  "_comment": "Demo mapping of the hospital patient data provider: how the MV6 database, or the data platform's copy of it, maps to the patient of GenPRES. An installation replaces this file with its own mapping. The server reads it at start-up when GENPRES_PATIENT_DATA is set, and ignores every key that ends in _comment.",
+  "parameters_comment": "The parameter ids (Parameters.ParameterID) of the signals the patient data is read from. To verify with the hospital.",
+  "parameters": {
+    "birthDate_comment": "The birth date, a date signal (DateTimeSignals).",
+    "birthDate": 47,
+    "birthWeight_comment": "The birth weight, a number signal (Signals), in gram or kg by the unit of the parameter, kg without a unit. A signal in another unit is not read.",
+    "birthWeight": 54,
+    "weights_comment": "The weights, number signals; the latest signal of any of them is the measured weight, in gram or kg by the unit of the parameter, kg without a unit. A signal in another unit is not read.",
+    "weights": [ 50, 51, 52, 53, 55, 56 ],
+    "height_comment": "The height, a number signal, in cm or m by the unit of the parameter, cm without a unit. A signal in another unit is not read.",
+    "height": 42,
+    "gestationalWeeks_comment": "The weeks part of the gestational age at birth, a number signal.",
+    "gestationalWeeks": 3641,
+    "gestationalDays_comment": "The days part of the gestational age at birth, a number signal.",
+    "gestationalDays": 3640,
+    "gender_comment": "The gender, a text signal (TextSignals with the text of its choice in ParametersText). 5373 is the id the AfsprakenProgramma 2019 query used.",
+    "gender": 5373
+  },
+  "genders_comment": "The text of a gender choice, compared trimmed and without case, to male or female. Any other text is an unknown gender.",
+  "genders": {
+    "Man": "male",
+    "Vrouw": "female"
+  },
+  "departments_comment": "The name of a logical unit (LogicalUnits.Name), compared trimmed and without case, to the department the rules use: its kind (adultICU, pediatricICU, neonatalICU, adultDepartment, pediatricDepartment, outpatientClinic or otherDepartment) and its name. A unit not listed is an otherDepartment with its own name.",
+  "departments": {
+    "Intensive Care Kinderen": { "kind": "pediatricICU", "name": "ICK" },
+    "Neonatologie": { "kind": "neonatalICU", "name": "NEO" },
+    "Intensive Care Centrum": { "kind": "adultICU", "name": "ICC" },
+    "High Care Kinderen": { "kind": "pediatricDepartment", "name": "HCK" }
+  }
+}

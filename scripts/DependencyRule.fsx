@@ -59,6 +59,7 @@ let rings =
             "Informedica.GenINTERACT.Lib", Ring.Core
             "Informedica.GenPRES.Shared", Ring.Contract
             "Informedica.Agents.Lib", Ring.Infrastructure
+            "Informedica.DataServices.Lib", Ring.Infrastructure
             "Informedica.ZIndex.Lib", Ring.Infrastructure
             "Informedica.ZForm.Lib", Ring.Infrastructure
             "Informedica.NKF.Lib", Ring.Infrastructure
