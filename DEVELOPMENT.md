@@ -646,7 +646,10 @@ GENPRES_DB_ENGINE=sqlite       # Engine of GENPRES_DB_CONNECTION: sqlite or post
 GENPRES_SESSION_IDLE_MINUTES=60 # A Session with no request this long ends; unset = 60, not a positive whole number refuses the start
 GENPRES_TIME_ZONE=Europe/Amsterdam # Time zone a patient's age is taken in; unset = Europe/Amsterdam, an unknown id refuses the start
 GENPRES_LOCATION=UMCU          # Location a patient without one gets; unset = UMCU, in production no default
-GENPRES_SHARE=<path>           # Share with cache/, rules/rules.xlsx and config/help.json; ignores GENPRES_URL_ID; unset = data/ and GENPRES_URL_ID
+GENPRES_PATIENT_DATA=mv6       # Source of the hospital patient data: mv6 or dataplatform; unset = stub EHR patients, any other value refuses the start
+GENPRES_PATIENT_DATA_CONNECTION=<conn> # Connection string of the patient data source, for mv6 the production database
+GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION=<conn> # Connection string of the mv6 archive database; mv6 only
+GENPRES_SHARE=<path>           # Share with cache/, rules/rules.xlsx, config/help.json and config/patient-data.json; ignores GENPRES_URL_ID; unset = data/ and GENPRES_URL_ID
 GENPRES_TRUSTED_PROXIES=<ips>  # Comma-separated IPs whose X-Forwarded-For is believed; unset = loopback only
 SERVER_PORT=8085               # Kestrel's listen port (no GENPRES_ prefix); the Vite dev proxy targets it
 ```
@@ -673,6 +676,25 @@ system's time zone database, which the Debian-based `aspnet` runtime image ships
 location, before it completes the patient data. The rules with a location then apply to that patient.
 Unset means `UMCU` outside production; in production unset means no default, so a patient without a
 location gets only the rules without a location.
+
+#### Hospital patient data
+
+`GENPRES_PATIENT_DATA` makes the server read the EHR patient from the hospital's database in place
+of the stub EHR patients. `mv6` reads the MV6 production and archive databases, through
+`GENPRES_PATIENT_DATA_CONNECTION` and `GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION`, and merges them;
+`dataplatform` reads the copy of MV6 on the data platform, in the schema `icc_mv6`, through
+`GENPRES_PATIENT_DATA_CONNECTION` only. The connection strings are SQL Server connection strings and
+secrets; the banner never shows them. Unset means the stub EHR patients. An unknown value or a
+missing connection string makes the server refuse to start.
+
+The server reads the parameter id of each value and the department of each logical unit from the
+mapping file `config/patient-data.json`, on the share when `GENPRES_SHARE` is set, else in `data/`.
+The repository holds a demo file; an installation replaces it with its own mapping. When
+`GENPRES_PATIENT_DATA` is set, a missing mapping file or one that cannot be parsed makes the server
+refuse to start.
+
+A read that fails, or a patient id that is not a hospital number of seven digits, gives no patient:
+the session opens without EHR data, and the server writes a warning without the patient id.
 
 #### Help page
 

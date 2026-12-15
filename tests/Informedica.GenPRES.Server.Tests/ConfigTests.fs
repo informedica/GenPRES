@@ -6,6 +6,7 @@ open System.IO
 open Server
 open Informedica.Utils.Lib
 open Informedica.ZIndex.Lib
+open Informedica.DataServices.Lib
 
 type Environment = System.Environment
 type Engine = ServerApi.SqlSchema.Engine
@@ -943,6 +944,191 @@ let localizationTests =
         ]
 
 
+let patientDataTests =
+    let settings m =
+        let env = m |> Map.add "GENPRES_URL_ID" "sheet-id"
+        Config.fromEnv (fun key -> env |> Map.tryFind key)
+
+    let mappingFile =
+        Path.Combine(__SOURCE_DIRECTORY__, "..", "..", "data")
+        |> Config.patientDataFileIn
+
+    let withMapping (s: Config.Settings) =
+        { s with PatientDataMapping = Some(Config.readPatientDataMapping mappingFile) }
+
+    let refusedNaming name s =
+        match s |> Config.validateStartup with
+        | Error msg -> msg |> Expect.stringContains "names the setting" name
+        | Ok _ -> failtest "expected a refused start"
+
+    testList
+        "GENPRES_PATIENT_DATA"
+        [
+            test "unset reads the stub EHR patients" {
+                Map.empty
+                |> settings
+                |> Config.patientData
+                |> Expect.equal "no source" (Ok None)
+            }
+
+            test "fromEnv reads the keys, blank as unset" {
+                let s =
+                    Map
+                        [
+                            "GENPRES_PATIENT_DATA", "mv6"
+                            "GENPRES_PATIENT_DATA_CONNECTION", "prod"
+                            "GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION", "arch"
+                        ]
+                    |> settings
+
+                s.PatientData |> Expect.equal "the source" (Some "mv6")
+                s.PatientDataConnection |> Expect.equal "the connection" (Some "prod")
+                s.PatientDataArchiveConnection |> Expect.equal "the archive" (Some "arch")
+                s.PatientDataMapping |> Expect.isNone "the mapping is read by main"
+
+                let blank =
+                    Map
+                        [
+                            "GENPRES_PATIENT_DATA", " "
+                            "GENPRES_PATIENT_DATA_CONNECTION", " "
+                            "GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION", " "
+                        ]
+                    |> settings
+
+                blank.PatientData |> Expect.isNone "blank source"
+                blank.PatientDataConnection |> Expect.isNone "blank connection"
+                blank.PatientDataArchiveConnection |> Expect.isNone "blank archive"
+            }
+
+            test "mv6 reads both databases, in any case" {
+                Map
+                    [
+                        "GENPRES_PATIENT_DATA", " MV6 "
+                        "GENPRES_PATIENT_DATA_CONNECTION", "prod"
+                        "GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION", "arch"
+                    ]
+                |> settings
+                |> Config.patientDataSource
+                |> Expect.equal "mv6" (Ok(Some(PatientDataSource.Mv6("prod", "arch"))))
+            }
+
+            test "mv6 without the archive connection refuses the start, naming the setting" {
+                Map [ "GENPRES_PATIENT_DATA", "mv6"; "GENPRES_PATIENT_DATA_CONNECTION", "prod" ]
+                |> settings
+                |> withMapping
+                |> refusedNaming "GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION"
+            }
+
+            test "mv6 without the connection refuses the start, naming the setting" {
+                Map
+                    [
+                        "GENPRES_PATIENT_DATA", "mv6"
+                        "GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION", "arch"
+                    ]
+                |> settings
+                |> withMapping
+                |> refusedNaming "GENPRES_PATIENT_DATA_CONNECTION"
+            }
+
+            test "dataplatform needs the connection only" {
+                Map
+                    [
+                        "GENPRES_PATIENT_DATA", "dataplatform"
+                        "GENPRES_PATIENT_DATA_CONNECTION", "conn"
+                    ]
+                |> settings
+                |> Config.patientDataSource
+                |> Expect.equal "the data platform" (Ok(Some(PatientDataSource.DataPlatform "conn")))
+
+                Map [ "GENPRES_PATIENT_DATA", "dataplatform" ]
+                |> settings
+                |> withMapping
+                |> refusedNaming "GENPRES_PATIENT_DATA_CONNECTION"
+            }
+
+            test "an unknown source refuses the start, naming the setting and the value" {
+                match
+                    Map [ "GENPRES_PATIENT_DATA", "epic"; "GENPRES_PATIENT_DATA_CONNECTION", "conn" ]
+                    |> settings
+                    |> withMapping
+                    |> Config.validateStartup
+                with
+                | Error msg ->
+                    msg |> Expect.stringContains "names the setting" "GENPRES_PATIENT_DATA"
+                    msg |> Expect.stringContains "names the value" "epic"
+                | Ok _ -> failtest "expected a refused start"
+            }
+
+            test "a source with the mapping of the repository starts" {
+                let s =
+                    Map
+                        [
+                            "GENPRES_PATIENT_DATA", "dataplatform"
+                            "GENPRES_PATIENT_DATA_CONNECTION", "conn"
+                        ]
+                    |> settings
+                    |> withMapping
+
+                s |> Config.validateStartup |> Expect.isOk "a valid start"
+
+                s
+                |> Config.patientData
+                |> Result.map (Option.map fst)
+                |> Expect.equal "the source" (Ok(Some(PatientDataSource.DataPlatform "conn")))
+            }
+
+            test "a source without a mapping that was read refuses the start" {
+                let s =
+                    Map
+                        [
+                            "GENPRES_PATIENT_DATA", "dataplatform"
+                            "GENPRES_PATIENT_DATA_CONNECTION", "conn"
+                        ]
+                    |> settings
+
+                s |> Config.validateStartup |> Expect.isError "no mapping"
+
+                { s with PatientDataMapping = Some(Error "the mapping message") }
+                |> Config.validateStartup
+                |> Expect.equal "the message of the mapping" (Error "the mapping message")
+            }
+
+            test "a missing mapping file is an error that names the file" {
+                let path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())
+
+                match path |> Config.readPatientDataMapping with
+                | Error msg -> msg |> Expect.stringContains "names the file" path
+                | Ok _ -> failtest "expected an error"
+            }
+
+            test "a mapping file that cannot be parsed is an error" {
+                let path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())
+                File.WriteAllText(path, "not json")
+
+                try
+                    path |> Config.readPatientDataMapping |> Expect.isError "not json"
+                finally
+                    File.Delete path
+            }
+
+            test "the banner shows the source and never the connection strings" {
+                let lines =
+                    Map
+                        [
+                            "GENPRES_PATIENT_DATA", "mv6"
+                            "GENPRES_PATIENT_DATA_CONNECTION", "secret-prod"
+                            "GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION", "secret-arch"
+                        ]
+                    |> settings
+                    |> Config.banner []
+
+                lines |> Expect.stringContains "the source" "mv6"
+                lines.Contains "secret-prod" |> Expect.isFalse "no connection"
+                lines.Contains "secret-arch" |> Expect.isFalse "no archive connection"
+            }
+        ]
+
+
 [<Tests>]
 let tests =
     testList
@@ -962,4 +1148,5 @@ let tests =
             bannerTests
             shareTests
             localizationTests
+            patientDataTests
         ]
