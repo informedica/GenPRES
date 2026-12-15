@@ -26,6 +26,7 @@ let readWith source pid =
 
     let pat =
         (PatientDataAdapter.portAt warnings.Add (mapping ()) source (fun () -> DateTime(2026, 12, 15))).read pid
+        |> Async.RunSynchronously
 
     pat, List.ofSeq warnings
 
@@ -105,7 +106,7 @@ let userRegistryTests =
                 for role, expected in [ Role.Prescriber, UserRole.Prescriber; Role.Reader, UserRole.Reader ] do
                     let standing =
                         registered role (Some "jdoe@hospital.nl")
-                        |> UserRegistryAdapter.standing ignore (fun _ -> Some "1234567") identity
+                        |> UserRegistryAdapter.standing ignore (Some "1234567") identity
 
                     standing.User
                     |> Expect.equal
@@ -125,7 +126,7 @@ let userRegistryTests =
 
                 let standing =
                     registered Role.Prescriber None
-                    |> UserRegistryAdapter.standing warnings.Add (fun _ -> None) identity
+                    |> UserRegistryAdapter.standing warnings.Add None identity
 
                 standing.MailAddress |> Expect.equal "an empty address" ""
                 warnings |> Expect.hasLength "one warning" 1
@@ -134,7 +135,7 @@ let userRegistryTests =
             test "a source that cannot be read gives no standing and a warning without the login" {
                 let port, warnings = unreadable ()
 
-                port.standing identity |> Expect.isNone "no standing"
+                port.standing identity |> Async.RunSynchronously |> Expect.isNone "no standing"
                 warnings |> Expect.hasLength "one warning" 1
                 warnings[0] |> Expect.stringContains "the cause" "could not be read"
                 warnings[0].Contains "jdoe" |> Expect.isFalse "no login"
@@ -148,6 +149,7 @@ let userRegistryTests =
                     warnings.Add
                     (PatientDataSource.DataPlatform "not a connection string")
                     (fun () -> DateTime(2026, 12, 15))
+                |> Async.RunSynchronously
                 |> Expect.isNone "no active patient"
 
                 warnings |> Expect.hasLength "one warning" 1
@@ -163,7 +165,7 @@ let userRegistryTests =
 
                 let port, _ = unreadable ()
 
-                let standing = port.standing identity
+                let standing = port.standing identity |> Async.RunSynchronously
 
                 match Session.redeem SessionStub.t0 (Some identity) standing state cb with
                 | Session.Redeemed.Answered(state, result, _) ->

@@ -113,7 +113,7 @@ let tests =
 
             test "a refresh with no EHR data changes nothing and writes no row" {
                 let signed = { opened with Act = SessionAct.Signed }
-                let nothing = { StubEhrPatient.port with read = fun _ -> None }
+                let nothing = { StubEhrPatient.port with read = fun _ -> async.Return None }
                 let before = stateWith (record signed)
                 let state, after, writes = before |> refreshed nothing
 

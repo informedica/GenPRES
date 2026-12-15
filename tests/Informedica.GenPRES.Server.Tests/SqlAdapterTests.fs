@@ -75,6 +75,21 @@ let failingOver (db: Database) (failing: bool ref) : StubDatabase.SessionStore =
     }
 
 
+/// A store over the database that fails its next n loads, where n is failures.
+let failingNext (db: Database) (failures: int ref) : StubDatabase.SessionStore =
+    let inner = SqlSessions.store ignore db TimeZoneInfo.Utc (fun () -> t0)
+
+    { inner with
+        load =
+            fun slice s ->
+                if failures.Value > 0 then
+                    failures.Value <- failures.Value - 1
+                    raise (IOException "the database is locked")
+                else
+                    inner.load slice s
+    }
+
+
 /// A port over the database, seeded as the composition root seeds it: the machine reads a
 /// credential from the rows now, so a stub Prescriber without one in the database could not sign.
 let portOn (db: Database) =
@@ -396,6 +411,44 @@ let tests engine =
                                 failing.Value <- false
                                 let! signed = port.submit sid signature
                                 signed |> noOf |> Expect.equal "the challenge still stands" (Some 1)
+                            }
+                        )
+
+                    testOnDb
+                        engine
+                        "challenge answers StoreFailed when only the lookup before the reads fails"
+                        (fun db ->
+                            async {
+                                let failures = ref 0
+                                let port, directory, _ = portOver (failingNext db failures)
+                                let! sid, opened = openAs port directory "n-1" "prescriber"
+
+                                failures.Value <- 1
+                                let! answer = port.challenge sid (plan.Value, opened.OpenedToken.Value, None)
+
+                                answer
+                                |> Expect.equal "store failed" (SigningOutcome.Refused SigningRefusal.StoreFailed)
+                            }
+                        )
+
+                    testOnDb
+                        engine
+                        "submit answers StoreFailed when only the lookup before the reads fails, and saves no refusal"
+                        (fun db ->
+                            async {
+                                let failures = ref 0
+                                let port, directory, _ = portOver (failingNext db failures)
+                                let! sid, opened = openAs port directory "n-1" "prescriber"
+                                let! signature = challenged port sid opened "k-1"
+
+                                failures.Value <- 1
+                                let! answer = port.submit sid signature
+
+                                answer
+                                |> Expect.equal "store failed" (SigningOutcome.Refused SigningRefusal.StoreFailed)
+
+                                let! signed = port.submit sid signature
+                                signed |> noOf |> Expect.equal "the same key signs on the retry" (Some 1)
                             }
                         )
 

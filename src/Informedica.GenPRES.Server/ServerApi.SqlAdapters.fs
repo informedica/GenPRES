@@ -1974,8 +1974,8 @@ module SqlSessions =
         | StubDatabase.Slice.Nothing -> state
         | StubDatabase.Slice.LaunchNonce nonce ->
             withConnection (fun conn -> withLaunch warn db zone conn (now ()) "nonce" nonce state)
-        | StubDatabase.Slice.LaunchState value ->
-            withConnection (fun conn -> withLaunch warn db zone conn (now ()) "state" value state)
+        | StubDatabase.Slice.LaunchState(value, at) ->
+            withConnection (fun conn -> withLaunch warn db zone conn at "state" value state)
         | StubDatabase.Slice.Login login ->
             withConnection (fun conn -> withLogin warn db zone conn (now ()) login state)
         | StubDatabase.Slice.Session sid ->

@@ -47,6 +47,7 @@
     <Compile Include="InactiveTabTests.fs" />
     <Compile Include="PatientCommandTests.fs" />
     <Compile Include="IdleSessionTests.fs" />
+    <Compile Include="SessionGateTests.fs" />
     <Compile Include="RefreshTests.fs" />
     <Compile Include="VersionIdentityTests.fs" />
     <Compile Include="SqlSchemaTests.fs" />

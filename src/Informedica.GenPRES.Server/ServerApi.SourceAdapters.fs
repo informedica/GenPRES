@@ -28,21 +28,19 @@ module PatientDataAdapter =
         {
             read =
                 fun pid ->
-                    // Stop-gap until #2494 makes the port asynchronous: waits for the read.
-                    match
-                        PatientDataProvider.read settings timeout source (now ()) pid
-                        |> Async.RunSynchronously
-                    with
-                    | Ok pat -> pat
-                    | Error PatientDataProvider.ReadError.NotAHospitalNumber ->
-                        warn "the patient id is not a hospital number; no patient data read"
-                        None
-                    | Error(PatientDataProvider.ReadError.NoPatient err) ->
-                        warn $"the patient data provider gives no patient: %s{noPatientCause err}"
-                        None
-                    | Error(PatientDataProvider.ReadError.SourceFailed msg) ->
-                        warn $"the patient data provider could not be read: %s{msg}"
-                        None
+                    async {
+                        match! PatientDataProvider.read settings timeout source (now ()) pid with
+                        | Ok pat -> return pat
+                        | Error PatientDataProvider.ReadError.NotAHospitalNumber ->
+                            warn "the patient id is not a hospital number; no patient data read"
+                            return None
+                        | Error(PatientDataProvider.ReadError.NoPatient err) ->
+                            warn $"the patient data provider gives no patient: %s{noPatientCause err}"
+                            return None
+                        | Error(PatientDataProvider.ReadError.SourceFailed msg) ->
+                            warn $"the patient data provider could not be read: %s{msg}"
+                            return None
+                    }
             patientData = _.Data
         }
 
@@ -50,9 +48,9 @@ module PatientDataAdapter =
 /// Reads the standing of a user from the users of the hospital source.
 module UserRegistryAdapter =
 
-    /// Returns the standing of a registered user: the user of the session, the active patient from activePatient and
-    /// the mail address. A user without a mail address gets an empty address and a warning, as a prescriber without
-    /// one cannot get a confirmation code.
+    /// Returns the standing of a registered user: the user of the session, the active patient and the mail address. A
+    /// user without a mail address gets an empty address and a warning, as a prescriber without one cannot get a
+    /// confirmation code.
     let standing warn activePatient (identity: BrowserIdentity) (user: Users.RegisteredUser) =
         let mail =
             match user.MailAddress with
@@ -63,41 +61,40 @@ module UserRegistryAdapter =
 
         {
             User = UserMapper.toUserContext identity user
-            ActivePatientId = activePatient identity
+            ActivePatientId = activePatient
             MailAddress = mail
         }
 
 
-    /// The registry port over a source, with the roles of the user types in settings. An unknown login, and a source
-    /// that cannot be read, give no standing, so the launch is refused. The login is never put in a warning.
+    /// The registry port over a source, with the roles of the user types in settings. The active patient of a
+    /// registered user is read with activePatient. An unknown login, and a source that cannot be read, give no
+    /// standing, so the launch is refused. The login is never put in a warning.
     let port warn activePatient settings source : UserRegistryPort =
         {
             standing =
                 fun identity ->
-                    // Stop-gap until #2494 makes the port asynchronous: waits for the read.
-                    match
-                        UserRegistry.read settings PatientDataAdapter.timeout source identity.Login
-                        |> Async.RunSynchronously
-                    with
-                    | Ok(Some user) -> user |> standing warn activePatient identity |> Some
-                    | Ok None ->
-                        warn "the user registry has no single active user with a role for the login"
-                        None
-                    | Error msg ->
-                        warn $"the user registry could not be read: %s{msg}"
-                        None
+                    async {
+                        match! UserRegistry.read settings PatientDataAdapter.timeout source identity.Login with
+                        | Ok(Some user) ->
+                            let! active = activePatient identity
+                            return user |> standing warn active identity |> Some
+                        | Ok None ->
+                            warn "the user registry has no single active user with a role for the login"
+                            return None
+                        | Error msg ->
+                            warn $"the user registry could not be read: %s{msg}"
+                            return None
+                    }
         }
 
 
     /// Returns the hospital number of the patient the user has open in the source, at now in the local time of the
     /// source. A source that cannot be read gives no active patient and a warning, so the launch is refused.
     let activePatientFrom warn source now (identity: BrowserIdentity) =
-        // Stop-gap until #2494 makes the port asynchronous: waits for the read.
-        match
-            UserRegistry.activePatient PatientDataAdapter.timeout source (now ()) identity.Login
-            |> Async.RunSynchronously
-        with
-        | Ok pid -> pid
-        | Error msg ->
-            warn $"the active patient could not be read: %s{msg}"
-            None
+        async {
+            match! UserRegistry.activePatient PatientDataAdapter.timeout source (now ()) identity.Login with
+            | Ok pid -> return pid
+            | Error msg ->
+                warn $"the active patient could not be read: %s{msg}"
+                return None
+        }

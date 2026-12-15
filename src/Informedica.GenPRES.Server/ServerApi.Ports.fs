@@ -188,23 +188,25 @@ type UserStanding =
 
 
 /// The identity provider. authorizeUrl returns the url the browser is sent to with the state; redeem exchanges the
-/// callback code for the identity over the server's own connection.
+/// callback code for the identity over the server's own connection, which can take a while.
 type IdentityProviderPort =
     {
         authorizeUrl: string -> string
-        redeem: string -> BrowserIdentity option
+        redeem: string -> Async<BrowserIdentity option>
     }
 
 
-type UserRegistryPort = { standing: BrowserIdentity -> UserStanding option }
+/// The user registry. standing reads the standing of a user from the registry, which can take a while; None when the
+/// registry has no standing for the user or cannot be read.
+type UserRegistryPort = { standing: BrowserIdentity -> Async<UserStanding option> }
 
 
 /// Reads a patient from the EHR. The EHR is read at the launch and again at a challenge.
 type EhrPatientPort =
     {
-        /// The patient with a patient id, with its ages calculated at the read. None when the EHR
-        /// has no patient for the id. The Session then opens without EHR data.
-        read: string -> CorePatient option
+        /// The patient with a patient id, with its ages calculated at the read, which can take a while. None when
+        /// the EHR has no patient for the id. The Session then opens without EHR data.
+        read: string -> Async<CorePatient option>
         /// The patient data of an EHR patient. The composition root adds the estimates.
         patientData: CorePatient -> CorePatientData
     }

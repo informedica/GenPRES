@@ -126,7 +126,7 @@ let signedIn zone at (record: string * Session.SessionRecord) (challenge: Sessio
             at
             (Store.counter "id")
             StubDatabase.digest
-            Store.registry
+            (Store.registry >> async.Return)
             ignore
             sid
             (Store.signature sid "1234" "k-1" plan)
@@ -265,7 +265,7 @@ let localDateTests =
                                 (Store.counter "id")
                                 StubDatabase.digest
                                 reading
-                                Store.registry
+                                (Store.registry >> async.Return)
                                 sid
                                 (plan, Store.token sid, None)
                                 state
