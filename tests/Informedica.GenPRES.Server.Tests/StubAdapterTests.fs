@@ -1400,6 +1400,58 @@ module SessionStubTests =
                         | other -> failtest $"expected Opened, got {other}"
                     }
 
+                    testAsync "a launch that expires while the code is redeemed still opens" {
+                        let ids, d = fixture ()
+                        let clock = ref t0
+
+                        // The identity provider answers after the launch has expired.
+                        let idp =
+                            { d.idp with
+                                redeem =
+                                    fun code ->
+                                        clock.Value <- t0 + lifetime + TimeSpan.FromSeconds 1.0
+                                        d.idp.redeem code
+                            }
+
+                        let port =
+                            StubDatabase.makeSessionPort
+                                ignore
+                                TimeZoneInfo.Utc
+                                Session.defaultIdleLifetime
+                                (fun () -> clock.Value)
+                                ids
+                                (codes ())
+                                salts
+                                codeMac
+                                (verifyAt t0)
+                                idp
+                                d.registry
+                                StubAdapters.ehrPatients
+                                (fun () -> None)
+                                (StubMail.make ()).port
+                                seeded
+
+                        let! redirect = port.present (launch1, keyA)
+
+                        let st =
+                            match redirect with
+                            | LaunchResult.RedirectTo(_, st) -> st
+                            | other -> failtest $"{other}"
+
+                        let! opened =
+                            port.callback
+                                {
+                                    State = st
+                                    StateCookie = Some st
+                                    Code = Some(d.issue "prescriber" "patient-1")
+                                    Error = None
+                                }
+
+                        match opened with
+                        | CallbackResult.Opened _ -> ()
+                        | other -> failtest $"expected Opened, got {other}"
+                    }
+
                     test "a mail that throws is reported with its subject and the other mails still go out" {
                         let warnings = ResizeArray<string>()
                         let send, sent = failingFor "code"

@@ -921,8 +921,8 @@ module StubDatabase =
         let standingOf (keys: Session.ReadKeys option) = keys |> Option.bind (fun k -> registry.standing k.Identity)
 
         // A callback that must redeem its code: the launch record and the code, or None.
-        let toRedeem cb s =
-            match Session.checkCallback (now ()) s cb with
+        let toRedeem at cb s =
+            match Session.checkCallback at s cb with
             | Session.CallbackCheck.Redeem(record, code) -> Some(record, code)
             | Session.CallbackCheck.Answered _ -> None
 
@@ -946,10 +946,12 @@ module StubDatabase =
 
         // A callback runs in two steps with the rows of the login loaded in between: redeeming the code gives the
         // login, and opening the session then finds the newest session of that login to supersede.
+        // The launch is checked at the time before the reads, so a launch that expires during the reads still opens.
         let callbackStep cb s =
-            let identity, standing, ehr = toRedeem cb s |> callbackReads
+            let at = now ()
+            let identity, standing, ehr = toRedeem at cb s |> callbackReads
 
-            match Session.redeem (now ()) identity standing s cb with
+            match Session.redeem at identity standing s cb with
             | Session.Redeemed.Answered(s, result, writes) -> s, result, writes
             | Session.Redeemed.Identified(record, identity, standing) ->
                 store.load (Slice.Login identity.Login) s
