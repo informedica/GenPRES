@@ -1005,6 +1005,27 @@ let sliceTests engine =
     testList
         "the rows a request can touch"
         [
+            test "a callback loads its Launch at the time it names, also when the Launch expired after that time" {
+                withSessions
+                    engine
+                    (fun db ->
+                        insertLaunch db "n-1" (t0.AddMinutes 2.0)
+
+                        // the store's own clock is past the expiry of the Launch
+                        let store = SqlSessions.store ignore db TimeZoneInfo.Utc (fun () -> t0.AddMinutes 5.0)
+
+                        store.load (StubDatabase.Slice.LaunchState("state-n-1", t0)) emptyState
+                        |> _.Launches
+                        |> Map.containsKey "n-1"
+                        |> Expect.isTrue "loaded at the time the callback was checked"
+
+                        store.load (StubDatabase.Slice.LaunchState("state-n-1", t0.AddMinutes 5.0)) emptyState
+                        |> _.Launches
+                        |> Map.containsKey "n-1"
+                        |> Expect.isFalse "absent at a time past its expiry"
+                    )
+            }
+
             test "a Session and the record of the patient it was opened on" {
                 withSessions
                     engine

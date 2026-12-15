@@ -1,6 +1,7 @@
 module Informedica.GenPRES.Server.Tests.StubAdapterTests
 
 open System
+open System.Threading.Tasks
 open Expecto
 open Expecto.Flip
 open Informedica.GenForm.Lib
@@ -1452,6 +1453,79 @@ module SessionStubTests =
                         match opened with
                         | CallbackResult.Opened _ -> ()
                         | other -> failtest $"expected Opened, got {other}"
+                    }
+
+                    testAsync "a callback sent again while the first one reads opens the same session for both" {
+                        let ids, d = fixture ()
+                        let redeemed = ref 0
+                        let release = TaskCompletionSource()
+
+                        // The first redeem takes the code and then waits; a second redeem of the code gets no
+                        // identity and answers at once.
+                        let idp =
+                            { d.idp with
+                                redeem =
+                                    fun code ->
+                                        async {
+                                            let! identity = d.idp.redeem code
+                                            redeemed.Value <- redeemed.Value + 1
+
+                                            if identity.IsSome then
+                                                do! release.Task |> Async.AwaitTask
+
+                                            return identity
+                                        }
+                            }
+
+                        let port =
+                            StubDatabase.makeSessionPort
+                                ignore
+                                TimeZoneInfo.Utc
+                                Session.defaultIdleLifetime
+                                (fun () -> t0)
+                                ids
+                                (codes ())
+                                salts
+                                codeMac
+                                (verifyAt t0)
+                                idp
+                                d.registry
+                                StubAdapters.ehrPatients
+                                (fun () -> None)
+                                (StubMail.make ()).port
+                                seeded
+
+                        let! redirect = port.present (launch1, keyA)
+
+                        let st =
+                            match redirect with
+                            | LaunchResult.RedirectTo(_, st) -> st
+                            | other -> failtest $"{other}"
+
+                        let cb =
+                            {
+                                State = st
+                                StateCookie = Some st
+                                Code = Some(d.issue "prescriber" "patient-1")
+                                Error = None
+                            }
+
+                        let first = port.callback cb |> Async.StartAsTask
+                        let second = port.callback cb |> Async.StartAsTask
+
+                        // Without the sharing, the second callback answers while the first one waits.
+                        let! _ = Task.WhenAny(second, Task.Delay 500) |> Async.AwaitTask
+                        release.SetResult()
+
+                        let! first = first |> Async.AwaitTask
+                        let! second = second |> Async.AwaitTask
+
+                        redeemed.Value |> Expect.equal "the code is redeemed once" 1
+
+                        match first, second with
+                        | CallbackResult.Opened(a, _), CallbackResult.Opened(b, _) ->
+                            b |> Expect.equal "the same session" a
+                        | other -> failtest $"expected Opened twice, got %A{other}"
                     }
 
                     test "a mail that throws is reported with its subject and the other mails still go out" {
