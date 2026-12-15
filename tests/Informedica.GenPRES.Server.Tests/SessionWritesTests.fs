@@ -60,7 +60,7 @@ let callbackCounting (d: StubDirectory.Directory) newId (count: int ref) state c
         count.Value <- count.Value + 1
         d.idp.redeem code
 
-    Session.callback
+    Session.Ports.callback
         t0
         newId
         (codes ())
@@ -173,7 +173,7 @@ let machineTests =
                 let state, cb = presentedFor "prescriber" "n-1" d (ids ()) seeded
 
                 let whole =
-                    Session.callback
+                    Session.Ports.callback
                         t0
                         (ids ())
                         (codes ())
@@ -186,14 +186,18 @@ let machineTests =
                         cb
 
                 let halves =
-                    match Session.redeem t0 redeem Store.registry state cb with
+                    let identity = redeem ()
+                    let standing = identity |> Option.bind Store.registry
+                    let ehr = StubAdapterTests.StubAdapters.ehrPatients.read "stub-patient"
+
+                    match Session.redeem t0 identity standing state cb with
                     | Session.Redeemed.Identified(record, identity, standing) ->
                         Session.openAfterRedeem
                             t0
                             (ids ())
                             (codes ())
                             codeMac
-                            StubAdapterTests.StubAdapters.ehrPatients
+                            ehr
                             ignore
                             (record, identity, standing)
                             state
@@ -289,7 +293,7 @@ let machineTests =
                 let token = state.Sessions[sid].Opened.OpenedToken.Value
 
                 let state, challenge, _ =
-                    Session.challenge
+                    Session.Ports.challenge
                         t0
                         newId
                         StubDatabase.digest
@@ -314,7 +318,7 @@ let machineTests =
                     }
 
                 let _, answer, writes =
-                    Session.commit
+                    Session.Ports.commit
                         TimeZoneInfo.Utc
                         t0
                         newId
@@ -344,7 +348,7 @@ let machineTests =
 
                 // three wrong PINs: the last ends the Session
                 let wrong (state, _, _) key =
-                    Session.commit
+                    Session.Ports.commit
                         TimeZoneInfo.Utc
                         t0
                         newId
@@ -552,7 +556,7 @@ let credentialWrites =
                 let state, attempt, _, newId, d = suspended ()
 
                 let supply state code =
-                    Session.supplyPin
+                    Session.Ports.supplyPin
                         t0
                         newId
                         salts
@@ -585,7 +589,7 @@ let credentialWrites =
                 let code = "000001"
 
                 let _, answer, writes =
-                    Session.supplyPin
+                    Session.Ports.supplyPin
                         t0
                         newId
                         salts
@@ -671,7 +675,7 @@ let flightWrites =
                         let token = state.Sessions[sid].Opened.OpenedToken.Value
 
                         match
-                            Session.challenge
+                            Session.Ports.challenge
                                 t0
                                 newId
                                 StubDatabase.digest
@@ -713,7 +717,7 @@ let flightWrites =
                 let token = state.Sessions[sid].Opened.OpenedToken.Value
 
                 let issue state =
-                    Session.challenge
+                    Session.Ports.challenge
                         t0
                         newId
                         StubDatabase.digest
@@ -746,7 +750,7 @@ let flightWrites =
 
                 // a challenge first, then data the Session did not open on
                 let state, _, _ =
-                    Session.challenge
+                    Session.Ports.challenge
                         t0
                         newId
                         StubDatabase.digest
@@ -758,7 +762,7 @@ let flightWrites =
 
                 // the EHR now says another ward
                 let _, answer, writes =
-                    Session.challenge
+                    Session.Ports.challenge
                         t0
                         newId
                         StubDatabase.digest
@@ -784,7 +788,7 @@ let flightWrites =
                 let issue port notice (state: Session.State) =
                     let token = state.Sessions[sid].Opened.OpenedToken.Value
 
-                    Session.challenge
+                    Session.Ports.challenge
                         t0
                         newId
                         StubDatabase.digest
@@ -819,7 +823,7 @@ let flightWrites =
                     }
 
                 let state, answer, _ =
-                    Session.commit
+                    Session.Ports.commit
                         TimeZoneInfo.Utc
                         t0
                         newId
@@ -853,7 +857,7 @@ let flightWrites =
                 let token = state.Sessions[sid].Opened.OpenedToken.Value
 
                 let state, challenge, _ =
-                    Session.challenge
+                    Session.Ports.challenge
                         t0
                         newId
                         StubDatabase.digest
@@ -878,7 +882,7 @@ let flightWrites =
                     }
 
                 let state, answer, writes =
-                    Session.commit
+                    Session.Ports.commit
                         TimeZoneInfo.Utc
                         t0
                         newId
@@ -899,7 +903,7 @@ let flightWrites =
 
                 // the same Submission again: the answer it already has, and only the heartbeat
                 let _, again, writes =
-                    Session.commit
+                    Session.Ports.commit
                         TimeZoneInfo.Utc
                         t0
                         newId

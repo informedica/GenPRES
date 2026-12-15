@@ -163,7 +163,9 @@ let userRegistryTests =
 
                 let port, _ = unreadable ()
 
-                match Session.redeem SessionStub.t0 (fun _ -> Some identity) port.standing state cb with
+                let standing = port.standing identity
+
+                match Session.redeem SessionStub.t0 (Some identity) standing state cb with
                 | Session.Redeemed.Answered(state, result, _) ->
                     match result with
                     | CallbackResult.Refused(LaunchRefusal.NoRole, _) -> ()

@@ -25,11 +25,11 @@ module Machine =
         ServerApi.Session.present now newId verify authorizeUrl state launch |> answered
 
     let callback now newId newCode codeMac redeem standing ehrPatients send state cb =
-        Session.callback now newId newCode codeMac redeem standing ehrPatients send state cb
+        Session.Ports.callback now newId newCode codeMac redeem standing ehrPatients send state cb
         |> answered
 
     let supplyPin now newId newSalt codeMac standing ehrPatients send attempt code pin state =
-        ServerApi.Session.supplyPin now newId newSalt codeMac standing ehrPatients send attempt code pin state
+        Session.Ports.supplyPin now newId newSalt codeMac standing ehrPatients send attempt code pin state
         |> answered
 
     let find now id state = ServerApi.Session.find now id state |> answered
@@ -43,7 +43,7 @@ module Machine =
     let openVersion now newId sid id state = ServerApi.Session.openVersion now newId sid id state |> answered
 
     let challenge now newId digest ehrPatients sid request state =
-        ServerApi.Session.challenge now newId digest ehrPatients (fun _ -> None) sid request state
+        Session.Ports.challenge now newId digest ehrPatients (fun _ -> None) sid request state
         |> answered
 
 
@@ -1397,6 +1397,58 @@ module SessionStubTests =
                             do! port.close id
                             let! gone = port.find id
                             gone |> Expect.equal "closed" SessionLookup.NotFound
+                        | other -> failtest $"expected Opened, got {other}"
+                    }
+
+                    testAsync "a launch that expires while the code is redeemed still opens" {
+                        let ids, d = fixture ()
+                        let clock = ref t0
+
+                        // The identity provider answers after the launch has expired.
+                        let idp =
+                            { d.idp with
+                                redeem =
+                                    fun code ->
+                                        clock.Value <- t0 + lifetime + TimeSpan.FromSeconds 1.0
+                                        d.idp.redeem code
+                            }
+
+                        let port =
+                            StubDatabase.makeSessionPort
+                                ignore
+                                TimeZoneInfo.Utc
+                                Session.defaultIdleLifetime
+                                (fun () -> clock.Value)
+                                ids
+                                (codes ())
+                                salts
+                                codeMac
+                                (verifyAt t0)
+                                idp
+                                d.registry
+                                StubAdapters.ehrPatients
+                                (fun () -> None)
+                                (StubMail.make ()).port
+                                seeded
+
+                        let! redirect = port.present (launch1, keyA)
+
+                        let st =
+                            match redirect with
+                            | LaunchResult.RedirectTo(_, st) -> st
+                            | other -> failtest $"{other}"
+
+                        let! opened =
+                            port.callback
+                                {
+                                    State = st
+                                    StateCookie = Some st
+                                    Code = Some(d.issue "prescriber" "patient-1")
+                                    Error = None
+                                }
+
+                        match opened with
+                        | CallbackResult.Opened _ -> ()
                         | other -> failtest $"expected Opened, got {other}"
                     }
 
@@ -3244,7 +3296,7 @@ module SessionStubTests =
             let submitAt now ids send state sid (s: Signature) =
                 StubDatabase.submitWith
                     StubDatabase.persistNothing
-                    (fun st -> Session.commit TimeZoneInfo.Utc now ids StubDatabase.digest registry send sid s st)
+                    (fun st -> Session.Ports.commit TimeZoneInfo.Utc now ids StubDatabase.digest registry send sid s st)
                     state
 
             let submit state sid s = submitAt t0 (counter "id") ignore state sid s

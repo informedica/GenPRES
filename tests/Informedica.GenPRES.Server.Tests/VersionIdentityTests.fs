@@ -9,6 +9,7 @@ open Informedica.GenPRES.Shared.Types
 open Informedica.Utils.Lib.BCL
 open Informedica.GenUnits.Lib
 open ServerApi
+open Informedica.GenPRES.Server.Tests.TestHelpers
 open Informedica.GenPRES.Server.Tests.TestDates
 
 module CoreBirthDate = Informedica.GenCore.Lib.Patients.BirthDate
@@ -120,7 +121,7 @@ let signedIn zone at (record: string * Session.SessionRecord) (challenge: Sessio
     let state = { Store.stateOf [ record ] [] with Challenges = Map.ofList [ sid, challenge ] }
 
     let state, answer, _ =
-        Session.commit
+        Session.Ports.commit
             zone
             at
             (Store.counter "id")
@@ -259,7 +260,7 @@ let localDateTests =
                         let state = Store.stateOf [ sid, record ] []
 
                         let _, outcome, _ =
-                            Session.challenge
+                            Session.Ports.challenge
                                 lateEvening
                                 (Store.counter "id")
                                 StubDatabase.digest
