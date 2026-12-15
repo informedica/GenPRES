@@ -102,21 +102,28 @@ module NutritionSlot =
         """
 
 
-    /// The least width of a field row: the first item with the room for a severity mark, the frequency with its
-    /// inner buttons, the dose with all its buttons, the dose per time without buttons, the column of the action,
-    /// and the gaps. A narrower row stacks its items in one column.
-    let fieldRowWidth =
+    /// The least width of a field row whose second column has the width frequencyMinWidth: the first item with
+    /// the room for a severity mark, the second column, the dose with all its buttons, the dose per time without
+    /// buttons, the column of the action, and the gaps. A narrower row stacks its items in one column.
+    let fieldRowWidth frequencyMinWidth =
         200
         + Components.QuantityField.markWidth
-        + Components.QuantityField.fieldWidthInnerSlots
+        + frequencyMinWidth
         + Components.QuantityField.fieldWidth
         + Components.QuantityField.fieldWidthWithoutSlots
         + actionWidth
         + 4 * 16
 
 
-    /// The container query that holds when a box is narrower than a field row, so the field row stacks its items.
-    let stackedQuery = $"@container (max-width: %i{fieldRowWidth - 1}px)"
+    /// The container query that holds when a box is narrower than a field row whose second column has the width
+    /// frequencyMinWidth, so the field row stacks its items.
+    let stackedQueryFor frequencyMinWidth =
+        $"@container (max-width: %i{fieldRowWidth frequencyMinWidth - 1}px)"
+
+
+    /// The container query that holds when a box is narrower than a field row with the frequency in its second
+    /// column, so the field row stacks its items.
+    let stackedQuery = stackedQueryFor Components.QuantityField.fieldWidthInnerSlots
 
 
     /// The class of the box that lays out the items of a field row.
@@ -153,7 +160,7 @@ module NutritionSlot =
                     "flexWrap" ==> "nowrap"
                     "gap" ==> 2
                     "alignItems" ==> "flex-end"
-                    stackedQuery
+                    stackedQueryFor frequencyMinWidth
                     ==> createObj
                             [
                                 "display" ==> "grid"
