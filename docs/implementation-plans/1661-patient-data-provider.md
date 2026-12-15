@@ -116,14 +116,16 @@ selects the new library, and the server behaves as before. Step 2 goes over the 
 ### Step 2: the library with the patient mapping (dataservices)
 
 - `src/Informedica.DataServices.Lib/`: the project, referencing `Informedica.GenCORE.Lib`; `Types.fs`
-  (`PatientDataSource`, `AdmissionRow`, `SignalValue`, `SignalRow`, `SourceRecord`) and `Mapping.fs`: the settings
+  (`ParameterIds`, `AdmissionRow`, `SignalValue`, `SignalRow`, `SourceRecord`) and `Mapping.fs`: the settings
   that hold the parameter ids and the departments of the logical units, without defaults in the code; the parse of
-  the mapping file into the settings; and the mapping of a record to a patient, the gender from its signal
-  (`MappingError`, `currentAdmission`, `department`, `name`, `latest`, `weightValue`, `heightValue`, `birthDate`,
-  `gestationalAge`, `weight`, `height`, `toPatient`, and the functions the prototype adds for the file and the
-  gender).
-- `tests/Informedica.DataServices.Tests/`: `Main.fs`, `Pipe.fs` and `MappingTests.fs`, without the tests of the
+  the mapping file into the settings, with its errors as `SettingsError`; and the mapping of a record to a patient,
+  the gender from its signal (`MappingError`, `currentAdmission`, `department`, `name`, `latest`, `weightValue`,
+  `heightValue`, `birthDate`, `gestationalAge`, `weight`, `height`, `toPatient`, and the functions the prototype
+  adds for the file and the gender).
+- `tests/Informedica.DataServices.Tests/`: `Main.fs` and `MappingTests.fs`, without the tests of the
   provider.
+- `data/config/patient-data.json`, the demo mapping file, which a test of `MappingTests.fs` parses; its `!` line in
+  `.gitignore`, and the comment on `data/config` in `.dockerignore`.
 - `GenPRES.sln`, and `.gitignore` with the `!` lines of both folders.
 - `scripts/DependencyRule.fsx` (line 50): `Informedica.DataServices.Lib` in `Ring.Infrastructure`. The diagram in
   `ARCHITECTURE.md` is regenerated with `dotnet fsi scripts/ProjectGraph.fsx --write`, which CI checks
@@ -135,6 +137,7 @@ selects the new library, and the server behaves as before. Step 2 goes over the 
 
 - `paket.dependencies`: `Microsoft.Data.SqlClient ~> 6` in the `Main` group; `paket.lock`; the library's
   `paket.references`. `CONTRIBUTING.md` notes the new dependency, as it does Npgsql (line 153).
+- `Types.fs`: `PatientDataSource`, the source the patient data is read from.
 - `Sql.fs`: `Schema`, `mv6`, `dataPlatform`, `current`, `admissionsQuery`, `signalsQuery` (the parameter ids from
   the settings), `readAll`,
   `addHospitalNumber`, `run`, `readAdmissions`, `readSignals`, `readRecord`.

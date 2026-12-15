@@ -181,6 +181,7 @@
 !/data/localization/*.tsv
 !/data/config/
 !/data/config/help.json
+!/data/config/patient-data.json
 !/data/cache/
 !/data/cache/*.demo
 !/data/cache/interactions/
@@ -210,6 +211,8 @@
 !/src/Informedica.GenCORE.Lib/
 !/src/Informedica.GenCORE.Lib/Scripts/
 !/src/Informedica.GenCORE.Lib/Notebooks/
+# Informedica.DataServices.Lib
+!/src/Informedica.DataServices.Lib/
 # Informedica.Logging.Lib
 !/src/Informedica.Logging.Lib/
 !/src/Informedica.Logging.Lib/Scripts/
@@ -307,6 +310,8 @@
 # Informedica.Agents.Tests
 !/tests/Informedica.Agents.Tests/
 !/tests/Informedica.Agents.Tests/Scripts/
+# Informedica.DataServices.Tests
+!/tests/Informedica.DataServices.Tests/
 # Informedica.Logging.Tests
 !/tests/Informedica.Logging.Tests/
 !/tests/Informedica.Logging.Tests/Scripts/

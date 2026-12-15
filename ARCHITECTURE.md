@@ -37,6 +37,7 @@ graph BT
     end
     subgraph Infrastructure
         Agents_Lib["Agents.Lib"]
+        DataServices_Lib["DataServices.Lib"]
         FTK_Lib["FTK.Lib"]
         NKF_Lib["NKF.Lib"]
         ZForm_Lib["ZForm.Lib"]
@@ -66,6 +67,7 @@ graph BT
     GenUNITS_Lib --> Utils_Lib
     Agents_Lib --> Utils_Lib
     Agents_Lib --> Logging_Lib
+    DataServices_Lib --> GenCORE_Lib
     FTK_Lib --> ZForm_Lib
     NKF_Lib --> ZForm_Lib
     ZForm_Lib --> ZIndex_Lib
@@ -85,7 +87,7 @@ graph BT
     classDef Contract fill:#ede9fe,stroke:#6d28d9,color:#4c1d95
     class GenPRES_Shared Contract
     classDef Infrastructure fill:#dcfce7,stroke:#15803d,color:#14532d
-    class Agents_Lib,FTK_Lib,NKF_Lib,ZForm_Lib,ZIndex_Lib Infrastructure
+    class Agents_Lib,DataServices_Lib,FTK_Lib,NKF_Lib,ZForm_Lib,ZIndex_Lib Infrastructure
     classDef Presentation fill:#ffedd5,stroke:#c2410c,color:#7c2d12
     class GenPRES_Server,MCP_Lib,MCP_Server Presentation
     classDef Client fill:#fee2e2,stroke:#b91c1c,color:#7f1d1d
@@ -96,7 +98,7 @@ graph BT
     linkStyle 3 stroke:#ef4444,stroke-width:2px
 ```
 
-20 projects, 26 project references. An arrow points at the dependency. A green arrow points
+21 projects, 27 project references. An arrow points at the dependency. A green arrow points
 inward, as the dependency rule wants. A dashed red arrow is an outward reference the rule still tolerates but that should
 not exist; the reasons are in `scripts/DependencyRule.fsx`.
 <!-- project-graph:end -->
