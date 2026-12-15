@@ -75,6 +75,7 @@ graph BT
     GenPRES_Server --> GenPRES_Shared
     GenPRES_Server --> GenORDER_Lib
     GenPRES_Server --> GenINTERACT_Lib
+    GenPRES_Server --> DataServices_Lib
     MCP_Lib --> GenORDER_Lib
     MCP_Lib --> GenPRES_Shared
     MCP_Server --> MCP_Lib
@@ -98,7 +99,7 @@ graph BT
     linkStyle 3 stroke:#ef4444,stroke-width:2px
 ```
 
-21 projects, 27 project references. An arrow points at the dependency. A green arrow points
+21 projects, 28 project references. An arrow points at the dependency. A green arrow points
 inward, as the dependency rule wants. A dashed red arrow is an outward reference the rule still tolerates but that should
 not exist; the reasons are in `scripts/DependencyRule.fsx`.
 <!-- project-graph:end -->

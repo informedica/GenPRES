@@ -13,6 +13,7 @@ module Adapters =
     // Opened after the contract model, so the order context and order plan ports, which take domain values, read
     // unqualified.
     open Informedica.GenOrder.Lib
+    open Informedica.DataServices.Lib
 
     module ConsoleWriter = Informedica.Utils.Lib.ConsoleWriter.NewLineTime
 
@@ -338,9 +339,11 @@ module Adapters =
                 Error $"the session store could not be prepared: %s{e.Message}"
 
 
-    /// Makes the server environment. store is the database of the session store: when set, the session port runs
-    /// over the record in that database; when unset, over a record in memory.
-    let makeAppEnvWith
+    /// Makes the server environment. patientData is the source of the hospital patient data provider with its
+    /// mapping; None reads the stub EHR patients. store is the database of the session store: when set, the session
+    /// port runs over the record in that database; when unset, over a record in memory.
+    let makeAppEnvWithSources
+        (patientData: (PatientDataSource * Mapping.Settings) option)
         (demo: bool)
         (defaultLocation: string option)
         (store: SqlSchema.Database option)
@@ -454,9 +457,17 @@ module Adapters =
                     (fun launch -> LaunchSeal.verify DateTime.UtcNow launchKey launch)
                     directory.idp
                     directory.registry
-                    // The stub EHR data, completed by GenCORE with the loaded resources; the test patients are
-                    // measured on the local date.
-                    (StubEhrPatient.portAt today
+                    // The EHR data, completed by GenCORE with the loaded resources: from the hospital patient data
+                    // provider when it is configured, else the stub, whose test patients are measured on the local
+                    // date.
+                    ((match patientData with
+                      | Some(source, mapping) ->
+                          PatientDataAdapter.portAt
+                              (fun msg -> ConsoleWriter.writeWarningMessage $"patient data: %s{msg}")
+                              mapping
+                              source
+                              today
+                      | None -> StubEhrPatient.portAt today)
                      |> Patient.completing today (patientDataResourcesOf provider))
                     // the resources GenCORE estimates a signed version again with when its age changed
                     (patientDataResourcesOf provider)
@@ -467,3 +478,8 @@ module Adapters =
                     ))
             logger = requestLogger
         }
+
+
+    /// Makes the server environment on the stub EHR patients; see makeAppEnvWithSources.
+    let makeAppEnvWith demo defaultLocation store zone sessionIdle launchKey directory mail provider =
+        makeAppEnvWithSources None demo defaultLocation store zone sessionIdle launchKey directory mail provider
