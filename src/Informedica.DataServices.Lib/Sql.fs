@@ -6,6 +6,7 @@ module Sql =
 
     open System
     open System.Data
+    open System.Threading
     open System.Threading.Tasks
     open Microsoft.Data.SqlClient
 
@@ -35,8 +36,8 @@ WHERE p.HospitalNumber = @hn
 
 
     /// The number, date and text signals of the parameter ids for every admission of the hospital number @hn, a text
-    /// signal with the text of its choice. Signals marked as an error are left out. The ids are integers of the
-    /// mapping file, never input.
+    /// signal with the text of its choice. Signals marked as an error and signals of junk admissions are left out. The
+    /// ids are integers of the mapping file, never input.
     let signalsQuery schema ids =
         let numberIds =
             [ ids.BirthWeight; ids.Height; ids.GestationalDays; ids.GestationalWeeks ]
@@ -50,6 +51,7 @@ JOIN %s{schema}.Patients p ON p.PatientID = s.PatientID
 JOIN %s{schema}.Parameters par ON par.ParameterID = s.ParameterID
 LEFT JOIN %s{schema}.Units u ON u.UnitID = par.UnitID
 WHERE p.HospitalNumber = @hn
+  AND ISNULL(p.IsJunk, 0) = 0
   AND s.ParameterID IN (%s{idList numberIds})
   AND s.Value IS NOT NULL
   AND ISNULL(s.Error, 0) = 0
@@ -58,6 +60,7 @@ SELECT s.ParameterID, s.Time, NULL, NULL, s.Value, NULL
 FROM %s{schema}.DateTimeSignals s
 JOIN %s{schema}.Patients p ON p.PatientID = s.PatientID
 WHERE p.HospitalNumber = @hn
+  AND ISNULL(p.IsJunk, 0) = 0
   AND s.ParameterID IN (%s{idList [ ids.BirthDate ]})
   AND s.Value IS NOT NULL
   AND ISNULL(s.Error, 0) = 0
@@ -67,6 +70,7 @@ FROM %s{schema}.TextSignals s
 JOIN %s{schema}.Patients p ON p.PatientID = s.PatientID
 JOIN %s{schema}.ParametersText pt ON pt.ParameterID = s.ParameterID AND pt.TextID = s.TextID
 WHERE p.HospitalNumber = @hn
+  AND ISNULL(p.IsJunk, 0) = 0
   AND s.ParameterID IN (%s{idList [ ids.Gender ]})
   AND pt.Text IS NOT NULL
   AND ISNULL(s.Error, 0) = 0
@@ -79,18 +83,19 @@ WHERE p.HospitalNumber = @hn
         if r.IsDBNull i then None else Some(r.GetFieldValue<'T> i)
 
 
-    /// Reads every row of a query, with the parameters addParameters adds, mapped by row.
-    let private readAll conn (timeout: TimeSpan) sql addParameters row =
+    /// Reads every row of a query, with the parameters addParameters adds, mapped by row. The token cancels the
+    /// connection, the query and the read of the rows.
+    let private readAll conn (timeout: TimeSpan) sql addParameters row (ct: CancellationToken) =
         task {
             use connection = new SqlConnection(conn)
-            do! connection.OpenAsync()
+            do! connection.OpenAsync ct
             use cmd = new SqlCommand(sql, connection)
             cmd.CommandTimeout <- int timeout.TotalSeconds
             addParameters cmd.Parameters
-            use! r = cmd.ExecuteReaderAsync()
+            use! r = cmd.ExecuteReaderAsync ct
             let rows = ResizeArray()
 
-            while! r.ReadAsync() do
+            while! r.ReadAsync ct do
                 rows.Add(row r)
 
             return rows |> List.ofSeq
@@ -102,17 +107,19 @@ WHERE p.HospitalNumber = @hn
         ps.Add("@hn", SqlDbType.VarChar, 50).Value <- hn
 
 
-    /// Runs a read with a time limit of twice the query timeout: the result, or the message of the failure.
-    let run (timeout: TimeSpan) (read: unit -> Task<'T>) =
+    /// Runs a read with a time limit of twice the query timeout: the result, or the message of the failure. At the
+    /// time limit the token of the read is cancelled, which stops the read.
+    let run (timeout: TimeSpan) (read: CancellationToken -> Task<'T>) =
+        use cts = new CancellationTokenSource(timeout + timeout)
+
         try
-            read().WaitAsync(timeout + timeout).GetAwaiter().GetResult() |> Ok
+            (read cts.Token).WaitAsync(cts.Token).GetAwaiter().GetResult() |> Ok
         with e ->
-            let e = if isNull e.InnerException then e else e.InnerException
             Error e.Message
 
 
     /// Reads the admissions of a hospital number.
-    let readAdmissions conn timeout schema hn =
+    let readAdmissions conn timeout schema hn ct =
         readAll
             conn
             timeout
@@ -130,10 +137,11 @@ WHERE p.HospitalNumber = @hn
                     LogicalUnit = opt r "LogicalUnit"
                 }
             )
+            ct
 
 
     /// Reads the signals of the parameter ids for a hospital number.
-    let readSignals conn timeout schema ids hn =
+    let readSignals conn timeout schema ids hn ct =
         readAll
             conn
             timeout
@@ -154,13 +162,15 @@ WHERE p.HospitalNumber = @hn
                     Value = value
                 }
             )
+            ct
 
 
-    /// Reads the record of a hospital number from one database, with the signals of the parameter ids.
-    let readRecord conn timeout schema ids hn =
+    /// Reads the record of a hospital number from one database, with the signals of the parameter ids, until the
+    /// token is cancelled.
+    let readRecord conn timeout schema ids hn ct =
         task {
-            let! admissions = readAdmissions conn timeout schema hn
-            let! signals = readSignals conn timeout schema ids hn
+            let! admissions = readAdmissions conn timeout schema hn ct
+            let! signals = readSignals conn timeout schema ids hn ct
 
             return
                 {

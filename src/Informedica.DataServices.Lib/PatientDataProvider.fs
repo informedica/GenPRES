@@ -33,15 +33,15 @@ module PatientDataProvider =
 
 
     /// Reads the record of a hospital number, with the signals of the parameter ids, from the source: MV6 from both
-    /// its databases, the data platform from its single database.
-    let fetch timeout ids source hn =
+    /// its databases, the data platform from its single database. The token cancels the read.
+    let fetch timeout ids source hn ct =
         task {
             match source with
             | PatientDataSource.Mv6(prod, arch) ->
-                let! p = Sql.readRecord prod timeout Sql.mv6 ids hn
-                let! a = Sql.readRecord arch timeout Sql.mv6 ids hn
+                let! p = Sql.readRecord prod timeout Sql.mv6 ids hn ct
+                let! a = Sql.readRecord arch timeout Sql.mv6 ids hn ct
                 return merge p a
-            | PatientDataSource.DataPlatform conn -> return! Sql.readRecord conn timeout Sql.dataPlatform ids hn
+            | PatientDataSource.DataPlatform conn -> return! Sql.readRecord conn timeout Sql.dataPlatform ids hn ct
         }
 
 
@@ -50,7 +50,7 @@ module PatientDataProvider =
         if not (isHospitalNumber pid) then
             Error ReadError.NotAHospitalNumber
         else
-            match Sql.run timeout (fun () -> fetch timeout settings.Parameters source pid) with
+            match Sql.run timeout (fetch timeout settings.Parameters source pid) with
             | Error msg -> Error(ReadError.SourceFailed msg)
             | Ok record ->
                 match record |> Mapping.toPatient settings now pid with
