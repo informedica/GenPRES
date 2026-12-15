@@ -237,7 +237,7 @@ WHERE %s{loginCondition}
     /// The hospital number of the patient the user with the login @login has open. UsersPatientsLog logs every entry
     /// to a patient file; the query takes the entry without a ToTime, so the file is not closed yet, with the latest
     /// FromTime not before @since, so an entry left open by a crash does not stay active. A user with files open on
-    /// two computers has the one opened last.
+    /// two computers has the one opened last. Deleted users and service users are left out, as the users query does.
     let activePatientQuery schema =
         $"""
 SELECT TOP 1 p.HospitalNumber
@@ -245,6 +245,8 @@ FROM %s{schema}.UsersPatientsLog upl
 JOIN %s{schema}.Users u ON u.UserID = upl.UserID
 JOIN %s{schema}.Patients p ON p.PatientID = upl.PatientID
 WHERE %s{loginCondition}
+  AND ISNULL(u.IsDeleted, 0) = 0
+  AND ISNULL(u.IsServiceUser, 0) = 0
   AND upl.ToTime IS NULL
   AND upl.FromTime >= @since
 ORDER BY upl.FromTime DESC

@@ -102,4 +102,10 @@ let userTests =
                 sql |> Expect.stringContains "not stale" "upl.FromTime >= @since"
                 sql |> Expect.stringContains "latest" "ORDER BY upl.FromTime DESC"
             }
+
+            test "the active patient query leaves out deleted users and service users" {
+                let sql = Sql.activePatientQuery Sql.mv6
+                sql |> Expect.stringContains "deleted" "ISNULL(u.IsDeleted, 0) = 0"
+                sql |> Expect.stringContains "service" "ISNULL(u.IsServiceUser, 0) = 0"
+            }
         ]
