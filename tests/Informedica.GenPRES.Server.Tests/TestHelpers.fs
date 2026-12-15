@@ -9,14 +9,16 @@ open Informedica.GenPRES.Shared.Types
 /// The session machine members the tests compose from the members the server calls.
 module Session =
 
-    /// The Session functions over the ports: each runs the reads the session port runs before it, and then the
-    /// function on the values read.
+    /// The Session functions over the ports: each runs the reads the session port runs before it, at once, and then
+    /// the function on the values read.
     module Ports =
 
         let ehrOf (ehrPatients: EhrPatientPort) (keys: Session.ReadKeys option) =
-            keys |> Option.bind (fun k -> ehrPatients.read k.PatientId)
+            keys
+            |> Option.bind (fun k -> ehrPatients.read k.PatientId |> Async.RunSynchronously)
 
-        let standingOf standing (keys: Session.ReadKeys option) = keys |> Option.bind (fun k -> standing k.Identity)
+        let standingOf standing (keys: Session.ReadKeys option) =
+            keys |> Option.bind (fun k -> standing k.Identity |> Async.RunSynchronously)
 
 
         /// Handles the callback from the identity provider: redeems the code, asks the registry and reads the EHR
@@ -25,12 +27,13 @@ module Session =
             let identity, fresh, ehr =
                 match Session.checkCallback now state cb with
                 | Session.CallbackCheck.Redeem(record, Some code) ->
-                    let identity = redeemCode code
-                    let fresh = identity |> Option.bind standing
+                    let identity = redeemCode code |> Async.RunSynchronously
+                    let fresh = identity |> Option.bind (standing >> Async.RunSynchronously)
 
                     let ehr =
                         match fresh with
-                        | Some s when s |> Session.isActive record.PatientId -> ehrPatients.read record.PatientId
+                        | Some s when s |> Session.isActive record.PatientId ->
+                            ehrPatients.read record.PatientId |> Async.RunSynchronously
                         | _ -> None
 
                     identity, fresh, ehr

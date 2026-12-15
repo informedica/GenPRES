@@ -5,6 +5,7 @@ namespace ServerApi
 // one machine. Server.fs mounts their pages in full scope only. Development and testing only.
 
 open System
+open System.Threading
 open Informedica.GenPRES.Shared.Types
 open Informedica.Utils.Lib.BCL
 
@@ -119,6 +120,7 @@ module StubDirectory =
                                         Some identity
                                     | _ -> None
                                 )
+                            |> async.Return
                 }
             registry =
                 {
@@ -131,6 +133,7 @@ module StubDirectory =
                                     | true, pid -> standingOf pid identity
                                     | _ -> standingOf "" identity
                                 )
+                            |> async.Return
                 }
             issue =
                 fun choice activePatientId ->
@@ -309,7 +312,7 @@ module StubEhrPatient =
     /// The stub EHR port on a clock. patientData returns the data of the patient read, without estimates.
     let portAt now : EhrPatientPort =
         {
-            read = read now
+            read = read now >> async.Return
             patientData = _.Data
         }
 
@@ -821,10 +824,12 @@ module StubDatabase =
                 warn $"the mail \"%s{m.Subject}\" was not sent: %s{e.Message}"
 
 
-    /// Makes the session port over a session store. Every request runs under one lock and loads its rows first.
-    /// When a load throws, the state is unchanged: challenge and submit return StoreFailed, and the other
-    /// requests fail. find, seen, openVersion, refresh, challenge and submit first end the session when it has
-    /// been idle too long.
+    /// Makes the session port over a session store. Every request runs its state change under one gate and loads its
+    /// rows first; a request that waits for the gate holds no thread. A request that reads the EHR, the identity
+    /// provider or the user registry first looks up what to read under the gate, reads it with the gate open, and then
+    /// runs under the gate on the rows loaded again, so a slow read keeps no other request waiting. When a load throws,
+    /// the state is unchanged: challenge and submit return StoreFailed, and the other requests fail. find, seen,
+    /// openVersion, refresh, challenge and submit first end the session when it has been idle too long.
     let makeSessionPortWith
         (store: SessionStore)
         (warn: string -> unit)
@@ -844,15 +849,28 @@ module StubDatabase =
         (initial: Session.State)
         : SessionPort
         =
-        let gate = obj ()
+        let gate = new SemaphoreSlim(1, 1)
         let mutable state = initial
+
+        // Runs f under the gate. The wait for the gate holds no thread, and a caller that cancels stops waiting.
+        let inGate f =
+            async {
+                let! ct = Async.CancellationToken
+                do! gate.WaitAsync ct |> Async.AwaitTask
+
+                try
+                    return f ()
+                finally
+                    gate.Release() |> ignore
+            }
 
         // Mail goes out only after the store has taken the writes of the request. The Session functions get a send
         // that collects the mail, and the collected mail is sent when the writes succeed; when the store refuses
-        // them, the mail is dropped. A mail that throws does not fail the request; warn reports it.
+        // them, the mail is dropped. A mail that throws does not fail the request; warn reports it. The Session
+        // functions run under the gate, so the collected mail needs no lock of its own.
         let collected = Collections.Generic.List<Mail>()
 
-        let mail = { send = fun m -> lock gate (fun () -> collected.Add m) }
+        let mail = { send = collected.Add }
 
         let flush landed =
             let pending = collected |> List.ofSeq
@@ -871,37 +889,65 @@ module StubDatabase =
                 outcome
 
         let update slice f =
-            lock
-                gate
-                (fun () ->
-                    collected.Clear()
-                    let next, result = failWith persisting f (store.load slice state)
-                    state <- next
-                    // Reached only when the writes succeeded or there were none, so the remaining mail goes out.
-                    flush true
-                    result
-                )
+            inGate (fun () ->
+                collected.Clear()
+                let next, result = failWith persisting f (store.load slice state)
+                state <- next
+                // Reached only when the writes succeeded or there were none, so the remaining mail goes out.
+                flush true
+                result
+            )
 
         // Like update, but a load that throws returns failed instead of raising, and f handles its own failed writes.
         let guarded failed slice f =
-            lock
-                gate
-                (fun () ->
-                    collected.Clear()
+            inGate (fun () ->
+                collected.Clear()
 
-                    match
-                        (try
-                            Ok(store.load slice state)
-                         with _ ->
-                             Error())
-                    with
-                    | Error() -> failed
-                    | Ok s ->
-                        let next, result = f s
-                        state <- next
-                        flush true
-                        result
-                )
+                match
+                    (try
+                        Ok(store.load slice state)
+                     with _ ->
+                         Error())
+                with
+                | Error() -> failed
+                | Ok s ->
+                    let next, result = f s
+                    state <- next
+                    flush true
+                    result
+            )
+
+        // Looks up under the gate what a request must read, on the rows of the slice, and changes nothing. A load that
+        // throws raises, as it does in update.
+        let keysOf slice keys = inGate (fun () -> store.load slice state |> keys)
+
+        // Like keysOf, but a load that throws gives no keys; the request then fails in guarded.
+        let guardedKeysOf slice keys =
+            inGate (fun () ->
+                try
+                    store.load slice state |> keys
+                with _ ->
+                    None
+            )
+
+        let ehrOf (keys: Session.ReadKeys option) =
+            match keys with
+            | Some k -> ehrPatients.read k.PatientId
+            | None -> async.Return None
+
+        let standingOf (keys: Session.ReadKeys option) =
+            match keys with
+            | Some k -> registry.standing k.Identity
+            | None -> async.Return None
+
+        // Reads the EHR and the registry at the same time. Neither read throws: a failed read gives None.
+        let bothOf keys =
+            async {
+                let! ehr = ehrOf keys |> Async.StartChild
+                let! standing = standingOf keys
+                let! ehr = ehr
+                return ehr, standing
+            }
 
         let signing slice f =
             guarded (SigningOutcome.Refused SigningRefusal.StoreFailed) slice f
@@ -916,10 +962,6 @@ module StubDatabase =
             | Ok claims -> Slice.LaunchNonce claims.Nonce
             | Error _ -> Slice.Nothing
 
-        let ehrOf (keys: Session.ReadKeys option) = keys |> Option.bind (fun k -> ehrPatients.read k.PatientId)
-
-        let standingOf (keys: Session.ReadKeys option) = keys |> Option.bind (fun k -> registry.standing k.Identity)
-
         // A callback that must redeem its code: the launch record and the code, or None.
         let toRedeem at cb s =
             match Session.checkCallback at s cb with
@@ -929,28 +971,30 @@ module StubDatabase =
         // The identity for the code, the standing for the identity and, for the active patient of the launch only,
         // the EHR reading.
         let callbackReads pending =
-            let identity =
-                match pending with
-                | Some(_, Some code) -> idp.redeem code
-                | _ -> None
+            async {
+                let! identity =
+                    match pending with
+                    | Some(_, Some code) -> idp.redeem code
+                    | _ -> async.Return None
 
-            let standing = identity |> Option.bind registry.standing
+                let! standing =
+                    match identity with
+                    | Some identity -> registry.standing identity
+                    | None -> async.Return None
 
-            let ehr =
-                match pending, standing with
-                | Some(record: Session.LaunchRecord, _), Some s when s |> Session.isActive record.PatientId ->
-                    ehrPatients.read record.PatientId
-                | _ -> None
+                let! ehr =
+                    match pending, standing with
+                    | Some(record: Session.LaunchRecord, _), Some s when s |> Session.isActive record.PatientId ->
+                        ehrPatients.read record.PatientId
+                    | _ -> async.Return None
 
-            identity, standing, ehr
+                return identity, standing, ehr
+            }
 
         // A callback runs in two steps with the rows of the login loaded in between: redeeming the code gives the
         // login, and opening the session then finds the newest session of that login to supersede.
         // The launch is checked at the time before the reads, so a launch that expires during the reads still opens.
-        let callbackStep cb s =
-            let at = now ()
-            let identity, standing, ehr = toRedeem at cb s |> callbackReads
-
+        let callbackStep at cb (identity, standing, ehr) s =
             match Session.redeem at identity standing s cb with
             | Session.Redeemed.Answered(s, result, writes) -> s, result, writes
             | Session.Redeemed.Identified(record, identity, standing) ->
@@ -960,47 +1004,46 @@ module StubDatabase =
         {
             present =
                 fun launch ->
+                    update
+                        (launchSlice launch)
+                        (fun s -> Session.present (now ()) newId verify idp.authorizeUrl s launch)
+            callback =
+                fun cb ->
                     async {
-                        return
-                            update
-                                (launchSlice launch)
-                                (fun s -> Session.present (now ()) newId verify idp.authorizeUrl s launch)
+                        let at = now ()
+                        let slice = Slice.LaunchState cb.State
+                        let! pending = keysOf slice (toRedeem at cb)
+                        let! reads = callbackReads pending
+                        return! update slice (callbackStep at cb reads)
                     }
-            callback = fun cb -> async { return update (Slice.LaunchState cb.State) (callbackStep cb) }
-            find = fun id -> async { return overSession id (fun at -> Session.find at id) }
+            find = fun id -> overSession id (fun at -> Session.find at id)
             patientData =
                 fun opened ->
                     Session.sessionPatientData (now () |> LocalDate.ofUtc zone) patientDataResources ehrPatients opened
-            close = fun id -> async { return update (Slice.Session id) (Session.close (now ()) id >> asUnit) }
+            close = fun id -> update (Slice.Session id) (Session.close (now ()) id >> asUnit)
             closeTab =
                 fun id opened ->
-                    async {
-                        return
-                            update
-                                (Slice.Session id)
-                                (Session.whenOwnToken id opened (Session.close (now ()) id >> asUnit))
-                    }
+                    update (Slice.Session id) (Session.whenOwnToken id opened (Session.close (now ()) id >> asUnit))
             findEnrolment =
-                fun attempt ->
-                    async {
-                        return update (Slice.Enrolment attempt) (Session.findEnrolment (now ()) attempt >> noWrites)
-                    }
+                fun attempt -> update (Slice.Enrolment attempt) (Session.findEnrolment (now ()) attempt >> noWrites)
             supplyPin =
                 fun attempt code pin ->
                     async {
-                        return
-                            update
-                                (Slice.Enrolment attempt)
-                                (fun s ->
-                                    let keys = s |> Session.enrolmentKeys (now ()) attempt
+                        let slice = Slice.Enrolment attempt
+                        let! keys = keysOf slice (Session.enrolmentKeys (now ()) attempt)
+                        let! ehr, fresh = bothOf keys
 
+                        return!
+                            update
+                                slice
+                                (fun s ->
                                     Session.supplyPin
                                         (now ())
                                         newId
                                         newSalt
                                         codeMac
-                                        (standingOf keys)
-                                        (ehrOf keys)
+                                        fresh
+                                        ehr
                                         mail.send
                                         attempt
                                         code
@@ -1009,39 +1052,42 @@ module StubDatabase =
                                 )
                     }
             dropEnrolment =
-                fun attempt ->
-                    async { return update (Slice.Enrolment attempt) (Session.dropEnrolment (now ()) attempt >> asUnit) }
+                fun attempt -> update (Slice.Enrolment attempt) (Session.dropEnrolment (now ()) attempt >> asUnit)
             challenge =
                 fun sid request ->
                     async {
-                        return
+                        let slice = Slice.Session sid
+                        let! keys = guardedKeysOf slice (Session.sessionKeys sid)
+                        let! ehr, standing = bothOf keys
+
+                        return!
                             signing
-                                (Slice.Session sid)
+                                slice
                                 (challengeWith
                                     persisting
                                     (idleFirst
                                         idle
                                         now
                                         sid
-                                        (fun at s ->
-                                            let keys = s |> Session.sessionKeys sid
-
+                                        (fun at ->
                                             Session.challenge
                                                 at
                                                 newId
                                                 digest
                                                 ehrPatients.patientData
-                                                (ehrOf keys)
-                                                (standingOf keys)
+                                                ehr
+                                                standing
                                                 sid
                                                 request
-                                                s
                                         )))
                     }
             submit =
                 fun sid signature ->
                     async {
-                        return
+                        let! keys = guardedKeysOf (Slice.Session sid) (Session.sessionKeys sid)
+                        let! standing = standingOf keys
+
+                        return!
                             signing
                                 (Slice.Submission(sid, signature.IdemKey))
                                 (submitWith
@@ -1050,30 +1096,22 @@ module StubDatabase =
                                         idle
                                         now
                                         sid
-                                        (fun at s ->
-                                            let standing = s |> Session.sessionKeys sid |> standingOf
-                                            Session.commit zone at newId digest standing mail.send sid signature s
-                                        )))
+                                        (fun at -> Session.commit zone at newId digest standing mail.send sid signature)))
                     }
-            seen = fun sid opened -> async { return overSession sid (fun at -> Session.seen at sid opened) }
+            seen = fun sid opened -> overSession sid (fun at -> Session.seen at sid opened)
             openVersion =
                 fun sid id opened ->
-                    async {
-                        return
-                            overSession
-                                sid
-                                (fun at -> Session.whenOwnToken sid opened (Session.openVersion at newId sid id))
-                    }
+                    overSession sid (fun at -> Session.whenOwnToken sid opened (Session.openVersion at newId sid id))
             refresh =
                 fun sid opened ->
                     async {
-                        return
+                        let! keys = keysOf (Slice.Session sid) (Session.sessionKeys sid)
+                        let! ehr = ehrOf keys
+
+                        return!
                             overSession
                                 sid
-                                (fun at s ->
-                                    let ehr = s |> Session.sessionKeys sid |> ehrOf
-                                    Session.whenOwnToken sid opened (Session.refresh at newId ehr sid) s
-                                )
+                                (fun at -> Session.whenOwnToken sid opened (Session.refresh at newId ehr sid))
                     }
         }
 

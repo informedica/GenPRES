@@ -15,9 +15,7 @@ open Informedica.GenPRES.Server.Tests.StubAdapterTests.SessionStubTests
 open Informedica.GenPRES.Server.Tests.TestHelpers
 
 module Store = Informedica.GenPRES.Server.Tests.SessionStoreTests
-
-
-module Store = Informedica.GenPRES.Server.Tests.SessionStoreTests
+module Department = Informedica.GenCore.Lib.Patients.Department
 
 let ids () =
     let n = ref 0
@@ -178,8 +176,8 @@ let machineTests =
                         (ids ())
                         (codes ())
                         codeMac
-                        redeem
-                        Store.registry
+                        (redeem >> async.Return)
+                        (Store.registry >> async.Return)
                         StubAdapterTests.StubAdapters.ehrPatients
                         ignore
                         state
@@ -188,7 +186,10 @@ let machineTests =
                 let halves =
                     let identity = redeem ()
                     let standing = identity |> Option.bind Store.registry
-                    let ehr = StubAdapterTests.StubAdapters.ehrPatients.read "stub-patient"
+
+                    let ehr =
+                        StubAdapterTests.StubAdapters.ehrPatients.read "stub-patient"
+                        |> Async.RunSynchronously
 
                     match Session.redeem t0 identity standing state cb with
                     | Session.Redeemed.Identified(record, identity, standing) ->
@@ -298,7 +299,7 @@ let machineTests =
                         newId
                         StubDatabase.digest
                         StubAdapterTests.StubAdapters.ehrPatients
-                        (fun _ -> None)
+                        (fun _ -> async.Return None)
                         sid
                         (Store.domainPlan.Value, token, None)
                         state
@@ -323,7 +324,7 @@ let machineTests =
                         t0
                         newId
                         StubDatabase.digest
-                        Store.registry
+                        (Store.registry >> async.Return)
                         ignore
                         sid
                         (signature "1234" "k-1")
@@ -353,7 +354,7 @@ let machineTests =
                         t0
                         newId
                         StubDatabase.digest
-                        Store.registry
+                        (Store.registry >> async.Return)
                         ignore
                         sid
                         (signature "9999" key)
@@ -641,10 +642,13 @@ let moved =
     { StubAdapterTests.StubAdapters.ehrPatients with
         read =
             fun pid ->
-                StubAdapterTests.StubAdapters.ehrPatients.read pid
-                |> Option.map (fun ehr ->
-                    { ehr with Data.Department = Informedica.GenCore.Lib.Patients.Department.pediatricICU "ICU" }
-                )
+                async {
+                    let! ehr = StubAdapterTests.StubAdapters.ehrPatients.read pid
+
+                    return
+                        ehr
+                        |> Option.map (fun ehr -> { ehr with Data.Department = Department.pediatricICU "ICU" })
+                }
     }
 
 
@@ -680,7 +684,7 @@ let flightWrites =
                                 newId
                                 StubDatabase.digest
                                 StubAdapterTests.StubAdapters.ehrPatients
-                                (fun _ -> state.Sessions[sid].Opened.PatientId |> standing)
+                                (fun _ -> state.Sessions[sid].Opened.PatientId |> standing |> async.Return)
                                 sid
                                 (Store.domainPlan.Value, token, None)
                                 state
@@ -722,7 +726,7 @@ let flightWrites =
                         newId
                         StubDatabase.digest
                         StubAdapterTests.StubAdapters.ehrPatients
-                        (fun _ -> None)
+                        (fun _ -> async.Return None)
                         sid
                         (Store.domainPlan.Value, token, None)
                         state
@@ -755,7 +759,7 @@ let flightWrites =
                         newId
                         StubDatabase.digest
                         StubAdapterTests.StubAdapters.ehrPatients
-                        (fun _ -> None)
+                        (fun _ -> async.Return None)
                         sid
                         (Store.domainPlan.Value, token, None)
                         state
@@ -767,7 +771,7 @@ let flightWrites =
                         newId
                         StubDatabase.digest
                         moved
-                        (fun _ -> None)
+                        (fun _ -> async.Return None)
                         sid
                         (Store.domainPlan.Value, token, None)
                         state
@@ -793,7 +797,7 @@ let flightWrites =
                         newId
                         StubDatabase.digest
                         port
-                        (fun _ -> None)
+                        (fun _ -> async.Return None)
                         sid
                         (Store.domainPlan.Value, token, notice)
                         state
@@ -828,7 +832,7 @@ let flightWrites =
                         t0
                         newId
                         StubDatabase.digest
-                        Store.registry
+                        (Store.registry >> async.Return)
                         ignore
                         sid
                         signature
@@ -839,7 +843,7 @@ let flightWrites =
                 | other -> failtest $"expected Submitted, got %A{other}"
 
                 state.Sessions[sid].Opened.EhrPatient
-                |> Expect.equal "the read just signed on" (moved.read "stub-patient")
+                |> Expect.equal "the read just signed on" (moved.read "stub-patient" |> Async.RunSynchronously)
 
                 // the read just signed on is no change: a challenge, not another notice
                 match issue moved None state with
@@ -862,7 +866,7 @@ let flightWrites =
                         newId
                         StubDatabase.digest
                         StubAdapterTests.StubAdapters.ehrPatients
-                        (fun _ -> None)
+                        (fun _ -> async.Return None)
                         sid
                         (Store.domainPlan.Value, token, None)
                         state
@@ -887,7 +891,7 @@ let flightWrites =
                         t0
                         newId
                         StubDatabase.digest
-                        Store.registry
+                        (Store.registry >> async.Return)
                         ignore
                         sid
                         signature
@@ -908,7 +912,7 @@ let flightWrites =
                         t0
                         newId
                         StubDatabase.digest
-                        Store.registry
+                        (Store.registry >> async.Return)
                         ignore
                         sid
                         signature

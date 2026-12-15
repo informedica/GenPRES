@@ -43,7 +43,7 @@ module Machine =
     let openVersion now newId sid id state = ServerApi.Session.openVersion now newId sid id state |> answered
 
     let challenge now newId digest ehrPatients sid request state =
-        Session.Ports.challenge now newId digest ehrPatients (fun _ -> None) sid request state
+        Session.Ports.challenge now newId digest ehrPatients (fun _ -> async.Return None) sid request state
         |> answered
 
 
@@ -61,7 +61,7 @@ module StubAdapters =
 
 
     /// An EHR that has nothing for any id.
-    let noPatientData: EhrPatientPort = { ehrPatients with read = fun _ -> None }
+    let noPatientData: EhrPatientPort = { ehrPatients with read = fun _ -> async.Return None }
 
 
     let formularyAlwaysOk (returnForm: Formulary) : FormularyPort =
@@ -1409,8 +1409,10 @@ module SessionStubTests =
                             { d.idp with
                                 redeem =
                                     fun code ->
-                                        clock.Value <- t0 + lifetime + TimeSpan.FromSeconds 1.0
-                                        d.idp.redeem code
+                                        async {
+                                            clock.Value <- t0 + lifetime + TimeSpan.FromSeconds 1.0
+                                            return! d.idp.redeem code
+                                        }
                             }
 
                         let port =
@@ -1559,9 +1561,12 @@ module SessionStubTests =
                         let d = StubDirectory.make (fun () -> clock.Value) (counter "code")
                         let stale = d.issue "prescriber" "p"
                         clock.Value <- t0 + StubDirectory.codeLifetime + TimeSpan.FromSeconds 1.0
-                        d.idp.redeem stale |> Expect.isNone "stale"
+                        d.idp.redeem stale |> Async.RunSynchronously |> Expect.isNone "stale"
                         let fresh = d.issue "reader" "p"
-                        d.idp.redeem fresh |> Option.map _.Login |> Expect.equal "fresh" (Some "reader")
+                        d.idp.redeem fresh
+                        |> Async.RunSynchronously
+                        |> Option.map _.Login
+                        |> Expect.equal "fresh" (Some "reader")
                     }
 
                     test "a code redeems once" {
@@ -1569,20 +1574,21 @@ module SessionStubTests =
                         let code = d.issue "prescriber" "p"
 
                         d.idp.redeem code
+                        |> Async.RunSynchronously
                         |> Option.map _.Login
                         |> Expect.equal "first" (Some "prescriber")
 
-                        d.idp.redeem code |> Expect.isNone "second"
+                        d.idp.redeem code |> Async.RunSynchronously |> Expect.isNone "second"
                     }
 
                     test "every choice but none has an identity; unknown has no standing" {
                         let d = StubDirectory.make (fun () -> t0) (counter "code")
 
                         for choice in StubDirectory.choices |> List.filter ((<>) "none") do
-                            let identity = d.idp.redeem (d.issue choice "p") |> Option.get
+                            let identity = d.idp.redeem (d.issue choice "p") |> Async.RunSynchronously |> Option.get
                             identity.Login |> Expect.equal "login" choice
 
-                            match choice, d.registry.standing identity with
+                            match choice, d.registry.standing identity |> Async.RunSynchronously with
                             | "unknown", None -> ()
                             | "unknown", Some _ -> failtest "unknown has standing"
                             | _, None -> failtest $"{choice} has no standing"
@@ -1761,9 +1767,13 @@ module SessionStubTests =
                 [
                     test "the registry answers the mail address and no longer the PIN" {
                         let _, d = fixture ()
-                        let identity = d.issue "prescriber" "patient-1" |> d.idp.redeem |> Option.get
+                        let identity =
+                            d.issue "prescriber" "patient-1"
+                            |> d.idp.redeem
+                            |> Async.RunSynchronously
+                            |> Option.get
 
-                        match d.registry.standing identity with
+                        match d.registry.standing identity |> Async.RunSynchronously with
                         | Some standing ->
                             standing.MailAddress |> Expect.equal "address" "prescriber@stub.example"
                             standing.ActivePatientId |> Expect.equal "active" (Some "patient-1")
@@ -1773,8 +1783,12 @@ module SessionStubTests =
 
                     test "no-pin is a Prescriber with the launch's patient active" {
                         let _, d = fixture ()
-                        let identity = d.issue "no-pin" "patient-1" |> d.idp.redeem |> Option.get
-                        let standing = d.registry.standing identity |> Option.get
+                        let identity =
+                            d.issue "no-pin" "patient-1"
+                            |> d.idp.redeem
+                            |> Async.RunSynchronously
+                            |> Option.get
+                        let standing = d.registry.standing identity |> Async.RunSynchronously |> Option.get
                         standing.User.Role |> Expect.equal "role" UserRole.Prescriber
                         standing.ActivePatientId |> Expect.equal "active" (Some "patient-1")
                     }
@@ -2308,8 +2322,12 @@ module SessionStubTests =
                         let code = mailedCode f
 
                         let moved identity =
-                            f.d.registry.standing identity
-                            |> Option.map (fun s -> { s with ActivePatientId = Some "other-patient" })
+                            async {
+                                let! standing = f.d.registry.standing identity
+                                return
+                                    standing
+                                    |> Option.map (fun s -> { s with ActivePatientId = Some "other-patient" })
+                            }
 
                         let state, result =
                             Machine.supplyPin
@@ -2340,8 +2358,12 @@ module SessionStubTests =
                         let state, attempt = suspendVia f seeded launch1 keyA "no-pin"
 
                         let reader identity =
-                            f.d.registry.standing identity
-                            |> Option.map (fun s -> { s with User = { s.User with Role = UserRole.Reader } })
+                            async {
+                                let! standing = f.d.registry.standing identity
+                                return
+                                    standing
+                                    |> Option.map (fun s -> { s with User = { s.User with Role = UserRole.Reader } })
+                            }
 
                         let _, result =
                             Machine.supplyPin
@@ -2376,7 +2398,7 @@ module SessionStubTests =
                                 f.ids
                                 salts
                                 codeMac
-                                (fun _ -> None)
+                                (fun _ -> async.Return None)
                                 StubAdapters.ehrPatients
                                 f.outbox.port.send
                                 attempt
@@ -3296,7 +3318,18 @@ module SessionStubTests =
             let submitAt now ids send state sid (s: Signature) =
                 StubDatabase.submitWith
                     StubDatabase.persistNothing
-                    (fun st -> Session.Ports.commit TimeZoneInfo.Utc now ids StubDatabase.digest registry send sid s st)
+                    (fun st ->
+                        Session.Ports.commit
+                            TimeZoneInfo.Utc
+                            now
+                            ids
+                            StubDatabase.digest
+                            (registry >> async.Return)
+                            send
+                            sid
+                            s
+                            st
+                    )
                     state
 
             let submit state sid s = submitAt t0 (counter "id") ignore state sid s

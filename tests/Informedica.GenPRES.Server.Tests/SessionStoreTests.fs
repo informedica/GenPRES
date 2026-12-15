@@ -157,7 +157,7 @@ let versionWritten writes =
 
 
 let commitAt now ids state sid s =
-    Session.Ports.commit TimeZoneInfo.Utc now ids StubDatabase.digest registry ignore sid s state
+    Session.Ports.commit TimeZoneInfo.Utc now ids StubDatabase.digest (registry >> async.Return) ignore sid s state
 
 let submitWith persist now ids state sid s =
     StubDatabase.submitWith persist (fun st -> commitAt now ids st sid s) state
