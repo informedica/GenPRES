@@ -18,13 +18,14 @@ module UserRegistry =
     /// Looks up a login, with the roles of the user types in the settings. Ok None when the source has no single active
     /// user with a role for it; Error with the message when the source could not be read.
     let read settings timeout source login =
-        match Users.normalizeLogin login with
-        | "" -> Ok None
-        | login ->
-            let conn, schema = connectionOf source
-
-            Sql.run timeout (Sql.readUsers conn timeout schema login)
-            |> Result.map (Users.toRegisteredUser settings)
+        async {
+            match Users.normalizeLogin login with
+            | "" -> return Ok None
+            | login ->
+                let conn, schema = connectionOf source
+                let! users = Sql.run timeout (Sql.readUsers conn timeout schema login)
+                return users |> Result.map (Users.toRegisteredUser settings)
+        }
 
 
     /// How long an open patient file counts as the active patient: an entry opened longer ago is taken to be left
@@ -35,8 +36,10 @@ module UserRegistry =
     /// The hospital number of the patient a login has open in the source, opened within maxOpenAge before now, in the
     /// local time of the source. Ok None when there is none.
     let activePatient timeout source (now: DateTime) login =
-        match Users.normalizeLogin login with
-        | "" -> Ok None
-        | login ->
-            let conn, schema = connectionOf source
-            Sql.run timeout (Sql.readActivePatient conn timeout schema login (now - maxOpenAge))
+        async {
+            match Users.normalizeLogin login with
+            | "" -> return Ok None
+            | login ->
+                let conn, schema = connectionOf source
+                return! Sql.run timeout (Sql.readActivePatient conn timeout schema login (now - maxOpenAge))
+        }

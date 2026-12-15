@@ -352,19 +352,22 @@ let providerTests =
                 |> Expect.equal "only the first" [ true; false; false; false; false; false ]
             }
 
-            test "a patient id that is not a hospital number never reaches the source" {
+            testAsync "a patient id that is not a hospital number never reaches the source" {
                 // An unreachable source: the read must refuse before it connects.
-                PatientDataProvider.read
-                    settings
-                    (TimeSpan.FromSeconds 1.)
-                    (PatientDataSource.DataPlatform "Server=nowhere.invalid;Connect Timeout=1")
-                    now
-                    "no-data"
+                let! result =
+                    PatientDataProvider.read
+                        settings
+                        (TimeSpan.FromSeconds 1.)
+                        (PatientDataSource.DataPlatform "Server=nowhere.invalid;Connect Timeout=1")
+                        now
+                        "no-data"
+
+                result
                 |> Expect.equal "refused" (Error PatientDataProvider.ReadError.NotAHospitalNumber)
             }
 
-            test "an unreachable source is a SourceFailed" {
-                match
+            testAsync "an unreachable source is a SourceFailed" {
+                match!
                     PatientDataProvider.read
                         settings
                         (TimeSpan.FromSeconds 2.)

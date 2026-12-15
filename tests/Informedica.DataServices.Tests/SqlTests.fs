@@ -44,21 +44,55 @@ let tests =
                 |> Expect.equal "in the number, date and text signals" 4
             }
 
-            test "run cancels a read at the time limit" {
-                let mutable work = Task.CompletedTask
+            testAsync "run cancels a read at the time limit" {
+                let work = ref Task.CompletedTask
 
                 let read (ct: CancellationToken) =
-                    work <- Task.Delay(Timeout.Infinite, ct)
+                    work.Value <- Task.Delay(Timeout.Infinite, ct)
 
                     task {
-                        do! work
+                        do! work.Value
                         return 1
                     }
 
-                Sql.run (TimeSpan.FromMilliseconds 50.) read |> Expect.isError "the read failed"
-                SpinWait.SpinUntil((fun () -> work.IsCompleted), TimeSpan.FromSeconds 1.)
+                let! result = Sql.run (TimeSpan.FromMilliseconds 50.) read
+                result |> Expect.isError "the read failed"
+                SpinWait.SpinUntil((fun () -> work.Value.IsCompleted), TimeSpan.FromSeconds 1.)
                 |> ignore
-                work.IsCanceled |> Expect.isTrue "the read is stopped"
+                work.Value.IsCanceled |> Expect.isTrue "the read is stopped"
+            }
+
+            testAsync "run ends at the time limit when the read ignores the token" {
+                let never = TaskCompletionSource<int>()
+                let! result = Sql.run (TimeSpan.FromMilliseconds 50.) (fun _ -> never.Task)
+                result |> Expect.isError "the read failed"
+            }
+
+            test "a caller that cancels stops the read, and the run ends in a cancellation, not an Error" {
+                let work = ref Task.CompletedTask
+
+                let read (ct: CancellationToken) =
+                    work.Value <- Task.Delay(Timeout.Infinite, ct)
+
+                    task {
+                        do! work.Value
+                        return 1
+                    }
+
+                use cts = new CancellationTokenSource(TimeSpan.FromMilliseconds 50.)
+
+                let run = Async.StartAsTask(Sql.run (TimeSpan.FromSeconds 30.) read, cancellationToken = cts.Token)
+
+                SpinWait.SpinUntil((fun () -> run.IsCompleted), TimeSpan.FromSeconds 5.)
+                |> ignore
+                let cancelled =
+                    run.IsCanceled
+                    || run.IsFaulted
+                       && run.Exception.InnerExceptions
+                          |> Seq.forall (fun e -> e :? OperationCanceledException)
+
+                cancelled |> Expect.isTrue "the run ends in a cancellation"
+                work.Value.IsCanceled |> Expect.isTrue "the read is stopped"
             }
 
             test "a text signal reads the text of its choice" {

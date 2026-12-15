@@ -46,7 +46,10 @@ let tests =
             test "reads the test patient" {
                 match source (), env "GENPRES_PATIENT_DATA_IT_PATIENT" with
                 | Some src, Some hn ->
-                    match PatientDataProvider.read (mapping ()) (TimeSpan.FromSeconds 30.) src DateTime.Now hn with
+                    match
+                        PatientDataProvider.read (mapping ()) (TimeSpan.FromSeconds 30.) src DateTime.Now hn
+                        |> Async.RunSynchronously
+                    with
                     | Ok(Some pat) -> pat.Identity |> Expect.isSome "identified"
                     | other -> failtest $"%A{other}"
                 | _ -> skiptest "GENPRES_PATIENT_DATA_IT* not set"
@@ -56,6 +59,7 @@ let tests =
                 match source () with
                 | Some src ->
                     PatientDataProvider.read (mapping ()) (TimeSpan.FromSeconds 30.) src DateTime.Now "0000000"
+                    |> Async.RunSynchronously
                     |> Expect.equal "none" (Ok None)
                 | None -> skiptest "GENPRES_PATIENT_DATA_IT* not set"
             }
@@ -63,11 +67,17 @@ let tests =
             test "looks up the test login and its active patient" {
                 match source (), env "GENPRES_PATIENT_DATA_IT_LOGIN" with
                 | Some src, Some login ->
-                    match UserRegistry.read (mapping ()) (TimeSpan.FromSeconds 30.) src login with
+                    match
+                        UserRegistry.read (mapping ()) (TimeSpan.FromSeconds 30.) src login
+                        |> Async.RunSynchronously
+                    with
                     | Ok(Some _) -> ()
                     | other -> failtest $"%A{other}"
 
-                    match UserRegistry.activePatient (TimeSpan.FromSeconds 30.) src DateTime.Now login with
+                    match
+                        UserRegistry.activePatient (TimeSpan.FromSeconds 30.) src DateTime.Now login
+                        |> Async.RunSynchronously
+                    with
                     | Ok _ -> ()
                     | Error e -> failtest e
                 | _ -> skiptest "GENPRES_PATIENT_DATA_IT* not set"

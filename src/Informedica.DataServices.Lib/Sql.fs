@@ -108,14 +108,36 @@ WHERE p.HospitalNumber = @hn
 
 
     /// Runs a read with a time limit of twice the query timeout: the result, or the message of the failure. At the
-    /// time limit the token of the read is cancelled, which stops the read.
+    /// time limit the token of the read is cancelled, which stops the read, and a read that does not stop is no longer
+    /// waited for. No thread waits for the read. When the caller cancels, the read stops and the returned work ends in
+    /// a cancellation, not an Error.
     let run (timeout: TimeSpan) (read: CancellationToken -> Task<'T>) =
-        use cts = new CancellationTokenSource(timeout + timeout)
+        let attempt (caller: CancellationToken) =
+            task {
+                use cts = CancellationTokenSource.CreateLinkedTokenSource caller
+                cts.CancelAfter(timeout + timeout)
 
-        try
-            (read cts.Token).WaitAsync(cts.Token).GetAwaiter().GetResult() |> Ok
-        with e ->
-            Error e.Message
+                try
+                    let reading = read cts.Token
+                    // Ends when the token is cancelled, also when the read ignores the token.
+                    let limit = Task.Delay(Timeout.Infinite, cts.Token)
+                    let! first = Task.WhenAny(reading, limit)
+
+                    if obj.ReferenceEquals(first, reading) then
+                        let! value = reading
+                        return Ok value
+                    else
+                        return! Task.FromCanceled<Result<'T, string>> cts.Token
+                with
+                | :? OperationCanceledException when caller.IsCancellationRequested ->
+                    return! Task.FromCanceled<Result<'T, string>> caller
+                | e -> return Error e.Message
+            }
+
+        async {
+            let! caller = Async.CancellationToken
+            return! attempt caller |> Async.AwaitTask
+        }
 
 
     /// Reads the admissions of a hospital number.
