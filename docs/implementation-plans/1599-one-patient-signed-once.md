@@ -138,7 +138,7 @@ create table order_plan (
     signed_by_user_id      text not null,
     signed_by_display_name text not null,
     signed_at              integer not null,
-    verified               integer not null, -- 0 | 1: the platform's reading at the challenge
+    verified               integer not null, -- 0 | 1: the hospital patient data provider's reading at the challenge
     json_version           integer not null, -- raised: the plan now carries the challenge's EHR data
     plan                   text not null,    -- json: OrderPlanVersion.Dto, patient and EHR data inside
     patient_name           text null,        -- migration 009, unchanged

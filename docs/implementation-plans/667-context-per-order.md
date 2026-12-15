@@ -90,7 +90,7 @@ session and signing machines.
   state the server only forwarded; the client holds it. `Filtered` is context ids, which stay
   valid when a context is re-evaluated and its order changes.
 - The plan's `Patient` is the patient data as shown, and the data a version is signed on. It
-  starts as the session's patient at open (the platform's reading, else the signed version's
+  starts as the session's patient at open (the hospital patient data provider's reading, else the signed version's
   patient, else empty, as today) and can be changed by hand in every mode, as today. Each
   context carries the patient it was created for, and an order is always calculated within its
   context, so for that patient: every context is created or added under the plan's patient of
@@ -384,7 +384,7 @@ Against `GENPRES_PROD=0 dotnet run`, launched as `prescriber`:
 - With orders in the plan, edit the patient's weight: one `Recalculate`, the totals follow,
   every order stays as calculated for the patient its context was created with (#672 replaces
   them).
-- Sign, then relaunch with a changed platform reading: the version opens as signed, the panel
+- Sign, then relaunch with a changed patient data provider reading: the version opens as signed, the panel
   shows the new reading, the next sign tells that the data changed.
 - Two browsers on one patient: a reopen arriving while a step is in flight drops the step's
   answer; the plan shown is the reopened one.

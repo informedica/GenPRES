@@ -51,7 +51,7 @@ fit-gap analysis (`docs/roadmap/fit-gap-ap2019-vs-genpres.md`) names the rows ea
 ## Reading the diagrams
 
 Participants are the User, the GenPRES Client, the GenPRES Server, and the parties the Server
-asks: the IdentityProvider, the UserRegistry, the PatientDataPlatform, the MailService and the
+asks: the IdentityProvider, the UserRegistry, the PatientDataProvider, the MailService and the
 GenPRES Database. In the demo server all five are stand-ins the Server calls in-process; the
 diagrams draw them as participants all the same, since the real adapters will make the same
 calls over the wire. What crosses the browser is drawn as HTTP: the routes, the redirects and

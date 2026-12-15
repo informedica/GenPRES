@@ -7,7 +7,7 @@ prototype in the worktree `GenPRES-1616-weight-range`, branch `proto/1616-weight
 
 The patient panel shows the estimated weight range for the age, P3 to P97, next to the weight, but does not compare
 the weight with it. A weight outside the range gives no warning, so a wrong weight, such as a typing error or a wrong
-value from the patient data platform, can go unnoticed and lead to a wrong dose for a weight-based order. The warning
+value from the hospital patient data provider, can go unnoticed and lead to a wrong dose for a weight-based order. The warning
 is a planned risk control for wrong patient data in the risk analysis of the medical device file (#1616).
 
 ## Approaches considered
@@ -65,7 +65,7 @@ on the Shared `PatientData` record, or also on the GenCORE `PatientData` record.
   - as the warning mark of the weight or the height field on the panel. Chosen by the maintainer on 2026-12-04.
 - It is a warning, not a refusal: calculation and signing go on. Every edit on the panel goes to the server
   (`src/Informedica.GenPRES.Client/Views/Patient.fs:98`), so the warning applies to an entered weight as well as to a
-  weight from the patient data platform.
+  weight from the hospital patient data provider.
 
 ## Confidence
 

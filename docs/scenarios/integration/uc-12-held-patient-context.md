@@ -28,7 +28,7 @@ sequenceDiagram
     actor U as User A
     participant C as GenPRES Client
     participant S as GenPRES Server
-    participant P as PatientDataPlatform (stub)
+    participant P as PatientDataProvider (stub)
     participant D as GenPRES Database (stub)
 
     Note over U,D: uc-01: an open Session, the order plan (last signed version), the patient data can be changed
@@ -208,7 +208,7 @@ the notice's data, orders or not. The order plan could change while a signature 
   [#672](https://github.com/informedica/GenPRES/issues/672) asks for signed contexts too.
 - **How the version records** that it was signed on data other than the EHR's reading. Settled:
   it does not; it is projected from the EHR reading the commit keeps beside the version. Not the
-  `Verified` flag: that records whether the platform could be read at the challenge, and old
+  `Verified` flag: that records whether the hospital patient data provider could be read at the challenge, and old
   versions keep that meaning.
 
 ---

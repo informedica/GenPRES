@@ -240,7 +240,7 @@ made free of its ports, and is the natural place to start that work.
 parameter (`store: string option`, next to `demo`), applies the migrations and wires the SQL
 adapter with the same arguments it gives the stub: the ten dependencies of
 `StubDatabase.makeSessionPort` (the clock, the id, code and salt generators, the code mac, the
-seal verification, the IdentityProvider, UserRegistry, PatientDataPlatform and MailService
+seal verification, the IdentityProvider, UserRegistry, PatientDataProvider and MailService
 ports) and the initial state. Unset, it wires `StubDatabase` as today.
 `Adapters.makeAppEnv`, which tests and the MCP host build, passes `None`: no production caller
 other than `Server.fs` opens the database; the SQL tests open temporary files of their own.
@@ -346,7 +346,7 @@ create table order_plan (
     signed_by_user_id      text not null,
     signed_by_display_name text not null,
     signed_at              integer not null,
-    verified               integer not null, -- 0 | 1: the platform's reading at the challenge
+    verified               integer not null, -- 0 | 1: the hospital patient data provider's reading at the challenge
     json_version           integer not null, -- the JSON structure version of plan
     plan                   text not null,    -- json: OrderPlanVersion.Dto (GenORDER)
     unique (patient_id, no)                  -- also the index for loading by patient

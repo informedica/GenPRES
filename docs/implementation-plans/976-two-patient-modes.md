@@ -56,7 +56,7 @@ EHR data, the Session, the signature and the store form one path; every step bel
     as a birthdate, an age value or unknown; weights and heights as dated measurements (at
     birth, on admission, and a separate calculation value derived from neither); department,
     gender, gestational age, venous and enteral access. Its header says it is kept for reference
-    and a future platform integration; only its own tests and one constant in
+    and a future patient data provider integration; only its own tests and one constant in
     `GenFORM.Lib/Utils.fs` use it. Its `toString` and Dto are unused.
   - Its gaps: `BirthDate` is partial (month and day optional) and `AgeValue.fromBirthDate`
     throws on a partial one; `Patient.SetGet.getAgeValue dt` returns optional years, months,

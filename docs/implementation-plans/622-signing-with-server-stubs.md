@@ -90,7 +90,7 @@ server reads `Patient` and `Scenarios` of the submitted `OrderPlan` and ignores 
   `Challenges: Map<sessionId, Challenge>` with `Challenge = { Nonce; Patient; Scenarios; Expiry }`,
   one per Session, a re-request replacing it, spent by removal at the commit, the lifetime two
   minutes (the launch's: the time to read the modal and enter a PIN, so what is signed was
-  checked against the platform moments ago, Rule 44); `Answered: Map<sessionId * idemKey,
+  checked against the hospital patient data provider moments ago, Rule 44); `Answered: Map<sessionId * idemKey,
   SigningResponse * DateTime>` (Rule 45), keyed by the Session as well as the key so that no
   other Session's key finds an answer, refusals remembered too, pruned with the same lifetime.
 - `SessionRecord` gains `OpenedWith: string option`, the id of the head at open (Rule 19), `None`
@@ -146,7 +146,7 @@ stored for the Session, answering `ChallengeIssued nonce`.
    `Submitted (plan, token)`.
 
 What the commit re-verifies is Rule 42's list: the Session, the Role, the tokens, the head, the
-challenge and the PIN. The platform is read before the challenge (Rule 44), not inside the
+challenge and the PIN. The hospital patient data provider is read before the challenge (Rule 44), not inside the
 commit, as in the model's `dbCommit`; the two-minute challenge keeps that reading recent, and a
 Submission on an older challenge is `ChallengeExpired` and signs again, which reads again.
 
@@ -280,7 +280,7 @@ direct. Every review round changed the design below; the deviations follow the t
   notice. The KnowledgeRuleSet is still not built.
 - **No equality between the plan's data and the Session's (Rule 33).** The challenge compared
   them and refused `NoPatient`; in the demo the User enters age and weight because the stub
-  platform has none, so nothing could be signed (found in the browser walk of step 6). Rule 33
+  patient data provider has none, so nothing could be signed (found in the browser walk of step 6). Rule 33
   is the Patient's identity, which is the Session's; the data the User saw, entered or read, is
   what the signed version records. `NoPatient` is only a Session without a Patient.
 - **The duplicate `Order.Id` check** was left out of step 3 for want of a fixture, then built on

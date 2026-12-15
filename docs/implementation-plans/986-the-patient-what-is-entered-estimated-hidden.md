@@ -15,7 +15,7 @@ set without the user seeing it.
 estimate one host has and another has not, and a rule that says *adults* and matches everyone.
 The two patient modes of #976 — a launched patient identified by name and birthdate, against an
 anonymous one — are the group's other half and get their own plan, written once these have
-landed. They are separated because they reach the launch, the platform port, the session and the
+landed. They are separated because they reach the launch, the patient data port, the session and the
 signature, and a regression there must not hold up the setter fix, which is the highest-safety
 item of the forty-two reported.
 
@@ -115,7 +115,7 @@ round.
   model's `create` writes `None` for it on every setter, and neither the url nor the launch
   carries one.
 - **The reading**, for the second plan rather than this one. `PatientDataPort` is
-  `read: string -> Patient option`: what the platform hands over is a patient record, with an
+  `read: string -> Patient option`: what the hospital patient data provider hands over is a patient record, with an
   age in years, months, weeks and days, and no name and no birthdate. So the identified mode
   needs a different thing read, not merely a different thing shown — which is why it is a plan
   of its own and not a step here.
@@ -167,8 +167,8 @@ round.
   Contract), reads the tables from the same resource the web path reads, and calls `estimate`
   with its patient's values before the setters. One arithmetic, three callers.
 - *A second estimate on the server.* Rejected outright: two estimates of a dosing weight.
-- *Requiring a measured weight and height on the platform and MCP paths.* Rejected in the issue,
-  and rightly: the platform reads what the record holds, and an age is a patient by the domain
+- *Requiring a measured weight and height on the hospital patient data provider and MCP paths.* Rejected in the issue,
+  and rightly: the hospital patient data provider reads what the record holds, and an age is a patient by the domain
   rule.
 
 **What a missing department means, and whether a web patient may have none.**
@@ -312,7 +312,7 @@ script first and a migration after, so the domain and server steps are two pull 
 8. **The estimate on the server, as a script.** The normal-value tables as a loader in the
    resource registry; `Shared`'s `applyNormalValues` split into `estimate`, over a gender, an
    age, a gestational age and the tables, and its call; `estimate` applied to a patient read
-   from the platform through the contract model, and to the MCP host's values before its
+   from the hospital patient data provider through the contract model, and to the MCP host's values before its
    `buildPatient` setters, proved to give the same weight and height the client shows for the
    same age and sex.
 9. **The estimate migrated**, `GenPRES.Shared` referenced from `Informedica.MCP.Lib`, and the
@@ -403,9 +403,9 @@ the reason.
   `patient` and `parse` keep refusing a draft without a weight and a height, measured or
   estimated, because a draft the client did not estimate would otherwise reach the rules and get
   no answer where it got a refusal before. They are the safety net; the server estimates at its
-  own two boundaries, the platform port and the MCP host.
+  own two boundaries, the patient data port and the MCP host.
 - **No `estimate` split.** Step 8 planned `applyNormalValues` split into a function over a gender,
-  an age and the tables. Neither host needed it: a platform reading is round-tripped through the
+  an age and the tables. Neither host needed it: a patient data provider reading is round-tripped through the
   contract model, and the MCP host builds a contract-model draft from the age and the sex it was
   given. The one estimate stays one function.
 - **A blank estimate is refused, named.** When the tables did not load, or hold no row for the
@@ -426,7 +426,7 @@ the reason.
   url or launch department the rules do not name is shown, and a field with one loaded name never
   picks that one over the patient's own. The cross is offered only while a department is chosen;
   a default already shown has nothing to return from. A launched patient's department is shown
-  but not chosen, as its age is: the platform decided it. The notice's title went, since the
+  but not chosen, as its age is: the hospital patient data provider decided it. The notice's title went, since the
   field shows the name; "chosen in the url" became "chosen for this patient", since the panel
   chooses too.
 - **The adult threshold is in days**, eighteen times 365, not eighteen of the year unit. The

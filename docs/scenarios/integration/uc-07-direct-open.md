@@ -35,7 +35,7 @@ member works as it did before Sessions existed. The Client's `Anonymous` phase i
 the Client alone: no User, no Patient from anywhere but the panel or the URL, no OpenedToken,
 no head.
 
-**Neither the record nor the platform is touched.** An anonymous User types what they want
+**Neither the record nor the hospital patient data provider is touched.** An anonymous User types what they want
 computed. That is what makes it safe to hand to anyone who can reach the address.
 
 **Signing cannot be asked for.** The button is not rendered without an open Session whose
