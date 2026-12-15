@@ -1,5 +1,5 @@
 ---
-last_commit_released: 490bc29617e5d0d80b98a074d5cdf075866ccc51
+last_commit_released: 0f926a8cfde38b0a52bc6674b20371809c64a3be
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,14 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.78 - 2026-12-15
+
+### 🐞 Bug Fixes
+
+* *(client)* Keep a continuous feeding on one row ([129b5564](https://github.com/informedica/GenPRES/commit/129b55640938d82651fc153451a8f4992a9fad11))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/490bc29617e5d0d80b98a074d5cdf075866ccc51..0f926a8cfde38b0a52bc6674b20371809c64a3be)</small></strong>
 
 ## 0.1.2-alpha.77 - 2026-12-15
 
