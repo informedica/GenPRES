@@ -4,6 +4,7 @@ namespace Views
 module Client = Informedica.GenPRES.Client.Core.Client
 module Trail = Informedica.GenPRES.Client.Core.Trail
 module QuantityField = Components.QuantityField
+module TotalsView = Totals
 
 #nowarn "1104"
 
@@ -813,7 +814,7 @@ module NutritionSlot =
                             // A norm applies to the totals of all the orders, not to the totals of a part.
                             severity = Severity.Normal
                             label =
-                                Components.TotalIcon.ofItem item
+                                TotalsView.totalIcon item
                                 |> Option.map (fun icon ->
                                     {|
                                         icon = icon

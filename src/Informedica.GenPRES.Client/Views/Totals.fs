@@ -19,7 +19,6 @@ module Totals =
 
     module ClickCountingButton = Components.ClickCountingButton
     module QuantityField = Components.QuantityField
-    module TotalIcon = Components.TotalIcon
     module SharedTotals = Informedica.GenPRES.Shared.Models.Totals
 
 
@@ -516,15 +515,27 @@ module Totals =
     let iconSpaceSx =
         {|
             display = "inline-block"
-            width = TotalIcon.size
+            width = Mui.Icons.totalSize
             flexShrink = 0
         |}
+
+
+    /// The icon of the total of the item; None for a total without an icon. The icon is hidden from a screen reader,
+    /// because the label of the total shows next to it.
+    let totalIcon item =
+        match item with
+        | TotalItem.Volume -> Some Mui.Icons.WaterDrop
+        | TotalItem.Energy -> Some Mui.Icons.Bolt
+        | TotalItem.Carbohydrate -> Some Mui.Icons.Grain
+        | TotalItem.Protein -> Some Mui.Icons.EggAlt
+        | TotalItem.Fat -> Some Mui.Icons.OilBarrel
+        | _ -> None
 
 
     /// Shows the label of a total after the icon of its item; a total without an icon keeps the room of one.
     let totalLabel item label =
         let icon =
-            match TotalIcon.ofItem item with
+            match totalIcon item with
             | Some icon -> icon
             | None ->
                 JSX.jsx
