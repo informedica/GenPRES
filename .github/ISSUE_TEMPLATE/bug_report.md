@@ -34,3 +34,8 @@ If applicable, add screenshots to help explain your problem.
 
 **Additional context**
 Add any other context about the problem here.
+
+<!-- For the maintainers: name the ID of each software requirement this issue concerns, separated by commas.
+The IDs start with SSRS_ and are in SW-TPL-03 of the medical device documentation.
+Leave the line empty if you do not know the ID or if there is none. -->
+Requirement:
