@@ -1141,6 +1141,8 @@ let normDtoTests =
 let fat =
     { volume with
         Name = "vet"
+        Item = TotalItem.Fat
+        Label = "vet"
         Unit = Some Units.Mass.gram
         MinPerTimeAdj = Some 1N
         MaxPerTimeAdj = Some 3N
@@ -1158,6 +1160,31 @@ let fatTotalWith item =
     match fat |> fatOf with
     | Some total -> { total with Item = item }
     | None -> failtest "no fat total"
+
+
+/// Returns the infusion with every item named morfin renamed to the name.
+let infusionWithItem name =
+    let ord = infusion.Value
+
+    { ord with
+        Orderable =
+            { ord.Orderable with
+                Components =
+                    ord.Orderable.Components
+                    |> List.map (fun c ->
+                        { c with
+                            Items =
+                                c.Items
+                                |> List.map (fun itm ->
+                                    if itm.Name |> Name.toString = "morfin" then
+                                        { itm with Name = Name.fromString name }
+                                    else
+                                        itm
+                                )
+                        }
+                    )
+            }
+    }
 
 
 let itemTests =
@@ -1191,31 +1218,68 @@ let itemTests =
                 |> Expect.equal "the volume of the infusion" (Some "#0,52# - #2,1# mL||/kg||/dag||")
             }
 
-            for item in
-                [
-                    TotalItem.Volume
-                    TotalItem.Micronutrient "volume"
-                    TotalItem.Excipient "volume"
-                ] do
-                test $"a total of the item %A{item} carries the item of its row" {
-                    [| infusion.Value |]
-                    |> Totals.getTotals routeMapping formRoutes [| { volume with Item = item } |] [||] None weight None
-                    |> _.Volume
-                    |> Option.map _.Item
-                    |> Expect.equal "the item of the row" (Some item)
-                }
-
-            test "a total carries the label of its row" {
+            test "a total carries the item and the label of its row" {
                 { volume with Label = "Vocht" }
                 |> volumeOf
-                |> Option.map _.Label
-                |> Expect.equal "the label of the row" (Some "Vocht")
+                |> Option.map (fun t -> t.Item, t.Label)
+                |> Expect.equal "the item and the label of the row" (Some(TotalItem.Volume, "Vocht"))
             }
 
             test "a total carries the unit per kg per time of its row" {
                 [ volume |> volumeOf; fat |> fatOf ]
                 |> List.map (Option.map _.Unit)
                 |> Expect.equal "the units" [ Some "mL/kg/dag"; Some "g/kg/dag" ]
+            }
+
+            test "a total of a rule with a name the code does not know is returned" {
+                let selenium =
+                    { volume with
+                        Name = "selenium"
+                        Item = TotalItem.Micronutrient "selenium"
+                        Label = "selenium"
+                        Unit = Some Units.Mass.milliGram
+                    }
+
+                [| infusionWithItem "selenium" |]
+                |> Totals.ruleTotals routeMapping formRoutes [| volume; selenium |] [||] None weight None
+                |> List.map (fun t -> t.Item, t.Label)
+                |> Expect.equal
+                    "the volume and the selenium totals"
+                    [
+                        (TotalItem.Volume, "volume")
+                        (TotalItem.Micronutrient "selenium", "selenium")
+                    ]
+            }
+
+            test "the totals are in the order volume, energy, carbohydrate, protein, fat, then by row" {
+                let row name item =
+                    { volume with
+                        Name = name
+                        Item = item
+                        Label = name
+                        Unit = Some Units.Mass.milliGram
+                    }
+
+                [| infusion.Value |]
+                |> Totals.ruleTotals
+                    routeMapping
+                    formRoutes
+                    [|
+                        row "vet" TotalItem.Fat
+                        row "morfin" (TotalItem.Micronutrient "morfin")
+                        row "eiwit" TotalItem.Protein
+                        row "koolhydraat" TotalItem.Carbohydrate
+                        row "energie" TotalItem.Energy
+                        volume
+                    |]
+                    [||]
+                    None
+                    weight
+                    None
+                |> List.map _.Label
+                |> Expect.equal
+                    "the order of the totals"
+                    [ "volume"; "energie"; "koolhydraat"; "eiwit"; "vet"; "morfin" ]
             }
 
             for item in [ TotalItem.Fat; TotalItem.Micronutrient "vet"; TotalItem.Excipient "vet" ] do

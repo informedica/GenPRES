@@ -22,10 +22,10 @@ open Expecto.Flip
 module Reference =
 
 
-    let row name unt : Types.Data.TotalsData =
+    let row name item unt : Types.Data.TotalsData =
         {
             Name = name
-            Item = TotalItem.Micronutrient name
+            Item = item
             Label = name
             MinAge = None
             MaxAge = None
@@ -46,19 +46,20 @@ module Reference =
     /// A row's name is what getTotals looks the total up by, and those names are Dutch:
     /// the Chloride field reads "chloor", the Carbohydrate field "koolhydraat". A row named
     /// anything else matches no item and leaves its field empty, which is a test that holds
-    /// nothing rather than a test that fails.
+    /// nothing rather than a test that fails. The name of a micronutrient row is also the name
+    /// of the substance its total adds up.
     let all =
         [|
-            row "volume" Units.Volume.milliLiter
-            row "energie" Units.Energy.kiloCalorie
-            row "eiwit" Units.Mass.gram
-            row "koolhydraat" Units.Mass.gram
-            row "natrium" Units.Molar.milliMole
-            row "kalium" Units.Molar.milliMole
-            row "chloor" Units.Molar.milliMole
-            row "calcium" Units.Molar.milliMole
-            row "fosfaat" Units.Molar.milliMole
-            row "magnesium" Units.Molar.milliMole
+            row "volume" TotalItem.Volume Units.Volume.milliLiter
+            row "energie" TotalItem.Energy Units.Energy.kiloCalorie
+            row "eiwit" TotalItem.Protein Units.Mass.gram
+            row "koolhydraat" TotalItem.Carbohydrate Units.Mass.gram
+            row "natrium" (TotalItem.Micronutrient "natrium") Units.Molar.milliMole
+            row "kalium" (TotalItem.Micronutrient "kalium") Units.Molar.milliMole
+            row "chloor" (TotalItem.Micronutrient "chloor") Units.Molar.milliMole
+            row "calcium" (TotalItem.Micronutrient "calcium") Units.Molar.milliMole
+            row "fosfaat" (TotalItem.Micronutrient "fosfaat") Units.Molar.milliMole
+            row "magnesium" (TotalItem.Micronutrient "magnesium") Units.Molar.milliMole
         |]
 
 
@@ -67,8 +68,8 @@ module Reference =
     let weight = ValueUnit.singleWithUnit Units.Weight.kiloGram 15N
 
 
-/// A scenario, and the totals it contributed when they were recorded. A field that is not
-/// named contributed nothing.
+/// A scenario, and the totals it contributed when they were recorded. A macronutrient total that
+/// no order holds is 0; any other field that is not named contributed nothing.
 type GoldenTotals =
     {
         /// The name the scenario has in Scenarios
@@ -86,7 +87,13 @@ let all: GoldenTotals list =
         {
             Name = "pcmSupp"
             Medication = Scenarios.pcmSupp
-            Totals = []
+            Totals =
+                [
+                    "Volume", "#0# mL||/kg||/dag||"
+                    "Energy", "#0# kCal||/kg||/dag||"
+                    "Protein", "#0# g||/kg||/dag||"
+                    "Carbohydrate", "#0# g||/kg||/dag||"
+                ]
         }
         {
             Name = "amfo"
@@ -95,6 +102,7 @@ let all: GoldenTotals list =
                 [
                     "Volume", "#1,5# - #23# mL||/kg||/dag||"
                     "Energy", "#0,29# - #8,6# kCal||/kg||/dag||"
+                    "Protein", "#0# g||/kg||/dag||"
                     "Carbohydrate", "#0,073# - #2,2# g||/kg||/dag||"
                 ]
         }
@@ -105,18 +113,31 @@ let all: GoldenTotals list =
                 [
                     "Volume", "#1,1# - #4,5# mL||/kg||/dag||"
                     "Energy", "#0,36# - #1,8# kCal||/kg||/dag||"
+                    "Protein", "#0# g||/kg||/dag||"
                     "Carbohydrate", "#0,09# - #0,44# g||/kg||/dag||"
                 ]
         }
         {
             Name = "pcmDrink"
             Medication = Scenarios.pcmDrink
-            Totals = [ ("Volume", "#1,8# - #2,4# mL||/kg||/dag||") ]
+            Totals =
+                [
+                    "Volume", "#1,8# - #2,4# mL||/kg||/dag||"
+                    "Energy", "#0# kCal||/kg||/dag||"
+                    "Protein", "#0# g||/kg||/dag||"
+                    "Carbohydrate", "#0# g||/kg||/dag||"
+                ]
         }
         {
             Name = "cotrim"
             Medication = Scenarios.cotrim
-            Totals = [ ("Volume", "#0,93# mL||/kg||/dag||") ]
+            Totals =
+                [
+                    "Volume", "#0,93# mL||/kg||/dag||"
+                    "Energy", "#0# kCal||/kg||/dag||"
+                    "Protein", "#0# g||/kg||/dag||"
+                    "Carbohydrate", "#0# g||/kg||/dag||"
+                ]
         }
         {
             Name = "tpn"
@@ -124,6 +145,7 @@ let all: GoldenTotals list =
             Totals =
                 [
                     "Volume", "#38# mL||/kg||/dag||"
+                    "Energy", "#0# kCal||/kg||/dag||"
                     "Protein", "#1# g||/kg||/dag||"
                     "Carbohydrate", "#1,9# g||/kg||/dag||"
                     "Sodium", "#2,3# mmol||/kg||/dag||"
@@ -153,6 +175,9 @@ let all: GoldenTotals list =
             Totals =
                 [
                     "Volume", "#0,53# - #1,3# mL||/kg||/dag||"
+                    "Energy", "#0# kCal||/kg||/dag||"
+                    "Protein", "#0# g||/kg||/dag||"
+                    "Carbohydrate", "#0# g||/kg||/dag||"
                     "Sodium", "#0,066# - #0,16# mmol||/kg||/dag||"
                 ]
         }

@@ -72,7 +72,13 @@ let tests =
                 |> Totals.getTotals
                     routeMapping
                     formRoutes
-                    [| { adj (Some 1N) (Some 2N) with Name = "eiwit" } |]
+                    [|
+                        { adj (Some 1N) (Some 2N) with
+                            Name = "eiwit"
+                            Item = TotalItem.Protein
+                            Label = "eiwit"
+                        }
+                    |]
                     [||]
                     None
                     weight

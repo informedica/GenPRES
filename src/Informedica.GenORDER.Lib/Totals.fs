@@ -137,12 +137,13 @@ module Totals =
             None
 
 
-    /// Calculates the totals of the orders for the item name in the unit fu per time unit tu; for the name
-    /// volume, the total volume of the orders in mL per time unit tu. Returns the name of each total with the
-    /// total per time and the total per kg per time; no totals without a weight.
-    let calc (ords: Order[]) wght name fu tu =
+    /// Calculates the totals of the orders for the total item in the unit fu per time unit tu: for Volume, the total
+    /// volume of the orders in mL per time unit tu, for any other item the total of the order items with the name.
+    /// Returns the total per time and the total per kg per time, or None without a weight, when no order holds the
+    /// item, or when the total has no unit.
+    let calc (ords: Order[]) wght item name fu tu =
         match wght with
-        | None -> [||]
+        | None -> None
         | Some w ->
             let w =
                 Name.create [ "wght" ]
@@ -153,19 +154,21 @@ module Totals =
 
             [|
                 for o in ords do
-                    if name |> String.equalsCapInsens "volume" then
+                    match item with
+                    | TotalItem.Volume ->
                         match getVolume tu o.Schedule o.Orderable.Dose with
-                        | Some vol -> "volume", vol
+                        | Some vol -> vol
                         | None -> ()
-
-                    for cmp in o.Orderable.Components do
-                        for itm in cmp.Items do
-                            if itm.Name |> Name.toString = name then
-                                itm.Name |> Name.toString, getDosePerTime fu tu o.Schedule itm.Dose
+                    | _ ->
+                        for cmp in o.Orderable.Components do
+                            for itm in cmp.Items do
+                                if itm.Name |> Name.toString = name then
+                                    getDosePerTime fu tu o.Schedule itm.Dose
             |]
-            |> Array.groupBy fst
-            |> Array.map (fun (item, xs) -> item, xs |> Array.map snd |> Array.reduce (@+))
-            |> Array.choose (fun (n, tot) ->
+            |> function
+                | [||] -> None
+                | tots -> tots |> Array.reduce (@+) |> Some
+            |> Option.bind (fun tot ->
                 match tot |> Variable.getUnit with
                 | None -> None
                 | Some u ->
@@ -176,7 +179,7 @@ module Totals =
                         |> ValueUnit.per Units.Weight.kiloGram
                         |> ValueUnit.per tu
 
-                    (n, tot, tot ^/ w |> Variable.setUnit u) |> Some
+                    (tot, tot ^/ w |> Variable.setUnit u) |> Some
             )
 
 
@@ -358,9 +361,9 @@ module Totals =
     let highestVolumePerKg routeMapping formRoutes wght fu tu perKgUnit ords =
         let ords = ords |> Array.filter (isTotalsOrder routeMapping formRoutes)
 
-        match calc ords wght "volume" fu tu |> Array.tryHead with
+        match calc ords wght TotalItem.Volume "" fu tu with
         | None -> Some 0N
-        | Some(_, _, perKg) ->
+        | Some(_, perKg) ->
             perKg
             |> Variable.convertToUnit perKgUnit
             |> Variable.getValueRange
@@ -368,8 +371,8 @@ module Totals =
             |> Option.map (ValueRange.Maximum.toValueUnit >> ValueUnit.getValue >> Array.max)
 
 
-    /// Returns the volume row for the patient, with its norm replaced by the valid norm in norms with the name
-    /// volume, and the unit of the row per kg per time. Returns None without a weight, without a volume row for
+    /// Returns the volume row for the patient, with its norm replaced by the valid norm in norms with the name of
+    /// the row, and the unit of the row per kg per time. Returns None without a weight, without a volume row for
     /// the patient, and for a row without a unit or a time unit.
     let volumeRow totals norms age wght gestAge =
         let row =
@@ -377,7 +380,7 @@ module Totals =
             |> Option.bind (fun gestAge ->
                 totals
                 |> Array.tryFind (fun (row: TotalsData) ->
-                    row |> appliesTo age wght gestAge && row.Name |> String.equalsCapInsens "volume"
+                    row |> appliesTo age wght gestAge && row.Item = TotalItem.Volume
                 )
             )
             |> Option.map (withNorm norms)
@@ -393,7 +396,7 @@ module Totals =
 
     /// Returns the volume that is left within the volume norm of the patient while the orders are below the
     /// minimum of the norm: each bound of the norm minus the highest volume of the orders. The norm is the valid
-    /// norm in norms with the name volume, or else the norm of the Totals row that applies to the patient.
+    /// norm in norms with the name of the volume row, or else the norm of the Totals row that applies to the patient.
     /// Returns None when the orders reach the minimum of the norm, when the norm has no minimum, when the volume
     /// of the orders has no highest value, without a weight and without a volume row for the patient.
     let remainingVolume routeMapping formRoutes totals norms age wght gestAge ords =
@@ -483,93 +486,109 @@ module Totals =
         |> Variable.setValueRange (0N |> ValueUnit.singleWithUnit u |> ValueRange.ValueSet.create |> ValSet)
 
 
+    /// Returns the place of a total item in the totals: volume, energy, carbohydrate, protein and fat first, then
+    /// any other item by the first Totals row with its name.
+    let itemOrder (totals: TotalsData[]) item =
+        match item with
+        | TotalItem.Volume -> 0
+        | TotalItem.Energy -> 1
+        | TotalItem.Carbohydrate -> 2
+        | TotalItem.Protein -> 3
+        | TotalItem.Fat -> 4
+        | TotalItem.Micronutrient name
+        | TotalItem.Excipient name ->
+            5
+            + (totals
+               |> Array.tryFindIndex (fun row -> row.Name |> String.equalsCapInsens name)
+               |> Option.defaultValue totals.Length)
+
+
     /// Calculates the totals of the orders per kg and per time unit, each checked against the Totals row that
     /// applies to the age, weight and gestational age of the patient: per kg per time against the valid norm in
     /// norms with the name of the row, or else against the standard norm of the row, and per time against the
     /// row. The total has a custom norm when the norm in norms differs from the standard norm.
     /// Only the orders whose route and form are marked Totals in the FormRoute rows count. A total that lies
-    /// partly outside the bounds of its Totals row is a Warning block. A total whose Totals row for the patient is a
-    /// macronutrient row is 0 when no order that counts holds its substance; any other total is None then. Every
-    /// total is None without a weight, or when the gestational age is required and not given.
-    let getTotals routeMapping formRoutes totals norms age wght gestAge ords =
+    /// partly outside the bounds of its Totals row is a Warning block. A macronutrient total is 0 when no order that
+    /// counts holds its substance; any other total is left out then. The totals are in the order of itemOrder; the
+    /// first Totals row for the patient with a name counts. No totals without a weight, or when the gestational age
+    /// is required and not given.
+    let ruleTotals routeMapping formRoutes totals norms age wght gestAge ords =
         match gestAgeOrTerm age gestAge with
-        | None -> empty
+        | None -> []
         | Some gestAge ->
             let ords = ords |> Array.filter (isTotalsOrder routeMapping formRoutes)
             let calc = calc ords wght
 
-            let rows =
-                totals
-                |> Array.filter (appliesTo age wght gestAge)
-                |> Array.map (fun row ->
-                    let replaced = row |> withNorm norms
-                    replaced,
-                    (if replaced = row then
-                         NormSource.Standard
-                     else
-                         NormSource.Custom)
-                )
+            let toIntakeTotal (row: TotalsData, source, perTimeUnit, perKgUnit, perTime, perKg) =
+                let value = perKg |> Variable.getValueRange |> ValueRange.toMarkdown 2
+                let norm = normText row.MinPerTimeAdj row.MaxPerTimeAdj |> Option.defaultValue ""
 
-            let calculated =
-                rows
-                |> Array.collect (fun (t, source) ->
-                    match t.Unit, t.TimeUnit with
-                    | Some fu, Some tu ->
-                        let perTimeUnit = fu |> ValueUnit.per tu
-                        let perKgUnit = fu |> ValueUnit.per Units.Weight.kiloGram |> ValueUnit.per tu
+                toTotal source row perTimeUnit perKgUnit perTime perKg value norm
 
-                        // calc gives the volume in mL whatever the unit of the volume row, so the totals are
-                        // converted to the units of their row
-                        match calc t.Name fu tu with
-                        // calc gives nothing when no order that counts holds the substance, so a macronutrient total
-                        // is set to 0 to be checked against its norm
-                        | [||] when t.Item |> TotalItem.kind = TotalKind.Macronutrient && wght.IsSome ->
-                            [|
-                                t.Name, (t, source, perTimeUnit, perKgUnit, zero perTimeUnit, zero perKgUnit)
-                            |]
-                        | totals ->
-                            totals
-                            |> Array.map (fun (n, perTime, perKg) ->
-                                n,
-                                (t,
-                                 source,
-                                 perTimeUnit,
-                                 perKgUnit,
-                                 perTime |> Variable.convertToUnit perTimeUnit,
-                                 perKg |> Variable.convertToUnit perKgUnit)
-                            )
-                    | _ -> [||]
-                )
+            totals
+            |> Array.filter (appliesTo age wght gestAge)
+            |> Array.distinctBy (fun row -> row.Name |> String.toLower)
+            |> Array.choose (fun row ->
+                let t = row |> withNorm norms
+                let source = if t = row then NormSource.Standard else NormSource.Custom
 
-            let get n =
-                calculated
-                |> Array.tryFind (fst >> String.equalsCapInsens n)
-                |> Option.map (fun (_, (row, source, perTimeUnit, perKgUnit, perTime, perKg)) ->
-                    let value = perKg |> Variable.getValueRange |> ValueRange.toMarkdown 2
-                    let norm = normText row.MinPerTimeAdj row.MaxPerTimeAdj |> Option.defaultValue ""
+                match t.Unit, t.TimeUnit with
+                | Some fu, Some tu ->
+                    let perTimeUnit = fu |> ValueUnit.per tu
+                    let perKgUnit = fu |> ValueUnit.per Units.Weight.kiloGram |> ValueUnit.per tu
 
-                    toTotal source row perTimeUnit perKgUnit perTime perKg value norm
-                )
+                    // calc gives the volume in mL whatever the unit of the volume row, so the totals are
+                    // converted to the units of their row
+                    match calc t.Item t.Name fu tu with
+                    // calc gives nothing when no order that counts holds the substance, so a macronutrient total
+                    // is set to 0 to be checked against its norm
+                    | None when t.Item |> TotalItem.kind = TotalKind.Macronutrient && wght.IsSome ->
+                        Some(t, source, perTimeUnit, perKgUnit, zero perTimeUnit, zero perKgUnit)
+                    | None -> None
+                    | Some(perTime, perKg) ->
+                        Some(
+                            t,
+                            source,
+                            perTimeUnit,
+                            perKgUnit,
+                            perTime |> Variable.convertToUnit perTimeUnit,
+                            perKg |> Variable.convertToUnit perKgUnit
+                        )
+                | _ -> None
+            )
+            |> Array.map toIntakeTotal
+            |> Array.sortBy (_.Item >> itemOrder totals)
+            |> Array.toList
 
-            {
-                Volume = get "volume"
-                Energy = get "energie"
-                Protein = get "eiwit"
-                Carbohydrate = get "koolhydraat"
-                Fat = get "vet"
-                Sodium = get "natrium"
-                Potassium = get "kalium"
-                Chloride = get "chloor"
-                Calcium = get "calcium"
-                Phosphate = get "fosfaat"
-                Magnesium = get "magnesium"
-                Iron = get "ijzer"
-                VitaminD = get "VitD"
-                Ethanol = get "ethanol"
-                Propyleenglycol = get "propyleenglycol"
-                BenzylAlcohol = get "benzylalcohol"
-                BoricAcid = get "boorzuur"
-            }
+
+    /// Returns the totals of ruleTotals as the totals record, each field filled with the total of the Totals row
+    /// with its name, ignoring case; a field without such a total is None.
+    let getTotals routeMapping formRoutes totals norms age wght gestAge ords =
+        let intakeTotals = ruleTotals routeMapping formRoutes totals norms age wght gestAge ords
+
+        let get name =
+            intakeTotals
+            |> List.tryFind (fun total -> total.Norm.Name |> String.equalsCapInsens name)
+
+        {
+            Volume = get "volume"
+            Energy = get "energie"
+            Protein = get "eiwit"
+            Carbohydrate = get "koolhydraat"
+            Fat = get "vet"
+            Sodium = get "natrium"
+            Potassium = get "kalium"
+            Chloride = get "chloor"
+            Calcium = get "calcium"
+            Phosphate = get "fosfaat"
+            Magnesium = get "magnesium"
+            Iron = get "ijzer"
+            VitaminD = get "VitD"
+            Ethanol = get "ethanol"
+            Propyleenglycol = get "propyleenglycol"
+            BenzylAlcohol = get "benzylalcohol"
+            BoricAcid = get "boorzuur"
+        }
 
 
     /// Holds the serializable shape of the totals, each total as the text block Dtos of its value and its norm, a
