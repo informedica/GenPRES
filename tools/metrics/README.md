@@ -137,7 +137,8 @@ adopted, shows.
 
 Two review and gating rates matter here. Most recent merges landed before their required builds had all passed, which
 an administrator can do past the branch protection, but almost every one of those PRs had all its required builds
-green on some commit. The merges are early rather than unverified, and the report gives both figures.
+green on some commit. The merges are early rather than unverified. The verdict counts the early merges, and the
+class C row counts the merges whose push build on master failed or is missing, which is not part of the verdict.
 
 ## How the verdict works
 

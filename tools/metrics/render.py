@@ -1017,7 +1017,7 @@ CLASS_C_NOTE = (
     "an MDR technical file usually cites for software (unverified, as are the clause numbers). A level is "
     "an exact count at each date, called at the steps of the manageability table, against six months ago or the "
     "first date it was measured; one that is zero at every date is not started. A rate reuses the "
-    "verdict's call. Nothing here is a statement of conformity: it says which way the evidence moves."
+    "verdict's call, except the build on master, which is tested the same way but is not part of the verdict. Nothing here is a statement of conformity: it says which way the evidence moves."
 )
 
 
@@ -1326,6 +1326,8 @@ SERIES = {
     "s1": "One month later",
     "s3": "Three months later",
     "snow": "At the latest merge",
+    "rw_all": "Merges to shipped code that rewrite tests",
+    "rw_dosing": "Dosing merges that rewrite dosing code: share that also rewrite its tests",
 }
 
 
@@ -1707,6 +1709,46 @@ def rewrite_chart(m):
         "Merges to shipped code that also rewrite existing tests, by month",
         "Monthly share of merges that change shipped code that also rewrite existing test lines, moves left "
         "out, with 95% intervals.",
+    )
+
+
+def rewrite_weekly_chart(w):
+    """Each week's share of merges to shipped code that also rewrite existing test lines, and of dosing merges that
+    rewrite existing dosing code that also rewrite the dosing tests. A week with fewer than SMALL_N merges behind a
+    share is left out of its line."""
+    keys = list(w)
+
+    def share(k, n):
+        return k / n if n >= SMALL_N else None
+
+    def tip(k):
+        t, d = w[k]["tests"], w[k]["tests"]["dosing"]
+        return (
+            f"week of {day(k)}: {t['rewrite_tests']} of {t['landings_changing_src']} merges rewrote tests; "
+            f"{t['rewritten_lines']:,} test lines rewritten against {t['src_lines']:,} shipped lines merged; "
+            f"{d['rewrite_code_and_tests']} of {d['rewrite_code']} dosing merges that rewrote dosing code also "
+            f"rewrote its tests"
+        )
+
+    return lines_over_time(
+        keys,
+        [
+            ("rw_all", [share(w[k]["tests"]["rewrite_tests"], w[k]["tests"]["landings_changing_src"]) for k in keys]),
+            (
+                "rw_dosing",
+                [
+                    share(w[k]["tests"]["dosing"]["rewrite_code_and_tests"], w[k]["tests"]["dosing"]["rewrite_code"])
+                    for k in keys
+                ],
+            ),
+        ],
+        week_labels(keys),
+        lambda t: f"{100 * t:.0f}%",
+        1.0,
+        tip,
+        "Code and tests rewritten together, by week",
+        "Weekly share of merges to shipped code that rewrite existing test lines, and of the dosing merges that "
+        "rewrite existing dosing code that also rewrite existing dosing test lines.",
     )
 
 
@@ -2107,6 +2149,9 @@ svg .dot.l-code{fill:var(--c-code)}svg .dot.l-test_lines{fill:var(--c-test_lines
 svg .dot.l-doc{fill:var(--c-doc)}svg .dot.l-s0{fill:var(--c-s0)}svg .dot.l-s1{fill:var(--c-s1)}svg
 .dot.l-s3{fill:var(--c-s3)}
 svg .dot.l-snow{fill:var(--c-snow)}svg .dot{stroke:var(--surface)}
+.s-rw_all{background:var(--c-tests)}.s-rw_dosing{background:var(--c-src)}
+svg .line.l-rw_all,svg .dot.l-rw_all{stroke:var(--c-tests)}svg .dot.l-rw_all{fill:var(--c-tests)}
+svg .line.l-rw_dosing,svg .dot.l-rw_dosing{stroke:var(--c-src)}svg .dot.l-rw_dosing{fill:var(--c-src)}
 table.heat td{min-width:34px;text-align:center;color:var(--ink)}
 table.heat thead th{text-align:center;min-width:34px}
 table.heat th:first-child{white-space:normal;min-width:120px;max-width:150px}
@@ -2255,6 +2300,17 @@ def page(result):
             rewrite_chart(m),
             "Share of merges that change shipped code that also change existing test lines, tests that only moved "
             "left out. Not a fault count: a deliberate change of behaviour has to change its tests.",
+        ),
+        figure(
+            "Code and tests rewritten together, by week",
+            "rewrite",
+            rewrite_weekly_chart(w),
+            f"The same share by week, beside the share of the dosing merges that rewrite existing dosing code that "
+            f"also rewrite existing dosing test lines in the same merge. In such a merge some tests changed with the "
+            f"code, so a test can be made to agree with the code rather than the code with the test; the count does "
+            f"not show whether other, unchanged tests still check the rewritten code. A share is not drawn for a "
+            f"week with fewer than {SMALL_N} merges behind it, for the dosing line fewer than {SMALL_N} merges that "
+            f"rewrite dosing code; hover a week for the counts.",
         ),
         figure(
             "Dosing code by age, weekly",
