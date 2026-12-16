@@ -465,7 +465,8 @@ module Models =
             | TotalItem.Excipient _ -> TotalKind.Excipient
 
 
-    /// Holds the empty intake totals, in which no total is calculated.
+    /// Holds the empty intake totals, in which no total is calculated, the totals as a list and the lookup of a total
+    /// by its item.
     module Totals =
 
         let empty: Totals =
@@ -488,6 +489,35 @@ module Models =
                 BoricAcid = None
                 BenzylAlcohol = None
             }
+
+
+        /// Returns the calculated totals as a list: volume, energy, carbohydrate, protein and fat, then the
+        /// micronutrients and the excipients. A total that is not calculated is not in the list.
+        let toList (totals: Totals) =
+            [
+                totals.Volume
+                totals.Energy
+                totals.Carbohydrate
+                totals.Protein
+                totals.Fat
+                totals.Sodium
+                totals.Potassium
+                totals.Chloride
+                totals.Calcium
+                totals.Magnesium
+                totals.Phosphate
+                totals.Iron
+                totals.VitaminD
+                totals.Ethanol
+                totals.Propyleenglycol
+                totals.BoricAcid
+                totals.BenzylAlcohol
+            ]
+            |> List.choose id
+
+
+        /// Returns the total of the item, or None when the totals have no total of the item.
+        let tryFind item totals = totals |> toList |> List.tryFind (fun t -> t.Item = item)
 
 
     /// Creates an order scenario from the picks, the option lists, the text blocks, the order, the rule flags and
