@@ -1327,7 +1327,7 @@ SERIES = {
     "s3": "Three months later",
     "snow": "At the latest merge",
     "rw_all": "Merges to shipped code that rewrite tests",
-    "rw_dosing": "Dosing merges that rewrite dosing code and its tests",
+    "rw_dosing": "Dosing merges that rewrite dosing code: share that also rewrite its tests",
 }
 
 
@@ -1747,8 +1747,8 @@ def rewrite_weekly_chart(w):
         1.0,
         tip,
         "Code and tests rewritten together, by week",
-        "Weekly share of merges to shipped code that rewrite existing test lines, and of dosing merges that rewrite "
-        "existing dosing code and its tests together.",
+        "Weekly share of merges to shipped code that rewrite existing test lines, and of the dosing merges that "
+        "rewrite existing dosing code that also rewrite existing dosing test lines.",
     )
 
 
@@ -2305,10 +2305,12 @@ def page(result):
             "Code and tests rewritten together, by week",
             "rewrite",
             rewrite_weekly_chart(w),
-            f"The same share by week, beside the dosing merges that rewrite existing dosing code and its tests in "
-            f"the same merge. Such a merge is checked only by tests that changed with it, so a test can be made to "
-            f"agree with the code rather than the code with the test. Weeks with fewer than {SMALL_N} merges are "
-            f"not drawn; hover a week for the line counts.",
+            f"The same share by week, beside the share of the dosing merges that rewrite existing dosing code that "
+            f"also rewrite existing dosing test lines in the same merge. In such a merge some tests changed with the "
+            f"code, so a test can be made to agree with the code rather than the code with the test; the count does "
+            f"not show whether other, unchanged tests still check the rewritten code. A share is not drawn for a "
+            f"week with fewer than {SMALL_N} merges behind it, for the dosing line fewer than {SMALL_N} merges that "
+            f"rewrite dosing code; hover a week for the counts.",
         ),
         figure(
             "Dosing code by age, weekly",

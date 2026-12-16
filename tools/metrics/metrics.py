@@ -453,8 +453,8 @@ def test_rewrites(src_landings, all_landings, diffs):
 def dosing_rewrites(landings, diffs):
     """Of the landings that change a dosing library, how many rewrite existing dosing code (a deleted line that does
     not reappear in the landing), and how many of those also rewrite existing lines of the dosing libraries' own tests.
-    A rewrite whose tests stay as they were is checked by tests written before it; one that rewrites both has no
-    unchanged test to show its behaviour."""
+    A rewrite whose tests stay as they were is checked by tests written before it; in one that rewrites both, some
+    tests changed with the code, and the count does not show whether other, unchanged tests still check it."""
     d = [diffs.get(h, {}) for h in landings]
     code = [x for x in d if x.get("src", {}).get("rewritten", 0) > 0]
     both = [x for x in code if x.get("tests", {}).get("rewritten", 0) > 0]
