@@ -901,6 +901,8 @@ module Types =
         // totals
         /// A Totals row left out.
         | TotalsRowLeftOut
+        /// A Totals row whose x in IsNutr, IsMicr and IsExc does not mark the kind of its Item.
+        | TotalsRowKindNotItem
         // solution rules
         /// Rows of one solution rule with different dilution limits for one component and substance.
         | DuplicateSolutionRuleRow
@@ -1054,6 +1056,42 @@ module Types =
         | Excipient
 
 
+    /// What a total is, by the column Item of its Totals rule. Volume, energy, carbohydrate, protein and fat are
+    /// named here; any other micronutrient or excipient is known only by the name of its rule.
+    [<RequireQualifiedAccess>]
+    type TotalItem =
+        /// The volume of the orders
+        | Volume
+        /// The energy of the orders
+        | Energy
+        /// The carbohydrate of the orders
+        | Carbohydrate
+        /// The protein of the orders
+        | Protein
+        /// The fat of the orders
+        | Fat
+        /// An electrolyte, a mineral or a vitamin, by the name of its rule, such as natrium or VitD
+        | Micronutrient of name: string
+        /// An excipient, by the name of its rule, such as ethanol or benzylalcohol
+        | Excipient of name: string
+
+
+    /// Holds the kind of a total item.
+    [<RequireQualifiedAccess>]
+    module TotalItem =
+
+        /// Returns the kind of a total item: Macronutrient for volume, energy, carbohydrate, protein and fat.
+        let kind item =
+            match item with
+            | TotalItem.Volume
+            | TotalItem.Energy
+            | TotalItem.Carbohydrate
+            | TotalItem.Protein
+            | TotalItem.Fat -> TotalKind.Macronutrient
+            | TotalItem.Micronutrient _ -> TotalKind.Micronutrient
+            | TotalItem.Excipient _ -> TotalKind.Excipient
+
+
     /// Holds the record types of the sheet rows other than FormRoute, Reconstitution and Formulary: the unit and route
     /// mappings, the totals, the rule sets, the link rules and the dose rules. The module is declared after the domain
     /// types, so the domain types cannot refer to the row types.
@@ -1099,12 +1137,18 @@ module Types =
         /// </summary>
         /// <remarks>
         /// The resource is optional: a load failure gives an empty array and a Warning, and does not fail
-        /// the whole load (see <c>Resources.defaultRegistry</c>). A row without an x in exactly one of the
-        /// columns IsNutr, IsMicr and IsExc is left out with a Warning.
+        /// the whole load (see <c>Resources.defaultRegistry</c>). A row with an empty or unknown Item is left
+        /// out with a Warning. A row whose x in IsNutr, IsMicr or IsExc does not match its Item gives a Warning.
         /// </remarks>
+        [<RequireQualifiedAccess>]
         type TotalsData =
             {
                 Name: string
+                /// sheet column "Item": Volume, Energy, Carbohydrate, Protein, Fat, MicroNutrient or Excipient;
+                /// a micronutrient or an excipient takes the Name of the row
+                Item: TotalItem
+                /// sheet column "Label": the text shown for the total; the Name when the column is empty
+                Label: string
                 /// age bounds in DAYS
                 MinAge: BigRational option
                 MaxAge: BigRational option
@@ -1122,8 +1166,6 @@ module Types =
                 MaxPerTime: BigRational option
                 MinPerTimeAdj: BigRational option
                 MaxPerTimeAdj: BigRational option
-                /// sheet columns "IsNutr", "IsMicr" and "IsExc": the kind of the total, by the one column with an x
-                Kind: TotalKind
             }
 
 

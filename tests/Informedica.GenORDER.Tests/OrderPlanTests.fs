@@ -105,6 +105,8 @@ module Fixtures =
     let volumeRow min max : TotalsData =
         {
             Name = "volume"
+            Item = TotalItem.Volume
+            Label = "volume"
             MinAge = None
             MaxAge = None
             MinWeight = None
@@ -118,7 +120,6 @@ module Fixtures =
             MaxPerTime = None
             MinPerTimeAdj = min
             MaxPerTimeAdj = max
-            Kind = TotalKind.Macronutrient
         }
 
 
@@ -3690,6 +3691,8 @@ module TotalsOverFixtures =
     let volume: Informedica.GenForm.Lib.Types.Data.TotalsData =
         {
             Name = "volume"
+            Item = TotalItem.Volume
+            Label = "volume"
             MinAge = None
             MaxAge = None
             MinWeight = None
@@ -3703,7 +3706,6 @@ module TotalsOverFixtures =
             MaxPerTime = None
             MinPerTimeAdj = None
             MaxPerTimeAdj = None
-            Kind = TotalKind.Macronutrient
         }
 
 

@@ -98,13 +98,38 @@ module Mapping =
         |> Result.mapErrorSource "getUnitMapping"
 
 
-    /// Why a row of the Totals sheet is left out.
+    /// Holds the reading of the Item column of a Totals rule.
+    module TotalItem =
+
+        /// Returns the item of the text in the Item column, in any case, with the name of the rule for a
+        /// micronutrient or an excipient. Returns None for an empty or unknown text.
+        let tryParse name text =
+            match text |> String.trim |> String.toLower with
+            | "volume" -> Some TotalItem.Volume
+            | "energy" -> Some TotalItem.Energy
+            | "carbohydrate" -> Some TotalItem.Carbohydrate
+            | "protein" -> Some TotalItem.Protein
+            | "fat" -> Some TotalItem.Fat
+            | "micronutrient" -> Some(TotalItem.Micronutrient name)
+            | "excipient" -> Some(TotalItem.Excipient name)
+            | _ -> None
+
+
+    /// A problem with a row of the Totals sheet.
     [<RequireQualifiedAccess>]
-    type TotalsRowError =
-        /// The row with this name has no x in IsNutr, IsMicr or IsExc
-        | NoKind of name: string
-        /// The row with this name has an x in each of these columns
-        | SeveralKinds of name: string * columns: string list
+    type TotalsRowIssue =
+        /// The row with this name has an empty or unknown Item and is left out
+        | UnknownItem of name: string * item: string
+        /// The row with this name is kept, but its x in IsNutr, IsMicr and IsExc does not mark the kind of its Item
+        | KindNotItem of name: string * item: string * columns: string list
+
+
+    /// A row of the Totals sheet: the rule, or None when the row is left out, and the problems of the row.
+    type TotalsRow =
+        {
+            Data: TotalsData option
+            Issues: TotalsRowIssue list
+        }
 
 
     /// The columns of the Totals sheet that mark the kind of a total, each with the kind it marks.
@@ -116,69 +141,89 @@ module Mapping =
         ]
 
 
-    /// Returns the kind of a total of the row with the name: the kind of the one column with an x, in any case.
-    /// Returns NoKind without an x and SeveralKinds with an x in more than one column.
-    let totalKind get name =
-        match kindColumns |> List.filter (fst >> get >> String.equalsCapInsens "x") with
-        | [ (_, kind) ] -> Ok kind
-        | [] -> Error(TotalsRowError.NoKind name)
-        | marked -> Error(TotalsRowError.SeveralKinds(name, marked |> List.map fst))
+    /// Returns the kind columns with an x, in any case, each with the kind it marks.
+    let markedKinds get =
+        kindColumns |> List.filter (fst >> get >> String.equalsCapInsens "x")
 
 
-    /// Map one row of the "Totals" sheet. Returns a TotalsRowError for a row without an x in exactly one of the
-    /// columns IsNutr, IsMicr and IsExc.
+    /// Returns the KindNotItem issue for a row whose marked kind columns do not mark only the kind of the item, or
+    /// None when they do.
+    let kindIssue marked name itemText item =
+        match marked with
+        | [ (_, kind) ] when kind = (item |> TotalItem.kind) -> None
+        | _ -> TotalsRowIssue.KindNotItem(name, itemText, marked |> List.map fst) |> Some
+
+
+    /// Map one row of the "Totals" sheet. A row with an empty or unknown Item is left out; a row whose x in IsNutr,
+    /// IsMicr and IsExc does not mark the kind of its Item is kept with an issue.
     let totalsRow (get: string -> string) (_: string -> float option) =
         let toBrOpt = BigRational.toBrs >> Array.tryHead
         let name = get "Name"
+        let itemText = get "Item"
 
-        // every column is read before the kind, so a sheet without a column fails to parse whatever the marks of
-        // a row; the kind is replaced by the kind of the marks
+        // every column, the kind columns IsNutr, IsMicr and IsExc included, is read before the item, so a sheet
+        // without a column fails to parse whatever the item of a row; the item Volume stands in until the item of
+        // the row is known
         let row =
             {
-                Name = name
-                MinAge = get "MinAge" |> toBrOpt
-                MaxAge = get "MaxAge" |> toBrOpt
-                MinWeight = get "MinWeight" |> toBrOpt
-                MaxWeight = get "MaxWeight" |> toBrOpt
-                MinGestAge = get "MinGestAge" |> toBrOpt
-                MaxGestAge = get "MaxGestAge" |> toBrOpt
-                Unit = get "Unit" |> UnitsParse.fromString
-                Adj = get "Adj" |> UnitsParse.fromString
-                TimeUnit = get "TimeUnit" |> UnitsParse.fromString
-                MinPerTime = get "MinPerTime" |> toBrOpt
-                MaxPerTime = get "MaxPerTime" |> toBrOpt
-                MinPerTimeAdj = get "MinPerTimeAdj" |> toBrOpt
-                MaxPerTimeAdj = get "MaxPerTimeAdj" |> toBrOpt
-                Kind = TotalKind.Macronutrient
+                TotalsData.Name = name
+                TotalsData.Item = TotalItem.Volume
+                TotalsData.Label =
+                    match get "Label" |> String.trim with
+                    | "" -> name
+                    | label -> label
+                TotalsData.MinAge = get "MinAge" |> toBrOpt
+                TotalsData.MaxAge = get "MaxAge" |> toBrOpt
+                TotalsData.MinWeight = get "MinWeight" |> toBrOpt
+                TotalsData.MaxWeight = get "MaxWeight" |> toBrOpt
+                TotalsData.MinGestAge = get "MinGestAge" |> toBrOpt
+                TotalsData.MaxGestAge = get "MaxGestAge" |> toBrOpt
+                TotalsData.Unit = get "Unit" |> UnitsParse.fromString
+                TotalsData.Adj = get "Adj" |> UnitsParse.fromString
+                TotalsData.TimeUnit = get "TimeUnit" |> UnitsParse.fromString
+                TotalsData.MinPerTime = get "MinPerTime" |> toBrOpt
+                TotalsData.MaxPerTime = get "MaxPerTime" |> toBrOpt
+                TotalsData.MinPerTimeAdj = get "MinPerTimeAdj" |> toBrOpt
+                TotalsData.MaxPerTimeAdj = get "MaxPerTimeAdj" |> toBrOpt
             }
 
-        totalKind get name |> Result.map (fun kind -> { row with Kind = kind })
+        let marked = markedKinds get
+
+        match itemText |> TotalItem.tryParse name with
+        | None ->
+            {
+                Data = None
+                Issues = [ TotalsRowIssue.UnknownItem(name, itemText) ]
+            }
+        | Some item ->
+            {
+                Data = Some { row with TotalsData.Item = item }
+                Issues = kindIssue marked name itemText item |> Option.toList
+            }
 
 
-    /// Returns the warning for a row of the Totals sheet that is left out, with the number of the row in the sheet.
-    let totalsRowWarning row error =
-        match error with
-        | TotalsRowError.NoKind name -> name, "no x in IsNutr, IsMicr or IsExc"
-        | TotalsRowError.SeveralKinds(name, columns) ->
+    /// Returns the warning for a problem with a row of the Totals sheet, with the number of the row in the sheet.
+    let totalsRowWarning row issue =
+        match issue with
+        | TotalsRowIssue.UnknownItem(name, item) -> name, MessageKind.TotalsRowLeftOut, $"unknown Item '%s{item}'"
+        | TotalsRowIssue.KindNotItem(name, item, columns) ->
             let marked = columns |> String.concat ", "
-            name, $"an x in more than one of %s{marked}"
-        |> fun (name, detail) -> MessageContent.create MessageKind.TotalsRowLeftOut [ $"row %i{row}"; name ] detail
+            name, MessageKind.TotalsRowKindNotItem, $"Item %s{item} with an x in '%s{marked}'"
+        |> fun (name, kind, detail) -> MessageContent.create kind [ $"row %i{row}"; name ] detail
 
 
-    /// Returns the valid rows of the Totals sheet, with a warning for each row that is left out. The first parsed
-    /// row is row 2 of the sheet, below the header.
+    /// Returns the rules of the Totals sheet that are not left out, with a warning for each problem with a row.
+    /// The first parsed row is row 2 of the sheet, below the header.
     let validTotals rows =
         let warnings =
             rows
             |> Array.indexed
-            |> Array.choose (fun (i, row) ->
-                match row with
-                | Ok _ -> None
-                | Error error -> totalsRowWarning (i + 2) error |> Warning |> Some
+            |> Array.collect (fun (i, row) ->
+                row.Issues |> List.map (totalsRowWarning (i + 2) >> Warning) |> List.toArray
             )
             |> Array.toList
 
-        rows |> Array.choose Result.toOption, warnings
+        rows |> Array.choose _.Data, warnings
 
 
     let getTotals source =

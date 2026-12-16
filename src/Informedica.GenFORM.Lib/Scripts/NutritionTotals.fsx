@@ -391,7 +391,7 @@ module Table =
     /// Returns the columns of the nutrition totals, in the order of the Totals sheet, without the excipients.
     let columns (totals: TotalsData[]) =
         totals
-        |> Array.filter (fun t -> t.Kind <> TotalKind.Excipient)
+        |> Array.filter (fun t -> t.Item |> TotalItem.kind <> TotalKind.Excipient)
         |> Array.choose (fun t ->
             match t.Unit, t.TimeUnit with
             | Some u, Some tu -> Some { Name = t.Name; Unit = u; Time = tu }

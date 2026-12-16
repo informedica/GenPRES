@@ -1751,9 +1751,12 @@ module DoseRuleToDataTests =
                     "IsNutr"
                     "IsMicr"
                     "IsExc"
+                    "Item"
+                    "Label"
                 ],
                 [],
-                [],
+                // a known Item, so that the parser reads the kind columns
+                [ ("Item", "Energy") ],
                 (Mapping.parseSheet Mapping.totalsRow >> Result.isOk)
 
                 "RuleSets",
@@ -1979,6 +1982,7 @@ module DoseRuleToDataTests =
                             Map
                                 [
                                     "Name", "volume"
+                                    "Item", "Volume"
                                     "MinAge", "4"
                                     "MaxAge", "5"
                                     "MinGestAge", "259"
@@ -1994,80 +1998,191 @@ module DoseRuleToDataTests =
                         let get c = cells |> Map.tryFind c |> Option.defaultValue ""
 
                         Mapping.totalsRow get (fun _ -> None)
-                        |> Result.map (fun parsed -> parsed.MinGestAge, parsed.MaxGestAge)
-                        |> Expect.equal "259 days to no maximum" (Ok(Some 259N, None))
+                        |> _.Data
+                        |> Option.map (fun parsed -> parsed.MinGestAge, parsed.MaxGestAge)
+                        |> Expect.equal "259 days to no maximum" (Some(Some 259N, None))
                     }
 
-                    for column, kind in Mapping.kindColumns do
-                        test $"Totals reads an x in %s{column} as a %A{kind}" {
-                            let get c = if c = column then "x" else ""
+                    for text, item in
+                        [
+                            "Volume", TotalItem.Volume
+                            "energy", TotalItem.Energy
+                            "CARBOHYDRATE", TotalItem.Carbohydrate
+                            "Protein", TotalItem.Protein
+                            "Fat", TotalItem.Fat
+                            "MicroNutrient", TotalItem.Micronutrient "natrium"
+                            "Excipient", TotalItem.Excipient "natrium"
+                        ] do
+                        test $"Totals reads the Item %s{text} as %A{item}" {
+                            let get c =
+                                match c with
+                                | "Name" -> "natrium"
+                                | "Item" -> text
+                                | _ -> ""
 
                             Mapping.totalsRow get (fun _ -> None)
-                            |> Result.map _.Kind
-                            |> Expect.equal "the kind" (Ok kind)
+                            |> _.Data
+                            |> Option.map _.Item
+                            |> Expect.equal "the item" (Some item)
+                        }
+
+                    for item, kind in
+                        [
+                            TotalItem.Volume, TotalKind.Macronutrient
+                            TotalItem.Energy, TotalKind.Macronutrient
+                            TotalItem.Carbohydrate, TotalKind.Macronutrient
+                            TotalItem.Protein, TotalKind.Macronutrient
+                            TotalItem.Fat, TotalKind.Macronutrient
+                            TotalItem.Micronutrient "natrium", TotalKind.Micronutrient
+                            TotalItem.Excipient "ethanol", TotalKind.Excipient
+                        ] do
+                        test $"the item %A{item} has the kind %A{kind}" {
+                            item |> TotalItem.kind |> Expect.equal "the kind" kind
+                        }
+
+                    for column, kind in Mapping.kindColumns do
+                        test $"Totals accepts an x in %s{column} for an Item of the kind %A{kind}" {
+                            let itemText =
+                                match kind with
+                                | TotalKind.Macronutrient -> "Energy"
+                                | TotalKind.Micronutrient -> "MicroNutrient"
+                                | TotalKind.Excipient -> "Excipient"
+
+                            let get c =
+                                match c with
+                                | "Item" -> itemText
+                                | _ when c = column -> "x"
+                                | _ -> ""
+
+                            Mapping.totalsRow get (fun _ -> None) |> _.Issues |> Expect.isEmpty "no issues"
                         }
 
                     test "Totals reads an X in capitals as a mark and another text as no mark" {
-                        let kind cell =
-                            let get c = if c = "IsNutr" then cell else ""
-                            Mapping.totalsRow get (fun _ -> None) |> Result.map _.Kind
+                        let issues cell =
+                            let get c =
+                                match c with
+                                | "Item" -> "Fat"
+                                | "IsNutr" -> cell
+                                | _ -> ""
+
+                            Mapping.totalsRow get (fun _ -> None) |> _.Issues
 
                         [ "X"; "true" ]
-                        |> List.map kind
+                        |> List.map issues
                         |> Expect.equal
-                            "a macronutrient, then no kind"
-                            [ Ok TotalKind.Macronutrient; Error(Mapping.TotalsRowError.NoKind "") ]
+                            "no issue, then an issue for no mark"
+                            [ []; [ Mapping.TotalsRowIssue.KindNotItem("", "Fat", []) ] ]
                     }
 
-                    test "Totals rejects a row with an x in more than one kind column" {
+                    test "Totals keeps a row with an x in more than one kind column, with an issue" {
                         let get c =
                             match c with
                             | "Name" -> "ijzer"
+                            | "Item" -> "MicroNutrient"
                             | "IsMicr"
                             | "IsExc" -> "x"
                             | _ -> ""
 
                         Mapping.totalsRow get (fun _ -> None)
-                        |> Result.map _.Kind
+                        |> fun row -> row.Data |> Option.map _.Item, row.Issues
                         |> Expect.equal
-                            "several kinds"
-                            (Error(Mapping.TotalsRowError.SeveralKinds("ijzer", [ "IsMicr"; "IsExc" ])))
+                            "the row and the issue"
+                            (Some(TotalItem.Micronutrient "ijzer"),
+                             [
+                                 Mapping.TotalsRowIssue.KindNotItem("ijzer", "MicroNutrient", [ "IsMicr"; "IsExc" ])
+                             ])
                     }
 
-                    test "Totals keeps the valid rows in their order, with a warning for each row left out" {
+                    test "Totals keeps a row whose x marks another kind than the kind of its Item, with an issue" {
+                        let get c =
+                            match c with
+                            | "Name" -> "ethanol"
+                            | "Item" -> "Excipient"
+                            | "IsNutr" -> "x"
+                            | _ -> ""
+
+                        Mapping.totalsRow get (fun _ -> None)
+                        |> fun row -> row.Data |> Option.map _.Item, row.Issues
+                        |> Expect.equal
+                            "the row and the issue"
+                            (Some(TotalItem.Excipient "ethanol"),
+                             [ Mapping.TotalsRowIssue.KindNotItem("ethanol", "Excipient", [ "IsNutr" ]) ])
+                    }
+
+                    for itemText in [ ""; "Sodium" ] do
+                        test $"Totals leaves out a row with the Item '%s{itemText}'" {
+                            let get c =
+                                match c with
+                                | "Name" -> "natrium"
+                                | "Item" -> itemText
+                                | "IsMicr" -> "x"
+                                | _ -> ""
+
+                            Mapping.totalsRow get (fun _ -> None)
+                            |> fun row -> row.Data, row.Issues
+                            |> Expect.equal
+                                "no rule and an unknown item"
+                                (None, [ Mapping.TotalsRowIssue.UnknownItem("natrium", itemText) ])
+                        }
+
+                    test "Totals reads the Label and falls back to the Name when the Label is empty" {
+                        let label cell =
+                            let get c =
+                                match c with
+                                | "Name" -> "koolhydraat"
+                                | "Item" -> "Carbohydrate"
+                                | "Label" -> cell
+                                | _ -> ""
+
+                            Mapping.totalsRow get (fun _ -> None) |> _.Data |> Option.map _.Label
+
+                        [ "glucose"; ""; "  " ]
+                        |> List.map label
+                        |> Expect.equal
+                            "the label, then the name twice"
+                            [ Some "glucose"; Some "koolhydraat"; Some "koolhydraat" ]
+                    }
+
+                    test "Totals keeps the rows that are not left out in their order, with a warning for each issue" {
                         let parse cells =
                             let get c = cells |> Map.ofList |> Map.tryFind c |> Option.defaultValue ""
                             Mapping.totalsRow get (fun _ -> None)
 
                         [|
-                            [ ("Name", "volume"); ("IsNutr", "x") ]
-                            [ ("Name", "vet") ]
-                            [ ("Name", "natrium"); ("IsMicr", "x") ]
-                            [ ("Name", "ijzer"); ("IsMicr", "x"); ("IsExc", "x") ]
-                            [ ("Name", "ethanol"); ("IsExc", "x") ]
+                            [ ("Name", "volume"); ("Item", "Volume"); ("IsNutr", "x") ]
+                            [ ("Name", "vet"); ("IsNutr", "x") ]
+                            [ ("Name", "natrium"); ("Item", "MicroNutrient"); ("IsMicr", "x") ]
+                            [
+                                ("Name", "ijzer")
+                                ("Item", "MicroNutrient")
+                                ("IsMicr", "x")
+                                ("IsExc", "x")
+                            ]
+                            [ ("Name", "ethanol"); ("Item", "Excipient"); ("IsExc", "x") ]
                         |]
                         |> Array.map parse
                         |> Mapping.validTotals
-                        |> fun (rows, warnings) -> rows |> Array.map (fun r -> r.Name, r.Kind), warnings
+                        |> fun (rows, warnings) -> rows |> Array.map (fun r -> r.Name, r.Item), warnings
                         |> Expect.equal
                             "the rows and the warnings"
                             ([|
-                                "volume", TotalKind.Macronutrient
-                                "natrium", TotalKind.Micronutrient
-                                "ethanol", TotalKind.Excipient
+                                "volume", TotalItem.Volume
+                                "natrium", TotalItem.Micronutrient "natrium"
+                                "ijzer", TotalItem.Micronutrient "ijzer"
+                                "ethanol", TotalItem.Excipient "ethanol"
                              |],
                              [
                                  Warning(
                                      MessageContent.create
                                          MessageKind.TotalsRowLeftOut
                                          [ "row 3"; "vet" ]
-                                         "no x in IsNutr, IsMicr or IsExc"
+                                         "unknown Item ''"
                                  )
                                  Warning(
                                      MessageContent.create
-                                         MessageKind.TotalsRowLeftOut
+                                         MessageKind.TotalsRowKindNotItem
                                          [ "row 5"; "ijzer" ]
-                                         "an x in more than one of IsMicr, IsExc"
+                                         "Item MicroNutrient with an x in 'IsMicr, IsExc'"
                                  )
                              ])
                     }

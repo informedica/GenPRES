@@ -447,8 +447,9 @@ module Resources =
         // The eGFR bands the user picks from, each with the text of its row.
         let egfrBandOptions = ResourceKey.create<CoreEGFRBandOption list> "egfrBandOptions"
         let renalRuleData = ResourceKey.create<RenalRuleData[]> "renalRuleData"
-        // The rows of the Totals sheet, each a row or the reason it is left out; empty when the sheet fails to load.
-        let totalsRows = ResourceKey.create<Result<TotalsData, Mapping.TotalsRowError>[]> "totalsRows"
+        // The rows of the Totals sheet, each with its rule or none and its problems; empty when the sheet fails
+        // to load.
+        let totalsRows = ResourceKey.create<Mapping.TotalsRow[]> "totalsRows"
         // The valid rows of the Totals sheet.
         let totalsData = ResourceKey.create<TotalsData[]> "totalsData"
         // The rows of the RuleSets sheet as written.
@@ -661,10 +662,11 @@ module Resources =
                 Keys.totalsRows.Name,
                 ofResultOrDefault
                     "Totals resource not loaded"
-                    ([||]: Result<TotalsData, Mapping.TotalsRowError>[])
+                    ([||]: Mapping.TotalsRow[])
                     (fun () -> Mapping.getTotals source)
 
-                // A row without an x in exactly one of IsNutr, IsMicr and IsExc is left out with a warning.
+                // A row with an unknown Item is left out with a warning; a problem with a row that is kept gives a
+                // warning.
                 Keys.totalsData.Name, deriveWith (fun r -> r.Get Keys.totalsRows |> Mapping.validTotals)
 
                 // A RuleSets sheet that fails to load fails the whole load, because a category without

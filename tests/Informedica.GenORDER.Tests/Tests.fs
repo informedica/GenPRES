@@ -271,6 +271,8 @@ module Pipeline =
                         [|
                             {
                                 Name = "volume"
+                                Item = TotalItem.Volume
+                                Label = "volume"
                                 MinAge = None
                                 MaxAge = None
                                 MinWeight = None
@@ -284,7 +286,6 @@ module Pipeline =
                                 MaxPerTime = None
                                 MinPerTimeAdj = None
                                 MaxPerTimeAdj = None
-                                Kind = TotalKind.Macronutrient
                             }
                         |]
 

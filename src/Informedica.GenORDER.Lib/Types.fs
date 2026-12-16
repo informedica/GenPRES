@@ -28,6 +28,10 @@ module Types =
     type TotalKind = Informedica.GenForm.Lib.Types.TotalKind
 
 
+    /// Type alias for TotalItem from Informedica.GenForm.Lib.Types
+    type TotalItem = Informedica.GenForm.Lib.Types.TotalItem
+
+
     /// <summary>
     /// An OrderVariable represents the combination
     /// of a Variable and Constraints

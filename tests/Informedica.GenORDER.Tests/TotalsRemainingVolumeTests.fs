@@ -49,7 +49,7 @@ let tests =
                     [|
                         { adj None (Some 75N) with
                             Name = "ethanol"
-                            Kind = TotalKind.Excipient
+                            Item = TotalItem.Excipient "ethanol"
                         }
                     |]
                     [||]
