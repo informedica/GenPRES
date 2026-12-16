@@ -452,6 +452,9 @@ jobs:
     # records the base image digest in the release notes. The job needs build-docker-image rather than
     # publish-docker-image, so a Docker Hub failure still does not hold back the release, but an image that fails its
     # smoke test does and the release stays a draft. A manual run builds no image, so it covers the bundle only.
+    #
+    # The job also attaches the trace matrix: scripts/TraceMatrix.fsx lists each SSRS requirement named in an issue,
+    # with those issues and the pull requests that close them, as they stand when the release is made.
     needs: [ tag-and-release, build-docker-image ]
     # A skipped needed job skips this one unless the condition says otherwise. On a release it runs only after
     # tag-and-release and build-docker-image succeeded, and on a manual run, where both are skipped, it runs alone.
@@ -463,6 +466,9 @@ jobs:
 
     permissions:
       contents: write
+      # The trace matrix reads the issues and the pull requests that close them.
+      issues: read
+      pull-requests: read
 
     env:
       SBOM_TOOL_VERSION: 4.1.13
@@ -602,6 +608,20 @@ jobs:
           echo "::warning::osv-scanner found known vulnerabilities in the SBOMs, see the job summary"
         fi
 
+    - name: Make the trace matrix
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: dotnet fsi scripts/TraceMatrix.fsx "$RUNNER_TEMP/trace-matrix.md"
+
+    - name: Keep the dry-run trace matrix as a workflow artifact
+      if: github.event_name == 'workflow_dispatch'
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      with:
+        name: trace-matrix-dryrun-${{ github.run_number }}
+        path: ${{ runner.temp }}/trace-matrix.md
+        retention-days: 7
+        overwrite: true
+
     - name: Keep the dry-run SBOM as a workflow artifact
       if: github.event_name == 'workflow_dispatch'
       uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
@@ -613,7 +633,7 @@ jobs:
         # step with a name conflict. The re-run's SBOM replaces the earlier attempt's.
         overwrite: true
 
-    - name: Attach the SBOM and publish the GitHub Release
+    - name: Attach the SBOM and the trace matrix, publish the GitHub Release
       if: github.event_name != 'workflow_dispatch'
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -621,7 +641,8 @@ jobs:
       # tag-and-release creates the release as a draft, because an immutable release takes no assets once it is
       # published. When this job fails, the release stays a draft. --clobber so a re-run replaces the asset rather than
       # failing on it. Each image SBOM is attached as genpres-<tag>.image-<arch>.spdx.json with its checksum, and
-      # sbom-scan.yml finds it through the genpres-*.spdx.json name. The release notes get the base image reference,
+      # sbom-scan.yml finds it through the genpres-*.spdx.json name. The trace matrix is attached as
+      # genpres-<tag>.trace-matrix.md with its checksum. The release notes get the base image reference,
       # with its digest, from the Dockerfile at the tagged commit. The step adds that section only when the notes lack
       # it, so a re-run leaves the notes as they are.
       run: |
@@ -640,6 +661,8 @@ jobs:
           cp "$RUNNER_TEMP/image-sbom/image-$arch.spdx.json" "$RUNNER_TEMP/$name"
           names+=("$name")
         done
+        cp "$RUNNER_TEMP/trace-matrix.md" "$RUNNER_TEMP/genpres-$TAG.trace-matrix.md"
+        names+=("genpres-$TAG.trace-matrix.md")
         assets=()
         for name in "${names[@]}"; do
           (cd "$RUNNER_TEMP" && sha256sum "$name" > "$name.sha256")
@@ -663,7 +686,7 @@ jobs:
 
         gh release edit "$TAG" --draft=false
         {
-          echo "Attached \`genpres-$TAG.spdx.json\` and the SBOMs of the image to $TAG"
+          echo "Attached \`genpres-$TAG.spdx.json\`, the SBOMs of the image and the trace matrix to $TAG"
           echo "Base image \`$base\`"
           echo "Published [$TAG](${{ github.server_url }}/${{ github.repository }}/releases/tag/$TAG)"
         } >> "$GITHUB_STEP_SUMMARY"

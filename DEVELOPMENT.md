@@ -396,7 +396,10 @@ Actions to create and approve pull requests"**.
    package) into the supplier and originator of each package. A package for which no author is found keeps
    `NOASSERTION`: the metadata has none, or it is not found or unreadable. The step lists those packages in
    the job log, marks a NuGet package among them with a warning, and fails when no package of NuGet or of npm
-   gets an author, because the lookup is then broken.
+   gets an author, because the lookup is then broken. The job also runs `scripts/TraceMatrix.fsx` and attaches
+   its output as `genpres-<tag>.trace-matrix.md` with a sha256 file: each SSRS requirement named in an issue,
+   with those issues and the pull requests that close them, as they stand at the release. A manual run keeps
+   the trace matrix as a workflow artifact.
 
 Both steps are idempotent, so re-running is safe. The trigger is the merged PR's head ref, which
 holds for every merge method.
