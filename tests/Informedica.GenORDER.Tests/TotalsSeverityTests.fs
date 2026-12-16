@@ -167,6 +167,9 @@ module Fixtures =
     /// for any other block.
     let intakeTotal value norm : IntakeTotal =
         {
+            Item = TotalItem.Volume
+            Label = "volume"
+            Unit = "mL/kg/dag"
             Norm = Totals.noNorm
             Value = value
             NormText = Valid norm
@@ -175,7 +178,6 @@ module Fixtures =
                 | Valid _ -> TotalState.WithinNorm
                 | _ -> TotalState.AboveNorm
             Source = NormSource.Standard
-            Kind = TotalKind.Macronutrient
         }
 
 
@@ -604,6 +606,10 @@ let dtoTests =
                     Fat =
                         Some
                             {
+                                Item = "fat"
+                                Name = ""
+                                Label = "vet"
+                                Unit = "g/kg/dag"
                                 Norm = Totals.noNorm |> Totals.Dto.normToDto
                                 Value =
                                     {
@@ -617,7 +623,6 @@ let dtoTests =
                                     }
                                 State = "withinNorm"
                                 Custom = false
-                                Kind = "micronutrient"
                             }
                 }
                 |> Totals.Dto.fromDto
@@ -629,6 +634,10 @@ let dtoTests =
                     Fat =
                         Some
                             {
+                                Item = "fat"
+                                Name = ""
+                                Label = "vet"
+                                Unit = "g/kg/dag"
                                 Norm = Totals.noNorm |> Totals.Dto.normToDto
                                 Value =
                                     {
@@ -642,7 +651,6 @@ let dtoTests =
                                     }
                                 State = "loud"
                                 Custom = false
-                                Kind = "micronutrient"
                             }
                 }
                 |> Totals.Dto.fromDto
@@ -663,12 +671,14 @@ let dtoTests =
                             Fat =
                                 Some
                                     {
+                                        Item = TotalItem.Fat
+                                        Label = "vet"
+                                        Unit = "g/kg/dag"
                                         Norm = Totals.noNorm
                                         Value = Valid "1"
                                         NormText = Valid ""
                                         State = state
                                         Source = NormSource.Standard
-                                        Kind = TotalKind.Macronutrient
                                     }
                         }
 
@@ -1088,12 +1098,14 @@ let normDtoTests =
                 for source in [ NormSource.Custom; NormSource.Standard ] do
                     let t: IntakeTotal =
                         {
+                            Item = TotalItem.Volume
+                            Label = "volume"
+                            Unit = "mL/kg/dag"
                             Norm = norm "volume" (Some 120N) (Some 150N)
                             Value = Warning "142 ml/kg/dag"
                             NormText = Valid "(120 - 150)"
                             State = TotalState.AboveNorm
                             Source = source
-                            Kind = TotalKind.Macronutrient
                         }
 
                     t
@@ -1105,12 +1117,14 @@ let normDtoTests =
             test "a total with a custom norm keeps the source through the canonical JSON" {
                 let t: IntakeTotal =
                     {
+                        Item = TotalItem.Volume
+                        Label = "volume"
+                        Unit = "mL/kg/dag"
                         Norm = norm "volume" (Some 1N) None
                         Value = Valid "2 ml/kg/dag"
                         NormText = Valid "(min 1)"
                         State = TotalState.WithinNorm
                         Source = NormSource.Custom
-                        Kind = TotalKind.Macronutrient
                     }
 
                 t
@@ -1139,16 +1153,16 @@ let fatOf row =
     |> _.Fat
 
 
-/// The fat total of 0 of the infusion with the kind; fails the test when there is no fat total.
-let fatTotalWith kind =
+/// Returns the fat total of 0 of the infusion with the item; fails the test when there is no fat total.
+let fatTotalWith item =
     match fat |> fatOf with
-    | Some total -> { total with Kind = kind }
+    | Some total -> { total with Item = item }
     | None -> failtest "no fat total"
 
 
-let kindTests =
+let itemTests =
     testList
-        "the kind of a total"
+        "the item of a total"
         [
             test "a macronutrient total that no order holds is 0" {
                 fat
@@ -1177,23 +1191,36 @@ let kindTests =
                 |> Expect.equal "the volume of the infusion" (Some "#0,52# - #2,1# mL||/kg||/dag||")
             }
 
-            for item, kind in
+            for item in
                 [
-                    TotalItem.Volume, TotalKind.Macronutrient
-                    TotalItem.Micronutrient "volume", TotalKind.Micronutrient
-                    TotalItem.Excipient "volume", TotalKind.Excipient
+                    TotalItem.Volume
+                    TotalItem.Micronutrient "volume"
+                    TotalItem.Excipient "volume"
                 ] do
-                test $"a total of the item %A{item} has the kind %A{kind}" {
+                test $"a total of the item %A{item} carries the item of its row" {
                     [| infusion.Value |]
                     |> Totals.getTotals routeMapping formRoutes [| { volume with Item = item } |] [||] None weight None
                     |> _.Volume
-                    |> Option.map _.Kind
-                    |> Expect.equal "the kind of the item" (Some kind)
+                    |> Option.map _.Item
+                    |> Expect.equal "the item of the row" (Some item)
                 }
 
-            for kind in [ TotalKind.Macronutrient; TotalKind.Micronutrient; TotalKind.Excipient ] do
-                test $"a %A{kind} total reads back from its Dto" {
-                    let total = fatTotalWith kind
+            test "a total carries the label of its row" {
+                { volume with Label = "Vocht" }
+                |> volumeOf
+                |> Option.map _.Label
+                |> Expect.equal "the label of the row" (Some "Vocht")
+            }
+
+            test "a total carries the unit per kg per time of its row" {
+                [ volume |> volumeOf; fat |> fatOf ]
+                |> List.map (Option.map _.Unit)
+                |> Expect.equal "the units" [ Some "mL/kg/dag"; Some "g/kg/dag" ]
+            }
+
+            for item in [ TotalItem.Fat; TotalItem.Micronutrient "vet"; TotalItem.Excipient "vet" ] do
+                test $"a %A{item} total reads back from its Dto" {
+                    let total = fatTotalWith item
 
                     total
                     |> Totals.Dto.totalToDto
@@ -1201,26 +1228,42 @@ let kindTests =
                     |> Expect.equal "the same total" (Ok total)
                 }
 
-            test "a Dto without a kind is an error" {
+            test "a Dto without an item is an error" {
                 fat
                 |> fatOf
                 |> Option.map (fun t ->
-                    { (t |> Totals.Dto.totalToDto) with Kind = "" }
+                    { (t |> Totals.Dto.totalToDto) with Item = "" }
                     |> Totals.Dto.totalFromDto
-                    |> Result.map _.Kind
+                    |> Result.map _.Item
                 )
-                |> Expect.equal "no kind" (Some(Error(DtoError.UnknownTotalKind "")))
+                |> Expect.equal "no item" (Some(Error(DtoError.UnknownTotalItem "")))
             }
 
-            test "a Dto with an unknown kind is an error" {
+            test "a Dto with an unknown item is an error" {
                 fat
                 |> fatOf
                 |> Option.map (fun t ->
-                    { (t |> Totals.Dto.totalToDto) with Kind = "vitamin" }
+                    { (t |> Totals.Dto.totalToDto) with Item = "vitamin" }
                     |> Totals.Dto.totalFromDto
-                    |> Result.map _.Kind
+                    |> Result.map _.Item
                 )
-                |> Expect.equal "unknown kind" (Some(Error(DtoError.UnknownTotalKind "vitamin")))
+                |> Expect.equal "unknown item" (Some(Error(DtoError.UnknownTotalItem "vitamin")))
+            }
+
+            test "a Dto with a null name, label and unit reads them as the empty text" {
+                fat
+                |> fatOf
+                |> Option.map (fun t ->
+                    { (t |> Totals.Dto.totalToDto) with
+                        Item = "micronutrient"
+                        Name = null
+                        Label = null
+                        Unit = null
+                    }
+                    |> Totals.Dto.totalFromDto
+                    |> Result.map (fun t -> t.Item, t.Label, t.Unit)
+                )
+                |> Expect.equal "the empty texts" (Some(Ok(TotalItem.Micronutrient "", "", "")))
             }
         ]
 
@@ -1241,5 +1284,5 @@ let tests =
             totalNormTests
             normSourceTests
             normDtoTests
-            kindTests
+            itemTests
         ]

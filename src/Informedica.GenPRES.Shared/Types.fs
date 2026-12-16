@@ -520,11 +520,37 @@ module Types =
         | Excipient
 
 
-    /// A total as the text block of its value and the text block of its norm, the state of the total against the
-    /// norm, where the norm comes from and the kind of the total. The kind of the value block is the severity of the
+    /// What a total is, by the column Item of its Totals row. Volume, energy, carbohydrate, protein and fat are
+    /// named here; any other micronutrient or excipient is known only by the name of its row.
+    [<RequireQualifiedAccess>]
+    type TotalItem =
+        /// The volume of the orders
+        | Volume
+        /// The energy of the orders
+        | Energy
+        /// The carbohydrate of the orders
+        | Carbohydrate
+        /// The protein of the orders
+        | Protein
+        /// The fat of the orders
+        | Fat
+        /// An electrolyte, a mineral or a vitamin, by the name of its Totals row
+        | Micronutrient of name: string
+        /// An excipient, by the name of its Totals row
+        | Excipient of name: string
+
+
+    /// A total as its item, label and unit, the text block of its value and the text block of its norm, the state of
+    /// the total against the norm and where the norm comes from. The kind of the value block is the severity of the
     /// total: Warning when the state is below, above or outside the norm.
     type IntakeTotal =
         {
+            /// The item of the Totals row
+            Item: TotalItem
+            /// The label of the Totals row, the text shown for the total
+            Label: string
+            /// The unit per kg per time of the value and the norm, such as g/kg/dag
+            Unit: string
             /// The norm per kg per time the total is checked against
             Norm: TotalNorm
             /// The value of the total
@@ -534,8 +560,6 @@ module Types =
             State: TotalState
             /// Whether the norm is the standard norm of the Totals sheet or a custom norm
             Source: NormSource
-            /// The kind of the total, by the column of its Totals row with an x
-            Kind: TotalKind
         }
 
 

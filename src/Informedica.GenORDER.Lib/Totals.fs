@@ -305,8 +305,8 @@ module Totals =
     /// Returns the total with its state against the bounds of its Totals row: the total per kg per time against
     /// MinPerTimeAdj and MaxPerTimeAdj in perKgUnit, and the total per time against MinPerTime and MaxPerTime in
     /// perTimeUnit. The value is a Warning block when the total is below, above or outside the norm; the norm is a
-    /// Valid block. The total carries the norm per kg per time of the row, the source of that norm and the kind of the
-    /// row.
+    /// Valid block. The total carries the item, the label and the unit per kg per time of the row, the norm per kg
+    /// per time of the row and the source of that norm.
     let toTotal source (row: TotalsData) perTimeUnit perKgUnit perTime perKg value norm =
         let state =
             combineStates
@@ -314,6 +314,9 @@ module Totals =
                 (perTime |> normState perTimeUnit row.MinPerTime row.MaxPerTime)
 
         {
+            Item = row.Item
+            Label = row.Label
+            Unit = perKgUnit |> ValueUnit.unitToReadableDutchString
             Norm =
                 {
                     Name = row.Name
@@ -330,7 +333,6 @@ module Totals =
             NormText = Valid norm
             State = state
             Source = source
-            Kind = row.Item |> TotalItem.kind
         }
 
 
@@ -604,10 +606,18 @@ module Totals =
             }
 
 
-        /// A total as the text block Dtos of its value and its norm, its state as text, its norm, and whether the
-        /// norm is custom.
+        /// A total as its item, label and unit, the text block Dtos of its value and its norm, its state as text, its
+        /// norm, and whether the norm is custom.
         type TotalDto =
             {
+                /// The item of the total as text, without the name of a micronutrient or an excipient
+                Item: string
+                /// The name of a micronutrient or an excipient; the empty text for any other item
+                Name: string
+                /// The label of the Totals row
+                Label: string
+                /// The unit per kg per time of the value and the norm, such as g/kg/dag
+                Unit: string
                 /// The value of the total
                 Value: TextBlock.Dto.Dto
                 /// The norm of the total in brackets; an empty text without a norm
@@ -616,8 +626,6 @@ module Totals =
                 Norm: NormDto
                 /// True for a custom norm, false for the standard norm
                 Custom: bool
-                /// The kind of the total as text
-                Kind: string
             }
 
 
@@ -642,47 +650,75 @@ module Totals =
             | s -> Error(DtoError.UnknownTotalState s)
 
 
-        /// Returns the text of a total kind, as the Dto stores it.
-        let kindToString =
+        /// Returns the text of a total item, as the Dto stores it, without the name of a micronutrient or an
+        /// excipient.
+        let itemToString =
             function
-            | TotalKind.Macronutrient -> "macronutrient"
-            | TotalKind.Micronutrient -> "micronutrient"
-            | TotalKind.Excipient -> "excipient"
+            | TotalItem.Volume -> "volume"
+            | TotalItem.Energy -> "energy"
+            | TotalItem.Carbohydrate -> "carbohydrate"
+            | TotalItem.Protein -> "protein"
+            | TotalItem.Fat -> "fat"
+            | TotalItem.Micronutrient _ -> "micronutrient"
+            | TotalItem.Excipient _ -> "excipient"
 
 
-        /// Returns the total kind of its text, or DtoError.UnknownTotalKind for an unknown text, also for an empty or
-        /// a null text.
-        let kindFromString =
+        /// Returns the name of a micronutrient or an excipient, and the empty text for any other item.
+        let itemName =
             function
-            | "macronutrient" -> Ok TotalKind.Macronutrient
-            | "micronutrient" -> Ok TotalKind.Micronutrient
-            | "excipient" -> Ok TotalKind.Excipient
-            | s -> Error(DtoError.UnknownTotalKind s)
+            | TotalItem.Micronutrient name
+            | TotalItem.Excipient name -> name
+            | TotalItem.Volume
+            | TotalItem.Energy
+            | TotalItem.Carbohydrate
+            | TotalItem.Protein
+            | TotalItem.Fat -> ""
+
+
+        /// Returns the total item of its text, with the name for a micronutrient or an excipient, or
+        /// DtoError.UnknownTotalItem for an unknown text, also for an empty or a null text.
+        let itemFromString name =
+            function
+            | "volume" -> Ok TotalItem.Volume
+            | "energy" -> Ok TotalItem.Energy
+            | "carbohydrate" -> Ok TotalItem.Carbohydrate
+            | "protein" -> Ok TotalItem.Protein
+            | "fat" -> Ok TotalItem.Fat
+            | "micronutrient" -> Ok(TotalItem.Micronutrient name)
+            | "excipient" -> Ok(TotalItem.Excipient name)
+            | s -> Error(DtoError.UnknownTotalItem s)
 
 
         /// Maps a total to its Dto.
         let totalToDto (t: IntakeTotal) =
             {
+                Item = t.Item |> itemToString
+                Name = t.Item |> itemName
+                Label = t.Label
+                Unit = t.Unit
                 Value = t.Value |> TextBlock.Dto.toDto
                 NormText = t.NormText |> TextBlock.Dto.toDto
                 State = t.State |> stateToString
                 Norm = t.Norm |> normToDto
                 Custom = t.Source = NormSource.Custom
-                Kind = t.Kind |> kindToString
             }
 
 
         /// Reads a total from its Dto: UnknownTextKind for a block of an unknown kind, UnknownTotalState for an
-        /// unknown state, UnknownTotalKind for an unknown total kind.
+        /// unknown state, UnknownTotalItem for an unknown total item. A null name, label or unit reads as the empty
+        /// text.
         let totalFromDto (dto: TotalDto) =
             result {
+                let! item = dto.Item |> itemFromString (dto.Name |> DtoResult.orBlank)
                 let! value = dto.Value |> TextBlock.Dto.fromDto
                 let! normText = dto.NormText |> TextBlock.Dto.fromDto
                 let! state = dto.State |> stateFromString
-                let! kind = dto.Kind |> kindFromString
 
                 let total: IntakeTotal =
                     {
+                        Item = item
+                        Label = dto.Label |> DtoResult.orBlank
+                        Unit = dto.Unit |> DtoResult.orBlank
                         Norm = dto.Norm |> normFromDto
                         Value = value
                         NormText = normText
@@ -692,7 +728,6 @@ module Totals =
                                 NormSource.Custom
                             else
                                 NormSource.Standard
-                        Kind = kind
                     }
 
                 return total

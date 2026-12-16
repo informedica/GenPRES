@@ -1491,12 +1491,14 @@ let slotViewTests =
                         Energy =
                             Some
                                 {
+                                    Item = TotalItem.Energy
+                                    Label = "energie"
+                                    Unit = "kCal/kg/dag"
                                     Norm = noNorm
                                     Value = Valid [| TextItem.Normal "120 kcal" |]
                                     NormText = Valid [||]
                                     State = TotalState.WithinNorm
                                     Source = NormSource.Standard
-                                    Kind = TotalKind.Macronutrient
                                 }
                     }
                 let remaining: TotalNorm = { noNorm with Min = Some 20m }

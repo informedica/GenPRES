@@ -7,6 +7,7 @@ module TotalsDisplay =
 
     open Informedica.GenPRES.Shared
     open Informedica.GenPRES.Shared.Types
+    open Informedica.GenPRES.Shared.Models
 
 
     /// The intake rows: the substance, an empty value and the unit.
@@ -98,9 +99,10 @@ module TotalsDisplay =
         |> Option.exists (fun total -> total.Source = NormSource.Custom)
 
 
-    /// Returns the kind of the total for the substance name of a row, or None for an unknown name or a total that
-    /// is not calculated.
-    let substanceKind intake name = name |> substanceToTotal intake |> Option.map _.Kind
+    /// Returns the kind of the total for the substance name of a row, by the item of the total, or None for an
+    /// unknown name or a total that is not calculated.
+    let substanceKind intake name =
+        name |> substanceToTotal intake |> Option.map (_.Item >> TotalItem.kind)
 
 
     /// Returns the rows as columns, one per kind of total: the macronutrients, the micronutrients and the excipients,

@@ -19,35 +19,41 @@ let private intake =
         Volume =
             Some
                 {
+                    Item = TotalItem.Volume
+                    Label = "volume"
+                    Unit = "mL/kg/dag"
                     Norm = noNorm
                     Value = warning
                     NormText = norm
                     State = TotalState.AboveNorm
                     Source = NormSource.Custom
-                    Kind = TotalKind.Macronutrient
                 }
         Energy =
             Some
                 {
+                    Item = TotalItem.Energy
+                    Label = "energie"
+                    Unit = "kCal/kg/dag"
                     Norm = noNorm
                     Value = valid
                     NormText = Valid [||]
                     State = TotalState.WithinNorm
                     Source = NormSource.Standard
-                    Kind = TotalKind.Macronutrient
                 }
     }
 
 
-/// A total within its norm, with the kind.
-let totalOf kind =
+/// A total within its norm, with the item.
+let totalOf item =
     {
+        Item = item
+        Label = ""
+        Unit = ""
         Norm = noNorm
         Value = valid
         NormText = Valid [||]
         State = TotalState.WithinNorm
         Source = NormSource.Standard
-        Kind = kind
     }
     |> Some
 
@@ -165,7 +171,7 @@ let tests =
                 Totals.empty |> TotalsDisplay.volumeIsAboveNorm |> Expect.isFalse "not above"
             }
 
-            test "a calculated total has its kind, a total that is not calculated has none" {
+            test "a calculated total has the kind of its item, a total that is not calculated has none" {
                 [ "volume"; "vet"; "onbekend" ]
                 |> List.map (TotalsDisplay.substanceKind intake)
                 |> Expect.equal "macronutrient, none, none" [ Some TotalKind.Macronutrient; None; None ]
@@ -174,11 +180,11 @@ let tests =
             test "the rows are one column per kind, the macronutrients first, each in the order of the rows" {
                 let intake =
                     { Totals.empty with
-                        Volume = totalOf TotalKind.Macronutrient
-                        Sodium = totalOf TotalKind.Micronutrient
-                        Energy = totalOf TotalKind.Macronutrient
-                        Ethanol = totalOf TotalKind.Excipient
-                        Iron = totalOf TotalKind.Micronutrient
+                        Volume = totalOf TotalItem.Volume
+                        Sodium = totalOf (TotalItem.Micronutrient "natrium")
+                        Energy = totalOf TotalItem.Energy
+                        Ethanol = totalOf (TotalItem.Excipient "ethanol")
+                        Iron = totalOf (TotalItem.Micronutrient "ijzer")
                     }
 
                 [| "volume"; "natrium"; "energie"; "ethanol"; "ijzer"; "vet" |]
@@ -200,10 +206,10 @@ let tests =
             test "with two kinds, the second column is split in two, the first half the larger" {
                 let intake =
                     { Totals.empty with
-                        Volume = totalOf TotalKind.Macronutrient
-                        Sodium = totalOf TotalKind.Micronutrient
-                        Potassium = totalOf TotalKind.Micronutrient
-                        Calcium = totalOf TotalKind.Micronutrient
+                        Volume = totalOf TotalItem.Volume
+                        Sodium = totalOf (TotalItem.Micronutrient "natrium")
+                        Potassium = totalOf (TotalItem.Micronutrient "kalium")
+                        Calcium = totalOf (TotalItem.Micronutrient "calcium")
                     }
 
                 [| "volume"; "natrium"; "kalium"; "calcium" |]

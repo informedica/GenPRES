@@ -482,3 +482,24 @@ let doseRuleComponentsTests =
                 |> Expect.equal "kept" (components first)
             }
         ]
+
+
+[<Tests>]
+let totalItemTests =
+    testList
+        "TotalItem.kind"
+        [
+            for item, kind in
+                [
+                    TotalItem.Volume, TotalKind.Macronutrient
+                    TotalItem.Energy, TotalKind.Macronutrient
+                    TotalItem.Carbohydrate, TotalKind.Macronutrient
+                    TotalItem.Protein, TotalKind.Macronutrient
+                    TotalItem.Fat, TotalKind.Macronutrient
+                    TotalItem.Micronutrient "natrium", TotalKind.Micronutrient
+                    TotalItem.Excipient "ethanol", TotalKind.Excipient
+                ] do
+                test $"the item %A{item} has the kind %A{kind}" {
+                    item |> TotalItem.kind |> Expect.equal "the kind" kind
+                }
+        ]

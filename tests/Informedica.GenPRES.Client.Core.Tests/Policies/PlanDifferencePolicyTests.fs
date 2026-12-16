@@ -94,12 +94,14 @@ module PlanDifferencePolicyTests =
                                     Volume =
                                         Some
                                             {
+                                                Item = TotalItem.Volume
+                                                Label = "volume"
+                                                Unit = "mL/kg/dag"
                                                 Norm = noNorm
                                                 Value = Valid [| TextItem.Normal "10 mL" |]
                                                 NormText = Valid [||]
                                                 State = TotalState.WithinNorm
                                                 Source = NormSource.Standard
-                                                Kind = TotalKind.Macronutrient
                                             }
                                 }
                         }
