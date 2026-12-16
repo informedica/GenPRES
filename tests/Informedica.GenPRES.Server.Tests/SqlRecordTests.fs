@@ -65,72 +65,9 @@ let insertRow db =
     insertRowAt db (DateTimeOffset(t0, TimeSpan.Zero).ToUnixTimeMilliseconds())
 
 
-/// The stored fixture of structure version 13, the last version that held the whole version in
-/// the plan column, copied to the test output.
-let v13FixtureText () =
-    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v13.json"))
-
-
-/// The stored fixture of structure version 14, the last version with the GenFORM patient.
-let v14FixtureText () =
-    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v14.json"))
-
-
-/// The stored fixture of structure version 15, the last version that named the patient data
-/// Patient.
-let v15FixtureText () =
-    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v15.json"))
-
-
-/// The stored fixture of structure version 16, the last version without the component quantity in the
-/// orderable per adjust unit.
-let v16FixtureText () =
-    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v16.json"))
-
-
-/// The stored fixture of structure version 17, the last version without the item quantity in the
-/// orderable per adjust unit.
-let v17FixtureText () =
-    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v17.json"))
-
-
-/// The stored fixture of structure version 18, the last version without the quantity of the orderable per
-/// adjust unit.
-let v18FixtureText () =
-    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v18.json"))
-
-
-/// The stored fixture of structure version 19, the last version with the flag for any department in the
-/// department of the patient.
-let v19FixtureText () =
-    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v19.json"))
-
-
-/// The stored fixture of structure version 20, the last version without the norms the prescriber set for the
-/// patient.
-let v20FixtureText () =
-    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v20.json"))
-
-
-/// The stored fixture of structure version 21, the last version without the source of the norm of a total.
-let v21FixtureText () =
-    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v21.json"))
-
-
-/// The stored fixture of structure version 22, the last version with the value and the norm of a total in one text.
-let v22FixtureText () =
-    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v22.json"))
-
-
-/// The stored fixture of structure version 23, the last version without the kind of a total.
-let v23FixtureText () =
-    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v23.json"))
-
-
-/// The plan column as this release writes it, structure version 24. It is the order plan of the
-/// version 23 fixture with the totals as a list, each total with its item, name, label and unit.
+/// The plan column as this release writes it, structure version 1.
 let currentFixtureText () =
-    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v24.json"))
+    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v1.json"))
 
 
 let parse (text: string) =
@@ -237,7 +174,7 @@ let tests engine =
                 withRecord
                     engine
                     (fun db ->
-                        insertRow db "plan-1" 1 24 (currentFixtureText ())
+                        insertRow db "plan-1" 1 1 (currentFixtureText ())
 
                         SqlDatabase.loadRecords readAt db "stub-patient"
                         |> List.map StoredVersion.identity
@@ -249,7 +186,7 @@ let tests engine =
                 withRecord
                     engine
                     (fun db ->
-                        refusedBy (fun () -> insertNamedRow db 24 (box "Stub") null null null)
+                        refusedBy (fun () -> insertNamedRow db 1 (box "Stub") null null null)
                         |> Expect.isTrue "the columns half present are refused by the database"
                     )
 
@@ -265,7 +202,7 @@ let tests engine =
                     withRecord
                         engine
                         (fun db ->
-                            insertNamedRow db 24 (box name) (box year) (box 2L) (box day)
+                            insertNamedRow db 1 (box name) (box year) (box 2L) (box day)
 
                             SqlDatabase.loadRecords readAt db "stub-patient"
                             |> List.map reasonOf
@@ -308,7 +245,7 @@ let tests engine =
                     )
             }
 
-            test "the column plan holds the order plan Dto alone, under structure version 24" {
+            test "the column plan holds the order plan Dto alone, under structure version 1" {
                 withRecord
                     engine
                     (fun db ->
@@ -320,7 +257,7 @@ let tests engine =
                         |> Expect.equal "the order plan" (v1.Value.Plan |> OrderPlan.Dto.toDto |> Canonical.serialize)
 
                         scalar db "select json_version from order_plan"
-                        |> Expect.equal "the structure version" (box 24L)
+                        |> Expect.equal "the structure version" (box 1L)
                     )
             }
 
@@ -328,12 +265,12 @@ let tests engine =
                 withRecord
                     engine
                     (fun db ->
-                        insertRow db "plan-1" 1 24 (currentFixtureText ())
+                        insertRow db "plan-1" 1 1 (currentFixtureText ())
 
                         let run = run db
 
                         run
-                            $"insert into order_plan (version_id, no, patient_id, signed_by_user_id, signed_by_display_name, signed_at, verified, json_version, plan, ehr_json_version, ehr_data) select 'plan-2', 2, patient_id, signed_by_user_id, signed_by_display_name, signed_at, 1, 24, plan, %i{SqlEhrPatient.ehrPatientJsonVersion}, 'no json' from order_plan"
+                            $"insert into order_plan (version_id, no, patient_id, signed_by_user_id, signed_by_display_name, signed_at, verified, json_version, plan, ehr_json_version, ehr_data) select 'plan-2', 2, patient_id, signed_by_user_id, signed_by_display_name, signed_at, 1, 1, plan, %i{SqlEhrPatient.ehrPatientJsonVersion}, 'no json' from order_plan"
 
                         SqlDatabase.loadRecords readAt db "stub-patient"
                         |> List.head
@@ -343,7 +280,7 @@ let tests engine =
 
                         refusedBy (fun () ->
                             run
-                                "insert into order_plan (version_id, no, patient_id, signed_by_user_id, signed_by_display_name, signed_at, verified, json_version, plan, ehr_json_version) select 'plan-3', 3, patient_id, signed_by_user_id, signed_by_display_name, signed_at, 1, 24, plan, 2 from order_plan where no = 1"
+                                "insert into order_plan (version_id, no, patient_id, signed_by_user_id, signed_by_display_name, signed_at, verified, json_version, plan, ehr_json_version) select 'plan-3', 3, patient_id, signed_by_user_id, signed_by_display_name, signed_at, 1, 1, plan, 1 from order_plan where no = 1"
                         )
                         |> Expect.isTrue "the EHR structure version without the EHR data is refused by the database"
                     )
@@ -419,16 +356,16 @@ let tests engine =
                     engine
                     (fun db ->
                         let text = currentFixtureText ()
-                        insertRow db "plan-1" 1 24 text
+                        insertRow db "plan-1" 1 1 text
                         // a structure version newer than the release knows
-                        insertRow db "plan-2" 2 25 text
+                        insertRow db "plan-2" 2 2 text
 
                         // a Dto the domain refuses: the totals are missing
                         let noTotals =
                             { Canonical.deserialize<OrderPlan.Dto.Dto> text with Totals = Unchecked.defaultof<_> }
                             |> Canonical.serialize
 
-                        insertRow db "plan-3" 3 24 noTotals
+                        insertRow db "plan-3" 3 1 noTotals
 
                         let loaded = SqlDatabase.loadRecords readAt db "stub-patient"
 
@@ -465,7 +402,7 @@ let tests engine =
                     (fun db ->
                         // a BigRational that is no number: the converter throws, not the JSON reader
                         currentFixtureText().Replace("\"Value\":[\"30/1\"", "\"Value\":[\"x/y\"")
-                        |> insertRow db "plan-1" 1 24
+                        |> insertRow db "plan-1" 1 1
 
                         match SqlDatabase.loadRecords readAt db "stub-patient" with
                         | [ StoredVersion.Unreadable u ] ->
@@ -478,7 +415,7 @@ let tests engine =
                 withRecord
                     engine
                     (fun db ->
-                        insertRowAt db Int64.MaxValue "plan-1" 1 24 (currentFixtureText ())
+                        insertRowAt db Int64.MaxValue "plan-1" 1 1 (currentFixtureText ())
 
                         match SqlDatabase.loadRecords readAt db "stub-patient" with
                         | [ StoredVersion.Unreadable u ] ->
@@ -488,203 +425,18 @@ let tests engine =
                     )
             }
 
-            test "this release reads and writes structure version 24; 0 to 23 and 25 are reasons" {
+            test "this release reads and writes structure version 1; 0 and 2 are reasons" {
                 let json = currentFixtureText ()
 
-                SqlDatabase.jsonVersion |> Expect.equal "the version read and written" 24
+                SqlDatabase.jsonVersion |> Expect.equal "the version read and written" 1
 
-                SqlDatabase.upgrade 24 json |> Expect.equal "24 is current" (Ok json)
+                SqlDatabase.upgrade 1 json |> Expect.equal "1 is current" (Ok json)
 
-                for version in 0..23 do
-                    SqlDatabase.upgrade version json
-                    |> Expect.equal
-                        $"%i{version}"
-                        (Error $"JSON structure version %i{version} is older than this release reads")
+                SqlDatabase.upgrade 0 json
+                |> Expect.equal "0" (Error "JSON structure version 0 is older than this release reads")
 
-                SqlDatabase.upgrade 25 json
-                |> Expect.equal "25" (Error "JSON structure version 25 is newer than this release knows")
-            }
-
-            test "a stored version 13 row, with the whole version in the plan column, loads as unreadable" {
-                let text = v13FixtureText ()
-                text |> Expect.stringContains "the signer in the row" "\"SignedBy\""
-
-                withRecord
-                    engine
-                    (fun db ->
-                        insertRow db "plan-1" 1 13 text
-
-                        match SqlDatabase.loadRecords readAt db "stub-patient" with
-                        | [ StoredVersion.Unreadable u ] ->
-                            u.Reason |> Expect.stringContains "the reason" "older than this release reads"
-                        | other -> failtest $"expected one unreadable row, got %A{other}"
-                    )
-            }
-
-            test "a stored version 14 row, with the GenFORM patient, loads as unreadable" {
-                let text = v14FixtureText ()
-                text |> Expect.stringContains "the GenFORM patient in the row" "\"WeightKg\""
-
-                withRecord
-                    engine
-                    (fun db ->
-                        insertRow db "plan-1" 1 14 text
-
-                        match SqlDatabase.loadRecords readAt db "stub-patient" with
-                        | [ StoredVersion.Unreadable u ] ->
-                            u.Reason |> Expect.stringContains "the reason" "older than this release reads"
-                        | other -> failtest $"expected one unreadable row, got %A{other}"
-                    )
-            }
-
-            test "a stored version 15 row, with the patient data named Patient, loads as unreadable" {
-                let text = v15FixtureText ()
-                text |> Expect.stringContains "the old name in the row" "\"Patient\":"
-
-                withRecord
-                    engine
-                    (fun db ->
-                        insertRow db "plan-1" 1 15 text
-
-                        match SqlDatabase.loadRecords readAt db "stub-patient" with
-                        | [ StoredVersion.Unreadable u ] ->
-                            u.Reason |> Expect.stringContains "the reason" "older than this release reads"
-                        | other -> failtest $"expected one unreadable row, got %A{other}"
-                    )
-            }
-
-            test "a stored version 16 row, without the component quantity per adjust unit, loads as unreadable" {
-                let text = v16FixtureText ()
-                text.Contains "_orb_qty_adj"
-                |> Expect.isFalse "no quantity per adjust unit in the row"
-
-                withRecord
-                    engine
-                    (fun db ->
-                        insertRow db "plan-1" 1 16 text
-
-                        match SqlDatabase.loadRecords readAt db "stub-patient" with
-                        | [ StoredVersion.Unreadable u ] ->
-                            u.Reason |> Expect.stringContains "the reason" "older than this release reads"
-                        | other -> failtest $"expected one unreadable row, got %A{other}"
-                    )
-            }
-
-            test "a stored version 17 row, without the item quantity per adjust unit, loads as unreadable" {
-                let text = v17FixtureText ()
-                text.Contains "paracetamol.paracetamol.paracetamol]_orb_qty_adj"
-                |> Expect.isFalse "no item quantity per adjust unit in the row"
-
-                withRecord
-                    engine
-                    (fun db ->
-                        insertRow db "plan-1" 1 17 text
-
-                        match SqlDatabase.loadRecords readAt db "stub-patient" with
-                        | [ StoredVersion.Unreadable u ] ->
-                            u.Reason |> Expect.stringContains "the reason" "older than this release reads"
-                        | other -> failtest $"expected one unreadable row, got %A{other}"
-                    )
-            }
-
-            test "a stored version 18 row, without the quantity of the orderable per adjust unit, loads as unreadable" {
-                let text = v18FixtureText ()
-                text.Contains "f88f23d2eab6.paracetamol]_orb_qty_adj"
-                |> Expect.isFalse "no quantity of the orderable per adjust unit in the row"
-
-                withRecord
-                    engine
-                    (fun db ->
-                        insertRow db "plan-1" 1 18 text
-
-                        match SqlDatabase.loadRecords readAt db "stub-patient" with
-                        | [ StoredVersion.Unreadable u ] ->
-                            u.Reason |> Expect.stringContains "the reason" "older than this release reads"
-                        | other -> failtest $"expected one unreadable row, got %A{other}"
-                    )
-            }
-
-            test "a stored version 19 row, with the flag for any department, loads as unreadable" {
-                let text = v19FixtureText ()
-                text |> Expect.stringContains "the flag in the row" "\"AnyDepartment\""
-
-                withRecord
-                    engine
-                    (fun db ->
-                        insertRow db "plan-1" 1 19 text
-
-                        match SqlDatabase.loadRecords readAt db "stub-patient" with
-                        | [ StoredVersion.Unreadable u ] ->
-                            u.Reason |> Expect.stringContains "the reason" "older than this release reads"
-                        | other -> failtest $"expected one unreadable row, got %A{other}"
-                    )
-            }
-
-            test "a stored version 20 row, without the norms, loads as unreadable" {
-                let text = v20FixtureText ()
-                text.Contains "\"Norms\"" |> Expect.isFalse "no norms in the row"
-
-                withRecord
-                    engine
-                    (fun db ->
-                        insertRow db "plan-1" 1 20 text
-
-                        match SqlDatabase.loadRecords readAt db "stub-patient" with
-                        | [ StoredVersion.Unreadable u ] ->
-                            u.Reason |> Expect.stringContains "the reason" "older than this release reads"
-                        | other -> failtest $"expected one unreadable row, got %A{other}"
-                    )
-            }
-
-            test "a stored version 21 row, without the source of the norm of a total, loads as unreadable" {
-                let text = v21FixtureText ()
-                text.Contains "\"Custom\"" |> Expect.isFalse "no source of a norm in the row"
-
-                withRecord
-                    engine
-                    (fun db ->
-                        insertRow db "plan-1" 1 21 text
-
-                        match SqlDatabase.loadRecords readAt db "stub-patient" with
-                        | [ StoredVersion.Unreadable u ] ->
-                            u.Reason |> Expect.stringContains "the reason" "older than this release reads"
-                        | other -> failtest $"expected one unreadable row, got %A{other}"
-                    )
-            }
-
-            test "a stored version 22 row, with the value and the norm of a total in one text, loads as unreadable" {
-                let text = v22FixtureText ()
-                text.Contains "\"NormText\""
-                |> Expect.isFalse "no norm text of a total in the row"
-
-                withRecord
-                    engine
-                    (fun db ->
-                        insertRow db "plan-1" 1 22 text
-
-                        match SqlDatabase.loadRecords readAt db "stub-patient" with
-                        | [ StoredVersion.Unreadable u ] ->
-                            u.Reason |> Expect.stringContains "the reason" "older than this release reads"
-                        | other -> failtest $"expected one unreadable row, got %A{other}"
-                    )
-            }
-
-            test "a stored version 23 row, without the kind of a total, loads as unreadable" {
-                let text = v23FixtureText ()
-
-                text.Contains "\"Custom\":true,\"Kind\""
-                |> Expect.isFalse "no kind of a total in the row"
-
-                withRecord
-                    engine
-                    (fun db ->
-                        insertRow db "plan-1" 1 23 text
-
-                        match SqlDatabase.loadRecords readAt db "stub-patient" with
-                        | [ StoredVersion.Unreadable u ] ->
-                            u.Reason |> Expect.stringContains "the reason" "older than this release reads"
-                        | other -> failtest $"expected one unreadable row, got %A{other}"
-                    )
+                SqlDatabase.upgrade 2 json
+                |> Expect.equal "2" (Error "JSON structure version 2 is newer than this release knows")
             }
 
             test "a signed version keeps the custom norm of a total" {
@@ -753,8 +505,8 @@ let tests engine =
                 withRecord
                     engine
                     (fun db ->
-                        insertRow db "plan-1" 1 24 (currentFixtureText ())
-                        insertRow db "plan-2" 2 24 (argued |> OrderPlan.Dto.toDto |> Canonical.serialize)
+                        insertRow db "plan-1" 1 1 (currentFixtureText ())
+                        insertRow db "plan-2" 2 1 (argued |> OrderPlan.Dto.toDto |> Canonical.serialize)
 
                         let texts (v: OrderPlanVersion) =
                             v.Plan.Contexts |> Array.map _.Context.Argumentation |> Array.choose id
