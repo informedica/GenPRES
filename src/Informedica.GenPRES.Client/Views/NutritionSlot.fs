@@ -783,26 +783,28 @@ module NutritionSlot =
         let getTerm = Global.getLocalizedTerm props.localizationTerms context.Localization
         let isMobile = Mui.Hooks.useIsMobile ()
 
-        // Each total as the substance name of its row in the totals, with its label.
-        let substances =
+        // Each total as its item, with its short label.
+        let shortLabels =
             [|
-                "volume", Terms.``Totals Volume`` |> getTerm "VOL"
-                "energie", Terms.``Totals Energy`` |> getTerm "ENG"
-                "koolhydraat", Terms.``Totals Carbohydrate`` |> getTerm "CARB"
-                "eiwit", Terms.``Totals Protein`` |> getTerm "PROT"
-                "vet", Terms.``Totals Fat`` |> getTerm "FAT"
+                TotalItem.Volume, Terms.``Totals Volume`` |> getTerm "VOL"
+                TotalItem.Energy, Terms.``Totals Energy`` |> getTerm "ENG"
+                TotalItem.Carbohydrate, Terms.``Totals Carbohydrate`` |> getTerm "CARB"
+                TotalItem.Protein, Terms.``Totals Protein`` |> getTerm "PROT"
+                TotalItem.Fat, Terms.``Totals Fat`` |> getTerm "FAT"
             |]
 
         // On a phone only the volume shows, so the summary stays one line high.
         let shown =
             if isMobile then
-                substances |> Array.truncate 1
+                shortLabels |> Array.truncate 1
             else
-                substances
+                shortLabels
 
-        let cellOf totals (name, label) =
+        let cellOf totals (item, label) =
+            let key = item |> TotalsDisplay.key
+
             let chip =
-                match TotalsDisplay.substanceValue totals name with
+                match TotalsDisplay.itemValue totals item with
                 | [||] -> null
                 | items ->
                     Components.ValueChip.View
@@ -811,7 +813,7 @@ module NutritionSlot =
                             // A norm applies to the totals of all the orders, not to the totals of a part.
                             severity = Severity.Normal
                             label =
-                                Components.TotalIcon.ofName name
+                                Components.TotalIcon.ofItem item
                                 |> Option.map (fun icon ->
                                     {|
                                         icon = icon
@@ -824,7 +826,7 @@ module NutritionSlot =
                 $"""
             import Box from '@mui/material/Box';
 
-            <Box key={name} sx={totalCellSx}>
+            <Box key={key} sx={totalCellSx}>
                 {chip}
             </Box>
             """

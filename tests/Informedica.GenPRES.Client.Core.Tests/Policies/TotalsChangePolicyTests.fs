@@ -14,6 +14,16 @@ module TotalsChangePolicyTests =
     open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 
 
+    let sodium = TotalItem.Micronutrient "natrium"
+
+    let potassium = TotalItem.Micronutrient "kalium"
+
+    let phosphate = TotalItem.Micronutrient "fosfaat"
+
+    let vitaminD = TotalItem.Micronutrient "VitD"
+
+
+    /// A total of the item within its standard norm, with the value s in the unit.
     let value item s unit =
         Some
             {
@@ -30,8 +40,8 @@ module TotalsChangePolicyTests =
 
     let totals =
         { Totals.empty with
-            Sodium = value (TotalItem.Micronutrient "natrium") "3" "mmol/kg/dag"
-            Potassium = value (TotalItem.Micronutrient "kalium") "1" "mmol/kg/dag"
+            Sodium = value sodium "3" "mmol/kg/dag"
+            Potassium = value potassium "1" "mmol/kg/dag"
         }
 
 
@@ -49,15 +59,15 @@ module TotalsChangePolicyTests =
                         }
 
                         test "a changed value lists only that item" {
-                            { totals with Sodium = value (TotalItem.Micronutrient "natrium") "4" "mmol/kg/dag" }
+                            { totals with Sodium = value sodium "4" "mmol/kg/dag" }
                             |> TotalsChangePolicy.changedItems totals
-                            |> Expect.equal "should be natrium" [| "natrium" |]
+                            |> Expect.equal "should be natrium" [| sodium |]
                         }
 
                         test "an item that appears is listed" {
                             { totals with Volume = value TotalItem.Volume "100" "ml/kg/dag" }
                             |> TotalsChangePolicy.changedItems totals
-                            |> Expect.equal "should be volume" [| "volume" |]
+                            |> Expect.equal "should be volume" [| TotalItem.Volume |]
                         }
 
                         test "an item that disappears is not listed" {
@@ -98,7 +108,7 @@ module TotalsChangePolicyTests =
                                 Sodium =
                                     Some
                                         {
-                                            Item = TotalItem.Micronutrient "natrium"
+                                            Item = sodium
                                             Label = "natrium"
                                             Unit = "mmol/kg/dag"
                                             Norm = noNorm
@@ -112,15 +122,15 @@ module TotalsChangePolicyTests =
                             |> Expect.isEmpty "should be empty"
                         }
 
-                        test "changed items come in the order of the rows" {
+                        test "changed items come in the order of the totals" {
                             { totals with
-                                Potassium = value (TotalItem.Micronutrient "kalium") "2" "mmol/kg/dag"
-                                Sodium = value (TotalItem.Micronutrient "natrium") "4" "mmol/kg/dag"
-                                VitaminD = value (TotalItem.Micronutrient "VitD") "5" "mmol/kg/dag"
-                                Phosphate = value (TotalItem.Micronutrient "fosfaat") "1" "mmol/kg/dag"
+                                Potassium = value potassium "2" "mmol/kg/dag"
+                                Sodium = value sodium "4" "mmol/kg/dag"
+                                VitaminD = value vitaminD "5" "mmol/kg/dag"
+                                Phosphate = value phosphate "1" "mmol/kg/dag"
                             }
                             |> TotalsChangePolicy.changedItems totals
-                            |> Expect.equal "should follow the rows" [| "natrium"; "kalium"; "fosfaat"; "vit D" |]
+                            |> Expect.equal "should follow the totals" [| sodium; potassium; phosphate; vitaminD |]
                         }
 
                         testProperty "totals never differ from themselves"
@@ -132,14 +142,13 @@ module TotalsChangePolicyTests =
                     [
                         let seen = TotalsChangePolicy.initial "plan-1" totals
 
-                        let changed =
-                            { totals with Sodium = value (TotalItem.Micronutrient "natrium") "4" "mmol/kg/dag" }
+                        let changed = { totals with Sodium = value sodium "4" "mmol/kg/dag" }
 
                         test "the same source reports the changed items" {
                             seen
                             |> TotalsChangePolicy.observe "plan-1" changed
                             |> snd
-                            |> Expect.equal "should be natrium" [| "natrium" |]
+                            |> Expect.equal "should be natrium" [| sodium |]
                         }
 
                         test "another source reports no changed items" {
