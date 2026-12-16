@@ -221,38 +221,27 @@ module ParenteralPrint =
 
         let totalsSection =
             let intake = props.plan.Totals
-            let rows = TotalsDisplay.intakeRows
-
-            let activeRows =
-                rows
-                |> Array.filter (fun cells ->
-                    let name = cells |> Array.head
-                    TotalsDisplay.substanceValue intake name |> Array.isEmpty |> not
-                )
+            let shownItems = intake |> TotalsDisplay.shownItems
 
             let totalsRows =
-                activeRows
-                |> Array.map (fun cells ->
-                    let name = cells[0]
-                    let unit =
-                        name
-                        |> TotalsDisplay.substanceToTotal intake
-                        |> Option.map _.Unit
-                        |> Option.defaultValue ""
-
+                shownItems
+                |> Array.map (fun item ->
+                    let key = item |> TotalsDisplay.key
+                    let label = item |> TotalsDisplay.itemLabel intake
+                    let unit = item |> TotalsDisplay.itemUnit intake
                     let text items = items |> Array.map ViewHelpers.textItemText |> String.concat " "
 
-                    let value = TotalsDisplay.substanceValue intake name |> text
+                    let value = TotalsDisplay.itemValue intake item |> text
 
                     let normal =
-                        match TotalsDisplay.substanceNorm intake name |> text with
+                        match TotalsDisplay.itemNorm intake item |> text with
                         | "" -> ""
                         | s -> s + " " + unit
 
                     let icon =
                         Components.TotalStateIcon.View
                             {|
-                                state = TotalsDisplay.substanceState intake name
+                                state = TotalsDisplay.itemState intake item
                                 labels = props.stateLabels
                             |}
 
@@ -261,8 +250,8 @@ module ParenteralPrint =
                     import TableRow from '@mui/material/TableRow';
                     import TableCell from '@mui/material/TableCell';
 
-                    <TableRow key={name}>
-                        <TableCell colSpan={2}>{name}</TableCell>
+                    <TableRow key={key}>
+                        <TableCell colSpan={2}>{label}</TableCell>
                         <TableCell align="right">{value} {icon}</TableCell>
                         <TableCell align="right">{normal}</TableCell>
                     </TableRow>
@@ -271,7 +260,7 @@ module ParenteralPrint =
 
             // the totals shown that were checked against a custom norm, so a custom norm is not overlooked on paper
             let customNotice =
-                let custom = activeRows |> TotalsDisplay.customSubstances intake
+                let custom = shownItems |> TotalsDisplay.customLabels intake
 
                 if custom |> Array.isEmpty then
                     null
@@ -287,7 +276,7 @@ module ParenteralPrint =
                     </Typography>
                     """
 
-            if activeRows.Length = 0 then
+            if shownItems.Length = 0 then
                 null
             else
                 let header =
