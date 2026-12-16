@@ -195,7 +195,10 @@ module ContextTotalsFixtures =
 
             return
                 totals
-                |> Result.map (fun t -> t.Volume |> Option.map (fun v -> v.State, v.Source))
+                |> Result.map (
+                    List.tryFind (fun t -> t.Item = GenOrderTypes.TotalItem.Volume)
+                    >> Option.map (fun v -> v.State, v.Source)
+                )
         }
 
 

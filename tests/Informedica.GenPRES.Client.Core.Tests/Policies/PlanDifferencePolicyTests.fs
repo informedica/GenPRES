@@ -90,20 +90,18 @@ module PlanDifferencePolicyTests =
                         { plan opened with
                             Filtered = [| "c1" |]
                             Totals =
-                                { Informedica.GenPRES.Shared.Models.Totals.empty with
-                                    Volume =
-                                        Some
-                                            {
-                                                Item = TotalItem.Volume
-                                                Label = "volume"
-                                                Unit = "mL/kg/dag"
-                                                Norm = noNorm
-                                                Value = Valid [| TextItem.Normal "10 mL" |]
-                                                NormText = Valid [||]
-                                                State = TotalState.WithinNorm
-                                                Source = NormSource.Standard
-                                            }
-                                }
+                                [
+                                    {
+                                        Item = TotalItem.Volume
+                                        Label = "volume"
+                                        Unit = "mL/kg/dag"
+                                        Norm = noNorm
+                                        Value = Valid [| TextItem.Normal "10 mL" |]
+                                        NormText = Valid [||]
+                                        State = TotalState.WithinNorm
+                                        Source = NormSource.Standard
+                                    }
+                                ]
                         }
 
                     differences opened now

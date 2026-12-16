@@ -233,10 +233,13 @@ let tests =
                     }
 
                 let all = p |> OrderPlan.recalculate [||] formRoutes [| volume |]
-                all.Totals.Volume |> Expect.isSome "the infusion has a volume"
-                all.Totals.Energy |> Expect.isNone "no data for energy"
+                all.Totals
+                |> totalOf TotalItem.Volume
+                |> Expect.isSome "the infusion has a volume"
+                all.Totals |> totalOf TotalItem.Energy |> Expect.isNone "no data for energy"
                 // the context holds a patient without a weight, so a volume comes from the patient of the plan
-                all.Contexts[1].Totals.Volume
+                all.Contexts[1].Totals
+                |> totalOf TotalItem.Volume
                 |> Expect.isSome "the intake is on the patient of the plan"
 
                 { all with
@@ -248,7 +251,7 @@ let tests =
                 { p with Filtered = [| "c-supp" |] }
                 |> OrderPlan.recalculate [||] formRoutes [| volume |]
                 |> _.Totals
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> Option.map _.Value
                 |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
 
@@ -276,7 +279,8 @@ let tests =
                         [| volumeRow (Some(1N / 2N)) (Some 3N) |]
 
                 let volumeStates (plan: OrderPlan) =
-                    [ plan.Totals.Volume; plan.Contexts[0].Totals.Volume ]
+                    [ plan.Totals; plan.Contexts[0].Totals ]
+                    |> List.map (totalOf TotalItem.Volume)
                     |> List.map (Option.map _.State)
 
                 recalculated [||]
@@ -321,20 +325,18 @@ let tests =
                 let evaluated =
                     { PlanContext.create "" OrderCategory.Medication (context [| scenario "o-lipid" |]) with
                         Totals =
-                            { Totals.empty with
-                                Energy =
-                                    Some
-                                        {
-                                            Item = TotalItem.Energy
-                                            Label = "energie"
-                                            Unit = "kCal/kg/dag"
-                                            Norm = Totals.noNorm
-                                            Value = Valid "10 kcal"
-                                            NormText = Valid ""
-                                            State = TotalState.WithinNorm
-                                            Source = NormSource.Standard
-                                        }
-                            }
+                            [
+                                {
+                                    Item = TotalItem.Energy
+                                    Label = "energie"
+                                    Unit = "kCal/kg/dag"
+                                    Norm = Totals.noNorm
+                                    Value = Valid "10 kcal"
+                                    NormText = Valid ""
+                                    State = TotalState.WithinNorm
+                                    Source = NormSource.Standard
+                                }
+                            ]
                     }
 
                 match p |> OrderPlan.updateContext ruleSets "c-1" evaluated with
@@ -345,7 +347,8 @@ let tests =
                     c.Category
                     |> Expect.equal "the plan's category" (OrderCategory.Nutrition NutritionCategory.Lipid)
 
-                    c.Totals.Energy
+                    c.Totals
+                    |> totalOf TotalItem.Energy
                     |> Expect.equal
                         "the intake as evaluated"
                         (Some
@@ -472,20 +475,18 @@ let tests =
                 let workbench =
                     { PlanContext.create "" OrderCategory.Medication (context [| scenario "o-p" |]) with
                         Totals =
-                            { Totals.empty with
-                                Volume =
-                                    Some
-                                        {
-                                            Item = TotalItem.Volume
-                                            Label = "volume"
-                                            Unit = "mL/kg/dag"
-                                            Norm = Totals.noNorm
-                                            Value = Valid "5 ml"
-                                            NormText = Valid ""
-                                            State = TotalState.WithinNorm
-                                            Source = NormSource.Standard
-                                        }
-                            }
+                            [
+                                {
+                                    Item = TotalItem.Volume
+                                    Label = "volume"
+                                    Unit = "mL/kg/dag"
+                                    Norm = Totals.noNorm
+                                    Value = Valid "5 ml"
+                                    NormText = Valid ""
+                                    State = TotalState.WithinNorm
+                                    Source = NormSource.Standard
+                                }
+                            ]
                     }
 
                 let p =
@@ -500,7 +501,8 @@ let tests =
                 added.Context.Filter.Generic
                 |> Expect.equal "the workbench as it was" (Some "paracetamol")
 
-                added.Totals.Volume
+                added.Totals
+                |> totalOf TotalItem.Volume
                 |> Expect.equal
                     "with its intake"
                     (Some
@@ -2959,26 +2961,24 @@ let linkTests =
                         let withTotals =
                             { medication "c-m" "o-m" with
                                 Totals =
-                                    { Totals.empty with
-                                        Volume =
-                                            Some
-                                                {
-                                                    Item = TotalItem.Volume
-                                                    Label = "volume"
-                                                    Unit = "mL/kg/dag"
-                                                    Norm = Totals.noNorm
-                                                    Value = Warning "5 ml"
-                                                    NormText = Valid ""
-                                                    State = TotalState.AboveNorm
-                                                    Source = NormSource.Standard
-                                                }
-                                    }
+                                    [
+                                        {
+                                            Item = TotalItem.Volume
+                                            Label = "volume"
+                                            Unit = "mL/kg/dag"
+                                            Norm = Totals.noNorm
+                                            Value = Warning "5 ml"
+                                            NormText = Valid ""
+                                            State = TotalState.AboveNorm
+                                            Source = NormSource.Standard
+                                        }
+                                    ]
                             }
 
                         plan [| withTotals |]
                         |> OrderPlan.Dto.toDto
                         |> OrderPlan.Dto.fromDto SamplePatients.readAt
-                        |> Result.map (fun p -> p.Contexts[0].Totals.Volume)
+                        |> Result.map (fun p -> p.Contexts[0].Totals |> totalOf TotalItem.Volume)
                         |> Expect.equal
                             "the volume with its severity"
                             (Ok(
@@ -3743,14 +3743,14 @@ let totalsOverTests =
             test "the totals over the contexts count every order narrowed to one" {
                 [| suppository; infusionContext |]
                 |> OrderPlan.totalsOver [||] formRoutes [| volume |] [||] child
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> Expect.isSome "the infusion has a volume"
             }
 
             test "a context that is not narrowed adds nothing to a volume of 0" {
                 [| suppository; wide |]
                 |> OrderPlan.totalsOver [||] formRoutes [| volume |] [||] child
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> Option.map _.Value
                 |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
             }
@@ -3758,7 +3758,7 @@ let totalsOverTests =
             test "without contexts the volume is 0" {
                 [||]
                 |> OrderPlan.totalsOver [||] formRoutes [| volume |] [||] child
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> Option.map _.Value
                 |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
             }
@@ -3801,7 +3801,7 @@ let totalsOverTests =
                 { p with Filtered = [| "c-supp" |] }
                 |> OrderPlan.recalculate [||] formRoutes [| volume |]
                 |> _.Totals
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> Option.map _.Value
                 |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
             }
@@ -3817,7 +3817,7 @@ let totalsOverTests =
                         [| volumeRow (Some(1N / 2N)) (Some 3N) |]
                         norms
                         child
-                    |> _.Volume
+                    |> totalOf TotalItem.Volume
                     |> Option.map (fun t -> t.State, t.Source)
 
                 volume [||]
@@ -3838,7 +3838,7 @@ let totalsOverTests =
                 let volume norms =
                     [| suppository; infusionContext |]
                     |> OrderPlan.totalsOver [||] formRoutes [| volumeRow (Some(1N / 2N)) (Some 3N) |] norms child
-                    |> _.Volume
+                    |> totalOf TotalItem.Volume
                     |> Option.map (fun t -> t.State, t.Source)
 
                 volume [||]

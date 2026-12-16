@@ -398,55 +398,14 @@ module OrderContextMapper =
         }
 
 
-    /// Maps the totals to the Dto, each total as its text block and its state.
-    let totals (t: Totals) : TotalsDto.Dto =
-        let block = Option.map total
-
-        {
-            Volume = t.Volume |> block
-            Energy = t.Energy |> block
-            Protein = t.Protein |> block
-            Carbohydrate = t.Carbohydrate |> block
-            Fat = t.Fat |> block
-            Sodium = t.Sodium |> block
-            Potassium = t.Potassium |> block
-            Chloride = t.Chloride |> block
-            Calcium = t.Calcium |> block
-            Phosphate = t.Phosphate |> block
-            Magnesium = t.Magnesium |> block
-            Iron = t.Iron |> block
-            VitaminD = t.VitaminD |> block
-            Ethanol = t.Ethanol |> block
-            Propyleenglycol = t.Propyleenglycol |> block
-            BenzylAlcohol = t.BenzylAlcohol |> block
-            BoricAcid = t.BoricAcid |> block
-        }
+    /// Maps the totals to the Dto, each total as its text block and its state, in order.
+    let totals t = t |> List.map total |> List.toArray
 
 
-    /// Maps the totals Dto to the totals, each total as its text block and its state. Throws
-    /// InvalidOperationException for a block of an unknown kind, as textBlockBack does, and for an unknown state.
-    let totalsBack (dto: TotalsDto.Dto) : Totals =
-        let block = Option.map totalBack
-
-        {
-            Volume = dto.Volume |> block
-            Energy = dto.Energy |> block
-            Protein = dto.Protein |> block
-            Carbohydrate = dto.Carbohydrate |> block
-            Fat = dto.Fat |> block
-            Sodium = dto.Sodium |> block
-            Potassium = dto.Potassium |> block
-            Chloride = dto.Chloride |> block
-            Calcium = dto.Calcium |> block
-            Phosphate = dto.Phosphate |> block
-            Magnesium = dto.Magnesium |> block
-            Iron = dto.Iron |> block
-            VitaminD = dto.VitaminD |> block
-            Ethanol = dto.Ethanol |> block
-            Propyleenglycol = dto.Propyleenglycol |> block
-            BenzylAlcohol = dto.BenzylAlcohol |> block
-            BoricAcid = dto.BoricAcid |> block
-        }
+    /// Maps the totals Dto to the totals, each total as its text block and its state, in order. Throws
+    /// InvalidOperationException for a block of an unknown kind, as textBlockBack does, for an unknown state and for
+    /// an unknown item.
+    let totalsBack dto = dto |> Array.map totalBack |> Array.toList
 
 
     /// Maps an order context to the plan context Dto.

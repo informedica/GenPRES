@@ -74,32 +74,28 @@ let context: OrderContext =
         PatientData = StubEhrPatient.contractPatient
         Scenarios = [| scenario |]
         Totals =
-            { Informedica.GenPRES.Shared.Models.Totals.empty with
-                Volume =
-                    Some
-                        {
-                            Item = TotalItem.Volume
-                            Label = "volume"
-                            Unit = "mL/kg/dag"
-                            Norm = noNorm
-                            Value = Valid [| Normal "100 ml" |]
-                            NormText = Valid [||]
-                            State = TotalState.WithinNorm
-                            Source = NormSource.Standard
-                        }
-                Energy =
-                    Some
-                        {
-                            Item = TotalItem.Energy
-                            Label = "energie"
-                            Unit = "kCal/kg/dag"
-                            Norm = noNorm
-                            Value = Valid [| Bold "50 kcal"; Normal "/dag" |]
-                            NormText = Valid [||]
-                            State = TotalState.WithinNorm
-                            Source = NormSource.Standard
-                        }
-            }
+            [
+                {
+                    Item = TotalItem.Volume
+                    Label = "volume"
+                    Unit = "mL/kg/dag"
+                    Norm = noNorm
+                    Value = Valid [| Normal "100 ml" |]
+                    NormText = Valid [||]
+                    State = TotalState.WithinNorm
+                    Source = NormSource.Standard
+                }
+                {
+                    Item = TotalItem.Energy
+                    Label = "energie"
+                    Unit = "kCal/kg/dag"
+                    Norm = noNorm
+                    Value = Valid [| Bold "50 kcal"; Normal "/dag" |]
+                    NormText = Valid [||]
+                    State = TotalState.WithinNorm
+                    Source = NormSource.Standard
+                }
+            ]
     }
 
 
@@ -395,7 +391,8 @@ let tests =
                         "marked-up text"
                         [| [| Informedica.GenOrder.Lib.Types.Valid "paracetamol #240 mg# 3 x/dag" |] |]
 
-                    pc.Totals.Energy
+                    pc.Totals
+                    |> List.tryFind (fun t -> t.Item = GenOrderTypes.TotalItem.Energy)
                     |> Expect.equal
                         "the totals"
                         (Some
@@ -880,29 +877,28 @@ let textBlockTests =
 
 [<Tests>]
 let totalsTests =
-    let empty = Informedica.GenPRES.Shared.Models.Totals.empty
-
     testList
         "the totals mapper"
         [
             test "a Warning block of GenORDER reaches the contract as a Warning block with the norm apart" {
-                { Totals.empty with
-                    Volume =
-                        Some
-                            {
-                                Item = GenOrderTypes.TotalItem.Volume
-                                Label = "volume"
-                                Unit = "mL/kg/dag"
-                                Norm = Totals.noNorm
-                                Value = Types.Warning "#142# ml/kg/dag"
-                                NormText = Types.Valid "(120 - 150)"
-                                State = Types.TotalState.OutsideNorm
-                                Source = Types.NormSource.Standard
-                            }
-                }
+                let totals: GenOrderTypes.Totals =
+                    [
+                        {
+                            Item = GenOrderTypes.TotalItem.Volume
+                            Label = "volume"
+                            Unit = "mL/kg/dag"
+                            Norm = Totals.noNorm
+                            Value = Types.Warning "#142# ml/kg/dag"
+                            NormText = Types.Valid "(120 - 150)"
+                            State = Types.TotalState.OutsideNorm
+                            Source = Types.NormSource.Standard
+                        }
+                    ]
+
+                totals
                 |> Totals.Dto.toDto
                 |> OrderContextMapper.totalsBack
-                |> _.Volume
+                |> List.tryFind (fun t -> t.Item = TotalItem.Volume)
                 |> Expect.equal
                     "a warning"
                     (Some
@@ -920,32 +916,28 @@ let totalsTests =
 
             test "the totals round trip through the Dto with their kind" {
                 let t =
-                    { empty with
-                        Volume =
-                            Some
-                                {
-                                    Item = TotalItem.Volume
-                                    Label = "volume"
-                                    Unit = "mL/kg/dag"
-                                    Norm = noNorm
-                                    Value = Warning [| Bold "142"; Normal " ml/kg/dag" |]
-                                    NormText = Valid [| Normal "(120 - 150)" |]
-                                    State = TotalState.AboveNorm
-                                    Source = NormSource.Standard
-                                }
-                        Energy =
-                            Some
-                                {
-                                    Item = TotalItem.Energy
-                                    Label = "energie"
-                                    Unit = "kCal/kg/dag"
-                                    Norm = noNorm
-                                    Value = Valid [| Bold "80"; Normal " kCal/kg/dag" |]
-                                    NormText = Valid [||]
-                                    State = TotalState.WithinNorm
-                                    Source = NormSource.Standard
-                                }
-                    }
+                    [
+                        {
+                            Item = TotalItem.Volume
+                            Label = "volume"
+                            Unit = "mL/kg/dag"
+                            Norm = noNorm
+                            Value = Warning [| Bold "142"; Normal " ml/kg/dag" |]
+                            NormText = Valid [| Normal "(120 - 150)" |]
+                            State = TotalState.AboveNorm
+                            Source = NormSource.Standard
+                        }
+                        {
+                            Item = TotalItem.Energy
+                            Label = "energie"
+                            Unit = "kCal/kg/dag"
+                            Norm = noNorm
+                            Value = Valid [| Bold "80"; Normal " kCal/kg/dag" |]
+                            NormText = Valid [||]
+                            State = TotalState.WithinNorm
+                            Source = NormSource.Standard
+                        }
+                    ]
 
                 t
                 |> OrderContextMapper.totals
@@ -1122,13 +1114,6 @@ let totalsTests =
 
                 (fun () -> dto |> OrderContextMapper.totalBack |> ignore)
                 |> Expect.throwsT<System.InvalidOperationException> "unknown item"
-            }
-
-            test "a total that is not there stays None both ways" {
-                empty
-                |> OrderContextMapper.totals
-                |> OrderContextMapper.totalsBack
-                |> Expect.equal "empty" empty
             }
 
             test "a total with a custom norm reads back from its Dto with a custom norm" {

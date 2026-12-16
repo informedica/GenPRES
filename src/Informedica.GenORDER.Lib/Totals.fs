@@ -26,27 +26,8 @@ module Totals =
     type FormRoute = Informedica.GenForm.Lib.Types.FormRoute
 
 
-    /// Totals with every value None, for a plan or a context before an evaluation calculates the totals.
-    let empty: Totals =
-        {
-            Volume = None
-            Energy = None
-            Protein = None
-            Carbohydrate = None
-            Fat = None
-            Sodium = None
-            Potassium = None
-            Chloride = None
-            Calcium = None
-            Phosphate = None
-            Magnesium = None
-            Iron = None
-            VitaminD = None
-            Ethanol = None
-            Propyleenglycol = None
-            BenzylAlcohol = None
-            BoricAcid = None
-        }
+    /// Totals without a total, for a plan or a context before an evaluation calculates the totals.
+    let empty: Totals = []
 
 
     /// The norm of a total without a norm: no name and no bounds.
@@ -512,9 +493,9 @@ module Totals =
     /// counts holds its substance; any other total is left out then. The totals are in the order of itemOrder; the
     /// first Totals row for the patient with a name counts. No totals without a weight, or when the gestational age
     /// is required and not given.
-    let ruleTotals routeMapping formRoutes totals norms age wght gestAge ords =
+    let getTotals routeMapping formRoutes totals norms age wght gestAge ords =
         match gestAgeOrTerm age gestAge with
-        | None -> []
+        | None -> empty
         | Some gestAge ->
             let ords = ords |> Array.filter (isTotalsOrder routeMapping formRoutes)
             let calc = calc ords wght
@@ -559,36 +540,6 @@ module Totals =
             |> Array.map toIntakeTotal
             |> Array.sortBy (_.Item >> itemOrder totals)
             |> Array.toList
-
-
-    /// Returns the totals of ruleTotals as the totals record, each field filled with the total of the Totals row
-    /// with its name, ignoring case; a field without such a total is None.
-    let getTotals routeMapping formRoutes totals norms age wght gestAge ords =
-        let intakeTotals = ruleTotals routeMapping formRoutes totals norms age wght gestAge ords
-
-        let get name =
-            intakeTotals
-            |> List.tryFind (fun total -> total.Norm.Name |> String.equalsCapInsens name)
-
-        {
-            Volume = get "volume"
-            Energy = get "energie"
-            Protein = get "eiwit"
-            Carbohydrate = get "koolhydraat"
-            Fat = get "vet"
-            Sodium = get "natrium"
-            Potassium = get "kalium"
-            Chloride = get "chloor"
-            Calcium = get "calcium"
-            Phosphate = get "fosfaat"
-            Magnesium = get "magnesium"
-            Iron = get "ijzer"
-            VitaminD = get "VitD"
-            Ethanol = get "ethanol"
-            Propyleenglycol = get "propyleenglycol"
-            BenzylAlcohol = get "benzylalcohol"
-            BoricAcid = get "boorzuur"
-        }
 
 
     /// Holds the serializable shape of the totals, each total as the text block Dtos of its value and its norm, a
@@ -753,103 +704,20 @@ module Totals =
             }
 
 
-        type Dto =
-            {
-                Volume: TotalDto option
-                Energy: TotalDto option
-                Protein: TotalDto option
-                Carbohydrate: TotalDto option
-                Fat: TotalDto option
-                Sodium: TotalDto option
-                Potassium: TotalDto option
-                Chloride: TotalDto option
-                Calcium: TotalDto option
-                Phosphate: TotalDto option
-                Magnesium: TotalDto option
-                Iron: TotalDto option
-                VitaminD: TotalDto option
-                Ethanol: TotalDto option
-                Propyleenglycol: TotalDto option
-                BenzylAlcohol: TotalDto option
-                BoricAcid: TotalDto option
-            }
+        /// The totals as the Dtos of the totals, in order.
+        type Dto = TotalDto[]
 
 
-        let toDto (t: Totals) : Dto =
-            let block = Option.map totalToDto
-
-            {
-                Volume = t.Volume |> block
-                Energy = t.Energy |> block
-                Protein = t.Protein |> block
-                Carbohydrate = t.Carbohydrate |> block
-                Fat = t.Fat |> block
-                Sodium = t.Sodium |> block
-                Potassium = t.Potassium |> block
-                Chloride = t.Chloride |> block
-                Calcium = t.Calcium |> block
-                Phosphate = t.Phosphate |> block
-                Magnesium = t.Magnesium |> block
-                Iron = t.Iron |> block
-                VitaminD = t.VitaminD |> block
-                Ethanol = t.Ethanol |> block
-                Propyleenglycol = t.Propyleenglycol |> block
-                BenzylAlcohol = t.BenzylAlcohol |> block
-                BoricAcid = t.BoricAcid |> block
-            }
+        /// Maps the totals to the Dtos of the totals, in order.
+        let toDto t = t |> List.map totalToDto |> List.toArray
 
 
-        /// Reads the text block and the state of every total. A Dto that is null after JSON deserialization gives
-        /// DtoError.Missing "Totals", a block with an unknown kind gives DtoError.UnknownTextKind, and an unknown
-        /// state gives DtoError.UnknownTotalState.
-        let fromDto (dto: Dto) : Result<Totals, DtoError list> =
-            let block =
-                function
-                | None -> Ok None
-                | Some t -> t |> totalFromDto |> Result.map Some |> Result.mapError List.singleton
-
+        /// Reads every total. A Dto that is null after JSON deserialization gives DtoError.Missing "Totals", a null
+        /// total gives DtoError.Missing with its path, such as "Totals[0]", a block with an unknown kind gives
+        /// DtoError.UnknownTextKind, an unknown state gives DtoError.UnknownTotalState and an unknown item gives
+        /// DtoError.UnknownTotalItem.
+        let fromDto dto =
             Nested.required
                 "Totals"
                 dto
-                (fun dto ->
-                    validation {
-                        let! volume = dto.Volume |> block
-                        and! energy = dto.Energy |> block
-                        and! protein = dto.Protein |> block
-                        and! carbohydrate = dto.Carbohydrate |> block
-                        and! fat = dto.Fat |> block
-                        and! sodium = dto.Sodium |> block
-                        and! potassium = dto.Potassium |> block
-                        and! chloride = dto.Chloride |> block
-                        and! calcium = dto.Calcium |> block
-                        and! phosphate = dto.Phosphate |> block
-                        and! magnesium = dto.Magnesium |> block
-                        and! iron = dto.Iron |> block
-                        and! vitaminD = dto.VitaminD |> block
-                        and! ethanol = dto.Ethanol |> block
-                        and! propyleenglycol = dto.Propyleenglycol |> block
-                        and! benzylAlcohol = dto.BenzylAlcohol |> block
-                        and! boricAcid = dto.BoricAcid |> block
-
-                        return
-                            {
-                                Volume = volume
-                                Energy = energy
-                                Protein = protein
-                                Carbohydrate = carbohydrate
-                                Fat = fat
-                                Sodium = sodium
-                                Potassium = potassium
-                                Chloride = chloride
-                                Calcium = calcium
-                                Phosphate = phosphate
-                                Magnesium = magnesium
-                                Iron = iron
-                                VitaminD = vitaminD
-                                Ethanol = ethanol
-                                Propyleenglycol = propyleenglycol
-                                BenzylAlcohol = benzylAlcohol
-                                BoricAcid = boricAcid
-                            }
-                    }
-                )
+                (Nested.items "Totals" (fun _ dto -> dto |> totalFromDto |> Result.mapError List.singleton))

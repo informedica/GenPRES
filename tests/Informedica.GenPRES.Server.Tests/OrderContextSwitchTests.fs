@@ -30,20 +30,18 @@ let ctx: OrderContext =
         Filter = { Informedica.GenPRES.Shared.Models.OrderContext.filter with Generic = Some "glucose" }
         PatientData = patient
         Totals =
-            { Informedica.GenPRES.Shared.Models.Totals.empty with
-                Volume =
-                    Some
-                        {
-                            Item = TotalItem.Volume
-                            Label = "volume"
-                            Unit = "mL/kg/dag"
-                            Norm = noNorm
-                            Value = Valid [| Normal "10 ml" |]
-                            NormText = Valid [||]
-                            State = TotalState.WithinNorm
-                            Source = NormSource.Standard
-                        }
-            }
+            [
+                {
+                    Item = TotalItem.Volume
+                    Label = "volume"
+                    Unit = "mL/kg/dag"
+                    Norm = noNorm
+                    Value = Valid [| Normal "10 ml" |]
+                    NormText = Valid [||]
+                    State = TotalState.WithinNorm
+                    Source = NormSource.Standard
+                }
+            ]
     }
 
 let echo: OrderContextPort =

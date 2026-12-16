@@ -34,7 +34,7 @@ let tests =
             test "without orders a macronutrient total is 0 and below its minimum" {
                 [||]
                 |> Totals.getTotals routeMapping formRoutes [| adj (Some 80N) (Some 100N) |] [||] None weight None
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> Option.map (fun total -> total.State, total.Value, total.NormText)
                 |> Expect.equal
                     "0 below the norm"
@@ -56,14 +56,13 @@ let tests =
                     None
                     weight
                     None
-                |> _.Ethanol
-                |> Expect.isNone "no total"
+                |> Expect.isEmpty "no totals"
             }
 
             test "without orders and without a weight no total is calculated" {
                 [||]
                 |> Totals.getTotals routeMapping formRoutes [| adj (Some 80N) (Some 100N) |] [||] None None None
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> Expect.isNone "no total"
             }
 
@@ -83,7 +82,7 @@ let tests =
                     None
                     weight
                     None
-                |> _.Protein
+                |> totalOf TotalItem.Protein
                 |> Option.map (fun total -> total.State, total.Value, total.NormText)
                 |> Expect.equal
                     "0 below the norm"

@@ -62,20 +62,18 @@ let context id category name : OrderContext =
         PatientData = StubEhrPatient.contractPatient
         Scenarios = [| scenario name |]
         Totals =
-            { Informedica.GenPRES.Shared.Models.Totals.empty with
-                Volume =
-                    Some
-                        {
-                            Item = TotalItem.Volume
-                            Label = "volume"
-                            Unit = "mL/kg/dag"
-                            Norm = noNorm
-                            Value = Valid [| Normal "10 ml" |]
-                            NormText = Valid [||]
-                            State = TotalState.WithinNorm
-                            Source = NormSource.Standard
-                        }
-            }
+            [
+                {
+                    Item = TotalItem.Volume
+                    Label = "volume"
+                    Unit = "mL/kg/dag"
+                    Norm = noNorm
+                    Value = Valid [| Normal "10 ml" |]
+                    NormText = Valid [||]
+                    State = TotalState.WithinNorm
+                    Source = NormSource.Standard
+                }
+            ]
     }
 
 
@@ -89,20 +87,18 @@ let plan: OrderPlan =
                 context "c-2" (OrderCategory.Nutrition NutritionCategory.TPN) "glucose"
             |]
         Totals =
-            { Informedica.GenPRES.Shared.Models.Totals.empty with
-                Energy =
-                    Some
-                        {
-                            Item = TotalItem.Energy
-                            Label = "energie"
-                            Unit = "kCal/kg/dag"
-                            Norm = noNorm
-                            Value = Valid [| Bold "50 kcal" |]
-                            NormText = Valid [||]
-                            State = TotalState.WithinNorm
-                            Source = NormSource.Standard
-                        }
-            }
+            [
+                {
+                    Item = TotalItem.Energy
+                    Label = "energie"
+                    Unit = "kCal/kg/dag"
+                    Norm = noNorm
+                    Value = Valid [| Bold "50 kcal" |]
+                    NormText = Valid [||]
+                    State = TotalState.WithinNorm
+                    Source = NormSource.Standard
+                }
+            ]
         Norms =
             [|
                 {
@@ -168,7 +164,8 @@ let tests =
                 | Ok p ->
                     p.Filtered |> Expect.equal "the filter" [| "c-1" |]
                     p.Contexts |> Array.map _.Id |> Expect.equal "the contexts" [| "c-1"; "c-2" |]
-                    p.Totals.Energy
+                    p.Totals
+                    |> List.tryFind (fun t -> t.Item = GenOrderTypes.TotalItem.Energy)
                     |> Expect.equal
                         "the totals"
                         (Some

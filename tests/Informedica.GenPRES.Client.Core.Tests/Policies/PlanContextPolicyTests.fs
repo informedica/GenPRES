@@ -219,20 +219,18 @@ module PlanContextPolicyTests =
 
                         test "an intake difference alone does not change it" {
                             let intake =
-                                { Informedica.GenPRES.Shared.Models.Totals.empty with
-                                    Volume =
-                                        Some
-                                            {
-                                                Item = TotalItem.Volume
-                                                Label = "volume"
-                                                Unit = "mL/kg/dag"
-                                                Norm = noNorm
-                                                Value = Valid [| TextItem.Normal "10 mL" |]
-                                                NormText = Valid [||]
-                                                State = TotalState.WithinNorm
-                                                Source = NormSource.Standard
-                                            }
-                                }
+                                [
+                                    {
+                                        Item = TotalItem.Volume
+                                        Label = "volume"
+                                        Unit = "mL/kg/dag"
+                                        Norm = noNorm
+                                        Value = Valid [| TextItem.Normal "10 mL" |]
+                                        NormText = Valid [||]
+                                        State = TotalState.WithinNorm
+                                        Source = NormSource.Standard
+                                    }
+                                ]
 
                             PlanContextPolicy.changed para { para with Totals = intake }
                             |> Expect.isFalse "the intake is no change to an order in the plan"

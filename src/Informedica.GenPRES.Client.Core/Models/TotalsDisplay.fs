@@ -71,9 +71,8 @@ module TotalsDisplay =
 
 
     /// Returns the items of the totals with a value, in the order of the totals.
-    let shownItems intake =
+    let shownItems (intake: Totals) =
         intake
-        |> Totals.toList
         |> List.filter (_.Value >> Severity.items >> Array.isEmpty >> not)
         |> List.map _.Item
         |> List.toArray
