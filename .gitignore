@@ -119,10 +119,6 @@
 # Add fsharp source files
 !*.fs
 
-# Add notebook files
-!*.dib
-!*.ipynb
-
 # Add documentation tools
 !/docsTool/
 !/docsTool/templates/
@@ -195,84 +191,67 @@
 !/src/Informedica.Utils.Lib/
 !/src/Informedica.Utils.Lib/BCL/
 !/src/Informedica.Utils.Lib/Scripts/
-!/src/Informedica.Utils.Lib/Notebooks/
 # Informedica.Agents.Lib
 !/src/Informedica.Agents.Lib/
 !/src/Informedica.Agents.Lib/BCL/
 !/src/Informedica.Agents.Lib/Scripts/
-!/src/Informedica.Agents.Lib/Notebooks/
 # Informedica.NLP.Lib
 !/src/Informedica.NLP.Lib/
 !/src/Informedica.NLP.Lib/Scripts/
-!/src/Informedica.NLP.Lib/Notebooks/
 # Informedica.OTS.Lib
 !/src/Informedica.OTS.Lib/
 !/src/Informedica.OTS.Lib/Scripts/
-!/src/Informedica.OTS.Lib/Notebooks/
 # Informedica.GenCORE.Lib
 !/src/Informedica.GenCORE.Lib/
 !/src/Informedica.GenCORE.Lib/Scripts/
-!/src/Informedica.GenCORE.Lib/Notebooks/
 # Informedica.DataServices.Lib
 !/src/Informedica.DataServices.Lib/
+!/src/Informedica.DataServices.Lib/Scripts/
 # Informedica.Logging.Lib
 !/src/Informedica.Logging.Lib/
 !/src/Informedica.Logging.Lib/Scripts/
-!/src/Informedica.Logging.Lib/Notebooks/
 # Informedica.GenUNITS.Lib
 !/src/Informedica.GenUNITS.Lib/
 !/src/Informedica.GenUNITS.Lib/Scripts/
-!/src/Informedica.GenUNITS.Lib/Notebooks/
 #Informedica.GenSOLVER.Lib
 !/src/Informedica.GenSOLVER.Lib/
 !/src/Informedica.GenSOLVER.Lib/Scripts/
-!/src/Informedica.GenSOLVER.Lib/Notebooks/
 #Informedica.ZIndex.Lib
 !/src/Informedica.ZIndex.Lib/
 !/src/Informedica.ZIndex.Lib/Scripts/
-!/src/Informedica.ZIndex.Lib/Notebooks/
 #Informedica.ZForm.Lib
 !/src/Informedica.ZForm.Lib/
 !/src/Informedica.ZForm.Lib/Scripts/
-!/src/Informedica.ZForm.Lib/Notebooks/
 #Informedica.NKF.Lib
 !/src/Informedica.NKF.Lib/
 !/src/Informedica.NKF.Lib/Scripts/
-!/src/Informedica.NKF.Lib/Notebooks/
 #Informedica.FTK.Lib
 !/src/Informedica.FTK.Lib/
 !/src/Informedica.FTK.Lib/Scripts/
-!/src/Informedica.FTK.Lib/Notebooks/
 #Informedica.GenFORM.Lib
 !/src/Informedica.GenFORM.Lib/
 !/src/Informedica.GenFORM.Lib/Scripts/
-!/src/Informedica.GenFORM.Lib/Notebooks/
 #Informedica.GenINTERACT.Lib
 !/src/Informedica.GenINTERACT.Lib/
 !/src/Informedica.GenINTERACT.Lib/Scripts/
 #Informedica.GenORDER.Lib
 !/src/Informedica.GenORDER.Lib/
 !/src/Informedica.GenORDER.Lib/Scripts/
-!/src/Informedica.GenORDER.Lib/Notebooks/
 # Informedica.MCP.Lib
 !/src/Informedica.MCP.Lib/
 !/src/Informedica.MCP.Lib/Scripts/
-!/src/Informedica.MCP.Lib/Notebooks/
 # Informedica.MCP.Server
 !/src/Informedica.MCP.Server/
 !/src/Informedica.MCP.Server/Scripts/
 # Informedica.FHIR.Lib
 !/src/Informedica.FHIR.Lib/
 !/src/Informedica.FHIR.Lib/Scripts/
-!/src/Informedica.FHIR.Lib/Notebooks/
 # Informedica.DataPlatform.Lib
 !/src/Informedica.DataPlatform.Lib/
 !/src/Informedica.DataPlatform.Lib/Scripts/
-!/src/Informedica.DataPlatform.Lib/Notebooks/
 # Informedica.HIXConnect.Lib
 !/src/Informedica.HIXConnect.Lib/
 !/src/Informedica.HIXConnect.Lib/Scripts/
-!/src/Informedica.HIXConnect.Lib/Notebooks/
 # Informedica.GenPRES.Shared
 !/src/Informedica.GenPRES.Shared/
 !/src/Informedica.GenPRES.Shared/Scripts/

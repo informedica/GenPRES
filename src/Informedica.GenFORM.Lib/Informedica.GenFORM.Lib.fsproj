@@ -37,6 +37,7 @@
     <Compile Include="Api.fs" />
     <None Include="Scripts\load.fsx" />
     <None Include="Scripts\NutritionTotals.fsx" />
+    <None Include="Scripts\ExportSolutionRules.fsx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Informedica.GenCORE.Lib\Informedica.GenCORE.Lib.fsproj" />

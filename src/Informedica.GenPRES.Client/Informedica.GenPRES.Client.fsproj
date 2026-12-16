@@ -81,6 +81,7 @@
     <Compile Include="Tracing.fs" />
     <Compile Include="App.fs" />
     <Compile Include="Main.fs" />
+    <None Include="Scripts\load.fsx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Informedica.GenPRES.Client.Core\Informedica.GenPRES.Client.Core.fsproj" />

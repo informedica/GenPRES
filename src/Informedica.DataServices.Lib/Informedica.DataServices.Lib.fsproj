@@ -11,6 +11,7 @@
     <Compile Include="PatientDataProvider.fs" />
     <Compile Include="Users.fs" />
     <Compile Include="UserRegistry.fs" />
+    <None Include="Scripts\load.fsx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Informedica.GenCORE.Lib\Informedica.GenCORE.Lib.fsproj" />

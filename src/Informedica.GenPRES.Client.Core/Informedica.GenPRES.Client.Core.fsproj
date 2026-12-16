@@ -93,6 +93,7 @@
     <Compile Include="Lanes.fs" />
     <Compile Include="Client.fs" />
     <Compile Include="Trail.fs" />
+    <None Include="Scripts\load.fsx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Informedica.GenPRES.Shared\Informedica.GenPRES.Shared.fsproj" />
