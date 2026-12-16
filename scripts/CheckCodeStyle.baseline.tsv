@@ -575,34 +575,15 @@ DOC-001	src/Informedica.GenORDER.Lib/Patient.fs	union case Informedica.GenOrder.
 DOC-001	src/Informedica.GenORDER.Lib/Patient.fs	union case Informedica.GenOrder.Lib.Patient.AgeParts.Age.Months
 DOC-001	src/Informedica.GenORDER.Lib/Patient.fs	union case Informedica.GenOrder.Lib.Patient.AgeParts.Age.Weeks
 DOC-001	src/Informedica.GenORDER.Lib/Patient.fs	union case Informedica.GenOrder.Lib.Patient.AgeParts.Age.Years
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.BenzylAlcohol
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.BoricAcid
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Calcium
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Carbohydrate
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Chloride
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Energy
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Ethanol
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Fat
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Iron
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Magnesium
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Phosphate
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Potassium
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Propyleenglycol
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Protein
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Sodium
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.VitaminD
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.Dto.Volume
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.NormDto.Max
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.NormDto.Min
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.NormDto.Name
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.TotalDto.Norm
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	record field Informedica.GenOrder.Lib.Totals.Dto.TotalDto.State
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	type Informedica.GenOrder.Lib.Totals.CoreNeed
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	type Informedica.GenOrder.Lib.Totals.Dto.Dto
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	type Informedica.GenOrder.Lib.Totals.FormRoute
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	type Informedica.GenOrder.Lib.Totals.Limit
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	type Informedica.GenOrder.Lib.Totals.TotalsData
-DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	value or function Informedica.GenOrder.Lib.Totals.Dto.toDto
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	value or function Informedica.GenOrder.Lib.Totals.getDosePerTime
 DOC-001	src/Informedica.GenORDER.Lib/Totals.fs	value or function Informedica.GenOrder.Lib.Totals.isVolume
 DOC-001	src/Informedica.GenORDER.Lib/Types.fs	union case Informedica.GenOrder.Lib.Types.ChangePropertyCommand.ComponentInStock

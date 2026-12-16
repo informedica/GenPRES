@@ -299,7 +299,9 @@ module Pipeline =
                     // call completes without any Google-sheet access.
                     let result = Totals.getTotals [||] [||] syntheticTotals [||] None None None [| ord |]
 
-                    result.Volume |> Expect.isNone "no weight -> no volume total"
+                    result
+                    |> totalOf TotalItem.Volume
+                    |> Expect.isNone "no weight -> no volume total"
                 }
             ]
 
@@ -1344,26 +1346,7 @@ module TypeTests =
             }
 
 
-        let totals: Totals =
-            {
-                Volume = None
-                Energy = None
-                Protein = None
-                Carbohydrate = None
-                Fat = None
-                Sodium = None
-                Potassium = None
-                Chloride = None
-                Calcium = None
-                Phosphate = None
-                Magnesium = None
-                Iron = None
-                VitaminD = None
-                Ethanol = None
-                Propyleenglycol = None
-                BenzylAlcohol = None
-                BoricAcid = None
-            }
+        let totals: Totals = []
 
 
         let context: OrderContext =
@@ -5712,58 +5695,38 @@ module OrderPlanDtoTests =
             }
 
         let totals: Totals =
-            {
-                Volume =
-                    Some
-                        {
-                            Item = TotalItem.Volume
-                            Label = "volume"
-                            Unit = "mL/kg/dag"
-                            Norm = Totals.noNorm
-                            Value = Valid "100 ml"
-                            NormText = Valid ""
-                            State = TotalState.WithinNorm
-                            Source = NormSource.Standard
-                        }
-                Energy =
-                    Some
-                        {
-                            Item = TotalItem.Energy
-                            Label = "energie"
-                            Unit = "kCal/kg/dag"
-                            Norm = Totals.noNorm
-                            Value = Warning "50 kcal"
-                            NormText = Valid ""
-                            State = TotalState.AboveNorm
-                            Source = NormSource.Standard
-                        }
-                Protein = None
-                Carbohydrate = None
-                Fat = None
-                Sodium =
-                    Some
-                        {
-                            Item = TotalItem.Micronutrient "natrium"
-                            Label = "natrium"
-                            Unit = "mmol/kg/dag"
-                            Norm = Totals.noNorm
-                            Value = Valid "3 mmol"
-                            NormText = Valid ""
-                            State = TotalState.WithinNorm
-                            Source = NormSource.Standard
-                        }
-                Potassium = None
-                Chloride = None
-                Calcium = None
-                Phosphate = None
-                Magnesium = None
-                Iron = None
-                VitaminD = None
-                Ethanol = None
-                Propyleenglycol = None
-                BenzylAlcohol = None
-                BoricAcid = None
-            }
+            [
+                {
+                    Item = TotalItem.Volume
+                    Label = "volume"
+                    Unit = "mL/kg/dag"
+                    Norm = Totals.noNorm
+                    Value = Valid "100 ml"
+                    NormText = Valid ""
+                    State = TotalState.WithinNorm
+                    Source = NormSource.Standard
+                }
+                {
+                    Item = TotalItem.Energy
+                    Label = "energie"
+                    Unit = "kCal/kg/dag"
+                    Norm = Totals.noNorm
+                    Value = Warning "50 kcal"
+                    NormText = Valid ""
+                    State = TotalState.AboveNorm
+                    Source = NormSource.Standard
+                }
+                {
+                    Item = TotalItem.Micronutrient "natrium"
+                    Label = "natrium"
+                    Unit = "mmol/kg/dag"
+                    Norm = Totals.noNorm
+                    Value = Valid "3 mmol"
+                    NormText = Valid ""
+                    State = TotalState.WithinNorm
+                    Source = NormSource.Standard
+                }
+            ]
 
         let planContext: PlanContext =
             {

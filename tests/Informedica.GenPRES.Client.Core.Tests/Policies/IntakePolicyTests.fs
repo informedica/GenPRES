@@ -263,9 +263,9 @@ module IntakePolicyTests =
                                 Source = NormSource.Standard
                             }
 
-                        let above = { empty with Volume = Some(total TotalState.AboveNorm) }
+                        let above = [ total TotalState.AboveNorm ]
 
-                        let below = { empty with Volume = Some(total TotalState.BelowNorm) }
+                        let below = [ total TotalState.BelowNorm ]
 
                         let remaining: TotalNorm option =
                             Some

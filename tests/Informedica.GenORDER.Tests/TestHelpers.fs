@@ -1,4 +1,4 @@
-/// Helpers the tests use to build patients and to read patient data; the libraries do not offer them.
+/// Helpers the tests use to build patients, to read patient data and to find a total; the libraries do not offer them.
 [<AutoOpen>]
 module TestHelpers
 
@@ -16,6 +16,10 @@ let daysOfParts ags =
     ags
     |> List.sumBy (ageValueOf >> CoreAgeValue.getAgeInDays >> int)
     |> Conversions.dayFromInt
+
+
+/// Returns the total of the item, or None when the totals have no total of the item.
+let totalOf item (totals: Totals) = totals |> List.tryFind (fun t -> t.Item = item)
 
 
 /// Reads the gender, the age, the department and the height of patient data.

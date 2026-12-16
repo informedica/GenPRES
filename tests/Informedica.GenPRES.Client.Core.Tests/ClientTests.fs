@@ -1487,20 +1487,18 @@ let slotViewTests =
 
             test "the combined totals once the server answered them, still shown while they are asked again" {
                 let combined =
-                    { Totals.empty with
-                        Energy =
-                            Some
-                                {
-                                    Item = TotalItem.Energy
-                                    Label = "energie"
-                                    Unit = "kCal/kg/dag"
-                                    Norm = noNorm
-                                    Value = Valid [| TextItem.Normal "120 kcal" |]
-                                    NormText = Valid [||]
-                                    State = TotalState.WithinNorm
-                                    Source = NormSource.Standard
-                                }
-                    }
+                    [
+                        {
+                            Item = TotalItem.Energy
+                            Label = "energie"
+                            Unit = "kCal/kg/dag"
+                            Norm = noNorm
+                            Value = Valid [| TextItem.Normal "120 kcal" |]
+                            NormText = Valid [||]
+                            State = TotalState.WithinNorm
+                            Source = NormSource.Standard
+                        }
+                    ]
                 let remaining: TotalNorm = { noNorm with Min = Some 20m }
 
                 let reply: Reply<TotalsAnswer> =

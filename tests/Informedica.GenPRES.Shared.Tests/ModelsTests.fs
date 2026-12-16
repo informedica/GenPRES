@@ -529,29 +529,18 @@ let totalsTests =
     let sodium = TotalItem.Micronutrient "natrium"
     let ethanol = TotalItem.Excipient "ethanol"
 
-    let totals =
-        { Totals.empty with
-            Ethanol = Some(totalOf ethanol "ethanol")
-            Sodium = Some(totalOf sodium "Na")
-            Protein = Some(totalOf TotalItem.Protein "eiwit")
-            Carbohydrate = Some(totalOf TotalItem.Carbohydrate "koolhydraat")
-            Volume = Some(totalOf TotalItem.Volume "volume")
-        }
+    let totals: Totals =
+        [
+            totalOf TotalItem.Volume "volume"
+            totalOf TotalItem.Carbohydrate "koolhydraat"
+            totalOf TotalItem.Protein "eiwit"
+            totalOf sodium "Na"
+            totalOf ethanol "ethanol"
+        ]
 
     testList
         "Totals"
         [
-            test "the list has the calculated totals, the macronutrients first, then the micronutrients and excipients" {
-                totals
-                |> Totals.toList
-                |> List.map _.Item
-                |> Expect.equal
-                    "the five totals"
-                    [ TotalItem.Volume; TotalItem.Carbohydrate; TotalItem.Protein; sodium; ethanol ]
-            }
-
-            test "the empty totals give the empty list" { Totals.empty |> Totals.toList |> Expect.isEmpty "no totals" }
-
             test "tryFind finds the total of the item" {
                 totals
                 |> Totals.tryFind sodium

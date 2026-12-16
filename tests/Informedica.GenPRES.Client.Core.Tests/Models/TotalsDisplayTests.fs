@@ -14,33 +14,29 @@ let private norm = Valid [| Normal "(120 - 150)" |]
 
 let private valid = Valid [| Bold "80"; Normal " kCal/kg/dag" |]
 
-let private intake =
-    { Totals.empty with
-        Volume =
-            Some
-                {
-                    Item = TotalItem.Volume
-                    Label = "volume"
-                    Unit = "ml/kg/dag"
-                    Norm = noNorm
-                    Value = warning
-                    NormText = norm
-                    State = TotalState.AboveNorm
-                    Source = NormSource.Custom
-                }
-        Energy =
-            Some
-                {
-                    Item = TotalItem.Energy
-                    Label = "energie"
-                    Unit = "kCal/kg/dag"
-                    Norm = noNorm
-                    Value = valid
-                    NormText = Valid [||]
-                    State = TotalState.WithinNorm
-                    Source = NormSource.Standard
-                }
-    }
+let private intake: Totals =
+    [
+        {
+            Item = TotalItem.Volume
+            Label = "volume"
+            Unit = "ml/kg/dag"
+            Norm = noNorm
+            Value = warning
+            NormText = norm
+            State = TotalState.AboveNorm
+            Source = NormSource.Custom
+        }
+        {
+            Item = TotalItem.Energy
+            Label = "energie"
+            Unit = "kCal/kg/dag"
+            Norm = noNorm
+            Value = valid
+            NormText = Valid [||]
+            State = TotalState.WithinNorm
+            Source = NormSource.Standard
+        }
+    ]
 
 
 /// A total within its norm, with the item.
@@ -55,7 +51,6 @@ let totalOf item =
         State = TotalState.WithinNorm
         Source = NormSource.Standard
     }
-    |> Some
 
 
 let private sodium = TotalItem.Micronutrient "natrium"
@@ -171,17 +166,15 @@ let tests =
 
             test "the shown items are the items with a value, in the order of the totals" {
                 let intake =
-                    { Totals.empty with
-                        Sodium = totalOf sodium
-                        Protein =
-                            totalOf TotalItem.Protein
-                            |> Option.map (fun total -> { total with Value = Valid [||] })
-                        Volume = totalOf TotalItem.Volume
-                    }
+                    [
+                        totalOf sodium
+                        { totalOf TotalItem.Protein with Value = Valid [||] }
+                        totalOf TotalItem.Volume
+                    ]
 
                 intake
                 |> TotalsDisplay.shownItems
-                |> Expect.equal "volume and sodium" [| TotalItem.Volume; sodium |]
+                |> Expect.equal "sodium and volume" [| sodium; TotalItem.Volume |]
             }
 
             test "the empty totals have no shown items" {
@@ -190,16 +183,13 @@ let tests =
 
             test "the custom labels are the labels of the items with a custom norm" {
                 let intake =
-                    { intake with
-                        Sodium =
-                            totalOf sodium
-                            |> Option.map (fun total ->
-                                { total with
-                                    Label = "Na"
-                                    Source = NormSource.Custom
-                                }
-                            )
-                    }
+                    intake
+                    @ [
+                        { totalOf sodium with
+                            Label = "Na"
+                            Source = NormSource.Custom
+                        }
+                    ]
 
                 intake
                 |> TotalsDisplay.shownItems
@@ -230,12 +220,7 @@ let tests =
             }
 
             test "the remaining volume text uses the unit of the volume total" {
-                let intake =
-                    { Totals.empty with
-                        Volume =
-                            totalOf TotalItem.Volume
-                            |> Option.map (fun total -> { total with Unit = "ml/dag" })
-                    }
+                let intake = [ { totalOf TotalItem.Volume with Unit = "ml/dag" } ]
 
                 Some { noNorm with Min = Some 22.7m }
                 |> TotalsDisplay.remainingVolumeText intake

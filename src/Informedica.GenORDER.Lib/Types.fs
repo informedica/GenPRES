@@ -863,44 +863,9 @@ module Types =
         }
 
 
-    /// The totals of the nutrients and substances, each with its text and its state against its norm.
-    type Totals =
-        {
-            /// Total volume
-            Volume: IntakeTotal option
-            /// Total energy content
-            Energy: IntakeTotal option
-            /// Total protein content
-            Protein: IntakeTotal option
-            /// Total carbohydrate content
-            Carbohydrate: IntakeTotal option
-            /// Total fat content
-            Fat: IntakeTotal option
-            /// Total sodium content
-            Sodium: IntakeTotal option
-            /// Total potassium content
-            Potassium: IntakeTotal option
-            /// Total chloride content
-            Chloride: IntakeTotal option
-            /// Total calcium content
-            Calcium: IntakeTotal option
-            /// Total phosphate content
-            Phosphate: IntakeTotal option
-            /// Total magnesium content
-            Magnesium: IntakeTotal option
-            /// Total iron content
-            Iron: IntakeTotal option
-            /// Total vitamin D content
-            VitaminD: IntakeTotal option
-            /// Total ethanol content
-            Ethanol: IntakeTotal option
-            /// Total propylene glycol content
-            Propyleenglycol: IntakeTotal option
-            /// Total benzyl alcohol content
-            BenzylAlcohol: IntakeTotal option
-            /// Total boric acid content
-            BoricAcid: IntakeTotal option
-        }
+    /// The totals of the nutrients and substances, each with its text and its state against its norm: volume,
+    /// energy, carbohydrate, protein and fat first, then the other totals in the order of the Totals rows.
+    type Totals = IntakeTotal list
 
 
     /// Type alias for DoseType from Informedica.GenForm.Lib.Types

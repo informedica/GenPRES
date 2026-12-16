@@ -908,20 +908,18 @@ let partTotalsTests =
     let answer energy : TotalsAnswer =
         { someAnswer with
             Totals =
-                { someTotals with
-                    Energy =
-                        Some
-                            {
-                                Item = TotalItem.Energy
-                                Label = "energie"
-                                Unit = "kCal/kg/dag"
-                                Norm = OrderFixtures.noNorm
-                                Value = Valid [| TextItem.Normal energy |]
-                                NormText = Valid [||]
-                                State = TotalState.WithinNorm
-                                Source = NormSource.Standard
-                            }
-                }
+                [
+                    {
+                        Item = TotalItem.Energy
+                        Label = "energie"
+                        Unit = "kCal/kg/dag"
+                        Norm = OrderFixtures.noNorm
+                        Value = Valid [| TextItem.Normal energy |]
+                        NormText = Valid [||]
+                        State = TotalState.WithinNorm
+                        Source = NormSource.Standard
+                    }
+                ]
         }
 
     let totalsOf part state = state |> LoaderState.partTotals part

@@ -128,7 +128,7 @@ module Fixtures =
     let volumeWith norms row =
         [| infusion.Value |]
         |> Totals.getTotals routeMapping formRoutes [| row |] norms None weight None
-        |> _.Volume
+        |> totalOf TotalItem.Volume
 
 
     let volumeOf row = row |> volumeWith [||]
@@ -237,6 +237,8 @@ module Fixtures =
     let carbohydrate =
         { volume with
             Name = "koolhydraat"
+            Item = TotalItem.Carbohydrate
+            Label = "koolhydraat"
             Unit = Some Units.Mass.milliGram
             TimeUnit = Some Units.Time.minute
         }
@@ -511,7 +513,7 @@ let getTotalsTests =
                     None
                     weight
                     None
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> isValid
                 |> Expect.isTrue "valid"
             }
@@ -526,7 +528,7 @@ let getTotalsTests =
                     None
                     weight
                     None
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> isWarning
                 |> Expect.isTrue "warning"
             }
@@ -536,18 +538,18 @@ let getTotalsTests =
 
                 [| infusion.Value |]
                 |> Totals.getTotals routeMapping formRoutes [| carbohydrate; first |] [||] None weight None
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> Expect.equal
                     "the same block"
                     ([| infusion.Value |]
                      |> Totals.getTotals routeMapping formRoutes [| first; carbohydrate |] [||] None weight None
-                     |> _.Volume)
+                     |> totalOf TotalItem.Volume)
             }
 
             test "without a volume row, no volume total" {
                 [| infusion.Value |]
                 |> Totals.getTotals routeMapping formRoutes [| carbohydrate |] [||] None weight None
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> Expect.isNone "no volume row"
             }
 
@@ -556,7 +558,7 @@ let getTotalsTests =
 
                 [| infusion.Value |]
                 |> Totals.getTotals routeMapping formRoutes [| liter |] [||] None weight None
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> Option.map (_.Value >> Order.Print.unwrap)
                 |> Option.map (String.contains "#0,00052# - #0,0021# l||/kg||/dag||")
                 |> Expect.equal "in L/kg/day" (Some true)
@@ -576,16 +578,25 @@ let dtoTests =
         [
             test "the totals round trip through the Dto with their severity" {
                 let t =
-                    { Totals.empty with
-                        Volume = Some(intakeTotal (Warning "142 ml/kg/dag") "(120 - 150)")
-                        Energy = Some(intakeTotal (Valid "80 kCal/kg/dag") "")
-                    }
+                    [
+                        intakeTotal (Warning "142 ml/kg/dag") "(120 - 150)"
+                        { intakeTotal (Valid "80 kCal/kg/dag") "" with
+                            Item = TotalItem.Energy
+                            Label = "energie"
+                        }
+                    ]
 
                 t |> Totals.Dto.toDto |> Totals.Dto.fromDto |> Expect.equal "the same" (Ok t)
             }
 
             test "the totals round trip through the canonical JSON" {
-                let t = { Totals.empty with Sodium = Some(intakeTotal (Warning "5 mmol/kg/dag") "(max 4)") }
+                let t =
+                    [
+                        { intakeTotal (Warning "5 mmol/kg/dag") "(max 4)" with
+                            Item = TotalItem.Micronutrient "natrium"
+                            Label = "natrium"
+                        }
+                    ]
 
                 t
                 |> Totals.Dto.toDto
@@ -601,58 +612,62 @@ let dtoTests =
                 |> Expect.equal "missing" (Error [ DtoError.Missing "Totals" ])
             }
 
+            test "a null total is missing with its place in the totals" {
+                [| Unchecked.defaultof<Totals.Dto.TotalDto> |]
+                |> Totals.Dto.fromDto
+                |> Expect.equal "missing" (Error [ DtoError.Missing "Totals[0]" ])
+            }
+
             test "a block with an unknown kind is an error" {
-                { (Totals.empty |> Totals.Dto.toDto) with
-                    Fat =
-                        Some
+                let dto: Totals.Dto.TotalDto =
+                    {
+                        Item = "fat"
+                        Name = ""
+                        Label = "vet"
+                        Unit = "g/kg/dag"
+                        Norm = Totals.noNorm |> Totals.Dto.normToDto
+                        Value =
                             {
-                                Item = "fat"
-                                Name = ""
-                                Label = "vet"
-                                Unit = "g/kg/dag"
-                                Norm = Totals.noNorm |> Totals.Dto.normToDto
-                                Value =
-                                    {
-                                        Kind = "loud"
-                                        Text = "1"
-                                    }
-                                NormText =
-                                    {
-                                        Kind = "valid"
-                                        Text = ""
-                                    }
-                                State = "withinNorm"
-                                Custom = false
+                                Kind = "loud"
+                                Text = "1"
                             }
-                }
+                        NormText =
+                            {
+                                Kind = "valid"
+                                Text = ""
+                            }
+                        State = "withinNorm"
+                        Custom = false
+                    }
+
+                [| dto |]
                 |> Totals.Dto.fromDto
                 |> Expect.equal "unknown kind" (Error [ DtoError.UnknownTextKind "loud" ])
             }
 
             test "a total with an unknown state is an error" {
-                { (Totals.empty |> Totals.Dto.toDto) with
-                    Fat =
-                        Some
+                let dto: Totals.Dto.TotalDto =
+                    {
+                        Item = "fat"
+                        Name = ""
+                        Label = "vet"
+                        Unit = "g/kg/dag"
+                        Norm = Totals.noNorm |> Totals.Dto.normToDto
+                        Value =
                             {
-                                Item = "fat"
-                                Name = ""
-                                Label = "vet"
-                                Unit = "g/kg/dag"
-                                Norm = Totals.noNorm |> Totals.Dto.normToDto
-                                Value =
-                                    {
-                                        Kind = "valid"
-                                        Text = "1"
-                                    }
-                                NormText =
-                                    {
-                                        Kind = "valid"
-                                        Text = ""
-                                    }
-                                State = "loud"
-                                Custom = false
+                                Kind = "valid"
+                                Text = "1"
                             }
-                }
+                        NormText =
+                            {
+                                Kind = "valid"
+                                Text = ""
+                            }
+                        State = "loud"
+                        Custom = false
+                    }
+
+                [| dto |]
                 |> Totals.Dto.fromDto
                 |> Expect.equal "unknown state" (Error [ DtoError.UnknownTotalState "loud" ])
             }
@@ -667,20 +682,18 @@ let dtoTests =
                         TotalState.OutsideNorm
                     ] do
                     let t =
-                        { Totals.empty with
-                            Fat =
-                                Some
-                                    {
-                                        Item = TotalItem.Fat
-                                        Label = "vet"
-                                        Unit = "g/kg/dag"
-                                        Norm = Totals.noNorm
-                                        Value = Valid "1"
-                                        NormText = Valid ""
-                                        State = state
-                                        Source = NormSource.Standard
-                                    }
-                        }
+                        [
+                            {
+                                Item = TotalItem.Fat
+                                Label = "vet"
+                                Unit = "g/kg/dag"
+                                Norm = Totals.noNorm
+                                Value = Valid "1"
+                                NormText = Valid ""
+                                State = state
+                                Source = NormSource.Standard
+                            }
+                        ]
 
                     t |> Totals.Dto.toDto |> Totals.Dto.fromDto |> Expect.equal $"%A{state}" (Ok t)
             }
@@ -790,7 +803,7 @@ let isTotalsOrderTests =
             test "the getTotals of an order that does not count have a volume of 0" {
                 [| infusion.Value |]
                 |> Totals.getTotals routeMapping [||] [| volume |] [||] None weight None
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> Option.map _.Value
                 |> Expect.equal "a volume of 0" (Some(Valid "#0# mL||/kg||/dag||"))
             }
@@ -1152,7 +1165,7 @@ let fat =
 let fatOf row =
     [| infusion.Value |]
     |> Totals.getTotals routeMapping formRoutes [| volume; row |] [||] None weight None
-    |> _.Fat
+    |> totalOf row.Item
 
 
 /// Returns the fat total of 0 of the infusion with the item; fails the test when there is no fat total.
@@ -1213,7 +1226,7 @@ let itemTests =
             test "a macronutrient total that an order holds keeps its calculated value" {
                 [| infusion.Value |]
                 |> Totals.getTotals routeMapping formRoutes [| volume; fat |] [||] None weight None
-                |> _.Volume
+                |> totalOf TotalItem.Volume
                 |> Option.map (_.Value >> Order.Print.unwrap)
                 |> Expect.equal "the volume of the infusion" (Some "#0,52# - #2,1# mL||/kg||/dag||")
             }
@@ -1241,7 +1254,7 @@ let itemTests =
                     }
 
                 [| infusionWithItem "selenium" |]
-                |> Totals.ruleTotals routeMapping formRoutes [| volume; selenium |] [||] None weight None
+                |> Totals.getTotals routeMapping formRoutes [| volume; selenium |] [||] None weight None
                 |> List.map (fun t -> t.Item, t.Label)
                 |> Expect.equal
                     "the volume and the selenium totals"
@@ -1261,7 +1274,7 @@ let itemTests =
                     }
 
                 [| infusion.Value |]
-                |> Totals.ruleTotals
+                |> Totals.getTotals
                     routeMapping
                     formRoutes
                     [|

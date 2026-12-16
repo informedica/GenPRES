@@ -563,27 +563,9 @@ module Types =
         }
 
 
-    /// The intake totals, each with its text and its state; None for a total that is not calculated.
-    type Totals =
-        {
-            Volume: IntakeTotal option
-            Energy: IntakeTotal option
-            Protein: IntakeTotal option
-            Carbohydrate: IntakeTotal option
-            Fat: IntakeTotal option
-            Sodium: IntakeTotal option
-            Potassium: IntakeTotal option
-            Chloride: IntakeTotal option
-            Calcium: IntakeTotal option
-            Phosphate: IntakeTotal option
-            Magnesium: IntakeTotal option
-            Iron: IntakeTotal option
-            VitaminD: IntakeTotal option
-            Ethanol: IntakeTotal option
-            Propyleenglycol: IntakeTotal option
-            BoricAcid: IntakeTotal option
-            BenzylAlcohol: IntakeTotal option
-        }
+    /// The intake totals, each with its text and its state: volume, energy, carbohydrate, protein and fat first, then
+    /// the other totals in the order of the Totals rows. A total that is not calculated is not in the list.
+    type Totals = IntakeTotal list
 
 
     /// A notice on an order scenario that the prescriber reviews.
