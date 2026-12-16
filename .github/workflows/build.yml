@@ -20,9 +20,11 @@ jobs:
     services:
       # The PostgreSQL server the store tests run on, besides SQLite. Service containers run on
       # Linux runners only; an empty image skips the service on the Windows leg, where the
-      # tests run on SQLite alone.
+      # tests run on SQLite alone. The image is the official postgres:17 from the AWS ECR Public
+      # mirror, pinned by digest: anonymous pulls from Docker Hub hit its rate limit (issue #2543),
+      # and pull requests from forks get no secrets to log in with.
       postgres:
-        image: ${{ matrix.os == 'ubuntu-latest' && 'postgres:17' || '' }}
+        image: ${{ matrix.os == 'ubuntu-latest' && 'public.ecr.aws/docker/library/postgres:17@sha256:2c8b5bd9fc09bfde001dd6a6f7cd19294a20be098d555b64c945a1de8a233a49' || '' }}
         env:
           POSTGRES_USER: genpres
           POSTGRES_PASSWORD: genpres

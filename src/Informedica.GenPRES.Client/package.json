@@ -12,7 +12,7 @@
         "@types/node": "^25.6.0",
         "@vitejs/plugin-react": "^6.0.1",
         "jsan": "^3.1.14",
-        "vite": "^8.3.5",
+        "vite": "^8.4.4",
         "vite-plugin-inspect": "12.0.0-beta.1"
     },
     "dependencies": {
