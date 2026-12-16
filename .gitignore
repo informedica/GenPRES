@@ -173,6 +173,8 @@
 /tools/metrics/**/.DS_Store
 # the findings baseline of scripts/CheckCodeStyle.fsx
 !/scripts/CheckCodeStyle.baseline.tsv
+# the local output of scripts/TraceMatrix.fsx; a release attaches it instead
+/scripts/trace-matrix.md
 !/src/
 
 # Add data folders
