@@ -95,7 +95,7 @@ sequenceDiagram
 | **domain** | the domain types and their rules, and pure business logic; the GenFORM `Patient` type can hold a patient below the minimum data, so `Patient.validate` is a separate check | `GenOrder.Lib.Types.Order`, `OrderContext`, `PlanContext`, `OrderPlan`, GenFORM `Patient`, ... |
 | **order plan version** | a version of an order plan, created by a prescriber signing it | `OrderPlanVersion` with `No` and `Base` |
 | **JSON structure** | the field names, nesting and value formats (how a `BigRational`, an option or a category is written) of a stored Dto's JSON; the serializer and its settings are part of it | the serializer of plan 725 step 1.3 |
-| **JSON structure version** ("structure version") | the number the database adapter keeps beside a stored JSON Dto; a code change creates one by changing a stored Dto's JSON structure | `order_plan.json_version` in plan 516 |
+| **JSON structure version** ("structure version") | the number the database adapter keeps beside a stored JSON Dto; from the first production release on, a code change creates one by changing a stored Dto's JSON structure | `order_plan.json_version` in plan 516 |
 | **SQL schema** | the tables and columns; changes only by a SQL migration. A Dto change never needs one, except when it adds a new stored root | plan 516 |
 | **migration number** | the number of a SQL migration, the order the runner applies it in; the database records every one applied | `schema_version.migration` in plan 516 |
 | **release** | the deployed server build; changes at a deploy | — |
@@ -233,6 +233,9 @@ its decisions table.
   structure and writes the old through the downgrade step, the second writes the new and drops
   it. A snapshot test of the serialized graph catches a structure change without a new number.
   Most code changes touch no SQL table.
+- Until the first production release, no stored data has to stay readable: every structure
+  version stays 1, and a change to a stored structure updates the stored fixture in place. The
+  versioning rule above starts with that release.
 - Every request that needs a patient's order plan versions loads, upgrades and parses them. The
   cost is paid per request, bounded by one patient's history, and measured once the Dtos exist.
 - `OrderPlan`, `PlanContext` and `OrderPlanVersion` become GenORDER domain types and the order

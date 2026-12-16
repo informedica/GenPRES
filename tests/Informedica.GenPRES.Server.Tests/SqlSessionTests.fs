@@ -828,14 +828,11 @@ let writerTests engine =
                     )
             }
 
-            test "EHR data of structure version 1 is older than this release reads" {
-                let json =
-                    System.IO.File.ReadAllText(
-                        System.IO.Path.Combine(System.AppContext.BaseDirectory, "fixtures", "ehr_data_v1.json")
-                    )
+            test "EHR data of structure version 0 is older than this release reads" {
+                let ehr = StubEhrPatient.patient StubEhrPatient.measuredOn "stub-patient"
 
-                SqlEhrPatient.readEhrPatient t0 1 json
-                |> Expect.equal "not converted" (Error "JSON structure version 1 is older than this release reads")
+                SqlEhrPatient.readEhrPatient t0 0 (SqlEhrPatient.ehrPatientJson ehr)
+                |> Expect.equal "not read" (Error "JSON structure version 0 is older than this release reads")
             }
 
             test "EHR data of a structure version after the one written is newer than this release knows" {
@@ -845,17 +842,17 @@ let writerTests engine =
                     t0
                     (SqlEhrPatient.ehrPatientJsonVersion + 1)
                     (SqlEhrPatient.ehrPatientJson ehr)
-                |> Expect.equal "not read" (Error "JSON structure version 3 is newer than this release knows")
+                |> Expect.equal "not read" (Error "JSON structure version 2 is newer than this release knows")
             }
 
-            test "patient data of structure version 1 is refused" {
-                SqlSessions.readPatientData t0 1 patientDataJson
-                |> Expect.equal "not converted" (Error "JSON structure version 1 is older than this release reads")
+            test "patient data of structure version 0 is refused" {
+                SqlSessions.readPatientData t0 0 patientDataJson
+                |> Expect.equal "not read" (Error "JSON structure version 0 is older than this release reads")
             }
 
             test "patient data of a newer structure version is refused" {
                 SqlSessions.readPatientData t0 (SqlSessions.patientDataJsonVersion + 1) patientDataJson
-                |> Expect.equal "not read" (Error "JSON structure version 3 is newer than this release knows")
+                |> Expect.equal "not read" (Error "JSON structure version 2 is newer than this release knows")
             }
 
             test "patient data reads back from its JSON" {

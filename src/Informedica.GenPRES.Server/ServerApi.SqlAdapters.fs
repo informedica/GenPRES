@@ -209,8 +209,9 @@ module SqlEhrPatient =
     module CorePatient = Informedica.GenCore.Lib.Patients.Patient
 
 
-    /// The JSON structure version of stored EHR data: the GenCORE patient Dto. Version 1 is not converted.
-    let ehrPatientJsonVersion = 2
+    /// The JSON structure version of stored EHR data: the GenCORE patient Dto. The version stays 1 until the first
+    /// production release; a change of the stored shape before that release keeps the version.
+    let ehrPatientJsonVersion = 1
 
 
     /// Returns the JSON when the version lies from oldest to newest, an error otherwise.
@@ -286,8 +287,9 @@ module SqlDatabase =
     open Informedica.Utils.Lib.BCL
 
 
-    /// The JSON structure version this release reads and writes for the order plan of a version.
-    let jsonVersion = 24
+    /// The JSON structure version this release reads and writes for the order plan of a version. The version stays 1
+    /// until the first production release; a change of the stored shape before that release keeps the version.
+    let jsonVersion = 1
 
 
     /// Checks that this release reads plan JSON of the structure version. An older version is not
@@ -681,9 +683,9 @@ module SqlSessions =
         |> List.tryHead
 
 
-    /// The JSON structure version of the patient data of a data notice. Version 2 is the GenCORE
-    /// patient data. Version 1 is not converted.
-    let patientDataJsonVersion = 2
+    /// The JSON structure version of the patient data of a data notice: the GenCORE patient data. The version stays 1
+    /// until the first production release; a change of the stored shape before that release keeps the version.
+    let patientDataJsonVersion = 1
 
 
     /// Reads the patient data of a stored row on a date. A weight or height dated after that date
