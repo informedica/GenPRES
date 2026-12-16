@@ -4,6 +4,10 @@
 
 Summarize the problem in a sentence or two (refer to the issue if it contains additional context).
 
+## Requirements
+
+List the ID of each software requirement this plan concerns. The IDs start with `SSRS_` and are in SW-TPL-03 of the medical device documentation; the issue names them on its `Requirement:` line. Write "none" if there is none, or "unknown" if you do not know the ID.
+
 ## Approaches considered
 
 Briefly list the available options.

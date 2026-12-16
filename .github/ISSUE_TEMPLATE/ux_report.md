@@ -32,3 +32,8 @@ If possible, add a screenshot, screen recording, or sketch to illustrate the iss
 
 **Additional context**
 Any other observations, suggestions, or examples from other tools that handle this better.
+
+<!-- For the maintainers: name the ID of each software requirement this issue concerns, separated by commas.
+The IDs start with SSRS_ and are in SW-TPL-03 of the medical device documentation.
+Leave the line empty if you do not know the ID or if there is none. -->
+Requirement:
