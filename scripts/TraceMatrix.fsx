@@ -1,5 +1,5 @@
 // Builds a trace matrix from the SSRS requirement IDs in the issues of informedica/GenPRES: the IDs on a
-// Requirement line, or, without such a line, the IDs anywhere in the text.
+// Requirement line, or, without such a line, the IDs anywhere in the text. Text in a fenced code block is left out.
 // Each row is an SSRS requirement with the issues that name it and the pull requests that close those issues.
 // Usage: dotnet fsi TraceMatrix.fsx [output.md]; the default output is trace-matrix.md next to the script.
 
@@ -58,6 +58,15 @@ let idPattern = Regex @"SSRS_[A-Z0-9_]*[A-Z0-9]"
 let linePattern = Regex(@"^\s*Requirements?:\s*(.+)$", RegexOptions.Multiline)
 
 
+/// Matches a fenced code block, opened with three or more backticks or tildes; an unclosed block runs to the end.
+let codeBlockPattern =
+    Regex(@"^[ \t]*(`{3,}|~{3,}).*?(^[ \t]*\1|\z)", RegexOptions.Multiline ||| RegexOptions.Singleline)
+
+
+/// Removes the fenced code blocks from a text, so that a quoted example traces no issue to a requirement.
+let withoutCodeBlocks text = codeBlockPattern.Replace(text, "")
+
+
 /// Reads every issue that mentions SSRS, following the pages of the search.
 let fetchIssues () =
     // --paginate --slurp returns a JSON array with one element per page.
@@ -73,7 +82,7 @@ let fetchIssues () =
     // A search node that is not an issue comes back as an empty object.
     |> List.filter (fun n -> fst (n.TryGetProperty "number"))
     |> List.map (fun n ->
-        let body = (prop "body" n).GetString()
+        let body = (prop "body" n).GetString() |> withoutCodeBlocks
 
         let onLine =
             [ for m in linePattern.Matches body do
@@ -147,11 +156,19 @@ let toMarkdown issues =
     |> String.concat "\n"
 
 
-let output =
+/// True when the script is run itself, false when TraceMatrixTests.fsx loads it; only a run writes the trace matrix.
+let isEntry =
     fsi.CommandLineArgs
-    |> Array.tryItem 1
-    |> Option.defaultValue (Path.Combine(__SOURCE_DIRECTORY__, "trace-matrix.md"))
+    |> Array.tryHead
+    |> Option.map (fun a -> Path.GetFileName a = Path.GetFileName __SOURCE_FILE__)
+    |> Option.defaultValue false
 
-let markdown = fetchIssues () |> toMarkdown
-File.WriteAllText(output, markdown)
-printfn $"Wrote %s{output}"
+if isEntry then
+    let output =
+        fsi.CommandLineArgs
+        |> Array.tryItem 1
+        |> Option.defaultValue (Path.Combine(__SOURCE_DIRECTORY__, "trace-matrix.md"))
+
+    let markdown = fetchIssues () |> toMarkdown
+    File.WriteAllText(output, markdown)
+    printfn $"Wrote %s{output}"
