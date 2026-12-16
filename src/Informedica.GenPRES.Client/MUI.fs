@@ -305,6 +305,56 @@ module Icons =
         <WarningAmber />
     """
 
+    /// The size in pixels of the icon of a total.
+    let totalSize = 18
+
+    /// The style of the icon of a total.
+    let totalSx =
+        {|
+            fontSize = totalSize
+            color = "primary.light"
+        |}
+
+    /// The icon of the total of volume.
+    let WaterDrop =
+        JSX.jsx
+            $"""
+        import WaterDropIcon from '@mui/icons-material/WaterDrop';
+        <WaterDropIcon aria-hidden="true" sx={totalSx} />
+    """
+
+    /// The icon of the total of energy.
+    let Bolt =
+        JSX.jsx
+            $"""
+        import BoltIcon from '@mui/icons-material/Bolt';
+        <BoltIcon aria-hidden="true" sx={totalSx} />
+    """
+
+    /// The icon of the total of carbohydrate.
+    let Grain =
+        JSX.jsx
+            $"""
+        import GrainIcon from '@mui/icons-material/Grain';
+        <GrainIcon aria-hidden="true" sx={totalSx} />
+    """
+
+    /// The icon of the total of protein.
+    let EggAlt =
+        JSX.jsx
+            $"""
+        import EggAltIcon from '@mui/icons-material/EggAlt';
+        <EggAltIcon aria-hidden="true" sx={totalSx} />
+    """
+
+    /// The icon of the total of fat.
+    let OilBarrel =
+        JSX.jsx
+            $"""
+        import OilBarrelIcon from '@mui/icons-material/OilBarrel';
+        <OilBarrelIcon aria-hidden="true" sx={totalSx} />
+    """
+
 
 type Color =
     {|
