@@ -44,7 +44,7 @@ module ParenteralPrint =
     /// quantity per dose, then the intake totals. The caller chooses the orders. An order without a single
     /// scenario shows as not configured. The caller gives the title of the dialog, the header of the section, the
     /// labels of the icons of the totals and the start of the line that names the totals with a custom norm in the
-    /// user's language.
+    /// user's language. The other labels are looked up with getTerm.
     [<JSX.Component>]
     let View
         (props:
@@ -55,9 +55,21 @@ module ParenteralPrint =
                 header: string
                 stateLabels: Components.TotalStateIcon.Labels
                 normAdjustedFor: string
+                getTerm: string -> Terms -> string
             |})
         =
-        let printLabels = Global.printLabels ()
+        let getTerm = props.getTerm
+        let printLabels = Global.printLabels getTerm
+        let notConfigured = Terms.``Not Configured`` |> getTerm "not configured"
+        let pumpRateLabel = Terms.``Print Pump Rate`` |> getTerm "Pump rate"
+        let runTimeLabel = Terms.``Print Run Time`` |> getTerm "Run time"
+        let frequencyLabel = Terms.``Order Plan Frequency`` |> getTerm "Frequency"
+        let doseLabel = Terms.``Print Dose`` |> getTerm "Dose"
+        let componentLabel = Terms.``Nutrition Component`` |> getTerm "Component"
+        let volumeLabel = Terms.``Print Volume`` |> getTerm "Volume"
+        let dosePerKgLabel = Terms.``Print Dose Per Kg`` |> getTerm "Dose/kg"
+        let totalVolumeLabel = Terms.``Print Total Volume`` |> getTerm "Total volume"
+        let totalsLabel = Terms.``Print Totals`` |> getTerm "Totals"
         let weightKg = ViewHelpers.PrintView.patientWeight printLabels.unknown (props.plan.PatientData |> Some)
 
         let tableSx =
@@ -91,7 +103,7 @@ module ParenteralPrint =
                     <Box key={nc.Id} sx={mb2Sx}>
                         {header}
                         <Typography variant="body2" color="text.secondary">
-                            niet geconfigureerd
+                            {notConfigured}
                         </Typography>
                     </Box>
                     """
@@ -139,10 +151,10 @@ module ParenteralPrint =
 
                             <Box sx={administrationBoxSx}>
                                 <Typography variant="body2">
-                                    Pompsnelheid: <strong>{rate}</strong>
+                                    {pumpRateLabel}: <strong>{rate}</strong>
                                 </Typography>
                                 <Typography variant="body2">
-                                    Looptijd: <strong>{time}</strong>
+                                    {runTimeLabel}: <strong>{time}</strong>
                                 </Typography>
                             </Box>
                             """
@@ -157,10 +169,10 @@ module ParenteralPrint =
 
                             <Box sx={administrationBoxSx}>
                                 <Typography variant="body2">
-                                    Frequentie: <strong>{frequency}</strong>
+                                    {frequencyLabel}: <strong>{frequency}</strong>
                                 </Typography>
                                 <Typography variant="body2">
-                                    Dosis: <strong>{doseQuantity}</strong>
+                                    {doseLabel}: <strong>{doseQuantity}</strong>
                                 </Typography>
                             </Box>
                             """
@@ -188,15 +200,15 @@ module ParenteralPrint =
                         <Table size="small" sx={tableSx}>
                             <TableHead>
                                 <TableRow>
-                                    <TableCell colSpan={2}><strong>Component</strong></TableCell>
-                                    <TableCell align="right"><strong>Volume</strong></TableCell>
-                                    <TableCell align="right"><strong>Dosis/kg</strong></TableCell>
+                                    <TableCell colSpan={2}><strong>{componentLabel}</strong></TableCell>
+                                    <TableCell align="right"><strong>{volumeLabel}</strong></TableCell>
+                                    <TableCell align="right"><strong>{dosePerKgLabel}</strong></TableCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody>
                                 {componentRows |> unbox<seq<ReactElement>> |> React.Fragment}
                                 <TableRow>
-                                    <TableCell colSpan={2} sx={boldCellSx}>Totaal volume</TableCell>
+                                    <TableCell colSpan={2} sx={boldCellSx}>{totalVolumeLabel}</TableCell>
                                     <TableCell align="right" sx={boldCellSx}>{totalVolume}</TableCell>
                                     <TableCell />
                                 </TableRow>
@@ -276,7 +288,7 @@ module ParenteralPrint =
                 let header =
                     ViewHelpers.PrintView.SectionHeader
                         {|
-                            label = "Totalen"
+                            label = totalsLabel
                             marginBottom = 1
                         |}
 
