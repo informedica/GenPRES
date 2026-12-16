@@ -371,3 +371,25 @@ Help Placeholder Link	[link]	[link]	[lien]	[Link]	[enlace]	[link]
 Help Placeholder Contact	[department] · [phone/e-mail]	[afdeling] · [telefoon/e-mail]	[service] · [téléphone/e-mail]	[Abteilung] · [Telefon/E-Mail]	[servicio] · [teléfono/correo]	[reparto] · [telefono/e-mail]
 Help Placeholder Feedback Contact	[contact person] · [phone/e-mail]	[contactpersoon] · [telefoon/e-mail]	[personne de contact] · [téléphone/e-mail]	[Ansprechperson] · [Telefon/E-Mail]	[persona de contacto] · [teléfono/correo]	[referente] · [telefono/e-mail]
 Help Placeholder Unavailable	[fallback option] · [phone]	[terugvaloptie] · [telefoon]	[solution de repli] · [téléphone]	[Ausweichlösung] · [Telefon]	[alternativa] · [teléfono]	[alternativa] · [telefono]
+Print Date	Date	D.D.	Date	Datum	Fecha	Data
+Print Patient Number	Patient number	Patientnummer	Numéro de patient	Patientennummer	Número de paciente	Numero paziente
+Print Name	Name	Naam	Nom	Name	Nombre	Nome
+Print Bed	Bed	Bed	Lit	Bett	Cama	Letto
+Print Birth Date	Date of birth	Geboorte datum	Date de naissance	Geburtsdatum	Fecha de nacimiento	Data di nascita
+Print Physician	Physician	Arts	Médecin	Arzt	Médico	Medico
+Print Pager	Pager	Zoemer	Bip	Piepser	Buscapersonas	Cercapersone
+Print Signature	Physician's initials:	Paraaf arts:	Paraphe du médecin :	Kürzel Arzt:	Iniciales del médico:	Sigla del medico:
+Print Unknown	unknown	onbekend	inconnu	unbekannt	desconocido	sconosciuto
+List Filter	Filter	Filter	Filtre	Filter	Filtro	Filtro
+List Search	Search	Zoek	Rechercher	Suchen	Buscar	Cerca
+Order Plan Delete Title	Delete Selected Orders	Verwijder Geselecteerde Voorschriften	Supprimer les prescriptions sélectionnées	Ausgewählte Verordnungen löschen	Eliminar las prescripciones seleccionadas	Elimina le prescrizioni selezionate
+Order Plan Delete Text	The selected orders will be removed from the order plan. Do you want to continue?	De geselecteerde voorschriften worden uit het order plan verwijderd. Wilt u doorgaan?	Les prescriptions sélectionnées seront retirées du plan de prescription. Voulez-vous continuer ?	Die ausgewählten Verordnungen werden aus dem Verordnungsplan entfernt. Möchten Sie fortfahren?	Las prescripciones seleccionadas se eliminarán del plan de prescripción. ¿Desea continuar?	Le prescrizioni selezionate saranno rimosse dal piano di prescrizione. Vuoi continuare?
+Formulary Dose Check	Dose check according to the G-Standaard	Doseer controle volgens de G-Standaard	Contrôle de dose selon la G-Standaard	Dosisprüfung nach der G-Standaard	Control de dosis según la G-Standaard	Controllo della dose secondo la G-Standaard
+Prescribe Renal Adjustment	dose adjustment according to {0}	doseer aanpassing volgens {0}	adaptation de dose selon {0}	Dosisanpassung nach {0}	ajuste de dosis según {0}	adeguamento della dose secondo {0}
+Print Pump Rate	Pump rate	Pompsnelheid	Débit de la pompe	Pumpenrate	Velocidad de la bomba	Velocità della pompa
+Print Run Time	Run time	Looptijd	Durée de perfusion	Laufzeit	Duración	Durata
+Print Dose	Dose	Dosis	Dose	Dosis	Dosis	Dose
+Print Volume	Volume	Volume	Volume	Volumen	Volumen	Volume
+Print Dose Per Kg	Dose/kg	Dosis/kg	Dose/kg	Dosis/kg	Dosis/kg	Dose/kg
+Print Total Volume	Total volume	Totaal volume	Volume total	Gesamtvolumen	Volumen total	Volume totale
+Print Totals	Totals	Totalen	Totaux	Summen	Totales	Totali

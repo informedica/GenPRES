@@ -507,6 +507,7 @@ module ParenteralNutrition =
                         normAdjustedFor =
                             Terms.``Totals Norm Adjusted For``
                             |> getTerm "The norm is adjusted for this patient for"
+                        getTerm = getTerm
                     |}
             else
                 null

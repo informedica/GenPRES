@@ -32,10 +32,18 @@ module EmergencyList =
         let lang = context.Localization
 
         let printOpen, setPrintOpen = React.useState false
-        let printLabels = Global.printLabels ()
-        let weightKg = ViewHelpers.PrintView.patientWeight printLabels.unknown patient
-
         let getTerm = Global.getLocalizedTerm localizationTerms lang
+
+        // the column headers, shared by the table and the print
+        let categoryLabel = Terms.``Emergency List Category`` |> getTerm "Category"
+        let interventionLabel = Terms.``Emergency List Intervention`` |> getTerm "Intervention"
+        let routeLabel = Terms.Route |> getTerm "Route"
+        let calculatedLabel = Terms.``Emergency List Calculated`` |> getTerm "Calculation"
+        let preparationLabel = Terms.``Emergency List Preparation`` |> getTerm "Preparation"
+        let adviceLabel = Terms.``Emergency List Advice`` |> getTerm "Advised"
+
+        let printLabels = Global.printLabels getTerm
+        let weightKg = ViewHelpers.PrintView.patientWeight printLabels.unknown patient
 
         let renderCalculatedCell =
             fun (pars: obj) ->
@@ -62,7 +70,7 @@ module EmergencyList =
                 createObj
                     [
                         "field" ==> "category"
-                        "headerName" ==> (Terms.``Emergency List Category`` |> getTerm "Category")
+                        "headerName" ==> categoryLabel
                         "width" ==> 140
                         "minWidth" ==> 100
                         "flex" ==> 0.5
@@ -72,8 +80,7 @@ module EmergencyList =
                 createObj
                     [
                         "field" ==> "intervention"
-                        "headerName"
-                        ==> (Terms.``Emergency List Intervention`` |> getTerm "Intervention")
+                        "headerName" ==> interventionLabel
                         "width" ==> 300
                         "minWidth" ==> 150
                         "flex" ==> 1
@@ -83,7 +90,7 @@ module EmergencyList =
                 createObj
                     [
                         "field" ==> "route"
-                        "headerName" ==> (Terms.Route |> getTerm "Route")
+                        "headerName" ==> routeLabel
                         "width" ==> 140
                         "minWidth" ==> 100
                         "flex" ==> 0.5
@@ -93,7 +100,7 @@ module EmergencyList =
                 createObj
                     [
                         "field" ==> "calculated"
-                        "headerName" ==> (Terms.``Emergency List Calculated`` |> getTerm "Calculation")
+                        "headerName" ==> calculatedLabel
                         "width" ==> 180
                         "minWidth" ==> 120
                         "flex" ==> 0.8
@@ -104,7 +111,7 @@ module EmergencyList =
                 createObj
                     [
                         "field" ==> "preparation"
-                        "headerName" ==> (Terms.``Emergency List Preparation`` |> getTerm "Preparation")
+                        "headerName" ==> preparationLabel
                         "width" ==> 180
                         "minWidth" ==> 120
                         "flex" ==> 0.8
@@ -115,7 +122,7 @@ module EmergencyList =
                 createObj
                     [
                         "field" ==> "advice"
-                        "headerName" ==> (Terms.``Emergency List Advice`` |> getTerm "Advised")
+                        "headerName" ==> adviceLabel
                         "width" ==> 300
                         "minWidth" ==> 150
                         "flex" ==> 1
@@ -256,32 +263,32 @@ module EmergencyList =
             [|
                 {|
                     field = "category"
-                    label = "Categorie"
+                    label = categoryLabel
                     width = "17%"
                 |}
                 {|
                     field = "intervention"
-                    label = "Interventie"
+                    label = interventionLabel
                     width = "18%"
                 |}
                 {|
                     field = "route"
-                    label = "Route"
+                    label = routeLabel
                     width = "17%"
                 |}
                 {|
                     field = "calculated"
-                    label = "Berekend"
+                    label = calculatedLabel
                     width = "16%"
                 |}
                 {|
                     field = "preparation"
-                    label = "Bereiding"
+                    label = preparationLabel
                     width = "16%"
                 |}
                 {|
                     field = "advice"
-                    label = "Advies"
+                    label = adviceLabel
                     width = "16%"
                 |}
             |]
@@ -337,8 +344,8 @@ module EmergencyList =
                     )
                 selectedFilter = Some filterState
                 onFilterChange = Some onFilterChange
-                filterLabel = "Filter"
-                searchLabel = "Zoek"
+                filterLabel = Terms.``List Filter`` |> getTerm "Filter"
+                searchLabel = Terms.``List Search`` |> getTerm "Search"
                 actions = Some prescribeButton
             |}
 

@@ -674,8 +674,10 @@ module OrderPlan =
             Components.ConfirmDialog.View
                 {|
                     isOpen = confirmDeleteOpen
-                    title = "Verwijder Geselecteerde Voorschriften"
-                    text = "De geselecteerde voorschriften worden uit het order plan verwijderd. Wilt u doorgaan?"
+                    title = Terms.``Order Plan Delete Title`` |> getTerm "Delete Selected Orders"
+                    text =
+                        Terms.``Order Plan Delete Text``
+                        |> getTerm "The selected orders will be removed from the order plan. Do you want to continue?"
                     confirmLabel = Terms.Delete |> getTerm "Delete"
                     cancelLabel = Terms.Cancel |> getTerm "Cancel"
                     onConfirm = onDeleteConfirmed
