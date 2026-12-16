@@ -147,6 +147,10 @@ module Formulary =
 
         let markdownBoxSx = {| color = Mui.Colors.Indigo.``900`` |}
 
+        let doseCheckHeading =
+            Terms.``Formulary Dose Check``
+            |> getTerm "Dose check according to the G-Standaard"
+
         let doseCheckHeadingSx =
             {|
                 marginTop = 2
@@ -197,7 +201,7 @@ module Formulary =
                     $"""
                     <Box>
                         <Typography sx={doseCheckHeadingSx}>
-                            Doseer controle volgens de G-Standaard
+                            {doseCheckHeading}
                         </Typography>
                         <Box sx={doseCheckAlertSx}>{notice}</Box>
                     </Box>
@@ -220,7 +224,7 @@ module Formulary =
                     $"""
                     <Box>
                         <Typography sx={doseCheckHeadingSx}>
-                            Doseer controle volgens de G-Standaard
+                            {doseCheckHeading}
                         </Typography>
                         <Box sx={doseCheckAlertSx}>{notice}</Box>
                     </Box>
@@ -244,7 +248,7 @@ module Formulary =
                     $"""
                     <Box>
                         <Typography sx={doseCheckHeadingSx}>
-                            Doseer controle volgens de G-Standaard
+                            {doseCheckHeading}
                         </Typography>
                         {lines}
                     </Box>

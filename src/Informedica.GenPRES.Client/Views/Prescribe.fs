@@ -6,6 +6,7 @@ namespace Views
 module Prescribe =
 
     open Informedica.GenPRES.Client.Core.Models
+    open Informedica.GenPRES.Client.Core.Helpers
     open Informedica.GenPRES.Client.Core.Policies
     open Informedica.GenPRES.Client.Core.StateMachines
 
@@ -450,7 +451,14 @@ module Prescribe =
 
                     let renal =
                         sc.RenalRule
-                        |> Option.map (fun s -> $" (doseer aanpassing volgens {s})")
+                        |> Option.map (fun s ->
+                            let text =
+                                Terms.``Prescribe Renal Adjustment``
+                                |> getTerm "dose adjustment according to {0}"
+                                |> TermText.fill [ s ]
+
+                            $" (%s{text})"
+                        )
                         |> Option.defaultValue ""
 
                     let reconstitution =

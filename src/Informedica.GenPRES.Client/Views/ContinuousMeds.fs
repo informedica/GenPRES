@@ -30,10 +30,18 @@ module ContinuousMeds =
         let lang = context.Localization
 
         let printOpen, setPrintOpen = React.useState false
-        let printLabels = Global.printLabels ()
-        let weightKg = ViewHelpers.PrintView.patientWeight printLabels.unknown patient
-
         let getTerm = Global.getLocalizedTerm localizationTerms lang
+
+        // the column headers, shared by the table and the print
+        let categoryLabel = Terms.``Continuous Medication Category`` |> getTerm "Category"
+        let medicationLabel = Terms.``Continuous Medication Medication`` |> getTerm "Medication"
+        let quantityLabel = Terms.``Continuous Medication Quantity`` |> getTerm "Quantity"
+        let solutionLabel = Terms.``Continuous Medication Solution`` |> getTerm "Solution"
+        let doseLabel = Terms.``Continuous Medication Dose`` |> getTerm "Dose"
+        let adviceLabel = Terms.``Continuous Medication Advice`` |> getTerm "Advice"
+
+        let printLabels = Global.printLabels getTerm
+        let weightKg = ViewHelpers.PrintView.patientWeight printLabels.unknown patient
 
         let renderQuantityCell =
             fun (pars: obj) ->
@@ -57,7 +65,7 @@ module ContinuousMeds =
                 |> box
                 {|
                     field = "category"
-                    headerName = Terms.``Continuous Medication Category`` |> getTerm "Category"
+                    headerName = categoryLabel
                     width = 140
                     filterable = true
                     sortable = true
@@ -65,7 +73,7 @@ module ContinuousMeds =
                 |> box
                 {|
                     field = "medication"
-                    headerName = Terms.``Continuous Medication Medication`` |> getTerm "Medication"
+                    headerName = medicationLabel
                     width = 200
                     filterable = true
                     sortable = true
@@ -74,8 +82,7 @@ module ContinuousMeds =
                 createObj
                     [
                         "field" ==> "quantity"
-                        "headerName"
-                        ==> (Terms.``Continuous Medication Quantity`` |> getTerm "Quantity")
+                        "headerName" ==> quantityLabel
                         "width" ==> 140
                         "filterable" ==> false
                         "sortable" ==> false
@@ -84,8 +91,7 @@ module ContinuousMeds =
                 createObj
                     [
                         "field" ==> "solution"
-                        "headerName"
-                        ==> (Terms.``Continuous Medication Solution`` |> getTerm "Solution")
+                        "headerName" ==> solutionLabel
                         "width" ==> 140
                         "filterable" ==> false
                         "sortable" ==> false
@@ -93,7 +99,7 @@ module ContinuousMeds =
                     ]
                 {|
                     field = "dose"
-                    headerName = Terms.``Continuous Medication Dose`` |> getTerm "Dose"
+                    headerName = doseLabel
                     width = 200
                     filterable = false
                     sortable = false
@@ -101,7 +107,7 @@ module ContinuousMeds =
                 |> box
                 {|
                     field = "advice"
-                    headerName = Terms.``Continuous Medication Advice`` |> getTerm "Advice"
+                    headerName = adviceLabel
                     width = 200
                     filterable = false
                     sortable = false
@@ -197,32 +203,32 @@ module ContinuousMeds =
             [|
                 {|
                     field = "category"
-                    label = "Categorie"
+                    label = categoryLabel
                     width = "15%"
                 |}
                 {|
                     field = "medication"
-                    label = "Medicatie"
+                    label = medicationLabel
                     width = "20%"
                 |}
                 {|
                     field = "quantity"
-                    label = "Hoeveelheid"
+                    label = quantityLabel
                     width = "15%"
                 |}
                 {|
                     field = "solution"
-                    label = "Oplossing"
+                    label = solutionLabel
                     width = "15%"
                 |}
                 {|
                     field = "dose"
-                    label = "Dosering"
+                    label = doseLabel
                     width = "20%"
                 |}
                 {|
                     field = "advice"
-                    label = "Advies"
+                    label = adviceLabel
                     width = "15%"
                 |}
             |]
@@ -278,8 +284,8 @@ module ContinuousMeds =
                     )
                 selectedFilter = Some filterState
                 onFilterChange = Some onFilterChange
-                filterLabel = "Filter"
-                searchLabel = "Zoek"
+                filterLabel = Terms.``List Filter`` |> getTerm "Filter"
+                searchLabel = Terms.``List Search`` |> getTerm "Search"
                 actions = Some prescribeButton
             |}
 

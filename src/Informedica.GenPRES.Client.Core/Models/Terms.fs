@@ -465,3 +465,31 @@ type Terms =
     | ``Help Placeholder Contact``
     | ``Help Placeholder Feedback Contact``
     | ``Help Placeholder Unavailable``
+    // the labels of the patient header and the signature line on a print sheet
+    | ``Print Date``
+    | ``Print Patient Number``
+    | ``Print Name``
+    | ``Print Bed``
+    | ``Print Birth Date``
+    | ``Print Physician``
+    | ``Print Pager``
+    | ``Print Signature``
+    | ``Print Unknown``
+    // the labels of an order on the parenteral nutrition print sheet, and the heading of its totals
+    | ``Print Pump Rate``
+    | ``Print Run Time``
+    | ``Print Dose``
+    | ``Print Volume``
+    | ``Print Dose Per Kg``
+    | ``Print Total Volume``
+    | ``Print Totals``
+    // the filter and the search field in the toolbar of a list
+    | ``List Filter``
+    | ``List Search``
+    // the confirmation asked before the selected orders are removed from the order plan
+    | ``Order Plan Delete Title``
+    | ``Order Plan Delete Text``
+    // the heading above the dose check of the formulary
+    | ``Formulary Dose Check``
+    // the caption of a scenario with a renal dose adjustment, with {0} the renal rule
+    | ``Prescribe Renal Adjustment``

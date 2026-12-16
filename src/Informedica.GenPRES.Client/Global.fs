@@ -90,19 +90,18 @@ type PrintLabels =
     |}
 
 
-/// Returns the print labels, which the print components get as props. The labels are Dutch text,
-/// because the localization sheet has no terms for them; this is the one place to change when it does.
-let printLabels () : PrintLabels =
+/// Returns the print labels, which the print components get as props, in the language of getTerm.
+let printLabels getTerm : PrintLabels =
     {|
-        date = "D.D."
-        patientNumber = "Patientnummer"
-        department = "Afdeling"
-        name = "Naam"
-        bed = "Bed"
-        birthDate = "Geboorte datum"
-        physician = "Arts"
-        weight = "Gewicht"
-        pager = "Zoemer"
-        signature = "Paraaf arts:"
-        unknown = "onbekend"
+        date = Terms.``Print Date`` |> getTerm "Date"
+        patientNumber = Terms.``Print Patient Number`` |> getTerm "Patient number"
+        department = Terms.``Patient Department`` |> getTerm "Department"
+        name = Terms.``Print Name`` |> getTerm "Name"
+        bed = Terms.``Print Bed`` |> getTerm "Bed"
+        birthDate = Terms.``Print Birth Date`` |> getTerm "Date of birth"
+        physician = Terms.``Print Physician`` |> getTerm "Physician"
+        weight = Terms.``Patient Weight`` |> getTerm "Weight"
+        pager = Terms.``Print Pager`` |> getTerm "Pager"
+        signature = Terms.``Print Signature`` |> getTerm "Physician's initials:"
+        unknown = Terms.``Print Unknown`` |> getTerm "unknown"
     |}
