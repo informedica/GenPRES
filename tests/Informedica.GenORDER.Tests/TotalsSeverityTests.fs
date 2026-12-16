@@ -106,6 +106,8 @@ module Fixtures =
     let volume: Informedica.GenForm.Lib.Types.Data.TotalsData =
         {
             Name = "volume"
+            Item = TotalItem.Volume
+            Label = "volume"
             MinAge = None
             MaxAge = None
             MinWeight = None
@@ -119,7 +121,6 @@ module Fixtures =
             MaxPerTime = None
             MinPerTimeAdj = None
             MaxPerTimeAdj = None
-            Kind = TotalKind.Macronutrient
         }
 
 
@@ -1163,9 +1164,9 @@ let kindTests =
                 |> Expect.equal "below the norm" (Some(TotalState.BelowNorm, Valid "(1 - 3)"))
             }
 
-            for kind in [ TotalKind.Micronutrient; TotalKind.Excipient ] do
-                test $"a %A{kind} total that no order holds is None" {
-                    { fat with Kind = kind } |> fatOf |> Expect.isNone "no fat total"
+            for item in [ TotalItem.Micronutrient "vet"; TotalItem.Excipient "vet" ] do
+                test $"a %A{item} total that no order holds is None" {
+                    { fat with Item = item } |> fatOf |> Expect.isNone "no fat total"
                 }
 
             test "a macronutrient total that an order holds keeps its calculated value" {
@@ -1176,13 +1177,18 @@ let kindTests =
                 |> Expect.equal "the volume of the infusion" (Some "#0,52# - #2,1# mL||/kg||/dag||")
             }
 
-            for kind in [ TotalKind.Macronutrient; TotalKind.Micronutrient; TotalKind.Excipient ] do
-                test $"a total has the kind %A{kind} of its row" {
+            for item, kind in
+                [
+                    TotalItem.Volume, TotalKind.Macronutrient
+                    TotalItem.Micronutrient "volume", TotalKind.Micronutrient
+                    TotalItem.Excipient "volume", TotalKind.Excipient
+                ] do
+                test $"a total of the item %A{item} has the kind %A{kind}" {
                     [| infusion.Value |]
-                    |> Totals.getTotals routeMapping formRoutes [| { volume with Kind = kind } |] [||] None weight None
+                    |> Totals.getTotals routeMapping formRoutes [| { volume with Item = item } |] [||] None weight None
                     |> _.Volume
                     |> Option.map _.Kind
-                    |> Expect.equal "the kind of the row" (Some kind)
+                    |> Expect.equal "the kind of the item" (Some kind)
                 }
 
             for kind in [ TotalKind.Macronutrient; TotalKind.Micronutrient; TotalKind.Excipient ] do

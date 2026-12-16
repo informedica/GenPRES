@@ -27,6 +27,7 @@ module MessageContent =
         | MessageKind.ComponentWithoutDivisible -> "Components with products without Divisible, other products have one"
         | MessageKind.DivisibleDiffers -> "Components with products in a volume unit that differ in Divisible"
         | MessageKind.TotalsRowLeftOut -> "Totals rows left out"
+        | MessageKind.TotalsRowKindNotItem -> "Totals rows whose IsNutr, IsMicr or IsExc does not match the Item"
         | MessageKind.DuplicateSolutionRuleRow ->
             "Solution rule rows with differing dilution limits, the first row is used"
         | MessageKind.MultipleDilutionLimits ->

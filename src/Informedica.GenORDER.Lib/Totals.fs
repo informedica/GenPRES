@@ -17,6 +17,7 @@ module Totals =
     module CoreGestationalAgeNeed = Informedica.GenCore.Lib.Patients.GestationalAgeNeed
     module MinMax = Informedica.GenForm.Lib.Utils.MinMax
     module Mapping = Informedica.GenForm.Lib.Mapping
+    module TotalItem = Informedica.GenForm.Lib.Types.TotalItem
     module ValueRange = Informedica.GenSolver.Lib.Variable.ValueRange
 
     type CoreNeed = Informedica.GenCore.Lib.Patients.GestationalAgeNeed
@@ -329,7 +330,7 @@ module Totals =
             NormText = Valid norm
             State = state
             Source = source
-            Kind = row.Kind
+            Kind = row.Item |> TotalItem.kind
         }
 
 
@@ -520,7 +521,7 @@ module Totals =
                         match calc t.Name fu tu with
                         // calc gives nothing when no order that counts holds the substance, so a macronutrient total
                         // is set to 0 to be checked against its norm
-                        | [||] when t.Kind = TotalKind.Macronutrient && wght.IsSome ->
+                        | [||] when t.Item |> TotalItem.kind = TotalKind.Macronutrient && wght.IsSome ->
                             [|
                                 t.Name, (t, source, perTimeUnit, perKgUnit, zero perTimeUnit, zero perKgUnit)
                             |]

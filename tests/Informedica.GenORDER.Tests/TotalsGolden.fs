@@ -25,6 +25,8 @@ module Reference =
     let row name unt : Types.Data.TotalsData =
         {
             Name = name
+            Item = TotalItem.Micronutrient name
+            Label = name
             MinAge = None
             MaxAge = None
             MinWeight = None
@@ -38,7 +40,6 @@ module Reference =
             MaxPerTime = None
             MinPerTimeAdj = None
             MaxPerTimeAdj = None
-            Kind = TotalKind.Micronutrient
         }
 
 

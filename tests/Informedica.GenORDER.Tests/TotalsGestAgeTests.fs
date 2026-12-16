@@ -21,6 +21,11 @@ module Fixture =
     let row name minW maxW minA maxA minGA maxGA norm : Types.Data.TotalsData =
         {
             Name = name
+            Item =
+                match name with
+                | "volume" -> TotalItem.Volume
+                | _ -> TotalItem.Micronutrient name
+            Label = name
             MinAge = minA
             MaxAge = maxA
             MinWeight = minW
@@ -34,7 +39,6 @@ module Fixture =
             MaxPerTime = None
             MinPerTimeAdj = norm |> fst |> br
             MaxPerTimeAdj = norm |> snd |> br
-            Kind = TotalKind.Macronutrient
         }
 
 
