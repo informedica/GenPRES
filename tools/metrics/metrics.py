@@ -1878,6 +1878,10 @@ def gating_habit(ctx):
     return {"share": HABIT_SHARE, "start": run[0]["start"], "weeks": len(run), "series": run, "text": text}
 
 
+# a merge whose push build on master failed or never ran; a build still running when read is left out
+MASTER_LABEL = "Merges whose build on master did not pass"
+
+
 def review_gating(recent, earlier, ctx):
     """Whether a change is let in by someone other than its author and after its required builds passed. The branch
     protection of master asks for both, but administrators may bypass it, so the rates show what happened, not what
@@ -1914,6 +1918,19 @@ def review_gating(recent, earlier, ctx):
     b["ever_verified"], b["habit"] = ever, habit
     b["short_extra"] = [ever_text(ever, short=True), *([habit["text"]] if habit else [])]
     b["note"] += "; " + ever_text(ever) + ("; " + habit["text"] if habit else "")
+
+    # the class C row reads the build on master after the merge, not the timing of the merge; this rate is not one
+    # of the verdict's, so it does not count toward the overall word
+    def unverified_on_master(p):
+        o = g(p)
+        if o["push_green"] is None:
+            return (0, 0)
+        return (o["push_failed"] + o["push_none"], o["push_green"] + o["push_failed"] + o["push_none"])
+
+    m = rate_measure(MASTER_LABEL, recent, earlier, unverified_on_master, ctx)
+    k, n = pooled(recent, unverified_on_master)
+    m["short_extra"] = [f"{k} of {n} recent merges ({100 * k / n:.1f}%)" if n else "no recent merge with a build"]
+    b["on_master"] = m
     return dimension(
         "gating",
         "Review and merge gating",
@@ -2561,9 +2578,10 @@ CLASS_C_RATES = (
         "independent review",
     ),
     (
-        "Merged PRs whose required builds had not all passed before the merge",
-        "a change verified before it is accepted; verification and change control, clauses 5.5 and 8.2, unverified",
-        "verified before merge",
+        MASTER_LABEL,
+        "the merged code verified by the required builds on master, failed or missing; a merge made before its PR "
+        "builds passed is counted by the verdict's gating rate instead; verification, clause 5.5, unverified",
+        "verified on master",
     ),
     (
         "Pull requests naming no issue or plan",
@@ -2741,6 +2759,8 @@ def class_c_alignment(result, rules):
             }
         )
     measures = {m["label"]: m for d in result["verdict"]["dimensions"] for m in d["measures"]}
+    # the rate of the build on master rides on the gating measure, outside the verdict
+    measures.update({x["on_master"]["label"]: x["on_master"] for x in list(measures.values()) if "on_master" in x})
 
     # the call as the verdict counts it, so a rate that would not hold in busy weeks is not read as a change here either
     def raw(m):
