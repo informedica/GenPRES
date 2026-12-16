@@ -17,7 +17,6 @@
     <Compile Include="DecimalTests.fs" />
     <Compile Include="Main.fs" />
     <None Include="Scripts\load.fsx" />
-    <None Include="Scripts\AgeToStringOracle.fsx" />
   </ItemGroup>
 
   <ItemGroup>

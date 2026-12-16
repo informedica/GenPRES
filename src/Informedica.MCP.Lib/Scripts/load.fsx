@@ -1,0 +1,25 @@
+#I __SOURCE_DIRECTORY__
+
+#load "../../../scripts/load-dependencies.fsx"
+#r "nuget: ModelContextProtocol, 1.2.0"
+#r "nuget: Microsoft.Extensions.Hosting, 10.0.7"
+#r "nuget: Serilog, 4.4.0"
+#r "nuget: Serilog.Sinks.Console, 6.1.1"
+#r "nuget: Serilog.Sinks.File, 7.0.0"
+#r "nuget: Serilog.Sinks.Async, 2.1.0"
+
+#r "../../Informedica.Utils.Lib/bin/Debug/net10.0/Informedica.Utils.Lib.dll"
+#r "../../Informedica.Logging.Lib/bin/Debug/net10.0/Informedica.Logging.Lib.dll"
+#r "../../Informedica.GenUNITS.Lib/bin/Debug/net10.0/Informedica.GenUNITS.Lib.dll"
+#r "../../Informedica.GenCORE.Lib/bin/Debug/net10.0/Informedica.GenCORE.Lib.dll"
+#r "../../Informedica.ZIndex.Lib/bin/Debug/net10.0/Informedica.ZIndex.Lib.dll"
+#r "../../Informedica.ZForm.Lib/bin/Debug/net10.0/Informedica.ZForm.Lib.dll"
+#r "../../Informedica.GenSOLVER.Lib/bin/Debug/net10.0/Informedica.GenSOLVER.Lib.dll"
+#r "../../Informedica.GenFORM.Lib/bin/Debug/net10.0/Informedica.GenFORM.Lib.dll"
+#r "../../Informedica.GenORDER.Lib/bin/Debug/net10.0/Informedica.GenORDER.Lib.dll"
+#r "../../Informedica.GenPRES.Shared/bin/Debug/net10.0/Informedica.GenPRES.Shared.dll"
+
+#load "../McpTools.GenForm.fs"
+#load "../McpTools.GenOrder.fs"
+#load "../Logging.fs"
+#load "../McpServer.fs"

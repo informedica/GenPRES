@@ -26,6 +26,8 @@
     <None Include="Scripts\load.fsx" />
     <None Include="Scripts\loadGenCode.fsx" />
     <None Include="Scripts/GenCode.fsx" />
+    <None Include="Scripts\CreateCache.fsx" />
+    <None Include="Scripts\FormularyGpks.fsx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Informedica.GenCORE.Lib\Informedica.GenCORE.Lib.fsproj" />

@@ -1,6 +1,5 @@
 /// The patient as text, in every language: the age by generated cases, the gender word, the patient
-/// line and the estimates. The age cases have the shape of the cases that
-/// tests/Informedica.GenPRES.Shared.Tests/Scripts/AgeToStringOracle.fsx generates.
+/// line and the estimates.
 module Informedica.GenPRES.Client.Core.Tests.Models.PatientTextTests
 
 open Informedica.GenPRES.Shared.Localization

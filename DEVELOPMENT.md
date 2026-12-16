@@ -534,8 +534,9 @@ GenPRES/
 └── tests/                     # Test projects, one per library
 ```
 
-Each `Informedica.*.Lib` under `src/` holds its source files, a `Scripts/` folder with FSI scripts,
-`paket.references` and an `.fsproj`. Key configuration files: `GenPRES.sln`, `Build.fsproj`,
+Each `Informedica.*.Lib` under `src/` holds its source files, a `Scripts/` folder with `load.fsx` and the
+utility scripts, `paket.references` and an `.fsproj`. Prototype scripts go in a `Scratch/` folder beside
+`Scripts/`, which git does not track. Key configuration files: `GenPRES.sln`, `Build.fsproj`,
 `Dockerfile`, `compose.yaml`, `paket.dependencies`, `global.json`, `Directory.Build.props`.
 
 Top-level documents: `README.md`, `CHANGELOG.md`, `CONTRIBUTING.md`, `DEVELOPMENT.md` (this file),
@@ -815,8 +816,6 @@ The terminal gets the same events as readable text. The file sink blocks the cal
 an event when its buffer of 100 000 events is full; rendering costs about 4.5 ms per solver event,
 so `GENPRES_LOG=d` is for diagnosing one case, not for production load. The admin log analysis reads
 these files and refuses one over 50 MB. The order log holds patient data; handle `data/logs` as such.
-`src/Informedica.GenPRES.Server/Scripts/LoggingPerf.fsx` measures the cost of logging; rerun it after
-a change to the bridge, the sinks or the formatters.
 
 #### The client trace
 

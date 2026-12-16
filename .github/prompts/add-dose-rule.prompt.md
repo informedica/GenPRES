@@ -16,11 +16,11 @@ Add or modify a medication rule (dose rule, solution rule, product, etc.) in Gen
    - Products → `src/Informedica.GenFORM.Lib/Product.fs`
    - Mappings → `src/Informedica.GenFORM.Lib/Mapping.fs`
 
-3. **Prototype changes in a script** — create a `.fsx` script in `src/Informedica.GenFORM.Lib/Scripts/`:
+3. **Prototype changes in a script** — create a `.fsx` script in `src/Informedica.GenFORM.Lib/Scratch/`:
    ```fsharp
    #I __SOURCE_DIRECTORY__
    Environment.CurrentDirectory <- __SOURCE_DIRECTORY__
-   #load "load.fsx"
+   #load "../Scripts/load.fsx"
 
    open Informedica.GenForm.Lib
    // Shadow the module and add/modify parsing logic

@@ -140,7 +140,7 @@ live Google Sheet that changes underneath running orders.
 
 **Affected areas.**
 
-- New publication/bundling module (prototype in a `Scripts/` dir first)
+- New publication/bundling module (prototype in a `Scratch/` dir first)
 - `src/Informedica.GenFORM.Lib/Api.fs` (`ResourceConfig` is the dependency surface)
 - Serialization of the full resource graph
 

@@ -7,6 +7,7 @@
 
   <ItemGroup>
     <Compile Include="Program.fs" />
+    <None Include="Scripts\load.fsx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Informedica.MCP.Lib\Informedica.MCP.Lib.fsproj" />

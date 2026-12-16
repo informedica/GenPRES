@@ -91,7 +91,7 @@ src/Informedica.GenCore.Lib/
 ├── Patient.fs            # Patient data structures
 ├── Validus.fs            # Validation patterns
 ├── ValueUnit.fs          # Type-safe value-unit pairs
-└── Scripts/              # Development and testing scripts
+└── Scripts/              # The script that loads the library in FSI
     └── load.fsx
 ```
 
@@ -109,9 +109,8 @@ Tests are typically located in separate test projects that reference this librar
 
 ### Scripts
 
-The `Scripts/` folder contains F# scripts for interactive development and testing:
-
-- `load.fsx`: Loads the library for interactive development
+The `Scripts/` folder contains `load.fsx`, which loads the library in FSI. Prototype scripts go in an
+untracked `Scratch/` folder and load the library with `#load "../Scripts/load.fsx"`.
 
 ## Integration
 

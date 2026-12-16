@@ -15,7 +15,7 @@ Instructions for AI coding agents working on the GenPRES repository. Make edits 
 >
 > **Every change traces to an issue.** A pull request addresses an issue, or a step of an implementation plan that is based on one or more issues. A migration script names the issue, or the plan and step, in its opening comment.
 >
-> **A migration script lives only as long as its migration.** The pull request that completes the migration deletes the script. Tool scripts such as `load.fsx` and the code generators stay.
+> **A prototype script is never committed.** It lives in the untracked `Scratch/` folder of its project, and only as long as its migration: delete it once the migration is merged. The `Scripts/` folder holds only `load.fsx` and the utility scripts, such as the code and cache generators.
 >
 > GenPRES is medical device software: unreviewed source changes risk unvalidated behavior in clinical medication workflows. The user is the sole gatekeeper for source file changes. The policy applies to every contributor using an AI coding tool; vibe-coded code is disclosed in the pull request as described in [CONTRIBUTING.md](CONTRIBUTING.md#ai-assisted-contributions).
 
@@ -108,7 +108,12 @@ Expecto with Expecto.Flip, as in the F# coding instructions. Shared scenarios in
 
 ## Script-Based Development Workflow
 
-Every library has a `Scripts/` directory with `load.fsx`, which `#r`s the compiled DLLs of the libraries below and `#load`s the library's own `.fs` files, and development scripts (`MedicationYaml.fsx`, `CreateCache.fsx`, ...). One script can therefore add functions to several libraries at once; a change to an existing function is seen only by callers in the script. Rebuild first (`dotnet run build`) so `load.fsx` finds the DLLs.
+Every project under `src/` has two script folders:
+
+- `Scripts/`, tracked and part of the project: `load.fsx`, which `#r`s the compiled DLLs of the libraries below and `#load`s the project's own `.fs` files, and the utility scripts that generate code, cache files or fixtures or do another lasting task (`MedicationSchema.fsx`, `CreateCache.fsx`, ...). Every file in it has a `None Include` in the project file
+- `Scratch/`, not tracked: the prototype scripts and experiments. A script in it loads the project with `#load "../Scripts/load.fsx"`
+
+A prototype script can therefore add functions to several libraries at once; a change to an existing function is seen only by callers in the script. Rebuild first (`dotnet run build`) so `load.fsx` finds the DLLs.
 
 ```fsharp
 #r "nuget: MathNet.Numerics.FSharp"
@@ -121,7 +126,7 @@ Every library has a `Scripts/` directory with `load.fsx`, which `#r`s the compil
 
 1. Name the issue, or the implementation plan and step, in the script's opening comment
 2. Start with `#I __SOURCE_DIRECTORY__` and `Environment.CurrentDirectory <- __SOURCE_DIRECTORY__`, so relative paths resolve under `dotnet fsi` and through the FSI MCP server
-3. `#load "load.fsx"` for the library context; `#r "nuget: Expecto"` for packages
+3. `#load "../Scripts/load.fsx"` for the library context; `#r "nuget: Expecto"` for packages
 4. Copy only the functions you plan to change, not whole modules
 5. Write the Expecto tests for the change in the same script, before the change, and run them with `runTestsWithCLIArgs [] [||] tests`; load an existing suite with `#load "../../../tests/Informedica.GenSOLVER.Tests/Tests.fs"`
 6. Make the change by shadowing the module, and run the tests until they pass. A shadowed module has the original's name and opens the original inside, so existing functions stay reachable through the same name:
@@ -144,7 +149,7 @@ Every library has a `Scripts/` directory with `load.fsx`, which `#r`s the compil
 
 - One pull request per issue or implementation plan step, within the 200-line limit on shipped code under `src/`; a larger script migrates over several plan steps
 - The tests move to the matching test project and pass there (`dotnet run servertests`)
-- The pull request that completes the migration deletes the script
+- The prototype script stays out of the pull request; delete it from `Scratch/` once the migration is merged
 
 ### Using the FSI MCP Server
 
@@ -178,7 +183,7 @@ A change that affects dosing, rules, parsing or resource mapping comes with unit
 - [ ] Unit tests added or updated; in a migration, moved from the script
 - [ ] `dotnet run servertests` passes for the affected projects
 - [ ] `dotnet fsi scripts/CheckCodeStyle.fsx` passes when the change touches a checked library
-- [ ] The pull request that completes a migration deletes the script
+- [ ] No prototype script is committed; a new utility script in `Scripts/` has a `None Include` in its project file
 - [ ] `Data` record `///` comments and the column-contract test updated when sheet columns or semantics change
 - [ ] Conventional commit message with scope and short description
 

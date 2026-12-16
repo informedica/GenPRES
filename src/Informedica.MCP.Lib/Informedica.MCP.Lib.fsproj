@@ -10,6 +10,7 @@
     <Compile Include="McpTools.GenOrder.fs" />
     <Compile Include="Logging.fs" />
     <Compile Include="McpServer.fs" />
+    <None Include="Scripts\load.fsx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Informedica.GenORDER.Lib\Informedica.GenORDER.Lib.fsproj" />
