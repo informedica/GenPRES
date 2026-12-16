@@ -325,12 +325,14 @@ let tests =
                                 Energy =
                                     Some
                                         {
+                                            Item = TotalItem.Energy
+                                            Label = "energie"
+                                            Unit = "kCal/kg/dag"
                                             Norm = Totals.noNorm
                                             Value = Valid "10 kcal"
                                             NormText = Valid ""
                                             State = TotalState.WithinNorm
                                             Source = NormSource.Standard
-                                            Kind = TotalKind.Macronutrient
                                         }
                             }
                     }
@@ -348,12 +350,14 @@ let tests =
                         "the intake as evaluated"
                         (Some
                             {
+                                Item = TotalItem.Energy
+                                Label = "energie"
+                                Unit = "kCal/kg/dag"
                                 Norm = Totals.noNorm
                                 Value = Valid "10 kcal"
                                 NormText = Valid ""
                                 State = TotalState.WithinNorm
                                 Source = NormSource.Standard
-                                Kind = TotalKind.Macronutrient
                             })
                     ids p |> Expect.equal "its order follows" [| "o-drug"; "o-lipid" |]
                 | Error e -> failtest $"{e}"
@@ -472,12 +476,14 @@ let tests =
                                 Volume =
                                     Some
                                         {
+                                            Item = TotalItem.Volume
+                                            Label = "volume"
+                                            Unit = "mL/kg/dag"
                                             Norm = Totals.noNorm
                                             Value = Valid "5 ml"
                                             NormText = Valid ""
                                             State = TotalState.WithinNorm
                                             Source = NormSource.Standard
-                                            Kind = TotalKind.Macronutrient
                                         }
                             }
                     }
@@ -499,12 +505,14 @@ let tests =
                     "with its intake"
                     (Some
                         {
+                            Item = TotalItem.Volume
+                            Label = "volume"
+                            Unit = "mL/kg/dag"
                             Norm = Totals.noNorm
                             Value = Valid "5 ml"
                             NormText = Valid ""
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
-                            Kind = TotalKind.Macronutrient
                         })
                 ids p |> Expect.equal "its order after the others" [| "o-drug"; "o-p" |]
 
@@ -2955,12 +2963,14 @@ let linkTests =
                                         Volume =
                                             Some
                                                 {
+                                                    Item = TotalItem.Volume
+                                                    Label = "volume"
+                                                    Unit = "mL/kg/dag"
                                                     Norm = Totals.noNorm
                                                     Value = Warning "5 ml"
                                                     NormText = Valid ""
                                                     State = TotalState.AboveNorm
                                                     Source = NormSource.Standard
-                                                    Kind = TotalKind.Macronutrient
                                                 }
                                     }
                             }
@@ -2974,12 +2984,14 @@ let linkTests =
                             (Ok(
                                 Some
                                     {
+                                        Item = TotalItem.Volume
+                                        Label = "volume"
+                                        Unit = "mL/kg/dag"
                                         Norm = Totals.noNorm
                                         Value = Warning "5 ml"
                                         NormText = Valid ""
                                         State = TotalState.AboveNorm
                                         Source = NormSource.Standard
-                                        Kind = TotalKind.Macronutrient
                                     }
                             ))
                     }

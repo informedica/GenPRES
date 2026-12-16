@@ -5716,22 +5716,26 @@ module OrderPlanDtoTests =
                 Volume =
                     Some
                         {
+                            Item = TotalItem.Volume
+                            Label = "volume"
+                            Unit = "mL/kg/dag"
                             Norm = Totals.noNorm
                             Value = Valid "100 ml"
                             NormText = Valid ""
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
-                            Kind = TotalKind.Macronutrient
                         }
                 Energy =
                     Some
                         {
+                            Item = TotalItem.Energy
+                            Label = "energie"
+                            Unit = "kCal/kg/dag"
                             Norm = Totals.noNorm
                             Value = Warning "50 kcal"
                             NormText = Valid ""
                             State = TotalState.AboveNorm
                             Source = NormSource.Standard
-                            Kind = TotalKind.Macronutrient
                         }
                 Protein = None
                 Carbohydrate = None
@@ -5739,12 +5743,14 @@ module OrderPlanDtoTests =
                 Sodium =
                     Some
                         {
+                            Item = TotalItem.Micronutrient "natrium"
+                            Label = "natrium"
+                            Unit = "mmol/kg/dag"
                             Norm = Totals.noNorm
                             Value = Valid "3 mmol"
                             NormText = Valid ""
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
-                            Kind = TotalKind.Micronutrient
                         }
                 Potassium = None
                 Chloride = None

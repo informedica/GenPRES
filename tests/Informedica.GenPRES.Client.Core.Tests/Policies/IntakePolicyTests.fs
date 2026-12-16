@@ -248,6 +248,9 @@ module IntakePolicyTests =
 
                         let total state : IntakeTotal =
                             {
+                                Item = TotalItem.Volume
+                                Label = "volume"
+                                Unit = "mL/kg/dag"
                                 Norm =
                                     {
                                         Name = "volume"
@@ -258,7 +261,6 @@ module IntakePolicyTests =
                                 NormText = Valid [||]
                                 State = state
                                 Source = NormSource.Standard
-                                Kind = TotalKind.Macronutrient
                             }
 
                         let above = { empty with Volume = Some(total TotalState.AboveNorm) }

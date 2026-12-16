@@ -912,12 +912,14 @@ let partTotalsTests =
                     Energy =
                         Some
                             {
+                                Item = TotalItem.Energy
+                                Label = "energie"
+                                Unit = "kCal/kg/dag"
                                 Norm = OrderFixtures.noNorm
                                 Value = Valid [| TextItem.Normal energy |]
                                 NormText = Valid [||]
                                 State = TotalState.WithinNorm
                                 Source = NormSource.Standard
-                                Kind = TotalKind.Macronutrient
                             }
                 }
         }

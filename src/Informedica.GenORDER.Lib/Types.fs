@@ -840,10 +840,16 @@ module Types =
 
 
     /// A total as the text block of its value and the text block of its norm, the state of the total against the
-    /// norm, the norm, where the norm comes from and the kind of the total. The name Total is taken by the order
-    /// variable of a dose total.
+    /// norm, the norm, where the norm comes from, and the item, label and unit of its Totals row. The name Total is
+    /// taken by the order variable of a dose total.
     type IntakeTotal =
         {
+            /// The item of the Totals row
+            Item: TotalItem
+            /// The label of the Totals row
+            Label: string
+            /// The unit per kg per time of the value and the norm, such as g/kg/dag
+            Unit: string
             /// The norm per kg per time the total is checked against
             Norm: TotalNorm
             /// The value of the total; a Warning when the state is below, above or outside the norm
@@ -854,8 +860,6 @@ module Types =
             State: TotalState
             /// Whether the norm is the standard norm of the Totals row or a custom norm
             Source: NormSource
-            /// The kind of the total, by the kind of its Totals row
-            Kind: TotalKind
         }
 
 
@@ -1268,8 +1272,8 @@ module Types =
         | UnknownTextKind of string
         /// A total state string that names no total state
         | UnknownTotalState of string
-        /// A total kind string that names no total kind
-        | UnknownTotalKind of string
+        /// A total item string that names no total item
+        | UnknownTotalItem of string
         /// The order of a scenario could not be created from its Dto
         | OrderNotCreated of string
         /// An order category string that names no order category

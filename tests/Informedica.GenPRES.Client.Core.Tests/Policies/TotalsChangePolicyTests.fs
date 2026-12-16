@@ -14,22 +14,24 @@ module TotalsChangePolicyTests =
     open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 
 
-    let value s unit =
+    let value item s unit =
         Some
             {
+                Item = item
+                Label = ""
+                Unit = unit
                 Norm = noNorm
                 Value = Valid [| Bold s; Normal unit |]
                 NormText = Valid [||]
                 State = TotalState.WithinNorm
                 Source = NormSource.Standard
-                Kind = TotalKind.Macronutrient
             }
 
 
     let totals =
         { Totals.empty with
-            Sodium = value "3" "mmol/kg/dag"
-            Potassium = value "1" "mmol/kg/dag"
+            Sodium = value (TotalItem.Micronutrient "natrium") "3" "mmol/kg/dag"
+            Potassium = value (TotalItem.Micronutrient "kalium") "1" "mmol/kg/dag"
         }
 
 
@@ -47,13 +49,13 @@ module TotalsChangePolicyTests =
                         }
 
                         test "a changed value lists only that item" {
-                            { totals with Sodium = value "4" "mmol/kg/dag" }
+                            { totals with Sodium = value (TotalItem.Micronutrient "natrium") "4" "mmol/kg/dag" }
                             |> TotalsChangePolicy.changedItems totals
                             |> Expect.equal "should be natrium" [| "natrium" |]
                         }
 
                         test "an item that appears is listed" {
-                            { totals with Volume = value "100" "ml/kg/dag" }
+                            { totals with Volume = value TotalItem.Volume "100" "ml/kg/dag" }
                             |> TotalsChangePolicy.changedItems totals
                             |> Expect.equal "should be volume" [| "volume" |]
                         }
@@ -69,12 +71,14 @@ module TotalsChangePolicyTests =
                                 Volume =
                                     Some
                                         {
+                                            Item = TotalItem.Volume
+                                            Label = "volume"
+                                            Unit = "mL/kg/dag"
                                             Norm = noNorm
                                             Value = Valid [||]
                                             NormText = Valid [||]
                                             State = TotalState.WithinNorm
                                             Source = NormSource.Standard
-                                            Kind = TotalKind.Macronutrient
                                         }
                             }
                             |> TotalsChangePolicy.changedItems totals
@@ -94,12 +98,14 @@ module TotalsChangePolicyTests =
                                 Sodium =
                                     Some
                                         {
+                                            Item = TotalItem.Micronutrient "natrium"
+                                            Label = "natrium"
+                                            Unit = "mmol/kg/dag"
                                             Norm = noNorm
                                             Value = Warning [| Bold "3"; Normal "mmol/kg/dag" |]
                                             NormText = Valid [||]
                                             State = TotalState.AboveNorm
                                             Source = NormSource.Standard
-                                            Kind = TotalKind.Micronutrient
                                         }
                             }
                             |> TotalsChangePolicy.changedItems totals
@@ -108,10 +114,10 @@ module TotalsChangePolicyTests =
 
                         test "changed items come in the order of the rows" {
                             { totals with
-                                Potassium = value "2" "mmol/kg/dag"
-                                Sodium = value "4" "mmol/kg/dag"
-                                VitaminD = value "5" "mmol/kg/dag"
-                                Phosphate = value "1" "mmol/kg/dag"
+                                Potassium = value (TotalItem.Micronutrient "kalium") "2" "mmol/kg/dag"
+                                Sodium = value (TotalItem.Micronutrient "natrium") "4" "mmol/kg/dag"
+                                VitaminD = value (TotalItem.Micronutrient "VitD") "5" "mmol/kg/dag"
+                                Phosphate = value (TotalItem.Micronutrient "fosfaat") "1" "mmol/kg/dag"
                             }
                             |> TotalsChangePolicy.changedItems totals
                             |> Expect.equal "should follow the rows" [| "natrium"; "kalium"; "fosfaat"; "vit D" |]
@@ -126,7 +132,8 @@ module TotalsChangePolicyTests =
                     [
                         let seen = TotalsChangePolicy.initial "plan-1" totals
 
-                        let changed = { totals with Sodium = value "4" "mmol/kg/dag" }
+                        let changed =
+                            { totals with Sodium = value (TotalItem.Micronutrient "natrium") "4" "mmol/kg/dag" }
 
                         test "the same source reports the changed items" {
                             seen

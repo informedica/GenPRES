@@ -777,9 +777,9 @@ module Totals =
             with
             | Some edit, Some(name, norm) ->
                 let unit =
-                    rows
-                    |> Array.tryFind (fun cells -> cells[0] = name)
-                    |> Option.map Array.last
+                    name
+                    |> TotalsDisplay.substanceToTotal props.totals
+                    |> Option.map _.Unit
                     |> Option.defaultValue ""
 
                 let normTerm = Terms.``Totals Norm`` |> props.getTerm "Norm"

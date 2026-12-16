@@ -450,6 +450,21 @@ module Models =
             }
 
 
+    /// Holds the kind of a total item.
+    module TotalItem =
+
+        /// Returns the kind of a total item: Macronutrient for volume, energy, carbohydrate, protein and fat.
+        let kind item =
+            match item with
+            | TotalItem.Volume
+            | TotalItem.Energy
+            | TotalItem.Carbohydrate
+            | TotalItem.Protein
+            | TotalItem.Fat -> TotalKind.Macronutrient
+            | TotalItem.Micronutrient _ -> TotalKind.Micronutrient
+            | TotalItem.Excipient _ -> TotalKind.Excipient
+
+
     /// Holds the empty intake totals, in which no total is calculated.
     module Totals =
 

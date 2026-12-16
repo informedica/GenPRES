@@ -128,7 +128,7 @@ let v23FixtureText () =
 
 
 /// The plan column as this release writes it, structure version 24. It is the order plan of the
-/// version 23 fixture with the kind of each total.
+/// version 23 fixture with the item, name, label and unit of each total.
 let currentFixtureText () =
     File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "fixtures", "order_plan_v24.json"))
 
@@ -693,6 +693,17 @@ let tests engine =
                     plan.Totals.Volume
                     |> Option.map _.Source
                     |> Expect.equal "the custom norm" (Some GenOrderTypes.NormSource.Custom)
+                | Error e -> failtest $"%A{e}"
+            }
+
+            test "a signed version keeps the item, label and unit of a total" {
+                match parse (currentFixtureText ()) with
+                | Ok plan ->
+                    plan.Totals.Volume
+                    |> Option.map (fun t -> t.Item, t.Label, t.Unit)
+                    |> Expect.equal
+                        "the item, label and unit"
+                        (Some(GenOrderTypes.TotalItem.Volume, "Volume", "mL/kg/dag"))
                 | Error e -> failtest $"%A{e}"
             }
 

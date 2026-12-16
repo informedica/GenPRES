@@ -66,12 +66,14 @@ let context id category name : OrderContext =
                 Volume =
                     Some
                         {
+                            Item = TotalItem.Volume
+                            Label = "volume"
+                            Unit = "mL/kg/dag"
                             Norm = noNorm
                             Value = Valid [| Normal "10 ml" |]
                             NormText = Valid [||]
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
-                            Kind = TotalKind.Macronutrient
                         }
             }
     }
@@ -91,12 +93,14 @@ let plan: OrderPlan =
                 Energy =
                     Some
                         {
+                            Item = TotalItem.Energy
+                            Label = "energie"
+                            Unit = "kCal/kg/dag"
                             Norm = noNorm
                             Value = Valid [| Bold "50 kcal" |]
                             NormText = Valid [||]
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
-                            Kind = TotalKind.Macronutrient
                         }
             }
         Norms =
@@ -169,12 +173,14 @@ let tests =
                         "the totals"
                         (Some
                             {
+                                Item = GenOrderTypes.TotalItem.Energy
+                                Label = "energie"
+                                Unit = "kCal/kg/dag"
                                 Norm = Totals.noNorm
                                 Value = GenOrderTypes.Valid "#50 kcal#"
                                 NormText = GenOrderTypes.Valid ""
                                 State = GenOrderTypes.TotalState.WithinNorm
                                 Source = GenOrderTypes.NormSource.Standard
-                                Kind = GenOrderTypes.TotalKind.Macronutrient
                             })
 
                     p.Norms

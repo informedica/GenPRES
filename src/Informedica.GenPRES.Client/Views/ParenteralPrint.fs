@@ -234,7 +234,12 @@ module ParenteralPrint =
                 activeRows
                 |> Array.map (fun cells ->
                     let name = cells[0]
-                    let unit = cells[2]
+                    let unit =
+                        name
+                        |> TotalsDisplay.substanceToTotal intake
+                        |> Option.map _.Unit
+                        |> Option.defaultValue ""
+
                     let text items = items |> Array.map ViewHelpers.textItemText |> String.concat " "
 
                     let value = TotalsDisplay.substanceValue intake name |> text

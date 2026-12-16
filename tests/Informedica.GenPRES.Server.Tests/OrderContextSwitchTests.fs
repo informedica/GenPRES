@@ -34,12 +34,14 @@ let ctx: OrderContext =
                 Volume =
                     Some
                         {
+                            Item = TotalItem.Volume
+                            Label = "volume"
+                            Unit = "mL/kg/dag"
                             Norm = noNorm
                             Value = Valid [| Normal "10 ml" |]
                             NormText = Valid [||]
                             State = TotalState.WithinNorm
                             Source = NormSource.Standard
-                            Kind = TotalKind.Macronutrient
                         }
             }
     }

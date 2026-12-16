@@ -309,20 +309,28 @@ module OrderContextMapper =
         | GenOrderTypes.TotalState.OutsideNorm -> TotalState.OutsideNorm
 
 
-    /// Maps a total kind of the contract to the total kind of GenORDER.
-    let totalKind =
+    /// Maps a total item of the contract to the total item of GenORDER.
+    let totalItem =
         function
-        | TotalKind.Macronutrient -> GenOrderTypes.TotalKind.Macronutrient
-        | TotalKind.Micronutrient -> GenOrderTypes.TotalKind.Micronutrient
-        | TotalKind.Excipient -> GenOrderTypes.TotalKind.Excipient
+        | TotalItem.Volume -> GenOrderTypes.TotalItem.Volume
+        | TotalItem.Energy -> GenOrderTypes.TotalItem.Energy
+        | TotalItem.Carbohydrate -> GenOrderTypes.TotalItem.Carbohydrate
+        | TotalItem.Protein -> GenOrderTypes.TotalItem.Protein
+        | TotalItem.Fat -> GenOrderTypes.TotalItem.Fat
+        | TotalItem.Micronutrient name -> GenOrderTypes.TotalItem.Micronutrient name
+        | TotalItem.Excipient name -> GenOrderTypes.TotalItem.Excipient name
 
 
-    /// Maps a total kind of GenORDER to the total kind of the contract.
-    let totalKindBack =
+    /// Maps a total item of GenORDER to the total item of the contract.
+    let totalItemBack =
         function
-        | GenOrderTypes.TotalKind.Macronutrient -> TotalKind.Macronutrient
-        | GenOrderTypes.TotalKind.Micronutrient -> TotalKind.Micronutrient
-        | GenOrderTypes.TotalKind.Excipient -> TotalKind.Excipient
+        | GenOrderTypes.TotalItem.Volume -> TotalItem.Volume
+        | GenOrderTypes.TotalItem.Energy -> TotalItem.Energy
+        | GenOrderTypes.TotalItem.Carbohydrate -> TotalItem.Carbohydrate
+        | GenOrderTypes.TotalItem.Protein -> TotalItem.Protein
+        | GenOrderTypes.TotalItem.Fat -> TotalItem.Fat
+        | GenOrderTypes.TotalItem.Micronutrient name -> TotalItem.Micronutrient name
+        | GenOrderTypes.TotalItem.Excipient name -> TotalItem.Excipient name
 
 
     /// Maps a norm to the norm Dto of GenORDER. A decimal bound maps to the exact BigRational.
@@ -347,22 +355,34 @@ module OrderContextMapper =
         }
 
 
-    /// Maps a total to its Dto: the value, the norm text, the state, the norm and the source of the norm.
+    /// Maps a total to its Dto: the item, label and unit, the value, the norm text, the state, the norm and the source
+    /// of the norm.
     let total (t: IntakeTotal) : TotalsDto.TotalDto =
+        let item = t.Item |> totalItem
+
         {
+            Item = item |> TotalsDto.itemToString
+            Name = item |> TotalsDto.itemName
+            Label = t.Label
+            Unit = t.Unit
             Norm = t.Norm |> norm
             Value = t.Value |> textBlock
             NormText = t.NormText |> textBlock
             State = t.State |> totalState |> TotalsDto.stateToString
             Custom = t.Source = NormSource.Custom
-            Kind = t.Kind |> totalKind |> TotalsDto.kindToString
         }
 
 
     /// Maps the Dto of a total to the total. Throws InvalidOperationException for a block of an unknown kind, as
-    /// textBlockBack does, for an unknown state and for an unknown kind.
+    /// textBlockBack does, for an unknown state and for an unknown item.
     let totalBack (dto: TotalsDto.TotalDto) : IntakeTotal =
         {
+            Item =
+                match dto.Item |> TotalsDto.itemFromString dto.Name with
+                | Ok item -> item |> totalItemBack
+                | Error _ -> invalidOp $"The total item '%s{dto.Item}' is unknown"
+            Label = dto.Label
+            Unit = dto.Unit
             Norm = dto.Norm |> normBack
             Value = dto.Value |> textBlockBack
             NormText = dto.NormText |> textBlockBack
@@ -375,10 +395,6 @@ module OrderContextMapper =
                     NormSource.Custom
                 else
                     NormSource.Standard
-            Kind =
-                match dto.Kind |> TotalsDto.kindFromString with
-                | Ok kind -> kind |> totalKindBack
-                | Error _ -> invalidOp $"The total kind '%s{dto.Kind}' is unknown"
         }
 
 
@@ -632,7 +648,7 @@ module OrderContextMapper =
         | DtoError.UnknownDoseType s -> $"Onbekend doseertype: %s{s}"
         | DtoError.UnknownTextKind s -> $"Onbekende tekstsoort: %s{s}"
         | DtoError.UnknownTotalState s -> $"Onbekende totaalstatus: %s{s}"
-        | DtoError.UnknownTotalKind s -> $"Onbekende totaalsoort: %s{s}"
+        | DtoError.UnknownTotalItem s -> $"Onbekend totaalitem: %s{s}"
         | DtoError.UnknownCategory s -> $"Onbekende categorie: %s{s}"
         | DtoError.Missing f -> $"Ontbreekt: %s{f}"
         | DtoError.Unreadable m -> $"Onleesbare tekst: %s{m}"
