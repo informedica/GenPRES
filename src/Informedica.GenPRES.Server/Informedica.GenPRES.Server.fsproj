@@ -32,6 +32,7 @@
     <EmbeddedResource Include="Sql\sqlite\*.sql" LogicalName="Sql/sqlite/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Sql\postgres\*.sql" LogicalName="Sql/postgres/%(Filename)%(Extension)" />
     <None Include="Scripts\load.fsx" />
+    <None Include="Scripts\ScenarioReplay.fsx" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\Informedica.GenPRES.Shared\Informedica.GenPRES.Shared.fsproj" />

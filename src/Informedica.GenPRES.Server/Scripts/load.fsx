@@ -1,6 +1,7 @@
 #load "../../../scripts/load-dependencies.fsx"
 #r "nuget: Microsoft.Data.Sqlite, 10.0.12"
 #r "nuget: Npgsql, 10.0.4"
+#r "nuget: Microsoft.Data.SqlClient, 6.1.8"
 // the server logs through Serilog since the logging bridge; the sinks the composition root wires
 #r "nuget: Serilog, 4.4.0"
 #r "nuget: Serilog.Sinks.Console, 6.1.1"
@@ -19,6 +20,7 @@
 #r "../../Informedica.GenORDER.Lib/bin/Debug/net10.0/Informedica.GenORDER.Lib.dll"
 #r "../../Informedica.GenINTERACT.Lib/bin/Debug/net10.0/Informedica.GenINTERACT.Lib.dll"
 #r "../../Informedica.GenPRES.Shared/bin/Debug/net10.0/Informedica.GenPRES.Shared.dll"
+#r "../../Informedica.DataServices.Lib/bin/Debug/net10.0/Informedica.DataServices.Lib.dll"
 // These can be loaded all at once.
 
 #load "../Logging.fs"
@@ -31,6 +33,7 @@
 #load "../ServerApi.Services.fs"
 #load "../ServerApi.Session.fs"
 #load "../ServerApi.StubAdapters.fs"
+#load "../ServerApi.SourceAdapters.fs"
 #load "../ServerApi.SqlAdapters.fs"
 #load "../ServerApi.Adapters.fs"
 #load "../ServerApi.Compute.fs"
