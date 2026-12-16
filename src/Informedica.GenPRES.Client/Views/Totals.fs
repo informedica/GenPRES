@@ -1,10 +1,10 @@
 namespace Views
 
 
-/// Shows the intake totals in up to three tables, by kind of total, with a state icon per total, and lights up a
-/// total whose value changed. A notice above the tables names the totals checked against a custom norm. Where the
-/// norms can be set, a total with a norm has an edit button that opens a dialog to set the minimum and the maximum of
-/// the norm for the patient, or to go back to the standard norm. Shows nothing on a mobile screen.
+/// Shows the intake totals in tables by kind of total, at most 5 totals a table, with a state icon per total, and
+/// lights up a total whose value changed. A notice above the tables names the totals checked against a custom norm.
+/// Where the norms can be set, a total with a norm has an edit button that opens a dialog to set the minimum and the
+/// maximum of the norm for the patient, or to go back to the standard norm. Shows nothing on a mobile screen.
 module Totals =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -20,6 +20,7 @@ module Totals =
     module ClickCountingButton = Components.ClickCountingButton
     module QuantityField = Components.QuantityField
     module TotalIcon = Components.TotalIcon
+    module SharedTotals = Informedica.GenPRES.Shared.Models.Totals
 
 
     /// Sets and resets the norm of a total for the patient.
@@ -32,9 +33,6 @@ module Totals =
             // whether a plan request runs; the plan ignores a change then, so the pencils and Ok are disabled
             isBusy: bool
         |}
-
-
-    let private rows = TotalsDisplay.intakeRows
 
 
     // reads a bound with a decimal comma or a decimal point: None for an empty field, an error for anything
@@ -506,7 +504,7 @@ module Totals =
         """
 
 
-    let nameLabelSx =
+    let totalLabelSx =
         {|
             display = "inline-flex"
             alignItems = "center"
@@ -514,7 +512,7 @@ module Totals =
         |}
 
 
-    // keeps the names of the rows in line when a row has no icon
+    // keeps the labels of the rows in line when a row has no icon
     let iconSpaceSx =
         {|
             display = "inline-block"
@@ -523,10 +521,10 @@ module Totals =
         |}
 
 
-    /// Shows the name of a total after its icon; a total without an icon keeps the room of one.
-    let nameLabel name =
+    /// Shows the label of a total after the icon of its item; a total without an icon keeps the room of one.
+    let totalLabel item label =
         let icon =
-            match TotalIcon.ofName name with
+            match TotalIcon.ofItem item with
             | Some icon -> icon
             | None ->
                 JSX.jsx
@@ -535,12 +533,12 @@ module Totals =
                 <Box component="span" sx={iconSpaceSx} />
                 """
 
-        let text = [| Normal name |] |> typoGraphy None
+        let text = [| Normal label |] |> typoGraphy None
 
         JSX.jsx
             $"""
         import Box from '@mui/material/Box';
-        <Box sx={nameLabelSx}>
+        <Box sx={totalLabelSx}>
             {icon}
             {text}
         </Box>
@@ -570,17 +568,17 @@ module Totals =
                 getTerm: string -> Terms -> string
             |})
         =
-        // the name of the row whose norm the editor shows
-        let editing, setEditing = React.useState (None: string option)
+        // the item of the row whose norm the editor shows
+        let editing, setEditing = React.useState (None: TotalItem option)
 
         // the norm of the total of a row, when the total has a norm of a Totals row
-        let normOf name =
-            name
-            |> TotalsDisplay.substanceToTotal props.totals
+        let normOf item =
+            props.totals
+            |> SharedTotals.tryFind item
             |> Option.map _.Norm
             |> Option.filter (fun norm -> norm.Name <> "")
 
-        let isCustom = TotalsDisplay.substanceIsCustom props.totals
+        let isCustom = TotalsDisplay.itemIsCustom props.totals
 
         let seenRef = React.useRef (TotalsChangePolicy.initial props.source props.totals)
         let timerRef = React.useRef (None: int option)
@@ -588,7 +586,7 @@ module Totals =
         let flash, setFlash =
             React.useState
                 {|
-                    names = Set.empty<string>
+                    items = Set.empty<TotalItem>
                     revision = 0
                 |}
 
@@ -603,7 +601,7 @@ module Totals =
 
                 setFlash
                     {|
-                        names = Set.ofArray changed
+                        items = Set.ofArray changed
                         revision = revision
                     |}
 
@@ -612,7 +610,7 @@ module Totals =
                         (fun () ->
                             setFlash
                                 {|
-                                    names = Set.empty
+                                    items = Set.empty
                                     revision = revision
                                 |}
                         )
@@ -631,42 +629,42 @@ module Totals =
                 |}
 
             row
-            |> Array.map (fun cells ->
-                let name = cells |> Array.head
+            |> Array.map (fun item ->
+                let key = item |> TotalsDisplay.key
                 // a total outside its target range shows its value in the colour of its severity
-                let color = TotalsDisplay.substanceSeverity totals name |> Mui.Styles.severityColor
-                let isChanged = flash.names |> Set.contains name
+                let color = TotalsDisplay.itemSeverity totals item |> Mui.Styles.severityColor
+                let isChanged = flash.items |> Set.contains item
 
                 {|
                     // the revision in the key remounts a row that changes again while it fades,
                     // so the fade starts over
-                    key = if isChanged then $"%s{name}-%i{flash.revision}" else name
+                    key = if isChanged then $"%s{key}-%i{flash.revision}" else key
                     cells =
                         [|
-                            nameLabel name |> cell noFlashSx
-                            TotalsDisplay.substanceValue totals name
+                            totalLabel item (item |> TotalsDisplay.itemLabel totals) |> cell noFlashSx
+                            TotalsDisplay.itemValue totals item
                             |> typoGraphy color
                             |> cell (if isChanged then flashSx else box noFlashSx)
                             Components.TotalStateIcon.View
                                 {|
-                                    state = TotalsDisplay.substanceState totals name
+                                    state = TotalsDisplay.itemState totals item
                                     labels = props.stateLabels
                                 |}
                             |> cell iconCellSx
-                            TotalsDisplay.substanceNorm totals name |> typoGraphy None |> cell noFlashSx
-                            match props.normEdit, normOf name with
+                            TotalsDisplay.itemNorm totals item |> typoGraphy None |> cell noFlashSx
+                            match props.normEdit, normOf item with
                             | Some edit, Some _ ->
                                 EditNormButton
                                     {|
                                         label =
-                                            if isCustom name then
+                                            if isCustom item then
                                                 Terms.``Totals Change Adjusted Norm``
                                                 |> props.getTerm "Change the adjusted norm"
                                             else
                                                 Terms.``Totals Adjust Norm`` |> props.getTerm "Adjust the norm"
-                                        isCustom = isCustom name
+                                        isCustom = isCustom item
                                         disabled = edit.isBusy
-                                        onClick = fun () -> setEditing (Some name)
+                                        onClick = fun () -> setEditing (Some item)
                                     |}
                                 |> cell editCellSx
                             | _ -> ()
@@ -674,14 +672,9 @@ module Totals =
                 |}
             )
 
-        let activeRows =
-            rows
-            |> Array.filter (fun cells ->
-                let name = cells |> Array.head
-                TotalsDisplay.substanceValue props.totals name |> Array.isEmpty |> not
-            )
+        let shownItems = props.totals |> TotalsDisplay.shownItems
 
-        let columns = activeRows |> TotalsDisplay.kindColumns props.totals
+        let columns = shownItems |> TotalsDisplay.kindColumns
 
         let content =
             columns
@@ -710,7 +703,7 @@ module Totals =
 
         // the totals shown that were checked against a custom norm, so a custom norm is not overlooked
         let customNotice =
-            let custom = activeRows |> TotalsDisplay.customSubstances props.totals
+            let custom = shownItems |> TotalsDisplay.customLabels props.totals
 
             if custom |> Array.isEmpty then
                 Unchecked.defaultof<JSX.Element>
@@ -739,7 +732,7 @@ module Totals =
         // the volume that is left within the volume norm while the volume is below the norm, so the prescriber
         // sees what an order still has to add
         let remainingNotice =
-            match props.remainingVolume |> TotalsDisplay.remainingVolumeText with
+            match props.remainingVolume |> TotalsDisplay.remainingVolumeText props.totals with
             | None -> Unchecked.defaultof<JSX.Element>
             | Some text ->
                 let remaining =
@@ -773,14 +766,11 @@ module Totals =
             match
                 props.normEdit,
                 editing
-                |> Option.bind (fun name -> normOf name |> Option.map (fun n -> name, n))
+                |> Option.bind (fun item -> normOf item |> Option.map (fun n -> item, n))
             with
-            | Some edit, Some(name, norm) ->
-                let unit =
-                    name
-                    |> TotalsDisplay.substanceToTotal props.totals
-                    |> Option.map _.Unit
-                    |> Option.defaultValue ""
+            | Some edit, Some(item, norm) ->
+                let name = item |> TotalsDisplay.itemLabel props.totals
+                let unit = item |> TotalsDisplay.itemUnit props.totals
 
                 let normTerm = Terms.``Totals Norm`` |> props.getTerm "Norm"
 
@@ -788,7 +778,7 @@ module Totals =
                     {|
                         title = $"%s{normTerm} %s{name} (%s{unit})"
                         norm = norm
-                        isCustom = isCustom name
+                        isCustom = isCustom item
                         isBusy = edit.isBusy
                         getTerm = props.getTerm
                         onSet =

@@ -21,16 +21,12 @@ module TotalsChangePolicy =
         }
 
 
-    /// The names of the shown items whose value differs between two totals. An item without a value is not
-    /// shown, so an item that disappeared is not listed.
+    /// The shown items whose value differs between two totals. An item without a value is not shown, so an item
+    /// that disappeared is not listed.
     let changedItems previous current =
-        TotalsDisplay.intakeRows
-        |> Array.map Array.head
-        |> Array.filter (fun name ->
-            let now = TotalsDisplay.substanceValue current name
-
-            not (Array.isEmpty now) && now <> TotalsDisplay.substanceValue previous name
-        )
+        current
+        |> TotalsDisplay.shownItems
+        |> Array.filter (fun item -> TotalsDisplay.itemValue current item <> TotalsDisplay.itemValue previous item)
 
 
     /// The totals as first shown: nothing changed yet.
@@ -41,8 +37,7 @@ module TotalsChangePolicy =
         }
 
 
-    /// Returns the totals after they are shown again, with the names of the changed items; no names when
-    /// the source changed.
+    /// Returns the totals after they are shown again, with the changed items; no items when the source changed.
     let observe source totals seen =
         let changed =
             if source = seen.Source then
