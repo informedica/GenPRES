@@ -2067,6 +2067,22 @@ let partTotalsTests =
                 |> Expect.equal "the TPN" (Some [| "o-c-tpn" |])
             }
 
+            test "the medication part has the paracetamol of the plan, not the TPN and not the feeding" {
+                withFeeding
+                |> Client.partTotalsQuery NutritionPart.Medication
+                |> ids
+                |> Expect.equal "the paracetamol" (Some [| "o-c-1" |])
+            }
+
+            test "a plan without medication has no medication query" {
+                { withFeeding with
+                    Lanes =
+                        { withFeeding.Lanes with OrderPlan = OrderPlanState.settled patient (plan [| planTpn |]) None }
+                }
+                |> Client.partTotalsQuery NutritionPart.Medication
+                |> Expect.isNone "no query"
+            }
+
             test "a part without orders has no query" {
                 withFeeding
                 |> Client.partTotalsQuery NutritionPart.Lines

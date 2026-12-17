@@ -3,8 +3,8 @@ namespace Views
 
 #nowarn "1104"
 
-/// Shows the nutrition page: the patient notice, the enteral section and the parenteral section with the lines.
-/// Shows no sections without patient data.
+/// Shows the nutrition page: the patient notice, the medication section with the medication totals, the enteral
+/// section and the parenteral section with the lines. Shows no sections without patient data.
 module Nutrition =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -79,6 +79,85 @@ module Nutrition =
             null
 
 
+    /// Returns the style of the medication card, a closed card with the size of a closed summary of another section,
+    /// 48 pixels high and 32 pixels on a phone. The right padding includes the 24 pixels of the expand icon that the
+    /// other summaries have, so the totals line up with theirs.
+    let medicationCardSx isMobile =
+        {|
+            display = "flex"
+            alignItems = "center"
+            minHeight = (if isMobile then "32px" else "48px")
+            paddingLeft = "15px"
+            paddingRight = "39px"
+            border = "1px solid"
+            borderColor = "divider"
+            borderRadius = "8px"
+            marginBottom = "6px"
+        |}
+
+
+    /// The style of the box around the medication card. The box takes no part in the layout, so the stack of the page
+    /// does not set the margins of the card.
+    let cardBoxSx = {| display = "contents" |}
+
+
+    /// Shows the medication section: the heading and a card with the totals of the medication orders in the order
+    /// plan. The section cannot be opened; it has no slots and no fields. Without medication the card shows only
+    /// its label.
+    [<JSX.Component>]
+    let private MedicationSection
+        (props:
+            {|
+                nutrition: AppEnv.INutrition
+                localizationTerms: Deferred<string[][]>
+            |})
+        =
+        let context: Global.Context = React.useContext Global.context
+        let getTerm = Global.getLocalizedTerm props.localizationTerms context.Localization
+
+        let isMobile = Mui.Hooks.useIsMobile ()
+
+        let cardSx = medicationCardSx isMobile
+
+        let label = Terms.``Nutrition Medication Section`` |> getTerm "Medication"
+
+        let totals =
+            TotalsChips
+                {|
+                    totals = props.nutrition.PartTotals NutritionPartPolicy.NutritionPart.Medication
+                    localizationTerms = props.localizationTerms
+                |}
+
+        let headingText =
+            JSX.jsx
+                $"""
+            import Typography from '@mui/material/Typography';
+
+            <Typography variant="h6">{label}</Typography>
+            """
+
+        let heading = Components.StickyHeading.View {| children = headingText |}
+
+        JSX.jsx
+            $"""
+        import React from 'react';
+        import Typography from '@mui/material/Typography';
+        import Box from '@mui/material/Box';
+
+        <React.Fragment>
+            {heading}
+            <Box sx={cardBoxSx}>
+                <Box sx={cardSx}>
+                    <Box sx={flexOverflowSx}>
+                        <Typography sx={summaryLabelSx}>{label}</Typography>
+                        {totals}
+                    </Box>
+                </Box>
+            </Box>
+        </React.Fragment>
+        """
+
+
     [<JSX.Component>]
     let View (props: {| appEnv: obj |}) =
         // The nutrition slots are not in the order plan until they are prescribed. The order plan exists
@@ -126,6 +205,13 @@ module Nutrition =
                         busy = busy
                     |}
 
+                let medication =
+                    MedicationSection
+                        {|
+                            nutrition = nutrition
+                            localizationTerms = localizationTerms
+                        |}
+
                 let enteral = EnteralNutrition.Section sectionProps
                 let parenteral = ParenteralNutrition.Section sectionProps
 
@@ -135,6 +221,8 @@ module Nutrition =
                 import Divider from '@mui/material/Divider';
 
                 <Stack direction="column" spacing={1}>
+                    {medication}
+                    <Divider sx={dividerSx} />
                     {enteral}
                     <Divider sx={dividerSx} />
                     {parenteral}

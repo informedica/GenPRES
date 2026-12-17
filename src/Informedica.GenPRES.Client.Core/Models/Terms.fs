@@ -205,11 +205,12 @@ type Terms =
     | ``Nutrition Parenteral``
     | ``Nutrition Parenteral Section``
     | ``Nutrition Enteral Section``
-    | ``Nutrition TPN``
+    | ``Nutrition Medication Section``
+    | ``Nutrition TPN Protein``
     | ``Nutrition Enteral Feeding``
     | ``Nutrition Enteral Supplement``
     | ``Nutrition Add Supplement``
-    | ``Nutrition Lipids``
+    | ``Nutrition TPN Lipid``
     | ``Nutrition Electrolytes Glucose``
     // The rules for the choice give more than one scenario, so there is no order to show.
     | ``Nutrition Several Rules``

@@ -15,6 +15,9 @@ module NutritionPartPolicyTests =
 
     let tpn = { context "c-tpn" "TPN" with Category = OrderCategory.Nutrition NutritionCategory.TPN }
 
+    let feeding =
+        { context "c-feeding" "Nutrilon" with Category = OrderCategory.Nutrition NutritionCategory.EnteralFeeding }
+
 
     [<Tests>]
     let tests =
@@ -23,13 +26,23 @@ module NutritionPartPolicyTests =
             [
                 test "every part is in all once" {
                     all |> Expect.equal "each part once" (all |> List.distinct)
-                    all |> List.length |> Expect.equal "five parts" 5
+                    all |> List.length |> Expect.equal "six parts" 6
                 }
 
-                test "a medication belongs to no part" {
+                test "the medication part is the first part of the page" {
+                    all |> List.head |> Expect.equal "medication first" NutritionPart.Medication
+                }
+
+                test "a medication belongs to the medication part only" {
                     all
                     |> List.filter (fun part -> context "c-1" "paracetamol" |> holds part)
-                    |> Expect.isEmpty "no part"
+                    |> Expect.equal "medication" [ NutritionPart.Medication ]
+                }
+
+                test "an enteral feeding belongs to the enteral part only" {
+                    all
+                    |> List.filter (fun part -> feeding |> holds part)
+                    |> Expect.equal "enteral" [ NutritionPart.Enteral ]
                 }
 
                 test "the TPN belongs to the TPN part only" {

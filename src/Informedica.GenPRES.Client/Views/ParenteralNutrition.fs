@@ -527,11 +527,14 @@ module ParenteralNutrition =
                 |}
 
         let tpn =
-            Terms.``Nutrition TPN``
-            |> getTerm "Total Parenteral Nutrition"
+            Terms.``Nutrition TPN Protein``
+            |> getTerm "TPN Protein"
             |> partOf NutritionCategory.TPN
 
-        let lipid = Terms.``Nutrition Lipids`` |> getTerm "Lipids" |> partOf NutritionCategory.Lipid
+        let lipid =
+            Terms.``Nutrition TPN Lipid``
+            |> getTerm "TPN Lipid"
+            |> partOf NutritionCategory.Lipid
 
         let electrolyteGlucose =
             Terms.``Nutrition Electrolytes Glucose``
