@@ -18,6 +18,8 @@ module ViewHelpers =
     open Informedica.GenPRES.Shared.Types
     open Informedica.GenPRES.Shared.Models.Order
 
+    module PatientModel = Informedica.GenPRES.Shared.Models.PatientData
+
 
     /// Shows a clearable filter select with the options xs, disabled when enabled is false.
     let filterSelectWhen enabled lbl selected dispatch xs =
@@ -62,12 +64,11 @@ module ViewHelpers =
         |}
 
 
-    /// Describes the bound a value crosses, in the unit of the bound and without rounding it. An
-    /// inclusive bound reads "max 15 mg" or "min 2 mg", an exclusive bound "< 15 mg" or "> 2 mg".
-    /// Returns None when the value is outside the rules without a known bound.
-    let reasonText (reason: SeverityReasonPolicy.Reason) =
-        let show (b: SeverityReasonPolicy.Bound) =
-            $"{b.Value |> Decimal.toStringNumberNLWithoutTrailingZeros} {b.Unit}"
+    /// Describes the bound a value crosses, in the unit of the bound, as a number in the language lang with 3
+    /// significant digits. An inclusive bound reads "max 15 mg" or "min 2 mg", an exclusive bound "< 15 mg" or
+    /// "> 2 mg". Returns None when the value is outside the rules without a known bound.
+    let reasonText lang (reason: SeverityReasonPolicy.Reason) =
+        let show (b: SeverityReasonPolicy.Bound) = $"%s{b.Value |> NumberText.ofDecimal lang 3} %s{b.Unit}"
 
         match reason with
         | SeverityReasonPolicy.Reason.AboveMax b when b.Inclusive -> Some $"max {show b}"
@@ -77,11 +78,12 @@ module ViewHelpers =
         | SeverityReasonPolicy.Reason.Outside -> None
 
 
-    /// Builds the mark of an order variable: the severity of its level and the bound its values cross.
-    let markOf (ovar: OrderVariable) : Mark =
+    /// Builds the mark of an order variable: the severity of its level and the bound its values cross, in the language
+    /// lang.
+    let markOf lang (ovar: OrderVariable) : Mark =
         {|
             severity = ovar.Level |> Severity.ofLevel
-            reason = ovar |> SeverityReasonPolicy.ofOrderVariable |> Option.bind reasonText
+            reason = ovar |> SeverityReasonPolicy.ofOrderVariable |> Option.bind (reasonText lang)
         |}
 
 
@@ -325,17 +327,25 @@ module ViewHelpers =
         |> Option.defaultValue name
 
 
+    /// Formats a number in the language lang with all its decimals, for a value that must not be rounded.
+    let exactNumber lang = NumberText.ofDecimal lang -1
+
+
     let ovarVals (format: decimal -> string) (ovar: OrderVariable) =
         ovar.Variable.Vals
         |> Option.map (fun v -> v.Value |> Array.map (fun (s, d) -> s, $"{d |> format} {v.Unit}"))
         |> Option.defaultValue [||]
 
 
-    let ovarValsWithRange (format: decimal -> string) (prec: int) (ovar: OrderVariable) =
+    /// Returns the values of an order variable as keys and texts, with valuePrec significant digits, or the range
+    /// with rangePrec significant digits when it has no values. The numbers are in the language lang.
+    let ovarValsWithRange lang valuePrec rangePrec (ovar: OrderVariable) =
+        let format = NumberText.ofDecimal lang valuePrec
+
         ovar.Variable.Vals
         |> Option.map (fun v -> v.Value |> Array.map (fun (s, d) -> s, $"{d |> format} {v.Unit}"))
         |> Option.defaultValue (
-            match OrderDisplay.Variable.renderValue prec ovar.Variable with
+            match OrderDisplay.Variable.renderValue lang rangePrec ovar.Variable with
             | "" -> [||]
             | s -> [| "range", s |]
         )
@@ -354,11 +364,11 @@ module ViewHelpers =
 
     /// The large step of a value as its buttons show it: the server's large increment, or the
     /// defined increment when the server sends none.
-    let largeStepText (ovar: OrderVariable) =
+    let largeStepText lang (ovar: OrderVariable) =
         ovar.LargeIncr
         |> Option.bind firstSnd
         |> Option.orElse (definedIncrement ovar)
-        |> Option.map Decimal.toStringNumberNLWithoutTrailingZeros
+        |> Option.map (NumberText.ofDecimal lang 3)
 
 
     /// Whether the large step of a value differs from its small one: the server's large
@@ -478,7 +488,7 @@ module ViewHelpers =
 
     /// The steps of the orderable dose rate field, its large step and step text taken from the
     /// rate. The five messages come from the caller, as for createStepper.
-    let doseRateStepper dispatch mode (rate: OrderVariable) setMin decr setMed incr setMax =
+    let doseRateStepper lang dispatch mode (rate: OrderVariable) setMin decr setMed incr setMax =
         createStepper
             dispatch
             mode
@@ -488,8 +498,8 @@ module ViewHelpers =
             setMed
             incr
             setMax
-            (rate |> ovarStep string)
-            (rate |> largeStepText)
+            (rate |> ovarStep (exactNumber lang))
+            (rate |> largeStepText lang)
 
 
     /// Builds the steps and the mode of the orderable dose quantity field for the Order and Nutrition
@@ -497,6 +507,7 @@ module ViewHelpers =
     /// ceiling, so the solver does not revert them. QuantityModePolicy decides the mode, which has no steps
     /// unless every component has a single orderable quantity. The caller passes the five messages.
     let createDoseQtyStepper
+        lang
         dispatch
         (ord: Order)
         (setMin: 'Msg)
@@ -562,8 +573,8 @@ module ViewHelpers =
                     |> Option.exists (fun steps -> steps > 0)
 
             {|
-                step = ord.Orderable.Dose.Quantity |> ovarStepTo doseQtyCeiling string
-                large = ord.Orderable.Dose.Quantity |> largeStepText
+                step = ord.Orderable.Dose.Quantity |> ovarStepTo doseQtyCeiling (exactNumber lang)
+                large = ord.Orderable.Dose.Quantity |> largeStepText lang
                 hasLarge = ord.Orderable.Dose.Quantity |> hasLargeStep
                 first =
                     if navigable then
@@ -600,11 +611,11 @@ module ViewHelpers =
 
 
     /// Shows an order variable that cannot be changed, or its range when it has no value. The caller
-    /// passes orderFixed as display.
-    let ovarDisplay display (name: string) (format: decimal -> string) minWidth (ovar: OrderVariable) =
-        let mark = ovar |> markOf
+    /// passes orderFixed as display, and valuePrec, the significant digits of the values.
+    let ovarDisplay lang display (name: string) valuePrec minWidth (ovar: OrderVariable) =
+        let mark = ovar |> markOf lang
         let label = ovar |> ovarLabel name
-        let vals = ovar |> ovarValsWithRange format 3
+        let vals = ovar |> ovarValsWithRange lang valuePrec 3
         display false label None ignore noSteps mark minWidth vals
 
 
@@ -774,14 +785,11 @@ module ViewHelpers =
             |}
 
 
-        /// The weight of the patient for the print, or the text unknown when there is no weight.
-        let patientWeight (unknown: string) (patient: PatientData option) =
+        /// The weight of the patient for the print in the language lang, or the text unknown when there is no weight.
+        let patientWeight lang (unknown: string) (patient: PatientData option) =
             patient
-            |> Option.bind PatientRead.getWeightInKg
-            |> Option.map (fun w ->
-                let s = decimal w |> Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 1
-                s + " kg"
-            )
+            |> Option.bind PatientModel.getWeight
+            |> Option.map (PatientText.weightText lang)
             |> Option.defaultValue unknown
 
 

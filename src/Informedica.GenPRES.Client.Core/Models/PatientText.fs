@@ -118,12 +118,16 @@ module PatientText =
     let kilograms (g: int<gram>) = float g / 1000.
 
 
-    /// Formats a weight in grams as a text in kg, as the patient line shows it.
-    let weightText g = $"%s{g |> kilograms |> Math.fixPrecision 3 |> string} kg"
+    /// Formats a number in the language lang with at least 3 significant digits, as the patient line shows it.
+    let number lang (f: float) = f |> decimal |> NumberText.ofDecimal lang 3
 
 
-    /// A height in cm, as the patient line shows it.
-    let heightText (h: int<cm>) = $"%s{float h |> Math.fixPrecision 3 |> string} cm"
+    /// Formats a weight in grams as a text in kg in the language lang, as the patient line shows it.
+    let weightText lang g = $"%s{g |> kilograms |> number lang} kg"
+
+
+    /// A height in cm in the language lang, as the patient line shows it.
+    let heightText lang (h: int<cm>) = $"%s{float h |> number lang} cm"
 
 
     /// Returns the label of an access device: CVL, PVL or the given word for an enteral tube.
@@ -134,11 +138,11 @@ module PatientText =
         | EnteralTube -> tube
 
 
-    /// Formats the estimated weight or height for the summary. Without a measured value it gives the
-    /// estimate and the P3 - P97 range when known. Otherwise it gives the range, or the estimate when the
+    /// Formats the estimated weight or height for the summary, in the language lang. Without a measured value it
+    /// gives the estimate and the P3 - P97 range when known. Otherwise it gives the range, or the estimate when the
     /// range is unknown. Returns None when there is neither.
-    let estimateText estimatedWord toNumber unit measured estimated p3 p97 =
-        let number v = v |> toNumber |> Math.fixPrecision 3 |> string
+    let estimateText lang estimatedWord toNumber unit measured estimated p3 p97 =
+        let number v = v |> toNumber |> number lang
 
         let range =
             match p3, p97 with
@@ -179,10 +183,11 @@ module PatientText =
 
             Some $"%s{text Terms.``Patient Weight``}:" |> italic
 
-            pat.Weight.Measured |> Option.map weightText |> bold
+            pat.Weight.Measured |> Option.map (weightText lang) |> bold
 
 
             estimateText
+                lang
                 estimatedWord
                 kilograms
                 "kg"
@@ -194,10 +199,11 @@ module PatientText =
 
             Some $"%s{text Terms.``Patient Length``}:" |> italic
 
-            pat.Height.Measured |> Option.map heightText |> bold
+            pat.Height.Measured |> Option.map (heightText lang) |> bold
 
 
             estimateText
+                lang
                 estimatedWord
                 float
                 "cm"
@@ -208,7 +214,9 @@ module PatientText =
 
 
             Some $"%s{text Terms.``Patient BSA``}:" |> italic
-            pat.BodySurfaceArea |> Option.map (fun bsa -> $"%s{bsa |> string} m2") |> bold
+            pat.BodySurfaceArea
+            |> Option.map (fun bsa -> $"%s{bsa |> NumberText.ofDecimal lang -1} m2")
+            |> bold
 
             if pat.GestationalAge |> GestationalAge.mayBeGiven then
                 (Some $", %s{text Terms.``Patient GA Age``}:") |> italic

@@ -55,7 +55,7 @@ module Patient =
             // A measured weight or height outside the estimated range, in the same text as on the other pages.
             let range =
                 pat
-                |> PatientReadinessPolicy.rangeMessage (fun t -> term (PatientReadinessPolicy.english t) t)
+                |> PatientReadinessPolicy.rangeMessage lang (fun t -> term (PatientReadinessPolicy.english t) t)
 
             [ pat |> Option.map toString; missing; range ]
             |> List.choose id
@@ -373,6 +373,9 @@ module Patient =
 
         let whole (k: int) = $"%i{k}"
 
+        // A weight in gram as kg in the language of the user, with every decimal.
+        let inline kilograms g = decimal g / 1000m |> NumberText.ofDecimal lang -1
+
         // A 0 is not listed in a field that shows a cleared value, which is 0, as empty.
         let withoutZero = List.filter ((<>) 0)
 
@@ -417,10 +420,7 @@ module Patient =
         let weightPlaceholder p =
             let isAdult = p |> PatientData.isAdult
 
-            match
-                p.Weight.Estimated
-                |> estimatePlaceholder wghts (fun g -> $"%g{float g / 1000.}") p.Weight.Measured
-            with
+            match p.Weight.Estimated |> estimatePlaceholder wghts kilograms p.Weight.Measured with
             | Some placeholder -> Some placeholder
             | None when p.Weight.Measured.IsNone && isAdult ->
                 nearest wghts 50000 |> Option.map (fun k -> whole k, None)
@@ -590,7 +590,7 @@ module Patient =
                     )
 
                 wghts
-                |> selectList (fun g -> $"%g{float g / 1000.}")
+                |> selectList kilograms
                 |> createMeasureSelect
                     weightSeverity
                     (pat |> Option.bind weightPlaceholder)

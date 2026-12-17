@@ -22,6 +22,7 @@
     <Compile Include="Helpers/AlertTests.fs" />
 
     <!-- the code from Shared -->
+    <Compile Include="Models/NumberTextTests.fs" />
     <Compile Include="Models/PatientTextTests.fs" />
     <Compile Include="Models/RenalFunctionTextTests.fs" />
     <Compile Include="Models/SeverityTests.fs" />

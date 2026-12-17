@@ -34,18 +34,20 @@ module Totals =
         |}
 
 
-    // reads a bound with a decimal comma or a decimal point: None for an empty field, an error for anything
-    // but a number of zero or more
+    // reads a bound with a decimal comma or a decimal point, and with or without the narrow no-break space between
+    // the thousands: None for an empty field, an error for anything but a number of zero or more
     let private parseBound (text: string) =
         if System.String.IsNullOrWhiteSpace text then
             Ok None
         else
-            match System.Decimal.TryParse(text.Trim().Replace(",", ".")) with
+            match System.Decimal.TryParse(text.Trim().Replace("\u202F", "").Replace(",", ".")) with
             | true, value when value >= 0m -> Ok(Some value)
             | _ -> Error()
 
 
-    let private boundText (bound: decimal option) = bound |> Option.map string |> Option.defaultValue ""
+    // the text of a bound in the language lang, with every decimal; empty without a bound
+    let private boundText lang (bound: decimal option) =
+        bound |> Option.map (NumberText.ofDecimal lang -1) |> Option.defaultValue ""
 
 
     let private popupHeaderSx =
@@ -203,6 +205,8 @@ module Totals =
                 onClose: unit -> unit
             |})
         =
+        let context: Global.Context = React.useContext Global.context
+        let boundText = boundText context.Localization
         let minText, setMinText = React.useState (props.norm.Min |> boundText)
         let maxText, setMaxText = React.useState (props.norm.Max |> boundText)
         let min = parseBound minText
@@ -228,17 +232,17 @@ module Totals =
         let maximum = Terms.``Totals Maximum`` |> getTerm "Maximum"
 
         let setMin value =
-            setMinText (string value)
+            setMinText (Some value |> boundText)
 
             match max with
-            | Ok(Some mx) when mx < value -> setMaxText (string value)
+            | Ok(Some mx) when mx < value -> setMaxText (Some value |> boundText)
             | _ -> ()
 
         let setMax value =
-            setMaxText (string value)
+            setMaxText (Some value |> boundText)
 
             match min with
-            | Ok(Some mn) when mn > value -> setMinText (string value)
+            | Ok(Some mn) when mn > value -> setMinText (Some value |> boundText)
             | _ -> ()
 
         // a typed bound past the other bound takes the other bound with it, as it was typed
@@ -589,6 +593,7 @@ module Totals =
             |> Option.map _.Norm
             |> Option.filter (fun norm -> norm.Name <> "")
 
+        let context: Global.Context = React.useContext Global.context
         let isCustom = TotalsDisplay.itemIsCustom props.totals
 
         let seenRef = React.useRef (TotalsChangePolicy.initial props.source props.totals)
@@ -743,7 +748,10 @@ module Totals =
         // the volume that is left within the volume norm while the volume is below the norm, so the prescriber
         // sees what an order still has to add
         let remainingNotice =
-            match props.remainingVolume |> TotalsDisplay.remainingVolumeText props.totals with
+            match
+                props.remainingVolume
+                |> TotalsDisplay.remainingVolumeText context.Localization props.totals
+            with
             | None -> Unchecked.defaultof<JSX.Element>
             | Some text ->
                 let remaining =

@@ -195,7 +195,7 @@ module EnteralNutrition =
             props.offer.Context
             |> OrderContext.contribution
             |> Option.bind (fun sc -> props.nutrition.FeedingPercentage sc.Order.Id)
-            |> Option.map (fun p -> $"%s{p |> Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 2} %%")
+            |> Option.map (fun p -> $"%s{p |> NumberText.ofDecimal context.Localization 2} %%")
             |> Option.defaultValue ""
 
         let percentageLabel = Terms.``Nutrition Feeding Percentage`` |> getTerm "percentage"
@@ -380,7 +380,7 @@ module EnteralNutrition =
 
         // A read-only field with the value per day of a rate, for a continuous feeding; empty without a single rate.
         let perDayDisplay name (ovar: OrderVariable) =
-            let format = Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 3
+            let format = NumberText.ofDecimal context.Localization 3
 
             match ovar.Variable.Vals |> Option.bind OrderDisplay.perDay with
             | Some day ->

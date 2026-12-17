@@ -36,7 +36,7 @@ module SectionFoldPolicy =
     let hasValsOrRange (ovar: OrderVariable) =
         match ovar.Variable.Vals with
         | Some vu -> vu.Value |> Array.isEmpty |> not
-        | None -> OrderDisplay.Variable.renderValue 3 ovar.Variable <> ""
+        | None -> ovar.Variable.Min.IsSome && ovar.Variable.Max.IsSome
 
 
     /// The component named componentName, or the first component when the name is None. None when no component has

@@ -397,7 +397,7 @@ let tests =
                             )
 
                         draft
-                        |> patientMessage english Needs.Calculation
+                        |> patientMessage Localization.English english Needs.Calculation
                         |> Expect.equal
                             "18 kg above 17 kg"
                             (Some "Weight 18 kg above P97 (17 kg) for the age: check the weight")
@@ -415,10 +415,10 @@ let tests =
                                     }
                             }
                         )
-                        |> rangeMessage english
+                        |> rangeMessage Localization.English english
                         |> Expect.equal
-                            "1950 g below 1953 g"
-                            (Some "Weight 1950 g below P3 (1953 g) for the age: check the weight")
+                            "1 950 g below 1 953 g"
+                            (Some "Weight 1\u202F950 g below P3 (1\u202F953 g) for the age: check the weight")
                     }
 
                     test "every range term has an English sentence" {

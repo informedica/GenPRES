@@ -146,11 +146,11 @@ module PatientReadinessPolicy =
             ]
 
 
-    /// Fills the measured value and the crossed percentile into the translated sentence of a range term. Returns any
-    /// other sentence unchanged, and a range sentence unchanged when a value is absent. A weight is given in gram when
-    /// the measured weight or the percentile is under 3 kg, so that a measured weight and a percentile a few gram apart
-    /// read differently.
-    let fillRange (draft: PatientData option) term text =
+    /// Fills the measured value and the crossed percentile, as numbers in the language lang, into the translated
+    /// sentence of a range term. Returns any other sentence unchanged, and a range sentence unchanged when a value is
+    /// absent. A weight is given in gram when the measured weight or the percentile is under 3 kg, so that a measured
+    /// weight and a percentile a few gram apart read differently.
+    let fillRange lang (draft: PatientData option) term text =
         let fill measured limit toText =
             match measured, limit with
             | Some m, Some l -> text |> TermText.fill [ toText m l m; toText m l l ]
@@ -158,11 +158,11 @@ module PatientReadinessPolicy =
 
         let weightText measured limit g =
             if measured < 3000<gram> || limit < 3000<gram> then
-                $"%i{int g} g"
+                $"%s{g |> decimal |> NumberText.ofDecimal lang -1} g"
             else
-                PatientText.weightText g
+                PatientText.weightText lang g
 
-        let heightText _ _ h = PatientText.heightText h
+        let heightText _ _ h = PatientText.heightText lang h
 
         match draft with
         | None -> text
@@ -194,12 +194,12 @@ module PatientReadinessPolicy =
 
     /// Returns the range sentences of the patient data translated, filled with the values and joined; None when the
     /// weight and the height are inside the range.
-    let rangeMessage tr draft =
+    let rangeMessage lang tr draft =
         match draft |> rangeSentences with
         | [] -> None
         | terms ->
             terms
-            |> List.map (fun term -> term |> tr |> fillRange draft term)
+            |> List.map (fun term -> term |> tr |> fillRange lang draft term)
             |> TermText.sentences
             |> Some
 
@@ -215,7 +215,10 @@ module PatientReadinessPolicy =
 
     /// Returns the text of the patient notice of a page, with the values filled into the range sentences; None
     /// when there is nothing to say.
-    let patientMessage tr needs draft =
+    let patientMessage lang tr needs draft =
         draft
         |> patientNotice needs
-        |> Option.map (List.map (fun term -> term |> tr |> fillRange draft term) >> TermText.sentences)
+        |> Option.map (
+            List.map (fun term -> term |> tr |> fillRange lang draft term)
+            >> TermText.sentences
+        )

@@ -101,11 +101,11 @@ module TotalsDisplay =
         items |> Array.filter (itemIsCustom intake) |> Array.map (itemLabel intake)
 
 
-    /// Returns the text of the volume that is left within the volume norm, with the unit of the volume total:
-    /// "22,7 - 42,7 ml/kg/dag" for a minimum and a maximum and "min 22,7 ml/kg/dag" for a minimum only. Returns
-    /// None without a remaining volume or without a minimum.
-    let remainingVolumeText intake (remaining: TotalNorm option) =
-        let number = Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 3
+    /// Returns the text of the volume that is left within the volume norm, in the language lang and with the unit of
+    /// the volume total: "22,7 - 42,7 ml/kg/dag" for a minimum and a maximum and "min 22,7 ml/kg/dag" for a minimum
+    /// only. Returns None without a remaining volume or without a minimum.
+    let remainingVolumeText lang intake (remaining: TotalNorm option) =
+        let number = NumberText.ofDecimal lang 3
         let unit = TotalItem.Volume |> itemUnit intake
 
         remaining

@@ -82,41 +82,6 @@ module String =
             | _ -> s
 
 
-/// Calculates the number of decimals needed to show a float with a given number of significant digits, and rounds the
-/// float to those decimals.
-module Math =
-
-
-    /// Returns the number of decimals that shows f with at least n significant digits.
-    /// For example, 0.0666 |> getPrecision 2 = 3 and 6.6666 |> getPrecision 2 = 1.
-    /// A negative n counts as 0. Returns n when f is zero, infinite or not a number.
-    let getPrecision n f =
-        let n = max n 0
-
-        if f = 0. || n = 0 || Double.IsInfinity f || Double.IsNaN f then
-            n
-        else
-            // The base-10 logarithm, rounded down, is the place of the first significant digit:
-            // 0 for 6.6, 1 for 66 and -2 for 0.066.
-            let first = f |> abs |> log10 |> floor |> int
-            // The logarithm of a float just below a power of ten rounds up to that power.
-            // The power of ten is read from text, because that gives the exact float.
-            let first = if float $"1e%i{first}" > abs f then first - 1 else first
-
-            max 0 (n - 1 - first)
-
-    /// Rounds f to the number of decimals that shows at least n significant digits.
-    /// For example, 0.0666 |> fixPrecision 2 = 0.067 and 6.6666 |> fixPrecision 2 = 6.7.
-    /// Returns f unchanged when n is negative. The number of decimals is at most 15, because
-    /// Math.Round takes at most 15 decimals for a float.
-    let fixPrecision n (f: float) =
-        if n < 0 then
-            f
-        else
-            // Adding zero turns a negative zero into zero, so that it does not print as "-0".
-            Math.Round(f, f |> getPrecision n |> min 15) + 0.
-
-
 /// Rounds a decimal to a number of significant digits and formats a decimal as a Dutch number with a decimal comma.
 [<RequireQualifiedAccess>]
 module Decimal =
@@ -214,10 +179,6 @@ module Decimal =
         |> fixPrecision n
         |> toStringNumberNL $"%i{decimals}"
         |> String.removeTrailingZerosFromDutchNumber
-
-
-    /// Formats d as a Dutch number with at least 3 significant digits and without trailing zeros.
-    let toStringNumberNLWithoutTrailingZeros d = d |> toStringNumberNLWithoutTrailingZerosFixPrecision 3
 
 
 /// Parses comma-separated text in which every field is in double quotes into an array of rows, each row an array of

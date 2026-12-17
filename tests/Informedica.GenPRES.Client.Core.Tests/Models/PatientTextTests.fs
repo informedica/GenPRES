@@ -4137,6 +4137,12 @@ let patientLineTests =
                 |> Flip.Expect.isFalse "none without a value of the server"
             }
 
+            test "the body surface area in Dutch has a decimal comma and all its decimals" {
+                { PatientData.empty with BodySurfaceArea = Some 1.2345m }
+                |> PatientText.toString patientRows Dutch false
+                |> Flip.Expect.stringContains "LO: 1,2345 m2" ": 1,2345 m2"
+            }
+
             test "without a renal function there is no renal label" {
                 (line Dutch None).Contains "Nierfunctie" |> Flip.Expect.isFalse "no renal label"
             }
@@ -4186,12 +4192,41 @@ let englishTests =
         ]
 
 
+[<Tests>]
+let weightTextTests =
+    testList
+        "PatientText.weightText"
+        [
+            test "a weight has a decimal comma" {
+                14500<gram>
+                |> PatientText.weightText Dutch
+                |> Flip.Expect.equal "14,5 kg" "14,5 kg"
+            }
+
+            test "a weight is rounded to three significant digits" {
+                2456<gram>
+                |> PatientText.weightText Dutch
+                |> Flip.Expect.equal "2,46 kg" "2,46 kg"
+            }
+
+            test "a weight in English has a decimal point" {
+                14500<gram>
+                |> PatientText.weightText English
+                |> Flip.Expect.equal "14.5 kg" "14.5 kg"
+            }
+
+            test "a whole weight has no decimals" {
+                3000<gram> |> PatientText.weightText Dutch |> Flip.Expect.equal "3 kg" "3 kg"
+            }
+        ]
+
+
 let weightEstimateText measured estimated p3 p97 =
-    PatientText.estimateText "geschat" PatientText.kilograms "kg" measured estimated p3 p97
+    PatientText.estimateText Dutch "geschat" PatientText.kilograms "kg" measured estimated p3 p97
 
 
 let heightEstimateText measured estimated p3 p97 =
-    PatientText.estimateText "geschat" float "cm" measured estimated p3 p97
+    PatientText.estimateText Dutch "geschat" float "cm" measured estimated p3 p97
 
 
 let grams (n: int) = n * 1<gram> |> Some
@@ -4240,7 +4275,7 @@ let weightInUseTests =
 
             test "a weight keeps three significant digits" {
                 weightEstimateText None (grams 2450) (grams 1980) (grams 3210)
-                |> Flip.Expect.equal "2.45 kg" (Some "geschat 2.45 kg (1.98 - 3.21 kg)")
+                |> Flip.Expect.equal "2,45 kg" (Some "geschat 2,45 kg (1,98 - 3,21 kg)")
             }
 
             test "an estimated height without a measurement is the value in use, with its range" {

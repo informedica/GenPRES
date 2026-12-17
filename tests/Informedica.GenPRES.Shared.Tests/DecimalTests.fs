@@ -2,7 +2,6 @@
 /// rounded to them.
 module Informedica.GenPRES.Shared.Tests.DecimalTests
 
-open System.Globalization
 open Expecto
 open Expecto.Flip
 open FsCheck
@@ -10,38 +9,7 @@ open FsCheck
 open Informedica.GenPRES.Shared
 
 
-/// The Math of .NET, which the Math module of the contract hides in this file.
-type SystemMath = System.Math
-
-
 let config = { FsCheckConfig.defaultConfig with maxTest = 1000 }
-
-
-/// The place of the first significant digit of a float, read from the shortest text that gives
-/// the float back: 1 for 99.99999999999999, -6 for 1E-06 and -2 for 0.066.
-let firstDigitPlace (f: float) =
-    let text = (abs f).ToString("R", CultureInfo.InvariantCulture)
-
-    match text.Split 'E' with
-    | [| _; exponent |] -> int exponent
-    | _ ->
-        match text.Split '.' with
-        | [| "0"; fraction |] -> -(fraction |> Seq.takeWhile ((=) '0') |> Seq.length) - 1
-        | parts -> parts[0].Length - 1
-
-
-/// The number of decimals that the place of the first digit gives for n significant digits.
-let expectedDecimals n f = if n <= 0 then 0 else max 0 (n - 1 - firstDigitPlace f)
-
-
-/// The float that lies the given number of floats above a float, or below it when negative.
-let rec neighbour steps (f: float) =
-    if steps = 0 then
-        f
-    elif steps > 0 then
-        f |> SystemMath.BitIncrement |> neighbour (steps - 1)
-    else
-        f |> SystemMath.BitDecrement |> neighbour (steps + 1)
 
 
 [<Tests>]
@@ -132,137 +100,6 @@ let tests =
                 ]
 
             testList
-                "Math.getPrecision"
-                [
-                    // the float, the number of significant digits and the expected number of decimals
-                    for f, n, exp in
-                        [
-                            0.0666, 2, 3
-                            0.0666, 3, 4
-                            6.6666, 2, 1
-                            6.6666, 3, 2
-                            66.666, 1, 0
-                            0.6666, 1, 1
-                            1., 3, 2
-                            0.1, 1, 1
-                            0.001, 2, 4
-                            1000., 2, 0
-                            0.00012, 2, 5
-                            // written with an exponent under .NET
-                            0.0000666, 2, 6
-                            0.00001, 1, 5
-                            // written with an exponent in the browser too
-                            0.0000001234, 3, 9
-                            1e-10, 2, 11
-                            // a large float is written with an exponent as well
-                            1e21, 3, 0
-                            1.5e22, 3, 0
-                            0., 3, 3
-                            6.6666, -1, 0
-                        ] do
-                        test $"%g{f} with %i{n} significant digits needs %i{exp} decimals" {
-                            f |> Math.getPrecision n |> Expect.equal "the number of decimals" exp
-                        }
-
-                    for f in [ infinity; -infinity; nan ] do
-                        test $"%f{f} with 3 significant digits gives 3 and does not throw" {
-                            f |> Math.getPrecision 3 |> Expect.equal "the number of digits asked for" 3
-                        }
-
-                    // each power of ten, and the values just below and above it
-                    for k in -15 .. 20 do
-                        for text in [ $"1e%i{k}"; $"9.999999e%i{k}"; $"1.000001e%i{k}"; $"5e%i{k}" ] do
-                            test $"%s{text} with 1 significant digit needs %i{max 0 -k} decimals" {
-                                text
-                                |> float
-                                |> Math.getPrecision 1
-                                |> Expect.equal "the number of decimals" (max 0 -k)
-                            }
-
-                    testPropertyWithConfig
-                        config
-                        "the float gives the same number of decimals as the same value as a decimal"
-                    <| fun (whole: int) (decimals: byte) (n: byte) ->
-                        let d, n = decimal whole / pown 10m (int decimals % 13), int n % 10
-
-                        d |> float |> Math.getPrecision n = (d |> Decimal.getPrecision n)
-
-                    test "99.99999999999999 with 16 significant digits needs 14 decimals" {
-                        99.99999999999999
-                        |> Math.getPrecision 16
-                        |> Expect.equal "the number of decimals" 14
-                    }
-
-                    testPropertyWithConfig config "any float needs the decimals that its first digit gives"
-                    <| fun (f: NormalFloat) (n: byte) ->
-                        let f, n = f.Get, int n % 18
-
-                        f = 0. || f |> Math.getPrecision n = expectedDecimals n f
-
-                    testPropertyWithConfig
-                        config
-                        "a float at or next to a power of ten needs the decimals that its first digit gives"
-                    <| fun (k: int) (steps: int) (n: byte) ->
-                        let f = float $"1e%i{k % 301}" |> neighbour (steps % 4)
-
-                        f |> Math.getPrecision (int n % 18) = expectedDecimals (int n % 18) f
-
-                    testPropertyWithConfig config "a negative float needs the same decimals as the positive float"
-                    <| fun (f: NormalFloat) (n: byte) ->
-                        f.Get |> Math.getPrecision (int n) = (-f.Get |> Math.getPrecision (int n))
-
-                    testPropertyWithConfig config "getPrecision does not throw for any float"
-                    <| fun (f: float) (n: int) ->
-                        f |> Math.getPrecision n |> ignore
-                        true
-                ]
-
-            testList
-                "Math.fixPrecision"
-                [
-                    test "the float 3000000000.6 with 3 significant digits keeps its whole part" {
-                        3000000000.6
-                        |> Math.fixPrecision 3
-                        |> Expect.equal "the whole number" 3000000001.
-                    }
-
-                    test "the float 0.0000666 with 2 significant digits rounds to 0.000067" {
-                        0.0000666 |> Math.fixPrecision 2 |> Expect.equal "the rounded value" 0.000067
-                    }
-
-                    test "99.99999999999999 with 16 significant digits stays as it is" {
-                        99.99999999999999
-                        |> Math.fixPrecision 16
-                        |> Expect.equal "the same value" 99.99999999999999
-                    }
-
-                    testPropertyWithConfig
-                        config
-                        "fixPrecision moves a float by at most half of the last digit that it keeps"
-                    <| fun (k: int) (steps: int) (mantissa: NormalFloat) (n: byte) ->
-                        // Math.Round is itself not exact near 15 digits, so the property stays below that
-                        let n = 1 + int n % 10
-                        // a float at or next to a power of ten, and any float of that size
-                        let power = float $"1e%i{k % 13}"
-
-                        [ power |> neighbour (steps % 4); power * (1. + abs mantissa.Get % 9.) ]
-                        |> List.forall (fun f ->
-                            let half = 0.5 * 10. ** float (firstDigitPlace f - n + 1)
-
-                            f |> Math.getPrecision n > 15
-                            || abs (Math.fixPrecision n f - f) <= half * 1.0000001
-                        )
-
-                    test "a negative precision leaves the float as it is" {
-                        12.3456789 |> Math.fixPrecision -1 |> Expect.equal "unchanged" 12.3456789
-                    }
-
-                    test "the float -0.1 with 0 significant digits is zero, without a minus sign" {
-                        -0.1 |> Math.fixPrecision 0 |> string |> Expect.equal "no minus sign" "0"
-                    }
-                ]
-
-            testList
                 "toStringNumberNLWithoutTrailingZerosFixPrecision"
                 [
                     // the value, the number of significant digits and the expected text
@@ -289,30 +126,6 @@ let tests =
                             |> Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision n
                             |> Expect.equal "the Dutch text" exp
                         }
-
-                    // the value and the expected text at 3 significant digits
-                    for d, exp in
-                        [
-                            0.00123m, "0,00123"
-                            1m / 3m, "0,333"
-                            12.55m, "12,6"
-                            125.55m, "126"
-                            1234.6m, "1\u202F235"
-                            105m, "105"
-                            0m, "0"
-                        ] do
-                        test $"the decimal %M{d} without a precision is %s{exp}" {
-                            d
-                            |> Decimal.toStringNumberNLWithoutTrailingZeros
-                            |> Expect.equal "the Dutch text" exp
-                        }
-
-                    // 3 000 000 000 is above the largest 32 bit whole number
-                    test "the decimal 3000000000 without a precision prints in full" {
-                        3000000000m
-                        |> Decimal.toStringNumberNLWithoutTrailingZeros
-                        |> Expect.equal "the Dutch text" "3\u202F000\u202F000\u202F000"
-                    }
 
                     test "the decimal 3000000000.6 with 3 significant digits keeps its whole part" {
                         3000000000.6m

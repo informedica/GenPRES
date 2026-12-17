@@ -2,6 +2,7 @@ module Informedica.GenPRES.Client.Core.Tests.Models.TotalsDisplayTests
 
 open Expecto
 open Expecto.Flip
+open Informedica.GenPRES.Shared.Localization
 open Informedica.GenPRES.Shared.Types
 open Informedica.GenPRES.Shared.Models
 open Informedica.GenPRES.Client.Core.Models
@@ -209,13 +210,13 @@ let tests =
                         Min = Some 22.7m
                         Max = Some 42.7m
                     }
-                |> TotalsDisplay.remainingVolumeText intake
+                |> TotalsDisplay.remainingVolumeText Dutch intake
                 |> Expect.equal "the range" (Some "22,7 - 42,7 ml/kg/dag")
             }
 
             test "a remaining volume with only a minimum shows the minimum" {
                 Some { noNorm with Min = Some 22.7m }
-                |> TotalsDisplay.remainingVolumeText intake
+                |> TotalsDisplay.remainingVolumeText Dutch intake
                 |> Expect.equal "the minimum" (Some "min 22,7 ml/kg/dag")
             }
 
@@ -223,12 +224,14 @@ let tests =
                 let intake = [ { totalOf TotalItem.Volume with Unit = "ml/dag" } ]
 
                 Some { noNorm with Min = Some 22.7m }
-                |> TotalsDisplay.remainingVolumeText intake
+                |> TotalsDisplay.remainingVolumeText Dutch intake
                 |> Expect.equal "the minimum per day" (Some "min 22,7 ml/dag")
             }
 
             test "no remaining volume has no text" {
-                None |> TotalsDisplay.remainingVolumeText intake |> Expect.equal "no text" None
+                None
+                |> TotalsDisplay.remainingVolumeText Dutch intake
+                |> Expect.equal "no text" None
             }
 
             test "a volume total above its norm is above the norm" {

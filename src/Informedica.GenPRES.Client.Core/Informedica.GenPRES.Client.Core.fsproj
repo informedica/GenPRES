@@ -10,6 +10,7 @@
   -->
   <ItemGroup>
     <!-- the code from Shared the client alone uses; it reads only Shared -->
+    <Compile Include="Models/NumberText.fs" />
     <Compile Include="Models/Terms.fs" />
     <Compile Include="Models/LocalizationText.fs" />
     <Compile Include="Models/RenalFunctionText.fs" />
