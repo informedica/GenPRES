@@ -543,87 +543,13 @@ module OrderPlan =
             |]
 
         let rows =
-            let parseVals = OrderDisplay.Variable.renderValues lang 3
-
             match orderPlan with
             | OrderPlanView.Settled(tp, _)
             | OrderPlanView.Changing(tp, _) ->
                 OrderPlan.orders tp
                 |> Array.map _.Order
-                |> Array.mapi (fun i o ->
-                    let freq =
-                        if o.Schedule.IsDiscontinuous || o.Schedule.IsTimed then
-                            o.Schedule.Frequency.Variable |> OrderDisplay.Variable.renderValue lang 3
-                        else if o.Schedule.IsContinuous then
-                            o.Orderable.Dose.Rate.Variable |> OrderDisplay.Variable.renderValue lang 3
-                        else
-                            ""
-
-                    let itms =
-                        match o.Orderable.Components |> Array.tryHead with
-                        | Some c -> c.Items |> Array.filter (_.IsAdditional >> not)
-                        | _ -> [||]
-
-                    let qty =
-                        if
-                            o.Schedule.IsDiscontinuous
-                            || o.Schedule.IsTimed
-                            || o.Schedule.IsOnce
-                            || o.Schedule.IsOnceTimed
-                        then
-                            itms |> Array.map _.Dose.Quantity.Variable |> parseVals
-                        else if o.Schedule.IsContinuous then
-                            itms
-                            |> Array.tryHead
-                            |> Option.map (fun i ->
-                                i.OrderableQuantity.Variable |> OrderDisplay.Variable.renderValue lang 3
-                            )
-                            |> Option.defaultValue ""
-                        else
-                            ""
-
-                    let sol =
-                        if
-                            o.Schedule.IsDiscontinuous
-                            || o.Schedule.IsTimed
-                            || o.Schedule.IsOnce
-                            || o.Schedule.IsOnceTimed
-                        then
-                            o.Orderable.Dose.Quantity.Variable |> OrderDisplay.Variable.renderValue lang 3
-                        else if o.Schedule.IsContinuous then
-                            o.Orderable.OrderableQuantity.Variable
-                            |> OrderDisplay.Variable.renderValue lang 3
-                        else
-                            ""
-
-                    // An order without a per kg or per m2 limit leaves the adjusted dose empty, so the dose
-                    // itself is shown.
-                    let adjustedOr adj dose =
-                        if adj |> OrderDisplay.Variable.renderValue lang 3 = "" then
-                            dose
-                        else
-                            adj
-
-                    let dose =
-                        if o.Schedule.IsDiscontinuous || o.Schedule.IsTimed then
-                            itms
-                            |> Array.map (fun i -> adjustedOr i.Dose.PerTimeAdjust.Variable i.Dose.PerTime.Variable)
-                            |> parseVals
-                        else if o.Schedule.IsContinuous then
-                            itms
-                            |> Array.tryHead
-                            |> Option.map (fun i ->
-                                adjustedOr i.Dose.RateAdjust.Variable i.Dose.Rate.Variable
-                                |> OrderDisplay.Variable.renderValue lang 3
-                            )
-                            |> Option.defaultValue ""
-
-                        else if o.Schedule.IsOnce || o.Schedule.IsOnceTimed then
-                            itms
-                            |> Array.map (fun i -> adjustedOr i.Dose.QuantityAdjust.Variable i.Dose.Quantity.Variable)
-                            |> parseVals
-                        else
-                            ""
+                |> Array.map (fun o ->
+                    let textOf column = o |> PlanCellPolicy.textOf lang column
 
                     {|
                         cells =
@@ -642,19 +568,19 @@ module OrderPlan =
                                 |}
                                 {|
                                     field = "frequency"
-                                    value = $"{freq}"
+                                    value = textOf PlanCellPolicy.Column.Frequency
                                 |}
                                 {|
                                     field = "quantity"
-                                    value = $"{qty}"
+                                    value = textOf PlanCellPolicy.Column.Quantity
                                 |}
                                 {|
                                     field = "solution"
-                                    value = $"{sol}"
+                                    value = textOf PlanCellPolicy.Column.Solution
                                 |}
                                 {|
                                     field = "dose"
-                                    value = $"{dose}"
+                                    value = textOf PlanCellPolicy.Column.Dose
                                 |}
                             |]
                         actions = None

@@ -89,6 +89,13 @@ module OrderDisplay =
             |> Option.defaultValue false
 
 
+        /// Whether the variable has at least one value, or a range to show when it has no values.
+        let hasValsOrRange (ovar: OrderVariable) =
+            match ovar.Variable.Vals with
+            | Some vu -> vu.Value |> Array.isEmpty |> not
+            | None -> ovar.Variable.Min.IsSome && ovar.Variable.Max.IsSome
+
+
         let isNavigable (ovar: OrderVariable) =
             if ovar |> isSolved then
                 false

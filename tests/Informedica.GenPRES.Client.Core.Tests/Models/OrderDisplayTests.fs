@@ -168,6 +168,28 @@ let displayStringTests =
         ]
 
 
+[<Tests>]
+let hasValsOrRangeTests =
+    testList
+        "OrderVariable hasValsOrRange"
+        [
+            test "a minimum and a maximum without values are a range" {
+                rangeVar "mg" 1m 4m
+                |> orderVar
+                |> OrderDisplay.OrderVariable.hasValsOrRange
+                |> Expect.isTrue "should be a range"
+            }
+
+            test "a minimum without a maximum is no range" {
+                let var = rangeVar "mg" 1m 4m
+                { var with Max = None }
+                |> orderVar
+                |> OrderDisplay.OrderVariable.hasValsOrRange
+                |> Expect.isFalse "should not be a range"
+            }
+        ]
+
+
 let perDayValues vu =
     vu
     |> OrderDisplay.perDay
