@@ -94,7 +94,7 @@ let failures (name, actions) =
     ||> List.fold (fun (ord, fails) action ->
         match
             ord
-            |> OrderProcessor.OrderAction.run Order.ValueCaps.defaults OrderLogging.noOp action
+            |> OrderProcessor.OrderAction.run Order.ValueCaps.defaults OrderLogging.noOp [ action ]
         with
         | Ok next ->
             match next |> notPositive with

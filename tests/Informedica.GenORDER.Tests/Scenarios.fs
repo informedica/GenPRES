@@ -2091,6 +2091,30 @@ let amfoTwoStrengths =
         )
 
 
+/// amfoTwoStrengths with the norm dose of 4 mg/kg/dag: a norm dose on a component in two concentrations.
+let amfoTwoStrengthsNorm =
+    let du =
+        Units.Mass.milliGram
+        |> ValueUnit.per Units.Weight.kiloGram
+        |> ValueUnit.per Units.Time.day
+
+    amfoTwoStrengths
+    |> mapSubstances
+        "amfotericine b liposomaal"
+        (fun sub ->
+            if sub.Name = "amfotericine b liposomaal" then
+                { sub with
+                    Dose =
+                        sub.Dose
+                        |> Option.map (fun d ->
+                            { d with PerTimeAdjust = 4N |> ValueUnit.singleWithUnit du |> MinMax.createExact }
+                        )
+                }
+            else
+                sub
+        )
+
+
 /// amfoTwoStrengths as a timed order over one to two hours: its dose quantity is a list until it is
 /// picked, so its rate stays a range until then.
 let amfoTwoStrengthsTimed =

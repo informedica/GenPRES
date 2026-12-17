@@ -1402,10 +1402,11 @@ module OrderProcessor =
             | _ -> []
 
 
-    /// Returns the effects of an action on an order and runs the action, once per combination of concentrations when a
+    /// Returns the effects of an action on an order and runs actions, once per combination of concentrations when a
     /// component has several concentrations.
     module OrderAction =
 
+        open FsToolkit.ErrorHandling
         open Informedica.Utils.Lib.BCL
         open Informedica.GenUnits.Lib
 
@@ -1770,15 +1771,13 @@ module OrderProcessor =
 
                         OrderEffect.SolveOrder SolveMode.Values
                     ]
-            | OrderAction.CalcConstraints ->
+            | OrderAction.CalcConstraints -> Ok calculateConstraints
+            | OrderAction.PresetMedian -> Ok(ord |> presetEffects)
+            // The norm dose needs dose values. When making them or setting the norm dose fails, the order stays as
+            // it was.
+            | OrderAction.SetNormDose ->
                 Ok
                     [
-                        yield! calculateConstraints
-                        // The median preset comes before the norm dose, so a norm dose cannot leave component
-                        // quantities that no complete order with that dose reaches.
-                        yield! ord |> presetEffects
-                        // The norm dose needs dose values. When making them or setting the norm dose fails, the
-                        // order stays as the preset left it.
                         if ord |> hasNormDose && ord |> hasAtMostTwoComponents then
                             OrderEffect.KeepOrderOnFailure
                                 [
@@ -1902,16 +1901,31 @@ module OrderProcessor =
         let maxUnionValues = 200
 
 
-        /// Runs an action. A failure returns the order as it was before the action. When a component has
-        /// more than one concentration, the action runs once per combination of concentrations, in parallel,
-        /// with the effects decided on the original order. The result is the union of the runs that succeed,
-        /// so no value of one concentration is combined with a value of another. When every run fails, the
-        /// first failure is returned. When the union cannot be listed, the action runs on the whole order;
-        /// the rates of an order whose rate waits for its dose quantity count as listed.
-        let runPerConcentration caps logger action ord =
-            match ord |> effects action with
+        /// The actions CalcMinMax runs: the constraints, then the median preset, then the norm dose. The preset comes
+        /// before the norm dose, so a norm dose cannot leave component quantities that no complete order with that dose
+        /// reaches.
+        let calcMinMax =
+            [
+                OrderAction.CalcConstraints
+                OrderAction.PresetMedian
+                OrderAction.SetNormDose
+            ]
+
+
+        /// Runs the actions as one: the effects of every action are decided on the original order and run in the
+        /// order of the actions. A failure returns the order as it was before the actions. When a component has
+        /// more than one concentration, the effects run once per combination of concentrations, in parallel. The
+        /// result is the union of the runs that succeed, so no value of one concentration is combined with a value
+        /// of another. When every run fails, the first failure is returned. When the union cannot be listed, the
+        /// effects run on the whole order; the rates of an order whose rate waits for its dose quantity count as
+        /// listed.
+        let runPerConcentration caps logger actions ord =
+            // A norm dose set on the union of the runs no longer finds the combinations of concentrations, so the
+            // actions of CalcMinMax run within each run.
+            match actions |> List.traverseResultM (fun action -> ord |> effects action) with
             | Error f -> Error(ord, f)
             | Ok effs ->
+                let effs = effs |> List.concat
                 let setBack = OrderEffect.setBackNames ord effs
                 let setsBack (ovar: OrderVariable) = setBack |> Set.contains ovar.Variable.Name
                 let runOne log o =
@@ -1952,7 +1966,7 @@ module OrderProcessor =
                     match results |> List.choose Result.toOption with
                     | [] -> results |> List.head |> Result.mapError (fun (_, f) -> ord, f)
                     // A union that becomes a range would offer values that no concentration allows, so
-                    // the action runs on the whole order. A waiting rate offers no values, so it stays a
+                    // the effects run on the whole order. A waiting rate offers no values, so it stays a
                     // range on an increment.
                     | oks when oks |> isListedUnion waiting maxUnionValues |> not -> runWhole ()
                     | oks ->
@@ -1968,13 +1982,13 @@ module OrderProcessor =
         let offered = waitingRatesToRanges >> orderableConcentrationsToRanges
 
 
-        /// Runs an action as runPerConcentration and returns the order with only the value lists it offers.
-        let run caps logger action ord =
-            ord |> runPerConcentration caps logger action |> Result.map offered
+        /// Runs the actions as runPerConcentration and returns the order with only the value lists it offers.
+        let run caps logger actions ord =
+            ord |> runPerConcentration caps logger actions |> Result.map offered
 
 
-    /// Maps an order command or a property command to the action of the order program. Returns None for a command that
-    /// the pipeline processes.
+    /// Maps an order command or a property command to the actions of the order program. Returns None for a command
+    /// that the pipeline processes.
     module CommandBridge =
 
         /// Returns the order program action for a property command, or None for ComponentInStock,
@@ -2057,30 +2071,30 @@ module OrderProcessor =
             | ComponentInStock _ -> None
 
 
-        /// Returns the order and the order program action for a command, or None for a command that
+        /// Returns the order and the order program actions for a command, or None for a command that
         /// the pipeline processes.
         let ofOrderCommand =
             function
-            | CalcMinMax ord -> Some(ord, OrderAction.CalcConstraints)
-            | CalcValues ord -> Some(ord, OrderAction.CalcValues)
-            | ReCalcValues ord -> Some(ord, OrderAction.Reset)
+            | CalcMinMax ord -> Some(ord, OrderAction.calcMinMax)
+            | CalcValues ord -> Some(ord, [ OrderAction.CalcValues ])
+            | ReCalcValues ord -> Some(ord, [ OrderAction.Reset ])
             // The adjust value is set before the action, so the action starts from an order with that value.
-            | Readjust(ord, adjust) -> Some(ord |> withAdjustValue adjust, OrderAction.Readjust)
-            | SetComponentQuantities(ord, qtys) -> Some(ord, OrderAction.SetComponentQuantities qtys)
-            | SetDoseAndRate(ord, dose, rate) -> Some(ord, OrderAction.SetDoseAndRate(dose, rate))
-            | ChangeProperty(ord, cmd) -> cmd |> ofChangeProperty |> Option.map (fun action -> ord, action)
+            | Readjust(ord, adjust) -> Some(ord |> withAdjustValue adjust, [ OrderAction.Readjust ])
+            | SetComponentQuantities(ord, qtys) -> Some(ord, [ OrderAction.SetComponentQuantities qtys ])
+            | SetDoseAndRate(ord, dose, rate) -> Some(ord, [ OrderAction.SetDoseAndRate(dose, rate) ])
+            | ChangeProperty(ord, cmd) -> cmd |> ofChangeProperty |> Option.map (fun action -> ord, [ action ])
             | IncreaseIncrements _
             | SolveOrder _ -> None
 
 
-    /// Processes an order by the command. A command with an order program action runs as that action,
+    /// Processes an order by the command. A command with order program actions runs as those actions,
     /// any other command through its pipeline. Either way the result has only the value lists the order
     /// offers. A refusal by the order program returns no solver messages.
     let processPipelineWith caps logger cmd =
         match cmd |> CommandBridge.ofOrderCommand with
-        | Some(ord, action) ->
+        | Some(ord, actions) ->
             ord
-            |> OrderAction.run caps logger action
+            |> OrderAction.run caps logger actions
             |> Result.mapError (fun (o, f) -> o, f |> ActionFailure.toMessages)
         | None -> cmd |> processCommandWith caps logger |> Result.map OrderAction.offered
 

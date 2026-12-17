@@ -491,10 +491,14 @@ module Types =
     type OrderAction =
         /// Calculates the constraints of an order made from its medication: applies the defined constraints,
         /// solves for min and max, coarsens the increments and stores the result as the calculated constraints.
-        /// An order with two or more components, each with one concentration, is then preset to the median of
-        /// each component quantity, and of the rate when the rate waits for the dose quantity. The norm dose is
-        /// set last, when there is one.
         | CalcConstraints
+        /// Presets an order with two or more components, each with one concentration, to the median of each
+        /// component quantity, and of the rate when the rate waits for the dose quantity. Changes nothing on any
+        /// other order.
+        | PresetMedian
+        /// Sets the norm dose of an order with a norm dose and at most two components. Changes nothing on any
+        /// other order.
+        | SetNormDose
         /// Select a value for one variable.
         | Set of OrderVariableReference * Choice
         /// Recalculates one variable: sets it and the variables that depend on it back, and leaves the rest.

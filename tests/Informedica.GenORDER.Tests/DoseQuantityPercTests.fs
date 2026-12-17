@@ -723,12 +723,12 @@ let rateRuleTests =
                      |> OrderProcessor.OrderAction.run
                          Order.ValueCaps.defaults
                          OrderLogging.noOp
-                         OrderAction.CalcConstraints
+                         OrderProcessor.OrderAction.calcMinMax
                      |> Result.bind (
                          OrderProcessor.OrderAction.run
                              Order.ValueCaps.defaults
                              OrderLogging.noOp
-                             OrderAction.CalcValues
+                             [ OrderAction.CalcValues ]
                      )
                      |> function
                          | Ok ord -> ord
