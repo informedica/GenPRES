@@ -1,9 +1,10 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Decides which cells of the order plan table the user can step, and which order variable a cell steps. A cell can be
-/// stepped only when its order context is not locked, the variable may be changed in the plan, and the value has steps.
+/// Decides which values each column of the order plan table shows, which cells the user can step, and which order
+/// variable a cell steps. A cell can be stepped only when its order context is not locked, the variable may be changed in the plan, and the value has steps.
 module PlanCellPolicy =
 
+    open Informedica.GenPRES.Client.Core.Models
     open Informedica.GenPRES.Shared.Types
 
 
@@ -20,34 +21,95 @@ module PlanCellPolicy =
         | Quantity
         /// The orderable dose quantity, or the orderable quantity of a continuous order.
         | Solution
-        /// The adjusted dose.
+        /// The adjusted dose, or the dose itself without an adjusted dose.
         | Dose
+
+
+    /// Returns the items whose dose the table shows: the items of the first component without the additional items.
+    let dosedItems (ord: Order) =
+        ord.Orderable.Components
+        |> Array.tryHead
+        |> Option.map (_.Items >> Array.filter (_.IsAdditional >> not))
+        |> Option.defaultValue [||]
+
+
+    /// Returns the adjusted dose and the dose itself of an item, by the schedule of the order: the dose rate of a
+    /// continuous order, the dose per time of a discontinuous or timed order, and the dose quantity of any other order.
+    let itemDoses (ord: Order) (item: Item) =
+        let schedule = ord.Schedule
+
+        if schedule.IsContinuous then
+            {|
+                Adjusted = item.Dose.RateAdjust
+                Absolute = item.Dose.Rate
+            |}
+        elif schedule.IsDiscontinuous || schedule.IsTimed then
+            {|
+                Adjusted = item.Dose.PerTimeAdjust
+                Absolute = item.Dose.PerTime
+            |}
+        else
+            {|
+                Adjusted = item.Dose.QuantityAdjust
+                Absolute = item.Dose.Quantity
+            |}
+
+
+    /// Returns the dose of an item that the table shows: the adjusted dose when it has a value, otherwise the dose
+    /// itself. A dose without a limit per kg or per m2 leaves the adjusted dose without values.
+    let shownDose (ord: Order) (item: Item) =
+        let doses = item |> itemDoses ord
+
+        if doses.Adjusted |> OrderDisplay.OrderVariable.hasValsOrRange then
+            doses.Adjusted
+        else
+            doses.Absolute
+
+
+    /// Returns the order variables whose values a column shows, by the schedule of the order. Empty for the medication
+    /// and the route, and for the frequency of an order without a frequency or a continuous dose rate.
+    let shownIn (column: Column) (ord: Order) =
+        let schedule = ord.Schedule
+        let items = ord |> dosedItems
+
+        match column with
+        | Column.Medication
+        | Column.Route -> [||]
+        | Column.Frequency when schedule.IsDiscontinuous || schedule.IsTimed -> [| schedule.Frequency |]
+        | Column.Frequency when schedule.IsContinuous -> [| ord.Orderable.Dose.Rate |]
+        | Column.Frequency -> [||]
+        | Column.Quantity when schedule.IsContinuous -> items |> Array.map _.OrderableQuantity
+        | Column.Quantity -> items |> Array.map _.Dose.Quantity
+        | Column.Solution when schedule.IsContinuous -> [| ord.Orderable.OrderableQuantity |]
+        | Column.Solution -> [| ord.Orderable.Dose.Quantity |]
+        | Column.Dose -> items |> Array.map (shownDose ord)
+
+
+    /// Returns the text of the values a column shows, with the numbers in the language lang: a single value or range
+    /// as it is, and the values of several items grouped by unit. Empty without values.
+    let textOf lang (column: Column) (ord: Order) =
+        // the text of several values takes the spaces out of each value, so a single value keeps its own text
+        match ord |> shownIn column |> Array.map _.Variable with
+        | [| var |] -> var |> OrderDisplay.Variable.renderValue lang 3
+        | vars -> vars |> OrderDisplay.Variable.renderValues lang 3
 
 
     /// Returns the field and order variable with a step command that a column shows, by the schedule of
     /// the order; None when the column has no such variable. For a continuous order the frequency column
     /// shows the dose rate, and the solution column shows the orderable quantity, which has no step command.
     let fieldOf (column: Column) (ord: Order) : (QuantityModePolicy.Field * OrderVariable) option =
-        let schedule = ord.Schedule
+        let field =
+            match column with
+            | Column.Frequency when ord.Schedule.IsContinuous -> Some QuantityModePolicy.Field.DoseRate
+            | Column.Frequency -> Some QuantityModePolicy.Field.Frequency
+            | Column.Solution when ord.Schedule.IsContinuous |> not -> Some QuantityModePolicy.Field.DoseQuantity
+            | Column.Solution
+            | Column.Medication
+            | Column.Route
+            | Column.Quantity
+            | Column.Dose -> None
 
-        match column with
-        | Column.Frequency when schedule.IsDiscontinuous || schedule.IsTimed ->
-            Some(QuantityModePolicy.Field.Frequency, schedule.Frequency)
-        | Column.Frequency when schedule.IsContinuous ->
-            Some(QuantityModePolicy.Field.DoseRate, ord.Orderable.Dose.Rate)
-        | Column.Solution when
-            schedule.IsDiscontinuous
-            || schedule.IsTimed
-            || schedule.IsOnce
-            || schedule.IsOnceTimed
-            ->
-            Some(QuantityModePolicy.Field.DoseQuantity, ord.Orderable.Dose.Quantity)
-        | Column.Frequency
-        | Column.Solution
-        | Column.Medication
-        | Column.Route
-        | Column.Quantity
-        | Column.Dose -> None
+        Option.map2 (fun field ovar -> field, ovar) field (ord |> shownIn column |> Array.tryHead)
 
 
     /// Returns the field and order variable that a cell of a context steps in the given plan; None when the

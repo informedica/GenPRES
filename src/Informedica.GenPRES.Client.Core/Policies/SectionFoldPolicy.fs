@@ -32,13 +32,6 @@ module SectionFoldPolicy =
         ovar.Variable.Vals |> Option.exists (fun v -> v.Value |> Array.isEmpty |> not)
 
 
-    /// Whether the variable has at least one value, or a range to show when it has no values.
-    let hasValsOrRange (ovar: OrderVariable) =
-        match ovar.Variable.Vals with
-        | Some vu -> vu.Value |> Array.isEmpty |> not
-        | None -> ovar.Variable.Min.IsSome && ovar.Variable.Max.IsSome
-
-
     /// The component named componentName, or the first component when the name is None. None when no component has
     /// the name.
     let selectedComponent componentName (ord: Order) =
@@ -84,7 +77,7 @@ module SectionFoldPolicy =
                 if sch.IsContinuous then
                     if useAdjust then itm.Dose.RateAdjust else itm.Dose.Rate
             ]
-            |> List.filter hasValsOrRange
+            |> List.filter OrderDisplay.OrderVariable.hasValsOrRange
 
 
     /// The variables the administration section shows, under the conditions of its fields: the frequency for a
@@ -95,13 +88,19 @@ module SectionFoldPolicy =
         let sch = ord.Schedule
 
         [
-            if (sch.IsDiscontinuous || sch.IsTimed) && hasValsOrRange sch.Frequency then
+            if
+                (sch.IsDiscontinuous || sch.IsTimed)
+                && OrderDisplay.OrderVariable.hasValsOrRange sch.Frequency
+            then
                 sch.Frequency
-            if not sch.IsContinuous && hasValsOrRange ord.Orderable.Dose.Quantity then
+            if
+                not sch.IsContinuous
+                && OrderDisplay.OrderVariable.hasValsOrRange ord.Orderable.Dose.Quantity
+            then
                 ord.Orderable.Dose.Quantity
             if sch.IsContinuous || sch.IsTimed || sch.IsOnceTimed then
                 ord.Orderable.Dose.Rate
-            if hasValsOrRange sch.Time then
+            if OrderDisplay.OrderVariable.hasValsOrRange sch.Time then
                 sch.Time
         ]
 
@@ -131,7 +130,7 @@ module SectionFoldPolicy =
             |> Option.filter (fun _ -> multiComponent)
             |> Option.map _.OrderableQuantity
             |> Option.filter (fun ovar ->
-                hasValsOrRange ovar
+                OrderDisplay.OrderVariable.hasValsOrRange ovar
                 || ovar
                    |> QuantityModePolicy.decideFor QuantityModePolicy.Field.ComponentQuantity ord
                    |> hasSteps
