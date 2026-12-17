@@ -7,6 +7,7 @@ module Queries =
 
     open System
     open System.Text.RegularExpressions
+    open FsToolkit.ErrorHandling
 
 
     /// What the code needs of a query: the SQL parameters and placeholders its text must hold and the columns it must
@@ -22,6 +23,21 @@ module Queries =
             /// The columns the code reads, by name.
             Columns: string list
         }
+
+
+    /// Why the queries file gives no queries.
+    [<RequireQualifiedAccess>]
+    type ParseError =
+        /// The file has SQL before the first name line.
+        | SqlBeforeName
+        /// The file has a query with a name the code does not know.
+        | UnknownQuery of query: string
+        /// The file has more than one query with this name.
+        | DuplicateQuery of query: string
+        /// The file has no query with this name, or the query is empty.
+        | MissingQuery of query: string
+        /// The query with this name has the problems that the function problems returns.
+        | InvalidQuery of query: string * problems: string list
 
 
     /// The placeholder of the schema of the source.
@@ -125,6 +141,68 @@ module Queries =
             for p in placeholders |> List.except (schemaPlaceholder :: contract.Placeholders) do
                 $"the placeholder {{%s{p}}} is unknown"
         ]
+
+
+    /// Returns true when the text of a query holds only white space, comments and string literals.
+    let isBlank sql = removeStringsAndComments sql |> String.IsNullOrWhiteSpace
+
+
+    /// Splits the text of the queries file into the named queries: a line "-- name: admissions" starts a query, which
+    /// runs to the next name line. A query keeps its text with its comments, without the white space around it and
+    /// with each Windows line ending made a single line feed. Returns an error when SQL comes before the first name
+    /// line.
+    let split text =
+        // The text before the first name line, then the name and the text of each query in turn.
+        let parts =
+            Regex.Split(text, @"^[ \t]*--[ \t]*name[ \t]*:[ \t]*(\S+)[ \t\r]*$", RegexOptions.Multiline)
+            |> Array.map _.Replace("\r\n", "\n").Trim()
+
+        if isBlank parts[0] then
+            parts
+            |> Array.tail
+            |> Array.chunkBySize 2
+            |> Array.map (fun part -> part[0], part[1])
+            |> List.ofArray
+            |> Ok
+        else
+            Error ParseError.SqlBeforeName
+
+
+    /// Parses the queries file: SQL with a line "-- name: " before each of the four queries. Returns the first error.
+    let parse text =
+        let names = [ admissions; signals; users; activePatient ] |> List.map _.Name
+
+        result {
+            let! queries = split text
+
+            do!
+                match queries |> List.map fst |> List.except names with
+                | [] -> Ok()
+                | name :: _ -> Error(ParseError.UnknownQuery name)
+
+            let query contract =
+                match queries |> List.filter (fst >> (=) contract.Name) |> List.map snd with
+                | [] -> Error(ParseError.MissingQuery contract.Name)
+                | [ sql ] when isBlank sql -> Error(ParseError.MissingQuery contract.Name)
+                | [ sql ] ->
+                    match problems contract sql with
+                    | [] -> Ok sql
+                    | problems -> Error(ParseError.InvalidQuery(contract.Name, problems))
+                | _ -> Error(ParseError.DuplicateQuery contract.Name)
+
+            let! admissionsSql = query admissions
+            let! signalsSql = query signals
+            let! usersSql = query users
+            let! activePatientSql = query activePatient
+
+            return
+                {
+                    Admissions = admissionsSql
+                    Signals = signalsSql
+                    Users = usersSql
+                    ActivePatient = activePatientSql
+                }
+        }
 
 
     /// Returns the columns of the contract that are not in the columns a query returns, compared without case.

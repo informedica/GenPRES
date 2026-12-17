@@ -30,10 +30,9 @@ let tests =
             test "the hospital number is a parameter, the ids are inlined" {
                 let sql = Sql.signalsQuery Sql.mv6 MappingTests.ids
                 sql |> Expect.stringContains "parameter" "@hn"
-                sql
-                |> Expect.stringContains "number ids" "IN (54, 42, 3640, 3641, 50, 51, 52, 53, 55, 56)"
-                sql |> Expect.stringContains "date ids" "IN (47)"
-                sql |> Expect.stringContains "text ids" "IN (5373)"
+                sql |> Expect.stringContains "number ids" "IN (2, 5, 7, 6, 3, 4)"
+                sql |> Expect.stringContains "date ids" "IN (1)"
+                sql |> Expect.stringContains "text ids" "IN (8)"
             }
 
             test "the signals of junk admissions are left out" {

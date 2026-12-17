@@ -11,10 +11,10 @@ let settings = MappingTests.settings
 let user =
     {
         UserId = 1
-        Login = "UMCU\\pjansen"
+        Login = "DEMO\\pjansen"
         FirstName = Some "Piet"
         LastName = Some "Jansen"
-        UserType = Some "Artsen"
+        UserType = Some "Demo doctor"
         Mail = Some " p.jansen@example.org "
         IsDeleted = false
         IsServiceUser = false
@@ -27,12 +27,12 @@ let tests =
         "Users"
         [
             test "a login of the identity provider is normalized to the bare login" {
-                [ "pjansen@umcutrecht.nl"; "UMCU\\pjansen"; " pjansen "; ""; null ]
+                [ "pjansen@example.org"; "DEMO\\pjansen"; " pjansen "; ""; null ]
                 |> List.map Users.normalizeLogin
                 |> Expect.equal "bare" [ "pjansen"; "pjansen"; "pjansen"; ""; "" ]
             }
 
-            test "an Artsen user is a prescriber with full name and mail" {
+            test "a Demo doctor user is a prescriber with full name and mail" {
                 [ user ]
                 |> Users.toRegisteredUser settings
                 |> Expect.equal
@@ -46,15 +46,15 @@ let tests =
             }
 
             test "the role of a user type is read from the settings, trimmed and without case" {
-                [ Some " artsen "; Some "VERPLEEGKUNDIGEN"; Some "Beheerders"; None ]
+                [ Some " demo doctor "; Some "DEMO NURSE"; Some "Demo admin"; None ]
                 |> List.map (List.singleton >> Users.role settings)
                 |> Expect.equal "roles" [ Some Role.Prescriber; Some Role.Reader; None; None ]
             }
 
             test "a prescriber type among other user types makes a prescriber" {
                 [
-                    { user with UserType = Some "Verpleegkundigen" }
-                    { user with UserType = Some "Beheerders" }
+                    { user with UserType = Some "Demo nurse" }
+                    { user with UserType = Some "Demo admin" }
                     user
                 ]
                 |> Users.toRegisteredUser settings
@@ -63,7 +63,7 @@ let tests =
             }
 
             test "a user without a listed user type, or without a profile, is not registered" {
-                [ { user with UserType = Some "Beheerders" } ]
+                [ { user with UserType = Some "Demo admin" } ]
                 |> Users.toRegisteredUser settings
                 |> Expect.isNone "an unlisted user type"
 
@@ -107,7 +107,7 @@ let tests =
                         ]
                 with
                 | Some u ->
-                    u.FullName |> Expect.equal "login" "UMCU\\pjansen"
+                    u.FullName |> Expect.equal "login" "DEMO\\pjansen"
                     u.MailAddress |> Expect.isNone "no mail"
                 | None -> failtest "a user"
             }

@@ -24,7 +24,7 @@ let tests =
                 queries.Signals
                 |> Expect.equal
                     "the signals query"
-                    "SELECT * FROM demo.S WHERE Hn = @hn AND (N IN (54, 42, 3640, 3641, 50, 51, 52, 53, 55, 56) OR D IN (47) OR T IN (5373))"
+                    "SELECT * FROM demo.S WHERE Hn = @hn AND (N IN (2, 5, 7, 6, 3, 4) OR D IN (1) OR T IN (8))"
 
                 [ queries.Admissions; queries.Users; queries.ActivePatient ]
                 |> Expect.equal
@@ -93,5 +93,75 @@ let tests =
                 [ "Login"; "Hospital" ]
                 |> Queries.missingColumns Queries.activePatient
                 |> Expect.equal "the missing column" [ "HospitalNumber" ]
+            }
+        ]
+
+
+[<Tests>]
+let parseTests =
+    let queriesSql = MappingTests.queriesSql
+
+    testList
+        "Queries.parse"
+        [
+            test "the named queries are read with their comments, with any line ending" {
+                [ queriesSql; queriesSql.Replace("\n", "\r\n") ]
+                |> List.map Queries.parse
+                |> List.distinct
+                |> Expect.equal "the test queries" [ Ok MappingTests.settings.Queries ]
+            }
+
+            test "a blank line, or a line that starts with a comment sign, in a string stays in the query" {
+                let admissionsSql = "SELECT 'first\n\n--second' AS Note FROM {schema}.A WHERE Hn = @hn"
+
+                queriesSql.Replace(MappingTests.settings.Queries.Admissions, admissionsSql)
+                |> Queries.parse
+                |> Result.map _.Admissions
+                |> Expect.equal "the query with the string" (Ok admissionsSql)
+            }
+
+            test "a query without one of its parameters or placeholders, or with an unknown placeholder, is an error" {
+                [
+                    // the comment of the query still holds @hn
+                    queriesSql.Replace("\nWHERE Hn = @hn", "\nWHERE Hn = @hnr")
+                    queriesSql.Replace("{dateIds}", "{dateId}")
+                    queriesSql.Replace(" AND T >= @since", "")
+                ]
+                |> List.map Queries.parse
+                |> Expect.equal
+                    "the three errors"
+                    [
+                        Error(Queries.ParseError.InvalidQuery("admissions", [ "the parameter @hn is missing" ]))
+                        Error(
+                            Queries.ParseError.InvalidQuery(
+                                "signals",
+                                [
+                                    "the placeholder {dateIds} is missing"
+                                    "the placeholder {dateId} is unknown"
+                                ]
+                            )
+                        )
+                        Error(Queries.ParseError.InvalidQuery("activePatient", [ "the parameter @since is missing" ]))
+                    ]
+            }
+
+            test "a missing, empty, unknown or double query, or SQL before the first name, is an error" {
+                [
+                    queriesSql.Substring(0, queriesSql.IndexOf "-- name: activePatient")
+                    queriesSql.Substring(0, queriesSql.IndexOf "SELECT * FROM {schema}.P")
+                    queriesSql.Replace("--name:users", "--name:user")
+                    queriesSql.Replace("--name:users", "--name:signals")
+                    "SELECT 1" + queriesSql
+                ]
+                |> List.map Queries.parse
+                |> Expect.equal
+                    "the five errors"
+                    [
+                        Error(Queries.ParseError.MissingQuery "activePatient")
+                        Error(Queries.ParseError.MissingQuery "activePatient")
+                        Error(Queries.ParseError.UnknownQuery "user")
+                        Error(Queries.ParseError.DuplicateQuery "signals")
+                        Error Queries.ParseError.SqlBeforeName
+                    ]
             }
         ]

@@ -5,6 +5,7 @@ module IntegrationTests
 //   GENPRES_PATIENT_DATA_IT                     mv6 or dataplatform
 //   GENPRES_PATIENT_DATA_IT_CONNECTION          the connection string (the production database for mv6)
 //   GENPRES_PATIENT_DATA_IT_ARCHIVE_CONNECTION  the mv6 archive database
+//   GENPRES_PATIENT_DATA_IT_MAPPING             the mapping file of the hospital, with its queries file beside it
 //   GENPRES_PATIENT_DATA_IT_PATIENT             a hospital number of a test patient that is admitted
 //   GENPRES_PATIENT_DATA_IT_LOGIN               a login of a user in the source
 
@@ -21,11 +22,12 @@ let env name =
     |> Option.filter (String.IsNullOrWhiteSpace >> not)
 
 
-/// The mapping of the demo file data/config/patient-data.json; an installation tests with its own file there.
+/// The mapping file of GENPRES_PATIENT_DATA_IT_MAPPING. The demo file in the repository has no real queries.
 let mapping () =
-    Path.Combine(__SOURCE_DIRECTORY__, "..", "..", "data", "config", "patient-data.json")
-    |> File.ReadAllText
-    |> Mapping.parseSettings
+    env "GENPRES_PATIENT_DATA_IT_MAPPING"
+    |> Option.defaultWith (fun () -> failtest "GENPRES_PATIENT_DATA_IT_MAPPING is not set")
+    |> fun path -> File.ReadAllText path, File.ReadAllText(Path.ChangeExtension(path, ".sql"))
+    ||> Mapping.parseSettings
     |> Result.defaultWith (fun e -> failtest $"%A{e}")
 
 

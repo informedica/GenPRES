@@ -1101,12 +1101,48 @@ let patientDataTests =
                 | Ok _ -> failtest "expected an error"
             }
 
-            test "a mapping file that cannot be parsed is an error" {
-                let path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName())
-                File.WriteAllText(path, "not json")
+            test "a mapping file that cannot be parsed is an error that names the mapping file" {
+                let path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".json")
+                let sqlPath = Path.ChangeExtension(path, ".sql")
 
                 try
-                    path |> Config.readPatientDataMapping |> Expect.isError "not json"
+                    File.WriteAllText(path, "not json")
+                    File.Copy(Path.ChangeExtension(mappingFile, ".sql"), sqlPath)
+
+                    match path |> Config.readPatientDataMapping with
+                    | Error msg -> msg |> Expect.stringContains "names the file" $"%s{path} cannot be parsed"
+                    | Ok _ -> failtest "expected an error"
+                finally
+                    File.Delete path
+                    File.Delete sqlPath
+            }
+
+            test "a queries file that cannot be parsed is an error that names the queries file" {
+                let path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".json")
+                let sqlPath = Path.ChangeExtension(path, ".sql")
+
+                try
+                    File.Copy(mappingFile, path)
+                    File.WriteAllText(sqlPath, "SELECT 1")
+
+                    match path |> Config.readPatientDataMapping with
+                    | Error msg -> msg |> Expect.stringContains "names the file" $"%s{sqlPath} cannot be parsed"
+                    | Ok _ -> failtest "expected an error"
+                finally
+                    File.Delete path
+                    File.Delete sqlPath
+            }
+
+            test "a mapping file without a queries file beside it is an error that names the queries file" {
+                let path = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName() + ".json")
+                File.Copy(mappingFile, path)
+
+                try
+                    match path |> Config.readPatientDataMapping with
+                    | Error msg ->
+                        msg
+                        |> Expect.stringContains "names the file" (Path.ChangeExtension(path, ".sql"))
+                    | Ok _ -> failtest "expected an error"
                 finally
                     File.Delete path
             }
