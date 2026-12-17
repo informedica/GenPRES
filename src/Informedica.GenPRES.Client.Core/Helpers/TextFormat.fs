@@ -1,6 +1,7 @@
 namespace Informedica.GenPRES.Client.Core.Helpers
 
-/// Checks that a text holds only digits within a length range and formats a moment as the local time of day.
+/// Checks that a text holds only digits within a length range, formats a moment as the local time of day and puts
+/// break points in a unit.
 module TextFormat =
 
 
@@ -14,3 +15,8 @@ module TextFormat =
 
     /// Formats a moment as the local time of day, such as 14:05.
     let time (at: System.DateTime) = at.ToLocalTime().ToString "HH:mm"
+
+
+    /// Puts a zero-width space after each slash, so that a narrow column can wrap a unit such as microg/kg/min, or the
+    /// values of several items such as 76/380 mg, there.
+    let breakAfterSlash (s: string) = s.Replace("/", "/\u200B")

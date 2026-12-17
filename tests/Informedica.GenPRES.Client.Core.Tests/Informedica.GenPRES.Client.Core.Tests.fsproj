@@ -20,6 +20,7 @@
     <Compile Include="Helpers/UrlTests.fs" />
     <Compile Include="Helpers/CommandPreviewTests.fs" />
     <Compile Include="Helpers/AlertTests.fs" />
+    <Compile Include="Helpers/TextFormatTests.fs" />
 
     <!-- the code from Shared -->
     <Compile Include="Models/NumberTextTests.fs" />
