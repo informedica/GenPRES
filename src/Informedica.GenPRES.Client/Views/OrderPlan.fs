@@ -149,6 +149,12 @@ module OrderPlan =
                 ``&:hover`` = hover
             |}
 
+        // The table shows cards on a narrow screen, with the dose on the last line of a card. There the popper opens
+        // above the cell, so that the dose and its mark stay visible during a step; it opens below the cell when
+        // there is no room above. In the table the dose is to the right of the popper.
+        let isCard = Mui.Hooks.useIsMobile ()
+        let placement = if isCard then "top-start" else "bottom-start"
+
         let popperSx = {| zIndex = 1300 |}
 
         let paperSx =
@@ -180,7 +186,7 @@ module OrderPlan =
             onPointerLeave={closeAfterLeave}
         >
             {props.text}{Mui.Icons.Edit}
-            <Popper open={isOpen} anchorEl={anchorEl} placement="bottom-start" keepMounted={true} sx={popperSx}>
+            <Popper open={isOpen} anchorEl={anchorEl} placement={placement} keepMounted={true} sx={popperSx}>
                 <Paper
                     elevation={4}
                     sx={paperSx}
