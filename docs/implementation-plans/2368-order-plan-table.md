@@ -190,8 +190,8 @@ items opens the order view.
 - Tests: `DerivedStepPolicyTests.fs`, the field and the value of the orderable dose per schedule, the value that follows
   and its text, the two digits of the time, the step function for an item dose and for the time, an unsolved component
   quantity and a dose with several values; `stepsDerived` for each editing; in `PlanCellPolicyTests.fs` the two digits
-  of an item value and the three of an orderable value. In the app: the values on the step buttons are the values
-  the server answers with.
+  of an item value, and all decimals of an orderable value with an increment and three digits without one. In the app:
+  the values on the step buttons are the values the server answers with.
 
 ### Step 7: step the dose in the table (client)
 

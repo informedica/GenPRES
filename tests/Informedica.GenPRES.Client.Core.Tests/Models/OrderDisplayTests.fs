@@ -168,6 +168,140 @@ let displayStringTests =
         ]
 
 
+/// The variable with a minimum and a maximum and the increment incr.
+let rangeWithIncr u incr min max = { rangeVar u min max with Incr = vu u [| incr |] |> Some }
+
+
+/// An order variable with the variable var and a defined increment, or none.
+let constrainedVar incr var =
+    let defined =
+        incr
+        |> Option.map (fun i -> { emptyVar with Incr = vu "mg" [| i |] |> Some })
+        |> Option.defaultValue emptyVar
+
+    Order.OrderVariable.create "test" defined emptyVar var None IsNormal
+
+
+/// Renders the variable of an order variable with the precision of the order variable.
+let renderWithPrecision (ovar: OrderVariable) =
+    ovar.Variable
+    |> OrderDisplay.Variable.renderValue Dutch (ovar |> OrderDisplay.OrderVariable.precision)
+
+
+[<Tests>]
+let precisionTests =
+    testList
+        "OrderVariable precision"
+        [
+            test "an order variable with a defined increment shows all decimals" {
+                valVar "mg" 16.94m
+                |> constrainedVar (Some 0.01m)
+                |> OrderDisplay.OrderVariable.precision
+                |> Expect.equal "all decimals" -1
+            }
+
+            test "an order variable with an increment of its own shows all decimals" {
+                rangeWithIncr "mL/uur" 0.1m 0.1m 12.5m
+                |> constrainedVar None
+                |> OrderDisplay.OrderVariable.precision
+                |> Expect.equal "all decimals" -1
+            }
+
+            test "an order variable without an increment shows three significant digits" {
+                rangeVar "mL" (25m / 6m) 12.5m
+                |> constrainedVar None
+                |> OrderDisplay.OrderVariable.precision
+                |> Expect.equal "three digits" 3
+            }
+
+            test "an order variable with an increment of 1/8 shows all decimals" {
+                valVar "mL" 0.375m
+                |> constrainedVar (Some 0.125m)
+                |> OrderDisplay.OrderVariable.precision
+                |> Expect.equal "all decimals" -1
+            }
+
+            test "an order variable with an increment of 1/3 shows three significant digits" {
+                // the server sends 1/3 as a decimal from a float
+                valVar "mL" 7.33333333333333m
+                |> constrainedVar (Some 0.333333333333333m)
+                |> OrderDisplay.OrderVariable.precision
+                |> Expect.equal "three digits" 3
+            }
+
+            test "a value with an increment of 1/3 has three significant digits" {
+                valVar "mL" 7.33333333333333m
+                |> constrainedVar (Some 0.333333333333333m)
+                |> renderWithPrecision
+                |> Expect.equal "the rounded value" "7,33 mL"
+            }
+
+            test "a value with an increment is shown in full" {
+                valVar "mg" 16.94m
+                |> constrainedVar (Some 0.01m)
+                |> renderWithPrecision
+                |> Expect.equal "the exact value" "16,94 mg"
+            }
+
+            test "a range with an increment is shown in full" {
+                rangeVar "mg" 0.25m 12.75m
+                |> constrainedVar (Some 0.25m)
+                |> renderWithPrecision
+                |> Expect.equal "the exact range" "0,25 - 12,75 mg"
+            }
+
+            test "a range without an increment has three significant digits" {
+                rangeVar "mL" (25m / 6m) 12.5m
+                |> constrainedVar None
+                |> renderWithPrecision
+                |> Expect.equal "the rounded range" "4,17 - 12,5 mL"
+            }
+        ]
+
+
+[<Tests>]
+let valueTextsTests =
+    testList
+        "OrderVariable valueTexts"
+        [
+            test "the values keep their keys and get a text with the unit" {
+                valsVar "mg" [| 1.5m; 2.26m |]
+                |> orderVar
+                |> OrderDisplay.OrderVariable.valueTexts Dutch 2
+                |> Expect.equal "a text per value" [| "1.5", "1,5 mg"; "2.26", "2,3 mg" |]
+            }
+
+            test "a range without values is one text with the key range" {
+                rangeVar "mg" 1m 4m
+                |> orderVar
+                |> OrderDisplay.OrderVariable.valueTexts Dutch 3
+                |> Expect.equal "the range" [| "range", "1 - 4 mg" |]
+            }
+
+            test "a variable without values and range has no texts" {
+                emptyVar
+                |> orderVar
+                |> OrderDisplay.OrderVariable.valueTexts Dutch 3
+                |> Expect.isEmpty "no texts"
+            }
+
+            test "the values with an increment are shown in full" {
+                valsVar "mg" [| 16.94m; 33.88m |]
+                |> constrainedVar (Some 0.01m)
+                |> OrderDisplay.OrderVariable.valueTextsByIncrement Dutch
+                |> Array.map snd
+                |> Expect.equal "the exact values" [| "16,94 mg"; "33,88 mg" |]
+            }
+
+            test "the range without an increment has three significant digits" {
+                rangeVar "mL" (25m / 6m) 12.5m
+                |> constrainedVar None
+                |> OrderDisplay.OrderVariable.valueTextsByIncrement Dutch
+                |> Expect.equal "the rounded range" [| "range", "4,17 - 12,5 mL" |]
+            }
+        ]
+
+
 [<Tests>]
 let hasValsOrRangeTests =
     testList

@@ -108,6 +108,37 @@ module OrderDisplay =
                    |> Option.defaultValue false
 
 
+        /// Returns the precision to show the values and the range of an order variable with: all decimals (-1) when
+        /// the order variable has an increment with at most six decimals, because the solver keeps its values, its
+        /// minimum and its maximum on a multiple of the increment. Otherwise three significant digits: without an
+        /// increment, and for an increment such as 1/3, which has no short decimal form and neither have its
+        /// multiples.
+        let precision (ovar: OrderVariable) =
+            let isShort (d: decimal) = round (d * 1000000m) = d * 1000000m
+
+            match [ ovar.DefinedConstraints.Incr; ovar.Variable.Incr ] |> List.tryPick id with
+            | Some incr when incr.Value |> Array.forall (snd >> isShort) -> -1
+            | _ -> 3
+
+
+        /// Returns the values of an order variable as keys and texts, or the range with the key "range" when it has
+        /// no values, with precision prec. The numbers are in the language lang. Empty without values and range.
+        let valueTexts lang prec (ovar: OrderVariable) =
+            let format = NumberText.ofDecimal lang prec
+
+            match ovar.Variable.Vals with
+            | Some v -> v.Value |> Array.map (fun (s, d) -> s, $"%s{d |> format} %s{v.Unit}")
+            | None ->
+                match ovar.Variable |> Variable.renderValue lang prec with
+                | "" -> [||]
+                | s -> [| "range", s |]
+
+
+        /// Returns the value texts of an order variable with the precision of the order variable: all decimals with
+        /// an increment, three significant digits without one.
+        let valueTextsByIncrement lang (ovar: OrderVariable) = ovar |> valueTexts lang (ovar |> precision)
+
+
         /// Renders the first value of an order variable with its unit, as a number in the language lang with
         /// precision prec. Returns an empty string for an order variable without values.
         let displayString lang prec (ovar: OrderVariable) =

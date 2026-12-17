@@ -1193,7 +1193,7 @@ module NutritionSlot =
 
                 // A row for a component of the order: the label cell, the quantity field and the range.
                 let componentRow (cmp: Component) labelCell =
-                    let qtyVals = cmp.OrderableQuantity |> ViewHelpers.ovarValsWithRange lang -1 3
+                    let qtyVals = cmp.OrderableQuantity |> OrderDisplay.OrderVariable.valueTextsByIncrement lang
 
                     let nav =
                         let cmpName = cmp.Name
@@ -1237,7 +1237,9 @@ module NutritionSlot =
                     let range, rangeCaption =
                         match
                             cmp.OrderableQuantity.CalculatedConstraints
-                            |> OrderDisplay.Variable.renderValue lang 3
+                            |> OrderDisplay.Variable.renderValue
+                                lang
+                                (cmp.OrderableQuantity |> OrderDisplay.OrderVariable.precision)
                         with
                         | "" -> "", ""
                         | r -> $"(%s{r})", recommendedRange
@@ -1304,7 +1306,9 @@ module NutritionSlot =
                     ord.Orderable.Dose.Quantity
                     |> ViewHelpers.ovarLabel (Terms.``Order Dose Quantity`` |> getTerm "dose quantity")
 
-                let vals = ord.Orderable.Dose.Quantity |> ViewHelpers.ovarValsWithRange lang -1 3
+                let vals =
+                    ord.Orderable.Dose.Quantity
+                    |> OrderDisplay.OrderVariable.valueTextsByIncrement lang
 
                 let doseQtyNav =
                     ViewHelpers.createDoseQtyStepper
@@ -1333,7 +1337,7 @@ module NutritionSlot =
             match displayOrder with
             | Some ord ->
                 ord.Orderable.Dose.PerTimeAdjust
-                |> ViewHelpers.ovarDisplay lang display "dosering" 3 selectMinWidth
+                |> ViewHelpers.ovarDisplay lang display "dosering" selectMinWidth
             | None -> null
 
         let frequencyControl =
@@ -1341,7 +1345,7 @@ module NutritionSlot =
             | Some ord when ord.Schedule.IsDiscontinuous || ord.Schedule.IsTimed ->
                 let severity = ord.Schedule.Frequency |> markOf
                 let label = ord.Schedule.Frequency |> ViewHelpers.ovarLabel "frequentie"
-                let freqVals = ord.Schedule.Frequency |> ViewHelpers.ovarValsWithRange lang -1 3
+                let freqVals = ord.Schedule.Frequency |> OrderDisplay.OrderVariable.valueTextsByIncrement lang
 
                 let freqNav =
                     let mode =
@@ -1402,7 +1406,7 @@ module NutritionSlot =
                 let label = ord.Orderable.Dose.Rate |> ViewHelpers.ovarLabel "infuussnelheid"
 
                 ord.Orderable.Dose.Rate
-                |> ViewHelpers.ovarValsWithRange lang -1 3
+                |> OrderDisplay.OrderVariable.valueTextsByIncrement lang
                 |> select
                     false
                     label
@@ -1418,7 +1422,7 @@ module NutritionSlot =
         let timeDisplay minWidth =
             match displayOrder with
             | Some ord when ord |> isTimedOrContinuous ->
-                ord.Schedule.Time |> ViewHelpers.ovarDisplay lang display "looptijd" 3 minWidth
+                ord.Schedule.Time |> ViewHelpers.ovarDisplay lang display "looptijd" minWidth
             | _ -> null
 
         let rateControl =

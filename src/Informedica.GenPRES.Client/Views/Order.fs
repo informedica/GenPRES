@@ -1133,7 +1133,7 @@ module Order =
 
                     let vals =
                         cmp
-                        |> Option.map (_.OrderableQuantity >> ViewHelpers.ovarValsWithRange lang -1 3)
+                        |> Option.map (_.OrderableQuantity >> OrderDisplay.OrderVariable.valueTextsByIncrement lang)
                         |> Option.defaultValue [||]
 
                     let stepper =
@@ -1311,7 +1311,7 @@ module Order =
             let frequencySelect =
                 match shownOrder with
                 | Some ord when ord.Schedule.IsDiscontinuous || ord.Schedule.IsTimed ->
-                    let xs = ord.Schedule.Frequency |> ViewHelpers.ovarValsWithRange lang -1 3
+                    let xs = ord.Schedule.Frequency |> OrderDisplay.OrderVariable.valueTextsByIncrement lang
 
                     let stepper =
                         let mode =
@@ -1349,7 +1349,7 @@ module Order =
                     let severity = ord.Orderable.Dose.Quantity |> markOf
 
                     ord.Orderable.Dose.Quantity
-                    |> ViewHelpers.ovarValsWithRange lang -1 3
+                    |> OrderDisplay.OrderVariable.valueTextsByIncrement lang
                     |> selectFor
                         "ordDoseQty"
                         (Models.OrderContext.Target.Orderable OrderableProperty.DoseQuantity)
@@ -1384,7 +1384,7 @@ module Order =
                     let severity = ord.Orderable.Dose.Rate |> markOf
 
                     ord.Orderable.Dose.Rate
-                    |> ViewHelpers.ovarValsWithRange lang -1 3
+                    |> OrderDisplay.OrderVariable.valueTextsByIncrement lang
                     |> selectFor
                         "ordDoseRate"
                         (Models.OrderContext.Target.Orderable OrderableProperty.DoseRate)
@@ -1402,7 +1402,7 @@ module Order =
                     let severity = ord.Schedule.Time |> markOf
 
                     ord.Schedule.Time
-                    |> ViewHelpers.ovarValsWithRange lang 2 2
+                    |> OrderDisplay.OrderVariable.valueTexts lang 2
                     |> Array.distinctBy snd
                     |> selectOrStep
                         (ord |> DerivedStepPolicy.ofTime)

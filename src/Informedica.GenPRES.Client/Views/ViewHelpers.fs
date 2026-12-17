@@ -327,20 +327,6 @@ module ViewHelpers =
         |> Option.defaultValue [||]
 
 
-    /// Returns the values of an order variable as keys and texts, with valuePrec significant digits, or the range
-    /// with rangePrec significant digits when it has no values. The numbers are in the language lang.
-    let ovarValsWithRange lang valuePrec rangePrec (ovar: OrderVariable) =
-        let format = NumberText.ofDecimal lang valuePrec
-
-        ovar.Variable.Vals
-        |> Option.map (fun v -> v.Value |> Array.map (fun (s, d) -> s, $"{d |> format} {v.Unit}"))
-        |> Option.defaultValue (
-            match OrderDisplay.Variable.renderValue lang rangePrec ovar.Variable with
-            | "" -> [||]
-            | s -> [| "range", s |]
-        )
-
-
     /// The value of the first (key, value) pair of a ValueUnit, or None when it is empty.
     let firstSnd (vu: Types.ValueUnit) = vu.Value |> Array.tryHead |> Option.map snd
 
@@ -352,13 +338,13 @@ module ViewHelpers =
         |> List.tryPick (Option.bind firstSnd)
 
 
-    /// The large step of a value as its buttons show it: the server's large increment, or the
-    /// defined increment when the server sends none.
+    /// The large step of a value as its buttons show it, with all decimals: the server's large
+    /// increment, or the defined increment when the server sends none.
     let largeStepText lang (ovar: OrderVariable) =
         ovar.LargeIncr
         |> Option.bind firstSnd
         |> Option.orElse (definedIncrement ovar)
-        |> Option.map (NumberText.ofDecimal lang 3)
+        |> Option.map (exactNumber lang)
 
 
     /// Whether the large step of a value differs from its small one: the server's large
@@ -629,12 +615,12 @@ module ViewHelpers =
             |> stepsMode mode
 
 
-    /// Shows an order variable that cannot be changed, or its range when it has no value. The caller
-    /// passes orderFixed as display, and valuePrec, the significant digits of the values.
-    let ovarDisplay lang display (name: string) valuePrec minWidth (ovar: OrderVariable) =
+    /// Shows an order variable that cannot be changed, or its range when it has no value, with three
+    /// significant digits. The caller passes orderFixed as display.
+    let ovarDisplay lang display (name: string) minWidth (ovar: OrderVariable) =
         let mark = ovar |> markOf lang
         let label = ovar |> ovarLabel name
-        let vals = ovar |> ovarValsWithRange lang valuePrec 3
+        let vals = ovar |> OrderDisplay.OrderVariable.valueTexts lang 3
         display false label None ignore noSteps mark minWidth vals
 
 

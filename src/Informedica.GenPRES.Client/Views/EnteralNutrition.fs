@@ -379,8 +379,9 @@ module EnteralNutrition =
                 """
 
         // A read-only field with the value per day of a rate, for a continuous feeding; empty without a single rate.
+        // The value per day has all decimals when the rate has an increment.
         let perDayDisplay name (ovar: OrderVariable) =
-            let format = NumberText.ofDecimal context.Localization 3
+            let format = NumberText.ofDecimal context.Localization (ovar |> OrderDisplay.OrderVariable.precision)
 
             match ovar.Variable.Vals |> Option.bind OrderDisplay.perDay with
             | Some day ->
