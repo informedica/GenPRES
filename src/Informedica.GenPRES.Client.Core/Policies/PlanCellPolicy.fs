@@ -8,6 +8,8 @@ module PlanCellPolicy =
     open Informedica.GenPRES.Client.Core.Models
     open Informedica.GenPRES.Shared.Types
 
+    module SharedOrderContext = Informedica.GenPRES.Shared.Models.OrderContext
+
 
     /// A column of the order plan table.
     [<RequireQualifiedAccess>]
@@ -133,7 +135,7 @@ module PlanCellPolicy =
     /// Returns the field and order variable that a cell of a context steps in the given plan; None when the
     /// cell shows only text.
     let stepable plan (ctx: OrderContext) (column: Column) =
-        Informedica.GenPRES.Shared.Models.OrderContext.contribution ctx
+        SharedOrderContext.contribution ctx
         |> Option.filter (fun _ -> not (PlanContextPolicy.locked plan ctx))
         |> Option.bind (fun sc ->
             fieldOf column sc.Order
@@ -142,6 +144,40 @@ module PlanCellPolicy =
                 && QuantityModePolicy.decideFor field sc.Order ovar = QuantityModePolicy.Mode.Stepable
             )
         )
+
+
+    /// What the dose cell of an order lets the user do.
+    [<RequireQualifiedAccess>]
+    type DoseCell =
+        /// The cell shows only text.
+        | Text
+        /// The cell steps the dose of the only dosed item, the order variable given.
+        | Step of DerivedStepPolicy.Step * OrderVariable
+        /// The cell opens the order, where the user chooses which of the items to step.
+        | OpenOrder
+
+
+    /// Returns what the dose cell of a context does in the given plan. An order with several dosed items opens,
+    /// because a step changes the dose of every item. Text when the order is locked or cannot be stepped.
+    let doseCell plan (ctx: OrderContext) =
+        SharedOrderContext.contribution ctx
+        |> Option.filter (fun _ -> not (PlanContextPolicy.locked plan ctx))
+        |> Option.bind (fun sc ->
+            let doses = sc.Order |> shownIn Column.Dose
+
+            doses
+            |> Array.tryPick (fun dose ->
+                dose
+                |> DerivedStepPolicy.ofItemDose sc.Order
+                |> Option.map (fun step ->
+                    if doses |> Array.length > 1 then
+                        DoseCell.OpenOrder
+                    else
+                        DoseCell.Step(step, dose)
+                )
+            )
+        )
+        |> Option.defaultValue DoseCell.Text
 
 
     /// What a severity mark in a cell is about.

@@ -255,7 +255,7 @@ module OrderPlan =
         let valueWeight = 600
 
         // The medication name looks like a link, because a click opens the order: blue, bold and underlined
-        // under the pointer, after the icon of the edit button on the prescribe page.
+        // under the pointer.
         let medicationSx =
             {|
                 display = "inline-flex"
@@ -290,8 +290,7 @@ module OrderPlan =
                         label = tr Terms.``Order Argumentation``
                     |}
 
-            // A locked order shows a lock icon instead of the edit icon, with the reason in a tooltip; it opens
-            // read-only.
+            // A locked order shows a lock icon before the name, with the reason in a tooltip; it opens read-only.
             match lock |> PlanContextPolicy.lockTerm with
             | Some term ->
                 let lockedText = tr term
@@ -313,7 +312,7 @@ module OrderPlan =
                     $"""
                     import Box from '@mui/material/Box';
 
-                    <Box sx={lockSx}><Box sx={medicationSx}>{Mui.Icons.CalculateIcon}{value}</Box>{argumentationMark}</Box>
+                    <Box sx={lockSx}><Box sx={medicationSx}>{value}</Box>{argumentationMark}</Box>
                     """
 
         // The key of the open cell, made of the row id and the column; at most one cell is open.
@@ -328,52 +327,53 @@ module OrderPlan =
 
         let fieldTexts = ViewHelpers.quantityFieldTexts getTerm
 
-        // The quantity field of a cell, built as in the order dialog; its commands go to the context of the row.
-        let cellField (tp: OrderPlan) (ctx: OrderContext) (ord: Order) (field, ovar: OrderVariable) =
+        // The mode and the label of the field that steps a value of the order in a cell, built as in the order
+        // dialog; its commands go to the context of the row.
+        let cellMode (ctx: OrderContext) (ord: Order) field =
             let evaluate cmd = envOrderPlan.OrderDialogCommand(ctx.Id, cmd)
 
             let stepable = QuantityModePolicy.Mode.Stepable
 
-            let mode, label =
-                match field with
-                | QuantityModePolicy.Field.Frequency ->
-                    ViewHelpers.frequencyStepper
-                        evaluate
-                        stepable
-                        Api.OrderViewCommand.SetMinScheduleFrequencyProperty
-                        Api.OrderViewCommand.DecreaseScheduleFrequencyProperty
-                        Api.OrderViewCommand.SetMedianScheduleFrequencyProperty
-                        Api.OrderViewCommand.IncreaseScheduleFrequencyProperty
-                        Api.OrderViewCommand.SetMaxScheduleFrequencyProperty,
-                    Terms.``Order Frequency`` |> getTerm "frequency"
-                | QuantityModePolicy.Field.DoseQuantity ->
-                    ViewHelpers.createDoseQtyStepper
-                        lang
-                        evaluate
-                        ord
-                        Api.OrderViewCommand.SetMinOrderableDoseQuantityProperty
-                        Api.OrderViewCommand.DecreaseOrderableDoseQuantityProperty
-                        Api.OrderViewCommand.SetMedianOrderableDoseQuantityProperty
-                        Api.OrderViewCommand.IncreaseOrderableDoseQuantityProperty
-                        Api.OrderViewCommand.SetMaxOrderableDoseQuantityProperty,
-                    Terms.``Order Dose Quantity`` |> getTerm "dose quantity"
-                | QuantityModePolicy.Field.DoseRate ->
-                    ViewHelpers.doseRateStepper
-                        lang
-                        evaluate
-                        stepable
-                        ovar
-                        Api.OrderViewCommand.SetMinOrderableDoseRateProperty
-                        Api.OrderViewCommand.DecreaseOrderableDoseRateProperty
-                        Api.OrderViewCommand.SetMedianOrderableDoseRateProperty
-                        Api.OrderViewCommand.IncreaseOrderableDoseRateProperty
-                        Api.OrderViewCommand.SetMaxOrderableDoseRateProperty,
-                    Terms.``Order Drip rate`` |> getTerm "drip rate"
-                | QuantityModePolicy.Field.ComponentQuantity
-                | QuantityModePolicy.Field.Other -> Components.QuantityField.Fixed, ""
+            match field with
+            | QuantityModePolicy.Field.Frequency ->
+                ViewHelpers.frequencyStepper
+                    evaluate
+                    stepable
+                    Api.OrderViewCommand.SetMinScheduleFrequencyProperty
+                    Api.OrderViewCommand.DecreaseScheduleFrequencyProperty
+                    Api.OrderViewCommand.SetMedianScheduleFrequencyProperty
+                    Api.OrderViewCommand.IncreaseScheduleFrequencyProperty
+                    Api.OrderViewCommand.SetMaxScheduleFrequencyProperty,
+                Terms.``Order Frequency`` |> getTerm "frequency"
+            | QuantityModePolicy.Field.DoseQuantity ->
+                ViewHelpers.createDoseQtyStepper
+                    lang
+                    evaluate
+                    ord
+                    Api.OrderViewCommand.SetMinOrderableDoseQuantityProperty
+                    Api.OrderViewCommand.DecreaseOrderableDoseQuantityProperty
+                    Api.OrderViewCommand.SetMedianOrderableDoseQuantityProperty
+                    Api.OrderViewCommand.IncreaseOrderableDoseQuantityProperty
+                    Api.OrderViewCommand.SetMaxOrderableDoseQuantityProperty,
+                Terms.``Order Dose Quantity`` |> getTerm "dose quantity"
+            | QuantityModePolicy.Field.DoseRate ->
+                ViewHelpers.doseRateStepper
+                    lang
+                    evaluate
+                    stepable
+                    ord.Orderable.Dose.Rate
+                    Api.OrderViewCommand.SetMinOrderableDoseRateProperty
+                    Api.OrderViewCommand.DecreaseOrderableDoseRateProperty
+                    Api.OrderViewCommand.SetMedianOrderableDoseRateProperty
+                    Api.OrderViewCommand.IncreaseOrderableDoseRateProperty
+                    Api.OrderViewCommand.SetMaxOrderableDoseRateProperty,
+                Terms.``Order Drip rate`` |> getTerm "drip rate"
+            | QuantityModePolicy.Field.ComponentQuantity
+            | QuantityModePolicy.Field.Other -> Components.QuantityField.Fixed, ""
 
-            ovar
-            |> OrderDisplay.OrderVariable.valueTextsByIncrement lang
+        // The quantity field of a cell with the mode, the label and the values given, and the severity mark of ovar.
+        let quantityField (mode, label) values ovar =
+            values
             |> ViewHelpers.orderFixed
                 fieldTexts
                 false
@@ -386,37 +386,90 @@ module OrderPlan =
                 (ovar |> ViewHelpers.markOf lang)
                 None
 
+        // The quantity field of a cell that steps its own order variable.
+        let cellField ctx ord (field, ovar) =
+            ovar
+            |> quantityField (cellMode ctx ord field) (ovar |> OrderDisplay.OrderVariable.valueTextsByIncrement lang)
+
+        // The quantity field of the dose cell: the dose of the only dosed item, stepped through the orderable dose.
+        // The dose has two significant digits, as in the order view.
+        let doseField ctx ord (step: DerivedStepPolicy.Step) dose =
+            let mode, _ = cellMode ctx ord step.Field
+            let label = Terms.``Continuous Medication Dose`` |> getTerm "Dose"
+
+            dose
+            |> quantityField
+                (mode |> ViewHelpers.derivedMode lang step, label)
+                (dose |> OrderDisplay.OrderVariable.valueTexts lang 2)
+
+        // The text of a cell with a quantity field in a popper. The key tells which cell is open.
+        let poppingCell (column: PlanCellPolicy.Column) (id: string) (value: string) field =
+            let key = $"%s{id}/%A{column}"
+
+            PlanCell
+                {|
+                    text = value
+                    field = field
+                    closeLabel = "sluiten"
+                    isOpen = openCell = Some key
+                    disabled = cellsRest
+                    onOpen = fun () -> setOpenCell (Some key)
+                    onClose = fun () -> setOpenCell None
+                |}
+
         // A cell of a column that can step: the quantity field in a popper when the plan cell policy lets
         // the cell step, else the text.
         let steppingCell (column: PlanCellPolicy.Column) (id: string) (value: string) =
             let stepping =
-                match orderPlan with
-                | OrderPlanView.Settled(tp, _)
-                | OrderPlanView.Changing(tp, _) ->
-                    contextOf tp id
-                    |> Option.bind (fun ctx ->
-                        PlanCellPolicy.stepable tp ctx column
-                        |> Option.bind (fun fieldOf ->
-                            OrderContext.contribution ctx
-                            |> Option.map (fun sc -> cellField tp ctx sc.Order fieldOf)
-                        )
+                planContextOf id
+                |> Option.bind (fun (tp, ctx) ->
+                    PlanCellPolicy.stepable tp ctx column
+                    |> Option.bind (fun fieldOf ->
+                        OrderContext.contribution ctx
+                        |> Option.map (fun sc -> cellField ctx sc.Order fieldOf)
                     )
-                | OrderPlanView.NoPatientData -> None
-
-            let key = $"%s{id}/%A{column}"
+                )
 
             match stepping with
-            | Some field ->
-                PlanCell
+            | Some field -> field |> poppingCell column id value
+            | None -> Html.text value |> toJsx
+
+        // The dose of an order with several dosed items looks like a link, underlined under the pointer, with a blue
+        // calculation icon. The text keeps the colour of the table, or of its severity.
+        let openOrderSx =
+            {|
+                display = "inline-flex"
+                alignItems = "center"
+                gap = 1
+                ``& svg`` =
                     {|
-                        text = value
-                        field = field
-                        closeLabel = "sluiten"
-                        isOpen = openCell = Some key
-                        disabled = cellsRest
-                        onOpen = fun () -> setOpenCell (Some key)
-                        onClose = fun () -> setOpenCell None
+                        fontSize = 18
+                        color = Mui.Colors.Blue.``800``
                     |}
+                ``&:hover`` = {| textDecoration = "underline" |}
+            |}
+
+        // The dose cell: a quantity field for an order with one dosed item. With several dosed items it shows the
+        // calculation icon and looks like a link, because a click on the row opens the order, where the user steps
+        // the dose of one item.
+        let doseCell (id: string) (value: string) =
+            let cellOf (tp, ctx) =
+                OrderContext.contribution ctx
+                |> Option.map (fun sc -> PlanCellPolicy.doseCell tp ctx, ctx, sc.Order)
+
+            match planContextOf id |> Option.bind cellOf with
+            | Some(PlanCellPolicy.DoseCell.Step(step, dose), ctx, ord) ->
+                dose
+                |> doseField ctx ord step
+                |> poppingCell PlanCellPolicy.Column.Dose id value
+            | Some(PlanCellPolicy.DoseCell.OpenOrder, _, _) ->
+                JSX.jsx
+                    $"""
+                    import Box from '@mui/material/Box';
+
+                    <Box sx={openOrderSx}>{Mui.Icons.CalculateIcon}{value}</Box>
+                    """
+            | Some(PlanCellPolicy.DoseCell.Text, _, _)
             | None -> Html.text value |> toJsx
 
         // one renderer for both layouts: the grid and the cards pass the row id and the value
@@ -518,7 +571,7 @@ module OrderPlan =
 
         let renderSolutionCell = renderStepping PlanCellPolicy.Column.Solution
 
-        let renderDoseCell = textCell |> renderMarked PlanCellPolicy.Column.Dose
+        let renderDoseCell = doseCell |> renderMarked PlanCellPolicy.Column.Dose
 
         // The columns share the width of the table in the ratio of flex, so the table never scrolls sideways; a text
         // that does not fit wraps.
