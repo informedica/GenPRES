@@ -10,6 +10,7 @@ module StandardOrder =
 
     module Parallel = Informedica.GenSolver.Lib.Utils.Parallel
     module DosePrint = Order.Orderable.Dose.Print
+    module Rate = OrderVariable.Rate
 
 
     /// Returns the options of the first open choice of the filter, in the order generic, route, dose type, form,
@@ -119,24 +120,61 @@ module StandardOrder =
         |> List.tryFind (fun i -> Some(i.Name |> Name.toString) = sc.Item)
 
 
-    /// Returns the limits followed, for a once timed order, by the time and the rate of the order, with the
-    /// precision of the prescription texts.
-    let withTimeAndRate limits (ord: Order) =
+    /// Returns the names of the waiting rates of the order and of the administration time. The set holds the rates
+    /// only when the rate of the order waits for its dose quantity, as for a once timed order.
+    let rateAndTimeNames ord =
+        ord.Schedule
+        |> Order.Schedule.toOrdVars
+        |> snd
+        |> Option.map OrderVariable.getName
+        |> Option.toList
+        |> Set.ofList
+        |> Set.union (ord |> Order.waitingRateNames)
+
+
+    /// Returns the order with the rates and the administration time set back to their calculated constraints and
+    /// solved for min and max, so the time and the rate span every value the order allows at its dose. Returns the
+    /// order as it is when that solve fails.
+    let withTimeAndRateLimits logger ord =
+        let names = ord |> rateAndTimeNames
+
+        let setBack ovar =
+            if names |> Set.contains (ovar |> OrderVariable.getName) then
+                ovar |> OrderVariable.applyCalculatedConstraints
+            else
+                ovar
+
+        ord
+        |> Order.mapOrdVars setBack
+        |> Order.solveMinMax "Advice time and rate" false logger
+        |> Result.defaultValue ord
+
+
+    /// Returns the limits followed, for a once timed order, by the limits of the time and the rate at the dose of the
+    /// order, with the precision of the prescription texts. When those limits cannot be calculated, the time and the
+    /// rate of the order follow the limits.
+    let withTimeAndRate logger limits (ord: Order) =
         match ord.Schedule with
-        | Schedule.OnceTimed time ->
-            let time = time |> OrderVariable.toValueUnitText OrderVariable.Time.toOrdVar -1
-            let rate =
-                ord.Orderable.Dose.Rate
-                |> OrderVariable.toValueUnitText OrderVariable.Rate.toOrdVar -1
+        | Schedule.OnceTimed _ ->
+            let ord = ord |> withTimeAndRateLimits logger
+
+            let time =
+                ord.Schedule
+                |> Order.Schedule.toOrdVars
+                |> snd
+                |> Option.map (OrderVariable.toValueUnitText id -1)
+                |> Option.defaultValue ""
+
+            let rate = ord.Orderable.Dose.Rate |> OrderVariable.toValueUnitText Rate.toOrdVar -1
 
             $"%s{limits} in %s{time}, %s{rate}" |> String.trim
         | _ -> limits
 
 
     /// Returns the advice of the scenario: the dose limits of the order as the prescription text prints them, per
-    /// kg for an order per kg, followed for a once timed order by the time and the rate. The limits are those of the
-    /// substance of the scenario, or of the orderable for a scenario dosed by volume.
-    let advice (sc: OrderScenario) =
+    /// kg for an order per kg, followed for a once timed order by the limits of the time and the rate. The limits
+    /// are those of the substance of the scenario, or of the orderable for a scenario dosed by volume.
+    let advice logger (sc: OrderScenario) =
         let dose =
             match itemOf sc with
             | Some item -> item.Dose
@@ -148,12 +186,12 @@ module StandardOrder =
             else
                 dose |> DosePrint.doseQuantityConstraints 3
 
-        withTimeAndRate limits sc.Order
+        withTimeAndRate logger limits sc.Order
 
 
     /// Returns the bolus texts of a scenario. A scenario with a substance shows the substance; a scenario dosed by
     /// volume shows the orderable.
-    let bolusTexts (sc: OrderScenario) =
+    let bolusTexts logger (sc: OrderScenario) =
         let orb = sc.Order.Orderable
 
         // The values have the precision of the prescription texts of the scenario.
@@ -188,7 +226,7 @@ module StandardOrder =
             {
                 SubstanceDose = substanceDose
                 Preparation = preparation
-                Advice = advice sc
+                Advice = advice logger sc
             }
 
 
@@ -295,7 +333,7 @@ module StandardOrder =
 
     /// Returns the standard orders of the emergency list for the patient, with the bolus texts.
     let emergencyList start logger provider patientData sets =
-        standardOrders RuleSetKind.EmergencyList "Noodlijst " bolusTexts start logger provider patientData sets
+        standardOrders RuleSetKind.EmergencyList "Noodlijst " (bolusTexts logger) start logger provider patientData sets
 
 
     /// Returns the standard orders of the continuous medication list for the patient, with the infusion texts.

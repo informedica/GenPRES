@@ -56,8 +56,8 @@ module Fixtures =
     let scenario = lazy (snd found.Value)
 
 
-    /// The once timed order of potassium chloride with its minimum and maximum values: a time of 60 to 120
-    /// minutes and a rate of 16 to 32 mL/uur.
+    /// The once timed order of potassium chloride as it is made, with the median preset: 32 mL in 80 minutes at
+    /// 24 mL/uur. At that dose the time can be 60 to 120 minutes and the rate 16 to 32 mL/uur.
     let onceTimed =
         lazy
             (match
@@ -67,6 +67,29 @@ module Fixtures =
              with
              | Ok ord -> ord
              | Error _ -> invalidOp "fixture order could not be calculated")
+
+
+    /// The once timed order of potassium chloride with the minimum of the calculated constraints of its rate set to
+    /// 64 mL/uur. At its dose of 32 mL that gives a time of at most 30 minutes, below the calculated minimum time of
+    /// 60 minutes, so the limits of the time and the rate cannot be calculated.
+    let onceTimedWithFastRate =
+        lazy
+            (let ord = onceTimed.Value
+             let rateName = ord.Orderable.Dose.Rate |> OrderVariable.Rate.toOrdVar |> OrderVariable.getName
+
+             let minRate =
+                 64N
+                 |> ValueUnit.singleWithUnit (Units.Volume.milliLiter |> ValueUnit.per Units.Time.hour)
+
+             ord
+             |> Order.mapOrdVars (fun ovar ->
+                 if ovar |> OrderVariable.getName = rateName then
+                     { ovar with
+                         CalculatedConstraints = ovar.CalculatedConstraints |> Constraints.setMin true (Some minRate)
+                     }
+                 else
+                     ovar
+             ))
 
 
     /// The order of the medication with its minimum and maximum values.
@@ -130,7 +153,7 @@ module Fixtures =
 
     /// The bolus texts of a scenario.
     let bolusTextsOf sc =
-        match StandardOrder.bolusTexts sc with
+        match StandardOrder.bolusTexts OrderLogging.noOp sc with
         | StandardOrderTexts.Bolus texts -> texts
         | StandardOrderTexts.Infusion _ -> failtest "infusion texts"
 
@@ -381,14 +404,14 @@ let tests =
                         lazy
                             (StandardOrder.ofScenario
                                 "Noodlijst "
-                                StandardOrder.bolusTexts
+                                (StandardOrder.bolusTexts OrderLogging.noOp)
                                 (withGeneric, reanimation.Value))
 
                     let withoutItem =
                         lazy
                             (StandardOrder.ofScenario
                                 "Noodlijst "
-                                StandardOrder.bolusTexts
+                                (StandardOrder.bolusTexts OrderLogging.noOp)
                                 (context OrderContext.emptyFilter, { reanimation.Value with Item = None }))
 
                     test "takes the category from the indication without Noodlijst" {
@@ -410,7 +433,7 @@ let tests =
 
                     test "takes the texts of the scenario" {
                         withItem.Value.Texts
-                        |> Expect.equal "the texts" (StandardOrder.bolusTexts reanimation.Value)
+                        |> Expect.equal "the texts" (StandardOrder.bolusTexts OrderLogging.noOp reanimation.Value)
                     }
                 ]
 
@@ -435,7 +458,7 @@ let tests =
 
                     test "takes the advice of the scenario" {
                         withItem.Value.Advice
-                        |> Expect.equal "the advice" (StandardOrder.advice scenario.Value)
+                        |> Expect.equal "the advice" (StandardOrder.advice OrderLogging.noOp scenario.Value)
                     }
                 ]
 
@@ -536,21 +559,27 @@ let tests =
             testList
                 "withTimeAndRate"
                 [
-                    test "adds the time and the rate of a once timed order" {
+                    test "adds the limits of the time and the rate of a once timed order at its dose" {
                         onceTimed.Value
-                        |> StandardOrder.withTimeAndRate "max 2 mmol/kg"
+                        |> StandardOrder.withTimeAndRate OrderLogging.noOp "max 2 mmol/kg"
                         |> Expect.equal "with time and rate" "max 2 mmol/kg in 60 - 120 min, 16 - 32 mL/uur"
                     }
 
-                    test "shows the time and the rate alone without limits" {
+                    test "shows the limits of the time and the rate alone without limits" {
                         onceTimed.Value
-                        |> StandardOrder.withTimeAndRate ""
+                        |> StandardOrder.withTimeAndRate OrderLogging.noOp ""
                         |> Expect.equal "time and rate" "in 60 - 120 min, 16 - 32 mL/uur"
+                    }
+
+                    test "shows the time and the rate of the order when their limits cannot be calculated" {
+                        onceTimedWithFastRate.Value
+                        |> StandardOrder.withTimeAndRate OrderLogging.noOp ""
+                        |> Expect.equal "the time and the rate of the order" "in 80 min, 24 mL/uur"
                     }
 
                     test "keeps the limits for an order that is not once timed" {
                         scenario.Value.Order
-                        |> StandardOrder.withTimeAndRate "max 100 mg"
+                        |> StandardOrder.withTimeAndRate OrderLogging.noOp "max 100 mg"
                         |> Expect.equal "the limits" "max 100 mg"
                     }
                 ]
@@ -559,7 +588,9 @@ let tests =
                 "advice"
                 [
                     test "shows the limits of the substance for an order that is not per kg" {
-                        scenario.Value |> StandardOrder.advice |> Expect.equal "the limits" "0 - 100 mg"
+                        scenario.Value
+                        |> StandardOrder.advice OrderLogging.noOp
+                        |> Expect.equal "the limits" "0 - 100 mg"
                     }
 
                     test "shows the limits per kg of the substance, with the time and the rate of a once timed order" {
@@ -568,7 +599,7 @@ let tests =
                             Item = Some "kaliumchloride"
                             UseAdjust = true
                         }
-                        |> StandardOrder.advice
+                        |> StandardOrder.advice OrderLogging.noOp
                         |> Expect.equal "limits, time and rate" "0,5 mmol/kg in 60 - 120 min, 16 - 32 mL/uur"
                     }
                 ]

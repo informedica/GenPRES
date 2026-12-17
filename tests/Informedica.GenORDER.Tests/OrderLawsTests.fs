@@ -491,7 +491,7 @@ let adjustEquationTests =
 /// Tranexaminezuur diluted with NaCl 0,9%, created and with the value lists made, before the values no complete
 /// order reaches are dropped.
 let tranexaminezuurBeforeDrop () =
-    Scenarios.tranexaminezuurText
+    Scenarios.tranexaminezuurTwoStrengthsText
     |> Tests.TestOrder.parse
     |> Tests.TestOrder.toOrder
     |> Tests.TestOrder.solve CalcMinMax
@@ -570,7 +570,7 @@ let impossibleValuesTests =
 
             test "the value stage offers no orderable quantity that fails when picked" {
                 let ord =
-                    Scenarios.tranexaminezuurText
+                    Scenarios.tranexaminezuurTwoStrengthsText
                     |> Tests.TestOrder.parse
                     |> Tests.TestOrder.toOrder
                     |> Tests.TestOrder.solve CalcMinMax

@@ -97,9 +97,9 @@ let all: GoldenTotals list =
             Medication = Scenarios.amfo
             Totals =
                 [
-                    "volume", "#1,5# - #23# mL||/kg||/dag||"
-                    "energie", "#0,29# - #8,6# kCal||/kg||/dag||"
-                    "koolhydraat", "#0,073# - #2,2# g||/kg||/dag||"
+                    "volume", "#10# mL||/kg||/dag||"
+                    "energie", "#3,7# kCal||/kg||/dag||"
+                    "koolhydraat", "#0,93# g||/kg||/dag||"
                     "eiwit", "#0# g||/kg||/dag||"
                 ]
         }
@@ -184,9 +184,9 @@ let all: GoldenTotals list =
 /// The totals over all the recorded scenarios at once, the way an order plan takes them.
 let together =
     [
-        "volume", "#82# - #108# mL||/kg||/dag||"
-        "energie", "#12# - #22# kCal||/kg||/dag||"
-        "koolhydraat", "#4# - #6,4# g||/kg||/dag||"
+        "volume", "#91# - #95# mL||/kg||/dag||"
+        "energie", "#16# - #17# kCal||/kg||/dag||"
+        "koolhydraat", "#4,9# - #5,2# g||/kg||/dag||"
         "eiwit", "#2,1# g||/kg||/dag||"
         "natrium", "#4,7# - #4,8# mmol||/kg||/dag||"
         "kalium", "#3,4# mmol||/kg||/dag||"

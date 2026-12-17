@@ -114,6 +114,17 @@ let doseQuantity (ord: Order) = ord.Orderable.Dose.Quantity |> OrderVariable.Qua
 let rate (ord: Order) = ord.Orderable.Dose.Rate |> OrderVariable.Rate.toOrdVar
 
 
+/// The values of the administration time of the order in minutes, empty when the order has no time or no values.
+let minutes (ord: Order) =
+    match ord.Schedule |> Order.Schedule.toOrdVars |> snd with
+    | Some tme ->
+        tme
+        |> OrderVariable.getValSetValueUnit
+        |> Option.map (ValueUnit.convertTo Units.Time.minute >> ValueUnit.getValue)
+        |> Option.defaultValue [||]
+    | None -> [||]
+
+
 /// The order with the nth value of the variable picked, solved as a pick from the dialog is.
 let pick n ovar ord =
     ord
@@ -342,17 +353,60 @@ let tests =
                 }
 
             test
-                "once timed KCl: the item rate recalculated gives a rate list, every pick keeps the time within 60 to 120 min" {
-                let ord = Scenarios.kaliumchlorideOnceTimedText |> Tests.TestOrder.parse |> processed
+                "continuous morfine with the median preset: the item rate recalculated offers the rate list without a selected rate" {
+                let ord = Scenarios.morfContVolumes |> processed
 
-                let minutes (ord: Order) =
-                    match ord.Schedule |> Order.Schedule.toOrdVars |> snd with
-                    | Some tme ->
-                        tme
-                        |> OrderVariable.getValSetValueUnit
-                        |> Option.map (ValueUnit.convertTo Units.Time.minute >> ValueUnit.getValue)
-                        |> Option.defaultValue [||]
-                    | None -> [||]
+                ord |> OrderProcessor.OrderAction.gotPreset |> Expect.isTrue "the median preset"
+
+                match ord |> reCalc (ord |> itemRate) with
+                | Error(_, msgs) -> failtest $"the recalculation: %A{msgs}"
+                | Ok reCalced ->
+                    reCalced
+                    |> rate
+                    |> Tests.TestOrder.valuesOf
+                    |> Array.length
+                    |> Expect.equal "the eight rates of 0,3 to 1 mL/uur" 8
+            }
+
+            test
+                "once timed KCl: the item rate recalculated after a rate step gives the median rate again, 24 mL/uur in 80 min" {
+                let ord =
+                    Scenarios.kaliumchlorideOnceTimedText
+                    |> Tests.TestOrder.parse
+                    |> processed
+                    |> Tests.TestOrder.solve (fun o -> ChangeProperty(o, IncreaseOrderableDoseRate(1, true)))
+
+                ord
+                |> rate
+                |> Tests.TestOrder.valuesOf
+                |> Expect.equal "the step moved the rate off the median" [| 25N |]
+
+                match ord |> reCalc (ord |> itemRate) with
+                | Error(_, msgs) -> failtest $"the recalculation: %A{msgs}"
+                | Ok reCalced ->
+                    reCalced
+                    |> rate
+                    |> Tests.TestOrder.valuesOf
+                    |> Expect.equal "the median rate, as the preset sets it" [| 24N |]
+
+                    reCalced |> minutes |> Expect.equal "32 mL at 24 mL/uur" [| 80N |]
+            }
+
+            test
+                "once timed KCl in two strengths: with the dose quantity picked, the item rate recalculated gives a rate list, every pick keeps the time within 60 to 120 min" {
+                let ord =
+                    // the order is not preset, so the dose quantity is picked first: the last of 31,2 and 32 mL
+                    let processed =
+                        Scenarios.kaliumchlorideTwoStrengthsOnceTimedText
+                        |> Tests.TestOrder.parse
+                        |> processed
+
+                    let qty = processed |> doseQuantity
+                    let n = qty |> baseValues |> Array.length
+
+                    match processed |> pick (n - 1) qty with
+                    | Ok ord -> ord
+                    | Error(_, msgs) -> failtest $"the dose quantity pick: %A{msgs}"
 
                 match ord |> reCalc (ord |> itemRate) with
                 | Error(_, msgs) -> failtest $"the recalculation: %A{msgs}"

@@ -158,8 +158,8 @@ module TestOrder =
         med |> toOrder |> solve CalcMinMax |> solve CalcValues |> solve SolveOrder
 
 
-    /// A timed order with three or more components set back to its calculated constraints, with value lists and a
-    /// rate list without a selected rate, solved with values when that solves the order.
+    /// An order with two or more components, each with one concentration, set back to its calculated constraints,
+    /// with value lists and a rate list without a selected rate, solved with values when that solves the order.
     let withValueLists ord =
         let effs =
             [
@@ -174,8 +174,9 @@ module TestOrder =
         |> Result.defaultWith (fun (_, f) -> failtest $"no value lists: %A{f}")
 
 
-    /// The processed order with value lists. A timed order with three or more components is preset to the
-    /// median of each component quantity and of the rate, also after a reset.
+    /// The processed order with value lists. An order with two or more components, each with one concentration, is
+    /// preset to the median of each component quantity, also after a reset; the rate is preset only for a timed or
+    /// once timed order.
     let processedWithLists med = med |> processed |> withValueLists
 
 
@@ -5189,7 +5190,7 @@ module IncreaseQuantityIncrementTests =
 
                 test "amfo with a dose count of 1 to 3 x: the dose quantity is pruned on rounded steps" {
                     let med =
-                        { Scenarios.amfo with
+                        { Scenarios.amfoTwoStrengths with
                             DoseCount =
                                 Informedica.GenCore.Lib.Ranges.MinMax.createInclIncl
                                     (1N |> ValueUnit.singleWithUnit Units.Count.times)
@@ -5216,7 +5217,7 @@ module IncreaseQuantityIncrementTests =
                         |> OrderVariable.Quantity.toOrdVar
                         |> OrderVariable.getValSetValueUnit
                         |> Option.map ValueUnit.getValue
-                        |> Expect.equal "50 to 300 mL by 50 mL" (Some [| 50N .. 50N .. 300N |])
+                        |> Expect.equal "50 to 350 mL by 50 mL" (Some [| 50N .. 50N .. 350N |])
                 }
 
                 test "amfo with a fixed dose count: the dose quantity increment is left as it is" {
@@ -6276,14 +6277,6 @@ module RateAfterQuantityTests =
     let private isRange ovar = ovar |> OrderVariable.getVar |> Variable.isMinIncrMax
 
 
-    let private minimumOf ovar =
-        ovar
-        |> OrderVariable.getVar
-        |> Variable.getValueRange
-        |> Variable.ValueRange.getMin
-        |> Option.map (Variable.ValueRange.Minimum.toValueUnit >> ValueUnit.getValue)
-
-
     let private hours ovar =
         ovar
         |> OrderVariable.getValSetValueUnit
@@ -6328,18 +6321,25 @@ module RateAfterQuantityTests =
         testList
             "the rate of a timed order after the dose quantity"
             [
-                test "after CalcMinMax the amfo timed dose quantity starts where the limits allow, at 22 mL" {
+                test "the calculated constraints of the amfo timed dose quantity start where the limits allow, at 22 mL" {
+                    // the preset gives the dose quantity a single value, its calculated constraints keep the range
                     Scenarios.amfoTimed
                     |> toOrder
                     |> solve CalcMinMax
                     |> doseQuantity
-                    |> minimumOf
+                    |> _.CalculatedConstraints
+                    |> Constraints.getMin
+                    |> Option.map (Variable.ValueRange.Minimum.toValueUnit >> ValueUnit.getValue)
                     |> Expect.equal "22 mL" (Some [| 22N |])
                 }
 
                 test
                     "processed amfo timed, and tpn with value lists, keep the rate and the time ranges while the dose quantity is a list" {
-                    for ord in [ Scenarios.tpn |> processedWithLists; Scenarios.amfoTimed |> processed ] do
+                    for ord in
+                        [
+                            Scenarios.tpn |> processedWithLists
+                            Scenarios.amfoTwoStrengthsTimed |> processed
+                        ] do
 
                         ord |> doseQuantity |> valuesOf |> Array.length > 1
                         |> Expect.isTrue "a list of dose quantities"
@@ -6371,7 +6371,7 @@ module RateAfterQuantityTests =
                     ord |> rate |> valuesOf |> Expect.equal "18 mL/uur" [| 18N |]
                 }
 
-                test "the once timed KCl gets the median rate, 25 mL/uur, when the scenario is selected" {
+                test "the once timed KCl gets the median rate, 24 mL/uur, when the scenario is selected" {
                     Scenarios.kaliumchlorideOnceTimedText
                     |> parse
                     |> toOrder
@@ -6379,7 +6379,7 @@ module RateAfterQuantityTests =
                     |> solve CalcValues
                     |> rate
                     |> valuesOf
-                    |> Expect.equal "25 mL/uur" [| 25N |]
+                    |> Expect.equal "24 mL/uur" [| 24N |]
                 }
 
                 test "a reset of the morfine timed with NaCl offers the rate list, 2,1 to 2,5 mL/uur" {
@@ -6430,9 +6430,9 @@ module RateAfterQuantityTests =
             ]
 
 
-/// A timed or once timed order with three or more components, each with one concentration, is preset when
-/// its min and max are calculated and after a reset: each component quantity is set to its median and then
-/// the rate, so the order is solved when it is shown.
+/// An order with two or more components, each with one concentration, is preset when its min and max are
+/// calculated and after a reset: each component quantity is set to its median, and then the rate of a timed or
+/// once timed order, so the order is solved when it is shown.
 module MedianPresetTests =
 
     open TestOrder
@@ -6468,7 +6468,7 @@ module MedianPresetTests =
 
     let tests =
         testList
-            "the median preset of a timed order with three or more components"
+            "the median preset of an order with two or more components"
             [
                 test "after CalcMinMax the tpn is solved, with the median of each component quantity and of the rate" {
                     let ord = Scenarios.tpn |> calculated
@@ -6537,29 +6537,92 @@ module MedianPresetTests =
                         reset |> preset |> Expect.equal "the same preset" (med |> calculated |> preset)
                     }
 
-                for name, med in
+                for name, med, cmpQtys, doseQty, rte in
                     [
-                        "amfo", Scenarios.amfo
-                        "morfCont", Scenarios.morfCont
-                        "morfContWithNaCl", Scenarios.morfContWithNaCl
+                        "amfo", Scenarios.amfo, [ [| 14N |]; [| 140N |] ], [| 154N |], [||]
+                        "amfoOnce", Scenarios.amfoOnce, [ [| 14N |]; [| 140N |] ], [| 154N |], [||]
+                        "amfoTimed", Scenarios.amfoTimed, [ [| 14N |]; [| 140N |] ], [| 154N |], [| 231N / 2N |]
+                        "kaliumchlorideOnceTimed",
+                        Scenarios.kaliumchlorideOnceTimedText |> parse,
+                        [ [| 16N |]; [| 16N |] ],
+                        [| 32N |],
+                        [| 24N |]
                     ] do
-                    test $"%s{name}: an order that is not timed or once timed is not preset" {
-                        med |> presetEffects |> Expect.isEmpty "no effects"
+                    test
+                        $"%s{name}: an order with two components, each with one concentration, is solved after CalcMinMax" {
+                        let ord = med |> calculated
+
+                        ord |> Order.isSolved |> Expect.isTrue "solved"
+                        ord |> preset |> Expect.equal "the median preset" (cmpQtys, doseQty, rte)
                     }
 
+                test "morfContNormRate: the preset comes before the norm dose, so the order is solved at 100 mL" {
+                    let ord = Scenarios.morfContNormRate |> calculated
+
+                    ord |> Order.isSolved |> Expect.isTrue "solved"
+                    ord |> rate |> valuesOf |> Expect.equal "0,6 mL/uur" [| 3N / 5N |]
+
+                    ord.Orderable.OrderableQuantity
+                    |> Quantity.toOrdVar
+                    |> valuesOf
+                    |> Expect.equal "100 mL" [| 100N |]
+                }
+
+                test "amfo: the preset of an order whose rate does not wait sets no rate" {
+                    Scenarios.amfo
+                    |> presetEffects
+                    |> List.length
+                    |> Expect.equal "only the component quantities" 1
+                }
+
+                test "morfContVolumes: a continuous order gets the preset of its component quantities and no rate" {
+                    let ord = Scenarios.morfContVolumes |> calculated
+
+                    ord |> OrderProcessor.OrderAction.gotPreset |> Expect.isTrue "the median preset"
+
+                    ord
+                    |> componentQuantities
+                    |> List.map Array.length
+                    |> Expect.equal "one quantity per component" [ 1; 1 ]
+
+                    ord |> rate |> valuesOf |> Expect.isEmpty "no rate is set"
+                }
+
+                test
+                    "morfCont with a norm rate that fits no complete order is calculated, leaves every volume to choose and sets no rate" {
+                    let ord = 10N |> Scenarios.morfContWithNormRate |> calculated
+
+                    ord |> Order.hasNormDose |> Expect.isTrue "a norm dose"
+                    ord |> Order.isSolved |> Expect.isFalse "not solved"
+                    ord |> rate |> valuesOf |> Expect.isEmpty "no rate is set"
+
+                    ord.Orderable.OrderableQuantity
+                    |> Quantity.toOrdVar
+                    |> valuesOf
+                    |> Expect.equal "every volume is left" [| 20N; 50N; 100N |]
+                }
+
+                test "naclLargeRate: an order with one component is not preset" {
+                    let med = Scenarios.naclLargeRateText |> parse
+
+                    med
+                    |> toOrder
+                    |> _.Orderable.Components
+                    |> List.length
+                    |> Expect.equal "one component" 1
+
+                    med |> presetEffects |> Expect.isEmpty "no effects"
+                }
+
                 for name, med in
                     [
-                        "naclLargeRate", Scenarios.naclLargeRateText |> parse
-                        "amfoTimed", Scenarios.amfoTimed
-                        "kaliumchlorideOnceTimed", Scenarios.kaliumchlorideOnceTimedText |> parse
+                        "morfCont", Scenarios.morfCont
+                        "morfContWithNaCl", Scenarios.morfContWithNaCl
+                        "amfoTwoStrengths", Scenarios.amfoTwoStrengths
                     ] do
-                    test $"%s{name}: a timed or once timed order with fewer than three components is not preset" {
-                        let ord = med |> toOrder
-
-                        ord.Orderable.Components |> List.length < OrderProcessor.OrderAction.minPresetComponents
-                        |> Expect.isTrue "fewer components than the preset needs"
-
+                    test $"%s{name}: an order with a component in more than one concentration is not preset" {
                         med |> presetEffects |> Expect.isEmpty "no effects"
+                        med |> calculated |> Order.isSolved |> Expect.isFalse "not solved"
                     }
 
                 for name, med in
@@ -7154,17 +7217,15 @@ module SolutionVolumeTests =
                     |> Expect.equal "20 and 40 mL" (Some vols)
                 }
 
-                // the amphotericin scenario solves to at least 22 mL without a volume limit, so a minimum of 30 mL is
-                // what makes the solved minimum 30 mL
-                test "the order with a minimum volume above what the scenario reaches solves to that volume" {
+                // without a volume limit the median preset of the amphotericin scenario gives 154 mL, so the
+                // volume limit is what makes the preset 40 mL
+                test "the order with a volume of 30 to 50 mL gets its median preset within that volume, 40 mL" {
                     amfoWithVolume (incl 30N) (incl 50N)
                     |> TestOrder.toOrder
                     |> TestOrder.solve CalcMinMax
                     |> orbQty
-                    |> _.Variable.Values
-                    |> ValueRange.getMin
-                    |> Option.map ValueRange.Minimum.toBoolValueUnit
-                    |> Expect.equal "at least 30 mL" (Some(true, mL 30N))
+                    |> TestOrder.valuesOf
+                    |> Expect.equal "40 mL" [| 40N |]
                 }
             ]
 
