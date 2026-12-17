@@ -419,7 +419,12 @@ module OrderPlan =
         let rendered (cell: string -> string -> JSX.Element) =
             fun (pars: obj) -> cell (pars?id: string) (pars?value: string)
 
-        let valueSx = {| fontWeight = valueWeight |}
+        // The box of a value can shrink below its longest word, so that a long word wraps within the column.
+        let valueSx =
+            {|
+                fontWeight = valueWeight
+                minWidth = 0
+            |}
 
         // A value of the table, in the weight of the medication name.
         let valueCell (cell: string -> string -> JSX.Element) (id: string) (value: string) =
