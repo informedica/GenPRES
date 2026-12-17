@@ -72,9 +72,27 @@ module PlanCellPolicyTests =
             Scenarios = [| { OrderFixtures.scenario "o-1" "test" with Order = ord } |]
         }
 
+    /// A context with the order, linked to the context that contextOf makes.
+    let linkedOf (ord: Order) =
+        { contextOf ord with
+            Id = "c-2"
+            LinkedTo = Some "c-1"
+        }
+
+    /// The context with its order not calculated on the current patient data.
+    let notCalculated (ctx: OrderContext) =
+        { ctx with
+            Scenarios =
+                ctx.Scenarios
+                |> Array.map (fun sc -> { sc with Notices = [ ScenarioNotice.NotRecalculated ] })
+        }
+
+    /// The plan of the contexts.
+    let planOfAll contexts =
+        Informedica.GenPRES.Shared.Models.OrderPlan.create patient contexts
+
     /// The plan of the context alone.
-    let planOf ctx =
-        Informedica.GenPRES.Shared.Models.OrderPlan.create patient [| ctx |]
+    let planOf ctx = planOfAll [| ctx |]
 
     /// The field and the order variable a cell of the order steps, if any.
     let stepsOf (ord: Order) column =
@@ -184,32 +202,16 @@ module PlanCellPolicyTests =
                         }
 
                         test "a cell of an order locked, by itself or by its group, steps nothing" {
-                            let notCalculated (ctx: OrderContext) =
-                                { ctx with
-                                    Scenarios =
-                                        ctx.Scenarios
-                                        |> Array.map (fun sc ->
-                                            { sc with Notices = [ ScenarioNotice.NotRecalculated ] }
-                                        )
-                                }
-
                             let main = contextOf discontinuous
-                            let linked =
-                                { contextOf discontinuous with
-                                    Id = "c-2"
-                                    LinkedTo = Some "c-1"
-                                }
+                            let linked = linkedOf discontinuous
 
-                            let planOf contexts =
-                                Informedica.GenPRES.Shared.Models.OrderPlan.create patient contexts
-
-                            stepable (planOf [| main; linked |]) main Column.Frequency
+                            stepable (planOfAll [| main; linked |]) main Column.Frequency
                             |> Expect.equal "steps on a calculated plan" steppingFrequency
 
-                            stepable (planOf [| notCalculated main; linked |]) (notCalculated main) Column.Frequency
+                            stepable (planOfAll [| notCalculated main; linked |]) (notCalculated main) Column.Frequency
                             |> Expect.isNone "locked by itself"
 
-                            stepable (planOf [| main; notCalculated linked |]) main Column.Frequency
+                            stepable (planOfAll [| main; notCalculated linked |]) main Column.Frequency
                             |> Expect.isNone "locked by its group"
                         }
 
@@ -235,6 +237,71 @@ module PlanCellPolicyTests =
                             let ctx = { contextOf discontinuous with Scenarios = [||] }
 
                             stepable (planOf ctx) ctx Column.Frequency |> Expect.isNone "nothing to step"
+                        }
+                    ]
+
+                testList
+                    "doseCell"
+                    [
+                        let cellOf ord =
+                            let ctx = contextOf ord
+                            doseCell (planOf ctx) ctx
+
+                        let additional = { item "water" 300m with IsAdditional = true }
+
+                        for name, ord, exp in
+                            [
+                                "once", once, 102m
+                                "once timed", onceTimed, 102m
+                                "discontinuous", discontinuous, 104m
+                                "timed", timed, 104m
+                                "continuous", continuous, 106m
+                            ] do
+                            test $"one dosed item of a %s{name} order steps its adjusted dose" {
+                                match ord |> withItems [| item "a" 100m; additional |] |> cellOf with
+                                | DoseCell.Step(step, dose) ->
+                                    step.Derived |> Expect.equal "the dose the cell shows" exp
+                                    dose |> Expect.equal "the order variable of that dose" (solvedAt exp)
+                                | cell -> failtest $"the cell should step, but is %A{cell}"
+                            }
+
+                        test "without an adjusted dose the dose itself steps" {
+                            let empty = QuantityModePolicyTests.emptyVar |> QuantityModePolicyTests.withoutIncr
+                            let notAdjusted = { item "a" 100m with Item.Dose.PerTimeAdjust = empty }
+
+                            match discontinuous |> withItems [| notAdjusted |] |> cellOf with
+                            | DoseCell.Step(step, dose) ->
+                                step.Derived |> Expect.equal "the dose per time" 103m
+                                dose |> Expect.equal "the order variable of the dose per time" (solvedAt 103m)
+                            | cell -> failtest $"the cell should step, but is %A{cell}"
+                        }
+
+                        test "several dosed items open the order" {
+                            discontinuous
+                            |> two
+                            |> cellOf
+                            |> Expect.equal "the user chooses the item" DoseCell.OpenOrder
+                        }
+
+                        test "an order without items, or not solved, shows text" {
+                            [
+                                discontinuous |> withItems [||]
+                                { one discontinuous with Order.Orderable.Dose.Quantity = unsolvedVar }
+                                { two discontinuous with Order.Orderable.Dose.Quantity = unsolvedVar }
+                            ]
+                            |> List.map cellOf
+                            |> Expect.equal "nothing to step" [ DoseCell.Text; DoseCell.Text; DoseCell.Text ]
+                        }
+
+                        test "an order locked, by itself or by its group, shows text" {
+                            let main = discontinuous |> one |> contextOf
+                            let linked = discontinuous |> one |> linkedOf
+
+                            doseCell (planOfAll [| notCalculated main; linked |]) (notCalculated main)
+                            |> Expect.equal "locked by itself" DoseCell.Text
+
+                            doseCell (planOfAll [| main; notCalculated linked |]) main
+                            |> Expect.equal "locked by its group" DoseCell.Text
                         }
                     ]
 
