@@ -1132,6 +1132,22 @@ Components:
 """
 
 
+/// The kaliumchloride once timed scenario with the kaliumchloride in two strengths, 1 and 2 mmol/mL. A component
+/// with two concentrations gets no median preset, so the order keeps its value lists until the prescriber picks.
+let kaliumchlorideTwoStrengthsOnceTimedText =
+    kaliumchlorideOnceTimedText.Replace(
+        """        Concentrations:
+          Value:
+            - "1"
+          Unit: mmol/ml""",
+        """        Concentrations:
+          Value:
+            - "1"
+            - "2"
+          Unit: mmol/ml"""
+    )
+
+
 /// The order of the kaliumchloride once timed scenario, before any calculation.
 let kaliumchlorideOnceTimed () =
     match kaliumchlorideOnceTimedText |> MedicationText.fromString with
@@ -1984,6 +2000,48 @@ let morfContWithNaClOneStrength =
         )
 
 
+/// The morfCont in 20, 50 or 100 mL, with the morfine in one strength, 10 mg/mL, and no exact morfine quantity. Each
+/// component has one concentration, so the continuous order gets the median preset of its component quantities.
+let morfContVolumes =
+    { morfCont with Quantities = [| 20N; 50N; 100N |] |> ValueUnit.withUnit Units.Volume.milliLiter |> Some }
+    |> mapSubstances
+        "morfine"
+        (fun sub ->
+            { sub with
+                Concentrations =
+                    [| 10N |]
+                    |> ValueUnit.withUnit (Units.Mass.milliGram |> ValueUnit.per Units.Volume.milliLiter)
+                    |> Some
+                Dilution = sub.Dilution |> Option.map (fun d -> { d with Quantity = MinMax.empty })
+            }
+        )
+
+
+/// morfContVolumes with the norm rate in microg/kg/uur.
+let morfContWithNormRate normRate =
+    let du =
+        Units.Mass.microGram
+        |> ValueUnit.per Units.Weight.kiloGram
+        |> ValueUnit.per Units.Time.hour
+
+    morfContVolumes
+    |> mapSubstances
+        "morfine"
+        (fun sub ->
+            { sub with
+                Dose =
+                    sub.Dose
+                    |> Option.map (fun d ->
+                        { d with RateAdjust = normRate |> ValueUnit.singleWithUnit du |> MinMax.createExact }
+                    )
+            }
+        )
+
+
+/// morfContWithNormRate at 20 microg/kg/uur: an order that gets both the median preset and the norm dose.
+let morfContNormRate = morfContWithNormRate 20N
+
+
 /// The amfo with NaCl 0,9%, the amfotericine b liposomaal in two strengths, 2 and 4 mg/mL, as a timed
 /// order over one to two hours.
 let amfoWithNaClTwoStrengthsTimed =
@@ -2014,8 +2072,52 @@ let amfoWithNaClTwoStrengthsTimed =
     }
 
 
-/// Amfo as a timed order over one to two hours: its dose quantity is a list until it is picked,
-/// so its rate stays a range until then.
+/// Amfo with the amfotericine b liposomaal in two strengths, 2 and 4 mg/mL. A component with two
+/// concentrations gets no median preset, so the order keeps its value lists until the prescriber picks.
+let amfoTwoStrengths =
+    amfo
+    |> mapSubstances
+        "amfotericine b liposomaal"
+        (fun sub ->
+            if sub.Name = "amfotericine b liposomaal" then
+                { sub with
+                    Concentrations =
+                        [| 2N; 4N |]
+                        |> ValueUnit.withUnit (Units.Mass.milliGram |> ValueUnit.per Units.Volume.milliLiter)
+                        |> Some
+                }
+            else
+                sub
+        )
+
+
+/// amfoTwoStrengths as a timed order over one to two hours: its dose quantity is a list until it is
+/// picked, so its rate stays a range until then.
+let amfoTwoStrengthsTimed =
+    { amfoTwoStrengths with
+        OrderType = TimedOrder
+        Time =
+            { MinMax.empty with
+                Min = 1N |> ValueUnit.singleWithUnit Units.Time.hour |> Limit.inclusive |> Some
+                Max = 2N |> ValueUnit.singleWithUnit Units.Time.hour |> Limit.inclusive |> Some
+            }
+    }
+
+
+/// amfoTwoStrengths as a timed order over exactly one hour: its dose quantity is a list until it is
+/// picked, and each dose quantity has one rate.
+let amfoTwoStrengthsTimedOneHour =
+    { amfoTwoStrengthsTimed with
+        Time =
+            { MinMax.empty with
+                Min = 1N |> ValueUnit.singleWithUnit Units.Time.hour |> Limit.inclusive |> Some
+                Max = 1N |> ValueUnit.singleWithUnit Units.Time.hour |> Limit.inclusive |> Some
+            }
+    }
+
+
+/// Amfo as a timed order over one to two hours. Each component has one concentration, so the order gets the
+/// median preset with a single dose quantity and a single rate.
 let amfoTimed =
     { amfo with
         OrderType = TimedOrder
@@ -2027,16 +2129,35 @@ let amfoTimed =
     }
 
 
-/// Amfo as a timed order over exactly one hour: its dose quantity is a list until it is picked, and
-/// each dose quantity has one rate.
-let amfoTimedOneHour =
-    { amfoTimed with
-        Time =
-            { MinMax.empty with
-                Min = 1N |> ValueUnit.singleWithUnit Units.Time.hour |> Limit.inclusive |> Some
-                Max = 1N |> ValueUnit.singleWithUnit Units.Time.hour |> Limit.inclusive |> Some
-            }
+/// Amfo given once, without a frequency, with a dose of 3 to 5 mg/kg in place of the dose per day. Each component
+/// has one concentration, so the order gets the median preset.
+let amfoOnce =
+    let mgPerKg = Units.Mass.milliGram |> ValueUnit.per Units.Weight.kiloGram
+
+    { amfo with
+        OrderType = OnceOrder
+        Frequencies = None
     }
+    |> mapSubstances
+        "amfotericine b liposomaal"
+        (fun sub ->
+            if sub.Name = "amfotericine b liposomaal" then
+                { sub with
+                    Dose =
+                        sub.Dose
+                        |> Option.map (fun d ->
+                            { d with
+                                PerTimeAdjust = MinMax.empty
+                                QuantityAdjust =
+                                    MinMax.createInclIncl
+                                        (3N |> ValueUnit.singleWithUnit mgPerKg)
+                                        (5N |> ValueUnit.singleWithUnit mgPerKg)
+                            }
+                        )
+                }
+            else
+                sub
+        )
 
 
 /// morfCont with NaCl 0,9% as a timed order, once a day over 20 to 24 uur: its dose quantity has
@@ -2244,6 +2365,56 @@ Components:
             - "0.155"
           Unit: mmol/ml
 """
+
+
+/// The tranexaminezuur with a second product of 50 mg/mL, so the tranexaminezuur comes in two strengths, 50
+/// and 100 mg/mL. A component with two concentrations gets no median preset, so the order keeps its value lists
+/// until the prescriber picks. The minimum concentration is 5 mg/mL in place of 1, which leaves fewer volumes and
+/// keeps the tests fast.
+let tranexaminezuurTwoStrengthsText =
+    tranexaminezuurText
+        .Replace(
+            """              Unit: mg/ml
+    Substances:
+      - Name: tranexaminezuur""",
+            """              Unit: mg/ml
+      - Id: "5984"
+        FormQuantities:
+          Value:
+            - "1"
+          Unit: ml
+        Strengths:
+          - Substance: tranexaminezuur
+            Strength:
+              Value:
+                - "50"
+              Unit: mg/ml
+    Substances:
+      - Name: tranexaminezuur"""
+        )
+        .Replace(
+            """        Concentrations:
+          Value:
+            - "100"
+          Unit: mg/ml""",
+            """        Concentrations:
+          Value:
+            - "50"
+            - "100"
+          Unit: mg/ml"""
+        )
+        .Replace(
+            """          Concentration:
+            Min:
+              Value:
+                - "1"
+""",
+            """          Concentration:
+            Min:
+              Value:
+                - "5"
+"""
+        )
 
 
 /// Hydrocortison intravenous, given once to a patient of 14.5 kg, as a use case logged it: its

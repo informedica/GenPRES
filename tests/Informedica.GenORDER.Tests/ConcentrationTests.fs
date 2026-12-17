@@ -487,7 +487,7 @@ let tests =
                     }
 
                     test "a waiting rate offers no values until the dose quantity has one value" {
-                        let ord = Scenarios.amfoTimedOneHour |> Tests.TestOrder.toOrder
+                        let ord = Scenarios.amfoTwoStrengthsTimedOneHour |> Tests.TestOrder.toOrder
                         let run action o = o |> OrderProcessor.OrderAction.run caps logger action
                         let listed (o: Order) =
                             o
@@ -525,7 +525,7 @@ let tests =
                     }
 
                     test "an item orderable concentration offers no values until the orderable quantity has one value" {
-                        let ord = Scenarios.amfo |> Tests.TestOrder.toOrder
+                        let ord = Scenarios.amfoTwoStrengths |> Tests.TestOrder.toOrder
                         let run action o = o |> OrderProcessor.OrderAction.run caps logger action
                         let orbQty (o: Order) = o.Orderable.OrderableQuantity |> OrderVariable.Quantity.toOrdVar
 

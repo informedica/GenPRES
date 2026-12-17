@@ -1410,19 +1410,18 @@ module OrderProcessor =
         open Informedica.GenUnits.Lib
 
 
-        /// The smallest number of components a timed or once timed order has to get the median preset.
-        let minPresetComponents = 3
+        /// The smallest number of components an order has to get the median preset.
+        let minPresetComponents = 2
 
 
-        /// Whether an order gets the median preset: a timed or once timed order with at least minPresetComponents
-        /// components, each with one concentration. An order with a component that has more than one concentration
-        /// does not, because the prescriber chooses the concentration first.
+        /// Whether an order gets the median preset: an order with at least minPresetComponents components, each
+        /// with one concentration. An order with a component that has more than one concentration does not,
+        /// because the prescriber chooses the concentration first.
         let getsPreset (ord: Order) =
             let hasOneConcentration cmp =
                 cmp |> Orderable.Component.concentrations (fun _ -> true) |> List.length <= 1
 
-            ord |> rateWaits
-            && ord.Orderable.Components |> List.length >= minPresetComponents
+            ord.Orderable.Components |> List.length >= minPresetComponents
             && ord.Orderable.Components |> List.forall hasOneConcentration
 
 
@@ -1431,6 +1430,11 @@ module OrderProcessor =
         /// concentration of a component, and the order then still gets no preset after a reset or a recalculation.
         let gotPreset ord =
             ord |> mapOrdVars OrderVariable.applyDefinedConstraints |> getsPreset
+
+
+        /// Whether the median preset of an order also sets the dose rate: the order got the median preset and its
+        /// rate waits for the dose quantity, as the rate of a timed or once timed order does.
+        let gotRatePreset ord = ord |> rateWaits && ord |> gotPreset
 
 
         /// The effect that fails when the administration time lies outside its defined constraints.
@@ -1456,8 +1460,9 @@ module OrderProcessor =
         /// Returns the effects that preset an order that gets the median preset, so that the order is solved
         /// when it is shown. The orderable quantity of each component is set to its median, in the order of the
         /// components, and the order is solved for min and max after each one. When a component quantity cannot
-        /// be set to a median, the order stays as it was. The dose rate is then set to its median, unless the dose
-        /// quantity is not a single value at that time. Returns no effects for any other order.
+        /// be set to a median, the order stays as it was. When the rate waits for the dose quantity, the dose rate
+        /// is then set to its median, unless the dose quantity is not a single value at that time. Returns no
+        /// effects for any other order.
         let presetEffects (ord: Order) =
             let selectMedian ovarRef =
                 [
@@ -1476,7 +1481,8 @@ module OrderProcessor =
                     )
                     |> OrderEffect.KeepOrderOnFailure
 
-                    medianRate
+                    if ord |> rateWaits then
+                        medianRate
                 ]
             else
                 []
@@ -1643,7 +1649,7 @@ module OrderProcessor =
 
                                 match ord.Schedule |> Schedule.hasTime, ord |> keepRateElseSmallest with
                                 | true, (_ :: _ as effs) -> yield! effs
-                                | _ when ord |> gotPreset -> medianRate
+                                | _ when ord |> gotRatePreset -> medianRate
                                 | _ -> ()
                             ]
                     // A step of the dose quantity on a timed order keeps the rate while the time fits, else
@@ -1711,7 +1717,7 @@ module OrderProcessor =
                                     OrderEffect.SolveOrder SolveMode.MinMax
 
                                     match ord |> keepRateElseSmallest with
-                                    | [] when ord |> gotPreset -> medianRate
+                                    | [] when ord |> gotRatePreset -> medianRate
                                     | effs -> yield! effs
                                 ]
                             )
@@ -1728,7 +1734,7 @@ module OrderProcessor =
                     // values stay selectable. The rate list is offered without a selected rate, except for an
                     // order that got the median preset, whose rate is set to the median of the list.
                     let rateSelection =
-                        if ord |> gotPreset then
+                        if ord |> gotRatePreset then
                             RateSelection.SelectMedianRate
                         else
                             RateSelection.OfferRates
@@ -1768,23 +1774,28 @@ module OrderProcessor =
                 Ok
                     [
                         yield! calculateConstraints
-                        // The norm dose needs dose values. When making them fails, the order is not changed.
-                        if ord |> hasNormDose && ord |> hasAtMostTwoComponents then
-                            OrderEffect.Unless(
-                                [ OrderCondition.CanSetNormDose ],
-                                OrderEffect.KeepOrderOnFailure
-                                    [ OrderEffect.EnumerateOrderVariableValues(ValueCap.Larger, rate, None) ]
-                            )
-
-                            OrderEffect.SetNormDose
-
+                        // The median preset comes before the norm dose, so a norm dose cannot leave component
+                        // quantities that no complete order with that dose reaches.
                         yield! ord |> presetEffects
+                        // The norm dose needs dose values. When making them or setting the norm dose fails, the
+                        // order stays as the preset left it.
+                        if ord |> hasNormDose && ord |> hasAtMostTwoComponents then
+                            OrderEffect.KeepOrderOnFailure
+                                [
+                                    OrderEffect.Unless(
+                                        [ OrderCondition.CanSetNormDose ],
+                                        OrderEffect.KeepOrderOnFailure
+                                            [ OrderEffect.EnumerateOrderVariableValues(ValueCap.Larger, rate, None) ]
+                                    )
+
+                                    OrderEffect.SetNormDose
+                                ]
                     ]
             | OrderAction.Reset when ord |> gotPreset ->
                 // A reset sets the order back to its calculated constraints. When the order got the median
-                // preset when it was made, the reset sets each component quantity and the rate to its median
-                // again. When the order is still not solved after that, the reset makes the value lists in the
-                // same way as for an order without the preset.
+                // preset when it was made, the reset sets each component quantity to its median again, and the
+                // rate too when the rate waits for the dose quantity. When the order is still not solved after
+                // that, the reset makes the value lists in the same way as for an order without the preset.
                 let unlessSolved eff = OrderEffect.Unless([ OrderCondition.OrderSolved ], eff)
 
                 Ok
@@ -1874,7 +1885,7 @@ module OrderProcessor =
 
                         match rate with
                         | Some vu -> rateElseSmallest vu
-                        | None when ord |> gotPreset -> medianRate
+                        | None when ord |> gotRatePreset -> medianRate
                         | None -> ()
                     ]
             | OrderAction.SetDoseAndRate _ -> Ok []

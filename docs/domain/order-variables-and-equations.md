@@ -630,7 +630,8 @@ effect   := SetOrderVariableRangeBack v target | SetAllOrderVariableRangesBack t
 
 CalcConstraints := SetAllOrderVariableRangesBack CalculatedElseDefined ;
                    SolveOrder MinMax ;
-                   CoarsenIncrements 10 ; RecordCalculatedConstraints ; norm dose
+                   CoarsenIncrements 10 ; RecordCalculatedConstraints ; preset ;
+                   KeepOrderOnFailure norm dose
 CalcValues      := Unless solved EnumerateOrderVariableValues Default rate ;
                    when the rate waits Unless solved EnumerateRateValues Default selectMedianRate
 Set v c         := select     ConstrainOrderVariableRange v x ; SolveOrder MinMax ;
@@ -648,9 +649,19 @@ ReCalc v        := Recipe (kind of v) ; SolveOrder MinMax ; after a dose Coarsen
 Reset           := SetAllOrderVariableRangesBack Calculated ; EnumerateOrderVariableValues cap rate ;
                    when the rate waits EnumerateRateValues cap offerRates ;
                    Unless solved SolveOrder Values
+                 | after a preset
+                   SetAllOrderVariableRangesBack Calculated ; preset ;
+                   Unless solved EnumerateOrderVariableValues cap rate ;
+                   Unless solved EnumerateRateValues cap offerRates ; Unless solved SolveOrder Values
 values r [o]    := Unless HasValues EnumerateOrderVariableValues cap rate ; Unless solved SolveOrder Values ;
                    SelectNearestComponentQuantity ; EnumerateRateValues cap r [o]
 norm dose       := Unless CanSetNormDose KeepOrderOnFailure EnumerateOrderVariableValues Larger rate ; SetNormDose
+preset          := when the order gets the preset
+                   KeepOrderOnFailure (for each component SelectOrderVariableValue cmp_orb_qty median ;
+                                       SolveOrder MinMax) ;
+                   when the rate waits median rate
+median rate     := Unless dose not solved KeepOrderOnFailure SelectOrderVariableValue orb_dos_rte median ;
+                                                             SolveOrder MinMax
 Recipe          := SetBackUndetermined kept stays target ; SetOrderVariableRangeBack v target ; ...
 mode            := MinMax | Values     both include the narrowing to products
 cap             := Default | Larger
@@ -675,6 +686,8 @@ The names the grammar leaves undefined:
 - `original` is the order the action received. An enumeration given it includes in each list it makes the solved value the variable had there, when it had one and the value lies within its calculated constraints, since the pruning of the list can drop that value; without it, nothing is included. `[ ]` marks it as optional;
 - `selectMedianRate` and `offerRates` say what `EnumerateRateValues` does with the list of the orderable dose rate `orb_dos_rte` it makes: `selectMedianRate` selects the median rate and solves; `offerRates` offers the list for the user to select from;
 - `solved`, `HasValues` and `CanSetNormDose` are the conditions of section 4.3: the dose or the order is solved, the order has its value lists, the normal dose can be set;
+- "when the order gets the preset" means an order with two or more components, each with one concentration. A reset presets only an order that got the preset when it was made: the check runs on the order with every variable set back to its defined constraints. "after a preset" in `Reset` is such an order;
+- "dose not solved" is the condition that the orderable dose quantity `orb_dos_qty` does not hold a single value;
 - "when the rate waits" means on Timed and OnceTimed, the dose types with a time other than Continuous, where the rate list is made only once the dose quantity holds one value;
 
 Further notes on the programs:
@@ -683,6 +696,7 @@ Further notes on the programs:
 - A percentile selects its value with `SelectOrderVariableValue` after its recipe and a solve, from the range they give.
 - The solve between the percentile recipe and its select narrows the orderable dose quantity by what the recipe keeps and the floors it sets (Table 13a).
 - `CalcValues` and the norm dose run for at most two components only.
+- The preset comes before the norm dose, so a norm dose cannot leave component quantities that no complete order with that dose reaches. A norm dose that cannot be set leaves the order as the preset left it.
 - Narrowing the products, the shipped `ComponentInStock`, not implemented, becomes the action `NarrowProducts` (Table 8), which the grammar does not hold yet.
 
 The program writes a value in two ways: `ConstrainOrderVariableRange`, with a value chosen before the recipe, and `SelectOrderVariableValue`, with a value chosen when it runs. It sets back through the recipes, the reset and CalcConstraints, with `SetBackUndetermined`, `SetOrderVariableRangeBack` and `SetAllOrderVariableRangesBack`. The rest is solving and bookkeeping. No reader has to find a recalculated variable by its shape.

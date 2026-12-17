@@ -98,99 +98,99 @@ INTRAVENEUS
 Schedule
 []_sch_frq [1 x/dag]
 Orderable
-[amfotericine b liposomaal]_ord_qty [61 mL..>
-[amfotericine b liposomaal]_orb_qty [61;62;63 mL .. 267;316;317 mL]
+[amfotericine b liposomaal]_ord_qty [154 mL..154 mL..>
+[amfotericine b liposomaal]_orb_qty [154 mL]
 [amfotericine b liposomaal]_orb_qty_adj <0 ..>
 [amfotericine b liposomaal]_ord_cnt [1 x..1 x..>
 [amfotericine b liposomaal]_dos_cnt [1 x]
-[amfotericine b liposomaal]_dos_qty [61;62;63 mL .. 267;316;317 mL]
-[amfotericine b liposomaal]_dos_ptm [61;62;63 mL/dag .. 267;316;317 mL/dag]
+[amfotericine b liposomaal]_dos_qty [154 mL]
+[amfotericine b liposomaal]_dos_ptm [154 mL/dag]
 [amfotericine b liposomaal]_dos_rte <0 ..>
 [amfotericine b liposomaal]_dos_tot <0 ..>
-[amfotericine b liposomaal]_dos_qty_adj [4,36;4,43;4,5 mL/kg .. 19,1;22,6 mL/kg]
-[amfotericine b liposomaal]_dos_ptm_adj [4,36;4,43;4,5 mL/kg/dag .. 19,1;22,6 mL/kg/dag]
+[amfotericine b liposomaal]_dos_qty_adj [11 mL/kg]
+[amfotericine b liposomaal]_dos_ptm_adj [11 mL/kg/dag]
 [amfotericine b liposomaal]_dos_rte_adj <0 ..>
 [amfotericine b liposomaal]_dos_tot_adj <0 ..>
 [amfotericine b liposomaal.amfotericine b liposomaal]_cmp_qty [1 mL]
-[amfotericine b liposomaal.amfotericine b liposomaal]_orb_qty [11;12;13;14;15;16;17 mL]
+[amfotericine b liposomaal.amfotericine b liposomaal]_orb_qty [14 mL]
 [amfotericine b liposomaal.amfotericine b liposomaal]_orb_qty_adj <0 ..>
-[amfotericine b liposomaal.amfotericine b liposomaal]_orb_cnt [11;12;13;14;15;16;17 x]
-[amfotericine b liposomaal.amfotericine b liposomaal]_orb_cnc [0,0506;0,0521;0,053 x .. 0,231;0,242;0,254 x]
+[amfotericine b liposomaal.amfotericine b liposomaal]_orb_cnt [14 x]
+[amfotericine b liposomaal.amfotericine b liposomaal]_orb_cnc [0,0909 x]
 [amfotericine b liposomaal.amfotericine b liposomaal]_ord_qty <0 mL..>
 [amfotericine b liposomaal.amfotericine b liposomaal]_ord_cnt <0 x..>
-[amfotericine b liposomaal.amfotericine b liposomaal]_dos_qty [11;12;13;14;15;16;17 mL]
-[amfotericine b liposomaal.amfotericine b liposomaal]_dos_ptm [11;12;13;14;15;16;17 mL/dag]
+[amfotericine b liposomaal.amfotericine b liposomaal]_dos_qty [14 mL]
+[amfotericine b liposomaal.amfotericine b liposomaal]_dos_ptm [14 mL/dag]
 [amfotericine b liposomaal.amfotericine b liposomaal]_dos_rte <0 ..>
 [amfotericine b liposomaal.amfotericine b liposomaal]_dos_tot <0 ..>
-[amfotericine b liposomaal.amfotericine b liposomaal]_dos_qty_adj [0,786;0,857;0,929;1;1,07;1,14;1,21 mL/kg]
-[amfotericine b liposomaal.amfotericine b liposomaal]_dos_ptm_adj [0,786;0,857;0,929;1;1,07;1,14;1,21 mL/kg/dag]
+[amfotericine b liposomaal.amfotericine b liposomaal]_dos_qty_adj [1 mL/kg]
+[amfotericine b liposomaal.amfotericine b liposomaal]_dos_ptm_adj [1 mL/kg/dag]
 [amfotericine b liposomaal.amfotericine b liposomaal]_dos_rte_adj <0 ..>
 [amfotericine b liposomaal.amfotericine b liposomaal]_dos_tot_adj <0 ..>
 [amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_cmp_qty [72 mg]
-[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_orb_qty [792;864;936;1 008;1 080;1 152;1 224 mg]
+[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_orb_qty [1 008 mg]
 [amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_orb_qty_adj <0 ..>
 [amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_cmp_cnc [72 mg/mL]
-[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_orb_cnc [3,65 mg/mL..18,3 mg/mL]
-[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_qty [792;864;936;1 008;1 080;1 152;1 224 mg]
-[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_ptm [792;864;936;1 008;1 080;1 152;1 224 mg/dag]
+[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_orb_cnc [6,55 mg/mL]
+[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_qty [1 008 mg]
+[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_ptm [1 008 mg/dag]
 [amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_rte <0 ..>
 [amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_tot <0 ..>
-[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_qty_adj [56,6;61,7;66,9;72;77,1;82,3;87,4 mg/kg]
-[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_ptm_adj [56,6;61,7;66,9;72;77,1;82,3;87,4 mg/kg/dag]
+[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_qty_adj [72 mg/kg]
+[amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_ptm_adj [72 mg/kg/dag]
 [amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_rte_adj <0 ..>
 [amfotericine b liposomaal.amfotericine b liposomaal.saccharose]_dos_tot_adj <0 ..>
 [amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_cmp_qty [4 mg]
-[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_orb_qty [44;48;52;56;60;64;68 mg]
+[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_orb_qty [56 mg]
 [amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_orb_qty_adj <0 ..>
 [amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_cmp_cnc [4 mg/mL]
-[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_orb_cnc [0,203 mg/mL..1,01 mg/mL]
-[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_qty [44;48;52;56;60;64;68 mg]
-[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_ptm [44;48;52;56;60;64;68 mg/dag]
+[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_orb_cnc [0,364 mg/mL]
+[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_qty [56 mg]
+[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_ptm [56 mg/dag]
 [amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_rte <0 ..>
 [amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_tot <0 ..>
-[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_qty_adj [3,14;3,43;3,71;4;4,29;4,57;4,86 mg/kg]
-[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_ptm_adj [3,14;3,43;3,71;4;4,29;4,57;4,86 mg/kg/dag]
+[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_qty_adj [4 mg/kg]
+[amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_ptm_adj [4 mg/kg/dag]
 [amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_rte_adj <0 ..>
 [amfotericine b liposomaal.amfotericine b liposomaal.amfotericine b liposomaal]_dos_tot_adj <0 ..>
 [amfotericine b liposomaal.gluc 10%]_cmp_qty [1 mL]
-[amfotericine b liposomaal.gluc 10%]_orb_qty [50;100;150;200;250;300 mL]
+[amfotericine b liposomaal.gluc 10%]_orb_qty [140 mL]
 [amfotericine b liposomaal.gluc 10%]_orb_qty_adj <0 ..>
-[amfotericine b liposomaal.gluc 10%]_orb_cnt [50;100;150;200;250;300 x]
-[amfotericine b liposomaal.gluc 10%]_orb_cnc [0,746;0,758;0,769 x .. 0,947;0,948;0,949 x]
+[amfotericine b liposomaal.gluc 10%]_orb_cnt [140 x]
+[amfotericine b liposomaal.gluc 10%]_orb_cnc [0,909 x]
 [amfotericine b liposomaal.gluc 10%]_ord_qty <0 mL..>
 [amfotericine b liposomaal.gluc 10%]_ord_cnt <0 x..>
-[amfotericine b liposomaal.gluc 10%]_dos_qty [50;100;150;200;250;300 mL]
-[amfotericine b liposomaal.gluc 10%]_dos_ptm [50;100;150;200;250;300 mL/dag]
+[amfotericine b liposomaal.gluc 10%]_dos_qty [140 mL]
+[amfotericine b liposomaal.gluc 10%]_dos_ptm [140 mL/dag]
 [amfotericine b liposomaal.gluc 10%]_dos_rte <0 ..>
 [amfotericine b liposomaal.gluc 10%]_dos_tot <0 ..>
-[amfotericine b liposomaal.gluc 10%]_dos_qty_adj [3,57;7,14;10,7;14,3;17,9;21,4 mL/kg]
-[amfotericine b liposomaal.gluc 10%]_dos_ptm_adj [3,57;7,14;10,7;14,3;17,9;21,4 mL/kg/dag]
+[amfotericine b liposomaal.gluc 10%]_dos_qty_adj [10 mL/kg]
+[amfotericine b liposomaal.gluc 10%]_dos_ptm_adj [10 mL/kg/dag]
 [amfotericine b liposomaal.gluc 10%]_dos_rte_adj <0 ..>
 [amfotericine b liposomaal.gluc 10%]_dos_tot_adj <0 ..>
 [amfotericine b liposomaal.gluc 10%.energie]_cmp_qty [0,4 kCal]
-[amfotericine b liposomaal.gluc 10%.energie]_orb_qty [20;40;60;80;100;120 kCal]
+[amfotericine b liposomaal.gluc 10%.energie]_orb_qty [56 kCal]
 [amfotericine b liposomaal.gluc 10%.energie]_orb_qty_adj <0 ..>
 [amfotericine b liposomaal.gluc 10%.energie]_cmp_cnc [0,4 kCal/mL]
-[amfotericine b liposomaal.gluc 10%.energie]_orb_cnc [0,299 kCal/mL..0,38 kCal/mL]
-[amfotericine b liposomaal.gluc 10%.energie]_dos_qty [20;40;60;80;100;120 kCal]
-[amfotericine b liposomaal.gluc 10%.energie]_dos_ptm [20;40;60;80;100;120 kCal/dag]
+[amfotericine b liposomaal.gluc 10%.energie]_orb_cnc [0,364 kCal/mL]
+[amfotericine b liposomaal.gluc 10%.energie]_dos_qty [56 kCal]
+[amfotericine b liposomaal.gluc 10%.energie]_dos_ptm [56 kCal/dag]
 [amfotericine b liposomaal.gluc 10%.energie]_dos_rte <0 ..>
 [amfotericine b liposomaal.gluc 10%.energie]_dos_tot <0 ..>
-[amfotericine b liposomaal.gluc 10%.energie]_dos_qty_adj [1,43;2,86;4,29;5,71;7,14;8,57 kCal/kg]
-[amfotericine b liposomaal.gluc 10%.energie]_dos_ptm_adj [1,43;2,86;4,29;5,71;7,14;8,57 kCal/kg/dag]
+[amfotericine b liposomaal.gluc 10%.energie]_dos_qty_adj [4 kCal/kg]
+[amfotericine b liposomaal.gluc 10%.energie]_dos_ptm_adj [4 kCal/kg/dag]
 [amfotericine b liposomaal.gluc 10%.energie]_dos_rte_adj <0 ..>
 [amfotericine b liposomaal.gluc 10%.energie]_dos_tot_adj <0 ..>
 [amfotericine b liposomaal.gluc 10%.koolhydraat]_cmp_qty [0,1 g]
-[amfotericine b liposomaal.gluc 10%.koolhydraat]_orb_qty [5;10;15;20;25;30 g]
+[amfotericine b liposomaal.gluc 10%.koolhydraat]_orb_qty [14 g]
 [amfotericine b liposomaal.gluc 10%.koolhydraat]_orb_qty_adj <0 ..>
 [amfotericine b liposomaal.gluc 10%.koolhydraat]_cmp_cnc [0,1 g/mL]
-[amfotericine b liposomaal.gluc 10%.koolhydraat]_orb_cnc [0,0746 g/mL..0,0949 g/mL]
-[amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_qty [5;10;15;20;25;30 g]
-[amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_ptm [5;10;15;20;25;30 g/dag]
+[amfotericine b liposomaal.gluc 10%.koolhydraat]_orb_cnc [0,0909 g/mL]
+[amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_qty [14 g]
+[amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_ptm [14 g/dag]
 [amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_rte <0 ..>
 [amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_tot <0 ..>
-[amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_qty_adj [0,357;0,714;1,07;1,43;1,79;2,14 g/kg]
-[amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_ptm_adj [0,357;0,714;1,07;1,43;1,79;2,14 g/kg/dag]
+[amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_qty_adj [1 g/kg]
+[amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_ptm_adj [1 g/kg/dag]
 [amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_rte_adj <0 ..>
 [amfotericine b liposomaal.gluc 10%.koolhydraat]_dos_tot_adj <0 ..>
 []_adj_qty [14 kg]
