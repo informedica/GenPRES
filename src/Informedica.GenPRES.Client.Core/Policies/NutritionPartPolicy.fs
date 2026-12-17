@@ -12,6 +12,8 @@ module NutritionPartPolicy =
     /// A part of the nutrition page with a summary bar of its own.
     [<RequireQualifiedAccess>]
     type NutritionPart =
+        /// The medication orders of the order plan, shown only as totals
+        | Medication
         /// The enteral feedings and supplements
         | Enteral
         /// The continuous and discontinuous flushes of the lines
@@ -27,6 +29,7 @@ module NutritionPartPolicy =
     /// The parts in the order of the nutrition page.
     let all =
         [
+            NutritionPart.Medication
             NutritionPart.Enteral
             NutritionPart.Lines
             NutritionPart.TPN
@@ -47,9 +50,11 @@ module NutritionPartPolicy =
         | NutritionCategory.ElectrolyteGlucose -> NutritionPart.ElectrolyteGlucose
 
 
-    /// Returns whether an order context is a nutrition order that the part shows; false for a medication.
+    /// Returns whether the part shows an order context: the medication part shows a context without a nutrition
+    /// category, and every other part shows the nutrition orders of its categories.
     let holds part ctx =
         ctx
         |> OrderContext.nutritionCategory
         |> Option.map ofCategory
-        |> Option.contains part
+        |> Option.defaultValue NutritionPart.Medication
+        |> (=) part
