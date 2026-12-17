@@ -87,12 +87,22 @@ module PlanCellPolicy =
 
 
     /// Returns the text of the values a column shows, with the numbers in the language lang: a single value or range
-    /// as it is, and the values of several items grouped by unit. Empty without values.
+    /// as it is, and the values of several items grouped by unit. The values of the items have two significant digits,
+    /// as in the order view, and the values of the orderable three. Empty without values.
     let textOf lang (column: Column) (ord: Order) =
+        let prec =
+            match column with
+            | Column.Quantity
+            | Column.Dose -> 2
+            | Column.Medication
+            | Column.Route
+            | Column.Frequency
+            | Column.Solution -> 3
+
         // the text of several values takes the spaces out of each value, so a single value keeps its own text
         match ord |> shownIn column |> Array.map _.Variable with
-        | [| var |] -> var |> OrderDisplay.Variable.renderValue lang 3
-        | vars -> vars |> OrderDisplay.Variable.renderValues lang 3
+        | [| var |] -> var |> OrderDisplay.Variable.renderValue lang prec
+        | vars -> vars |> OrderDisplay.Variable.renderValues lang prec
 
 
     /// Returns the field and order variable with a step command that a column shows, by the schedule of

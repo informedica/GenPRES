@@ -427,6 +427,56 @@ module PlanCellPolicyTests =
                             |> Expect.equal "the text of the range" "10 - 20 mg"
                         }
 
+                        // every value has four significant digits, so a rounded value shows
+                        let precise (ord: Order) =
+                            let a = item "a" 100m
+
+                            let dose =
+                                { a.Dose with
+                                    Quantity = solvedAt 54.54m
+                                    PerTimeAdjust = solvedAt 65.65m
+                                    RateAdjust = solvedAt 76.76m
+                                }
+
+                            let ord =
+                                ord
+                                |> withItems
+                                    [|
+                                        { a with
+                                            OrderableQuantity = solvedAt 87.87m
+                                            Dose = dose
+                                        }
+                                    |]
+
+                            { ord with
+                                Order.Orderable.Dose.Quantity = solvedAt 16.94m
+                                Order.Orderable.Dose.Rate = solvedAt 27.94m
+                                Order.Orderable.OrderableQuantity = solvedAt 38.94m
+                            }
+
+                        for name, ord, column, exp in
+                            [
+                                "discontinuous", discontinuous, Column.Quantity, "55 mg"
+                                "discontinuous", discontinuous, Column.Dose, "66 mg"
+                                "continuous", continuous, Column.Quantity, "88 mg"
+                                "continuous", continuous, Column.Dose, "77 mg"
+                            ] do
+                            test
+                                $"the item value in the %A{column} column of a %s{name} order has two significant digits" {
+                                ord |> precise |> textOf Dutch column |> Expect.equal "the rounded value" exp
+                            }
+
+                        for name, ord, column, exp in
+                            [
+                                "discontinuous", discontinuous, Column.Solution, "16,9 mg"
+                                "continuous", continuous, Column.Frequency, "27,9 mg"
+                                "continuous", continuous, Column.Solution, "38,9 mg"
+                            ] do
+                            test
+                                $"the orderable value in the %A{column} column of a %s{name} order has three significant digits" {
+                                ord |> precise |> textOf Dutch column |> Expect.equal "the rounded value" exp
+                            }
+
                         test "the numbers are in the language of the user" {
                             let a = item "a" 100m
                             let ord =

@@ -207,6 +207,15 @@ module PlanContextPolicy =
         | Editing.Locked -> false
 
 
+    /// Whether the order dialog steps an item dose and the administration time through the orderable dose: only in
+    /// the order plan, where these values cannot be picked or recalculated, because that can change the preparation.
+    let stepsDerived (editing: Editing) =
+        match editing with
+        | Editing.PlanContext _ -> true
+        | Editing.Workbench
+        | Editing.Locked -> false
+
+
     /// Whether the order dialog offers Reset: on the workbench alone.
     let resets (editing: Editing) =
         match editing with
