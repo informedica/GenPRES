@@ -584,11 +584,27 @@ module ResponsiveTable =
 
         // A growing row is never lower than a row of the fixed height. The grid applies the density only to a fixed
         // height, so the minimum follows the density with the heights the grid uses: 52, 36 compact, 67 comfortable.
+        // The cell padding follows the density too, so that a row with the 39 px selection checkbox has that height.
+        // In compact the cell has no padding and the checkbox a smaller one.
         let growSx =
             {|
-                ``& .MuiDataGrid-cell`` = {| minHeight = 52 |}
-                ``&.MuiDataGrid-root--densityCompact .MuiDataGrid-cell`` = {| minHeight = 36 |}
-                ``&.MuiDataGrid-root--densityComfortable .MuiDataGrid-cell`` = {| minHeight = 67 |}
+                ``& .MuiDataGrid-cell`` =
+                    {|
+                        minHeight = 52
+                        paddingY = "6px"
+                    |}
+                ``&.MuiDataGrid-root--densityCompact .MuiDataGrid-cell`` =
+                    {|
+                        minHeight = 36
+                        paddingY = 0
+                    |}
+                ``&.MuiDataGrid-root--densityCompact .MuiDataGrid-cellCheckbox .MuiCheckbox-root`` =
+                    {| padding = "4px" |}
+                ``&.MuiDataGrid-root--densityComfortable .MuiDataGrid-cell`` =
+                    {|
+                        minHeight = 67
+                        paddingY = "8px"
+                    |}
             |}
 
         let gridSx =
