@@ -33,6 +33,9 @@ module PlanCellPolicyTests =
         { ord with
             Order.Schedule.Frequency = frequency
             Order.Orderable.Dose.Quantity = doseQuantity
+            Order.Orderable.Dose.QuantityAdjust = solvedAt 13m
+            Order.Orderable.Dose.PerTimeAdjust = solvedAt 17m
+            Order.Orderable.Dose.PerTime = solvedAt 19m
             Order.Orderable.Dose.Rate = doseRate
             Order.Orderable.OrderableQuantity = orderableQuantity
         }
@@ -433,6 +436,73 @@ module PlanCellPolicyTests =
                             [ Dutch; English ]
                             |> List.map (fun lang -> ord |> textOf lang Column.Dose)
                             |> Expect.equal "a decimal comma in Dutch" [ "1,5 mg"; "1.5 mg" ]
+                        }
+                    ]
+
+                testList
+                    "markedBy"
+                    [
+                        let unnamed = List.map (fun v -> Marked.Shown, solvedAt v) >> List.toArray
+
+                        for name, ord, column, exp in
+                            [
+                                "discontinuous", discontinuous, Column.Dose, [ 104m; 103m ]
+                                "timed", timed, Column.Dose, [ 104m; 103m ]
+                                "once", once, Column.Dose, [ 102m; 101m ]
+                                "once timed", onceTimed, Column.Dose, [ 102m; 101m ]
+                                "continuous", continuous, Column.Dose, [ 106m; 105m ]
+                                "discontinuous", discontinuous, Column.Quantity, [ 102m; 101m ]
+                                "timed", timed, Column.Quantity, [ 102m; 101m ]
+                                "once", once, Column.Quantity, [ 101m ]
+                                "once timed", onceTimed, Column.Quantity, [ 101m ]
+                                "continuous", continuous, Column.Quantity, [ 107m ]
+                                "discontinuous", discontinuous, Column.Frequency, [ 3m ]
+                                "timed", timed, Column.Frequency, [ 3m ]
+                                "continuous", continuous, Column.Frequency, [ 7m ]
+                                "discontinuous", discontinuous, Column.Solution, [ 5m; 13m ]
+                                "timed", timed, Column.Solution, [ 5m; 13m ]
+                                "once", once, Column.Solution, [ 5m; 13m ]
+                                "once timed", onceTimed, Column.Solution, [ 5m; 13m ]
+                                "continuous", continuous, Column.Solution, [ 11m ]
+                                "once", once, Column.Frequency, []
+                                "once timed", onceTimed, Column.Frequency, []
+                                "once", once, Column.Medication, []
+                                "once", once, Column.Route, []
+                            ] do
+                            test $"the %A{column} column of a %s{name} order" {
+                                ord |> one |> markedBy column |> Expect.equal "its own variables" (unnamed exp)
+                            }
+
+                        test "without items the solution column checks the dose per time of the order" {
+                            discontinuous
+                            |> withItems [||]
+                            |> markedBy Column.Solution
+                            |> Expect.equal
+                                "the dose quantity and the dose per time, each with its adjusted form"
+                                (unnamed [ 5m; 13m; 17m; 19m ])
+                        }
+
+                        test "with several items each variable has the name of its item" {
+                            once
+                            |> two
+                            |> markedBy Column.Quantity
+                            |> Expect.equal
+                                "both items"
+                                [| Marked.Item "a", solvedAt 101m; Marked.Item "b", solvedAt 201m |]
+                        }
+
+                        test "with several items the dose column names the item of each dose" {
+                            discontinuous
+                            |> two
+                            |> markedBy Column.Dose
+                            |> Expect.equal
+                                "both doses of both items"
+                                [|
+                                    Marked.Item "a", solvedAt 104m
+                                    Marked.Item "a", solvedAt 103m
+                                    Marked.Item "b", solvedAt 204m
+                                    Marked.Item "b", solvedAt 203m
+                                |]
                         }
                     ]
             ]

@@ -124,3 +124,61 @@ module PlanCellPolicy =
                 && QuantityModePolicy.decideFor field sc.Order ovar = QuantityModePolicy.Mode.Stepable
             )
         )
+
+
+    /// What a severity mark in a cell is about.
+    [<RequireQualifiedAccess>]
+    type Marked =
+        /// The value of the cell, or another form of the same dose, such as the dose itself when the cell shows the
+        /// adjusted dose. The mark needs no name.
+        | Shown
+        /// The same for one of several items in the cell, with the name of the item.
+        | Item of string
+
+
+    /// Returns the order variables whose severity marks a cell of an order, each with what it is about. The dose
+    /// column checks the adjusted dose and the dose itself, so a dose above an absolute maximum is marked although the
+    /// cell shows the adjusted dose.
+    let markedBy (column: Column) (ord: Order) =
+        let schedule = ord.Schedule
+        let items = ord |> dosedItems
+        let dose = ord.Orderable.Dose
+
+        let shown = ord |> shownIn column |> Array.map (fun ovar -> Marked.Shown, ovar)
+
+        let ofItems vars =
+            items
+            |> Array.collect (fun item ->
+                let about =
+                    if items |> Array.length > 1 then
+                        Marked.Item item.Name
+                    else
+                        Marked.Shown
+
+                item |> vars |> Array.map (fun ovar -> about, ovar)
+            )
+
+        match column with
+        | Column.Medication
+        | Column.Route
+        | Column.Frequency -> shown
+        | Column.Quantity when schedule.IsContinuous -> ofItems (fun item -> [| item.OrderableQuantity |])
+        // the dose cell shows a dose per time, so a limit per dose is marked here
+        | Column.Quantity when schedule.IsDiscontinuous || schedule.IsTimed ->
+            ofItems (fun item -> [| item.Dose.QuantityAdjust; item.Dose.Quantity |])
+        | Column.Quantity -> ofItems (fun item -> [| item.Dose.Quantity |])
+        | Column.Solution when schedule.IsContinuous -> shown
+        | Column.Solution ->
+            [|
+                yield! shown
+                Marked.Shown, dose.QuantityAdjust
+                // without items no other cell shows the dose of the order
+                if items |> Array.isEmpty then
+                    Marked.Shown, dose.PerTimeAdjust
+                    Marked.Shown, dose.PerTime
+            |]
+        | Column.Dose ->
+            ofItems (fun item ->
+                let doses = item |> itemDoses ord
+                [| doses.Adjusted; doses.Absolute |]
+            )

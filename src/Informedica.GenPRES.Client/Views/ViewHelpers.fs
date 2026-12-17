@@ -64,27 +64,17 @@ module ViewHelpers =
         |}
 
 
-    /// Describes the bound a value crosses, in the unit of the bound, as a number in the language lang with 3
-    /// significant digits. An inclusive bound reads "max 15 mg" or "min 2 mg", an exclusive bound "< 15 mg" or
-    /// "> 2 mg". Returns None when the value is outside the rules without a known bound.
-    let reasonText lang (reason: SeverityReasonPolicy.Reason) =
-        let show (b: SeverityReasonPolicy.Bound) = $"%s{b.Value |> NumberText.ofDecimal lang 3} %s{b.Unit}"
-
-        match reason with
-        | SeverityReasonPolicy.Reason.AboveMax b when b.Inclusive -> Some $"max {show b}"
-        | SeverityReasonPolicy.Reason.AboveMax b -> Some $"< {show b}"
-        | SeverityReasonPolicy.Reason.BelowMin b when b.Inclusive -> Some $"min {show b}"
-        | SeverityReasonPolicy.Reason.BelowMin b -> Some $"> {show b}"
-        | SeverityReasonPolicy.Reason.Outside -> None
+    /// Returns a mark of Client.Core in the form the components take.
+    let toMark (mark: SeverityReasonPolicy.Mark) : Mark =
+        {|
+            severity = mark.Severity
+            reason = mark.Reason
+        |}
 
 
     /// Builds the mark of an order variable: the severity of its level and the bound its values cross, in the language
     /// lang.
-    let markOf lang (ovar: OrderVariable) : Mark =
-        {|
-            severity = ovar.Level |> Severity.ofLevel
-            reason = ovar |> SeverityReasonPolicy.ofOrderVariable |> Option.bind (reasonText lang)
-        |}
+    let markOf lang (ovar: OrderVariable) = ovar |> SeverityReasonPolicy.markOf lang |> toMark
 
 
     /// The caption of the intake slider and the sentence that tells the percentage of the total, in

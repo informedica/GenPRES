@@ -1,13 +1,15 @@
 namespace Informedica.GenPRES.Client.Core.Tests.Policies
 
 
-/// Why a value is marked: the bound it crosses, read from what the client receives.
+/// Why a value is marked: the bound it crosses, read from what the client receives, and the mark that shows it.
 module SeverityReasonPolicyTests =
 
+    open Informedica.GenPRES.Client.Core.Models
     open Informedica.GenPRES.Client.Core.Policies
 
     open Expecto
     open Expecto.Flip
+    open Informedica.GenPRES.Shared.Localization
     open Informedica.GenPRES.Shared.Types
     open SeverityReasonPolicy
 
@@ -178,5 +180,106 @@ module SeverityReasonPolicyTests =
                             |> ofOrderVariable
                             |> Expect.equal "marked, within the bounds shown" (Some Reason.Outside)
                         }
+                    ]
+
+                testList
+                    "reasonText"
+                    [
+                        let boundOf inclusive =
+                            {
+                                Value = 1.234m
+                                Unit = "mg"
+                                Inclusive = inclusive
+                            }
+
+                        for name, reason, exp in
+                            [
+                                "an inclusive maximum", Reason.AboveMax(boundOf true), Some "max 1,23 mg"
+                                "an exclusive maximum", Reason.AboveMax(boundOf false), Some "< 1,23 mg"
+                                "an inclusive minimum", Reason.BelowMin(boundOf true), Some "min 1,23 mg"
+                                "an exclusive minimum", Reason.BelowMin(boundOf false), Some "> 1,23 mg"
+                                "no known bound", Reason.Outside, None
+                            ] do
+                            test $"%s{name} reads %A{exp}" { reason |> reasonText Dutch |> Expect.equal "the text" exp }
+
+                        test "the number is in the language of the user" {
+                            Reason.AboveMax(boundOf true)
+                            |> reasonText English
+                            |> Expect.equal "a decimal point" (Some "max 1.23 mg")
+                        }
+                    ]
+
+                let tooHigh level = values [ 20m ] |> ovar level
+                let tooLow level = values [ 1m ] |> ovar level
+                let unexplained level = values [ 10m ] |> ovar level
+                let normal = values [ 10m ] |> ovar IsNormal
+
+                testList
+                    "markOf"
+                    [
+                        for name, var, severity, reason in
+                            [
+                                "a normal variable", normal, Severity.Normal, None
+                                "a variable above its maximum", tooHigh IsWarning, Severity.Warning, Some "max 15 mg"
+                                "a variable the bounds do not explain", unexplained IsAlert, Severity.Alert, None
+                            ] do
+                            test $"%s{name} has the severity %A{severity} and the reason %A{reason}" {
+                                var
+                                |> markOf Dutch
+                                |> Expect.equal
+                                    "the mark"
+                                    {
+                                        Severity = severity
+                                        Reason = reason
+                                    }
+                            }
+                    ]
+
+                testList
+                    "markOfAll"
+                    [
+                        for name, vars, severity, reason in
+                            [
+                                "no variables give no mark", [], Severity.Normal, None
+                                "normal variables give no mark, also with a name",
+                                [ None, normal; Some "a", normal ],
+                                Severity.Normal,
+                                None
+                                "the highest severity counts, wherever it stands",
+                                [ None, tooLow IsCaution; None, tooHigh IsAlert; None, normal ],
+                                Severity.Alert,
+                                Some "min 2 mg, max 15 mg"
+                                "each reason stands after its name",
+                                [ Some "a", tooHigh IsWarning; Some "b", tooLow IsWarning ],
+                                Severity.Warning,
+                                Some "a: max 15 mg, b: min 2 mg"
+                                "a normal variable adds no name",
+                                [ Some "a", normal; Some "b", tooHigh IsWarning ],
+                                Severity.Warning,
+                                Some "b: max 15 mg"
+                                "a name stands alone without a known bound",
+                                [ Some "a", unexplained IsWarning ],
+                                Severity.Warning,
+                                Some "a"
+                                "a severity without a name and a known bound has no reason",
+                                [ None, unexplained IsWarning ],
+                                Severity.Warning,
+                                None
+                                "the same reason is given once",
+                                [ None, tooHigh IsWarning; None, tooHigh IsWarning ],
+                                Severity.Warning,
+                                Some "max 15 mg"
+                            ] do
+                            test name {
+                                vars
+                                |> List.toArray
+                                |> markOfAll Dutch
+                                |> Expect.equal
+                                    "one mark"
+                                    {
+                                        Severity = severity
+                                        Reason = reason
+                                    }
+                            }
                     ]
             ]

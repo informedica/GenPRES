@@ -1,16 +1,15 @@
-# Implementation plan for issues #2368, #1186, #2061, #2545 and #2546: the order plan table with a dose that can be stepped, severity marks and dose limits
+# Implementation plan for issues #2368, #1186, #2545 and #2546: the order plan table with a dose that can be stepped and severity marks
 
 2026-12-17. Drafted for review. Function names are from `master` at `090c1efc`. The code was prototyped first in the
 worktree `GenPRES-2368-plan-dose-step`, which is based on the same commit. This plan migrates that prototype.
 
 ## Problem description
 
-The order plan is the last view before signing, and its table falls short in five ways:
+The order plan is the last view before signing, and its table falls short in four ways:
 
 - **#2368.** Only the frequency, the dose rate and the orderable dose quantity can be stepped. `PlanCellPolicy.fieldOf`
   has no field for `Column.Dose`, so the dose, the value prescribers think in, is only text.
 - **#1186.** The cells are plain strings, so a value outside the limits of the rules looks like any other value.
-- **#2061, part 3.** The table does not show the dose limits.
 - **#2545.** Order values have a decimal point, because `OrderDisplay.Variable.renderValue` and the fields that format
   with `string` do not write Dutch numbers. The weight and the body surface area
   of the patient have the same fault.
@@ -18,7 +17,7 @@ The order plan is the last view before signing, and its table falls short in fiv
 
 ## Requirements
 
-SSRS_GUI_SIGNAL_001 (#1186, #2061) and SSRS_GUI_OTHER_001 (#2545). Unknown for #2368 and #2546.
+SSRS_GUI_SIGNAL_001 (#1186) and SSRS_GUI_OTHER_001 (#2545). Unknown for #2368 and #2546.
 
 ## Approaches considered
 
@@ -28,14 +27,9 @@ For the step of a dose:
 2. Step the orderable dose quantity or dose rate, and show the item dose that follows. In the order plan the
    concentration of an item in the orderable does not change, so an item dose is in proportion to the orderable dose.
 
-For the dose limits:
-
-1. Read the limits from the prescription text of the scenario, as the prototype does.
-2. Let the server send the text of the limits with the order variable, as #2061 decides.
-
 ## Chosen approach
 
-Approach 2 for both. The decisions of the user, from the prototype and the issues:
+Approach 2. The decisions of the user, from the prototype and the issues:
 
 - **One dosed item:** the dose cell steps the value shown: the adjusted dose, or the dose itself without an adjusted
   dose. **Several dosed items:** the dose cell opens the order view, where the user steps the dose of one item.
@@ -47,28 +41,24 @@ Approach 2 for both. The decisions of the user, from the prototype and the issue
 - **Severity marks:** the frequency, quantity, solution and dose cells show the severity mark of the order view, with
   the crossed limit in the tooltip. The dose cell also checks the absolute dose. The solution cell also checks the
   preparation, the administration time and the dose rate of a timed order.
-- **The dose limits** have a column of their own, without parentheses. The limits of the adjusted dose leave out the
-  absolute maximum. The limits of several items are joined when all have the same unit; otherwise each is on its own
-  line after the name of its item.
 - **Continuous orders** with several items show the values of every item, not only of the first.
 
-This plan does not cover part 4 of #2061 (medication info). It does not cover the picks, the recalculation and the
+**Client code:** `Views/ViewHelpers.fs` holds only functions that need the Fable libraries, such as those that build
+or take the props of a component. A function in plain F# goes to Client.Core, in the module where it belongs, with its
+tests; `ViewHelpers.fs` keeps at most a function that converts its result to the form a component takes.
+
+The prototype's dose limits column is left out of this plan, so this plan does not cover part 3 of #2061 (the dose
+limits). It does not cover part 4 of #2061 (medication info). It does not cover the picks, the recalculation and the
 server check of #2060 either.
 
 ## Confidence
 
-High for steps 1 to 7: the code is in the prototype, with 1843 passing Client.Core tests, and the user checked most of
-it in the app. The changes after the review of 2026-12-17 still need a check in the browser, and the mobile layout was
-not checked. Medium for step 8, because the server field is not prototyped.
+High: the code is in the prototype, with 1843 passing Client.Core tests, and the user checked most of it in the app.
+The changes after the review of 2026-12-17 still need a check in the browser, and the mobile layout was not checked.
 
 ## Open points for the user
 
-1. **Which text do limits with a single bound get (step 8)?** The prescription text shows a range only when the rule has
-   both a minimum and a maximum. A rule with only a maximum per kg shows no limit per kg there, only the absolute
-   maximum when there is one. Proposal: the text of an order variable is its range, or `max. …` when it has only a
-   maximum. The column then also shows a maximum per kg that the prescription text leaves out, so the two can differ.
-   The alternative is to show exactly what the prescription text shows.
-2. **Does an icon close #1186 (step 5)?** The issue asks that the value itself takes the colour of the severity. The
+1. **Does an icon close #1186 (step 5)?** The issue asks that the value itself takes the colour of the severity. The
    prototype shows the severity mark after the value, and leaves the colour of the value as it is.
 
 ## Steps
@@ -76,21 +66,21 @@ not checked. Medium for step 8, because the server field is not prototyped.
 Each step is one pull request with its tests, and a step starts after the pull request of the step before it is
 merged. The line counts are estimates of the added and changed lines of shipped code under `src/`; deleted lines do not
 count against the 200-line limit. `dotnet run servertests` runs in full before each pull request. Every step is checked
-in the app, with the mobile layout for steps 2, 4, 7 and 8.
+in the app, with the mobile layout for steps 2, 4 and 7.
 
-The code comes from the prototype, except two parts that are written and tested in a script first: the patient line in
-step 1, and the GenORDER and Client.Core code of step 8. The tests of step 3 are not in the prototype either.
+The code comes from the prototype, except the patient line in step 1, which is written and tested in a script first.
+The tests of step 3 are not in the prototype either. Code that the prototype puts in `ViewHelpers.fs` but that needs no
+Fable library goes to Client.Core, with new tests.
 
 | Step | Content | Lines | Closes |
 | --- | --- | --- | --- |
 | 1 | Dutch numbers | 60 | #2545 |
 | 2 | Layout and style of the table | 110 | |
 | 3 | The values a column shows, in Client.Core | 80 | |
-| 4 | Severity marks of the values shown | 120 | |
+| 4 | Severity marks of the values shown | 180 | |
 | 5 | Severity marks of the preparation and administration | 100 | #1186 |
 | 6 | Step an item dose and the time in the order view | 200 | |
 | 7 | Step the dose in the table | 130 | #2368, #2546 |
-| 8 | The dose limits column | 130 | |
 
 ### Step 1: Dutch numbers (client)
 
@@ -139,23 +129,26 @@ About 80 lines, and about 70 deleted. Addresses #1186 and #2368.
 
 ### Step 4: the severity marks of the values shown (client)
 
-About 120 lines. Addresses #1186.
+About 180 lines. Addresses #1186.
 
 - Client.Core `PlanCellPolicy.fs`: the union `Marked` with the cases `Shown` and `Item`, and `markedBy`, which gives the
   order variables whose severity marks a cell: the values shown, and the other form of the dose, so a dose above the
   absolute maximum is marked although the cell shows the adjusted dose.
-- `Views/ViewHelpers.fs`: `markOfAll` joins several marks into one, with the highest severity and every reason.
+- Client.Core `SeverityReasonPolicy.fs`: `markOfAll` joins the marks of several order variables into one, with the
+  highest severity and every reason. The record `Mark`, `markOf` and `reasonText` move there from
+  `Views/ViewHelpers.fs`, where `toMark` gives a mark in the form the components take.
 - `Views/OrderPlan.fs`: `marked` puts the severity mark after the content of a cell. Its box is always there, because a
   cell that changes its structure is mounted again and loses its popper. The handlers of `PlanCell` use its own
   `isOpen`, so a cell that was mounted again opens again; `onToggle` goes.
-- Gap until step 5: the solution cell marks only the dose quantity. A preparation, administration time or dose rate
+- Gap until step 5: the solution cell marks only the dose of the order. A preparation, administration time or dose rate
   outside its limits is not marked in the table, as is the case today.
-- Tests: `markedBy` for each column and schedule, and the item names with several items. In the app: step a value until
+- Tests: `markedBy` for each column and schedule, and the item names with several items; `reasonText`, `markOf` and
+  `markOfAll` in `SeverityReasonPolicyTests.fs`. In the app: step a value until
   its mark appears, let the popper close, and open it again.
 
 ### Step 5: the severity marks of the preparation and the administration (client)
 
-About 100 lines. Closes #1186, subject to open point 2.
+About 100 lines. Closes #1186, subject to open point 1.
 
 - Client.Core `PlanCellPolicy.fs`: `Marked` gains `Time`, `Rate`, `Total`, `Quantity` and `Concentration`;
   `componentCautions` names the quantity or the concentration a caution of a component is about; `itemQuantities` gives
@@ -174,15 +167,16 @@ items opens the order view.
   give the orderable dose that is stepped, and `valueAt` gives the value that follows, in proportion for an item dose
   and inversely for the time.
 - Client.Core `PlanContextPolicy.fs`: `stepsDerived`, true only for an order in the plan that is not locked.
-- `Views/ViewHelpers.fs`: `derivedMode` shows the value that follows on the step buttons. For the time the buttons
-  change sides.
+- Client.Core `DerivedStepPolicy.fs` also gives the text of the value that follows a step, with its number and unit.
+  `Views/ViewHelpers.fs`: `derivedMode` puts that text on the step buttons of the quantity field; it stays there because
+  it takes and returns the mode of that component. For the time the buttons change sides.
 - `Views/Order.fs`: `doseQuantityStepper`, `doseRateStepper` and `selectOrStep`, used by the item dose fields and the
   time field. On the workbench the fields stay as they are.
 - A step that the server cannot make is handled as a step of the orderable dose is today, because the same command is
   sent.
-- Tests: `DerivedStepPolicyTests.fs`, the field per schedule, the value that follows, a rate of zero, an unsolved order
-  and a dose with several values; `stepsDerived` for each editing. In the app: the values on the step buttons are the
-  values the server answers with.
+- Tests: `DerivedStepPolicyTests.fs`, the field per schedule, the value that follows and its text, a rate of zero, an
+  unsolved order and a dose with several values; `stepsDerived` for each editing. In the app: the values on the step
+  buttons are the values the server answers with.
 
 ### Step 7: step the dose in the table (client)
 
@@ -195,32 +189,4 @@ About 130 lines; about 40 more lines only move. Closes #2368, and #2546 with the
 - Tests: `doseCell` for each schedule, without an adjusted dose, with several items, without items, for an unsolved and
   for a locked order.
 
-### Step 8: the dose limits column (genorder, api, server, client)
-
-About 130 lines. Completes part 3 of #2061; the issue stays open for part 4. Needs the answer to open point 1.
-
-- GenORDER `OrderVariable.fs`: `Dto` gains the text of the limits. `Orderable.Dose.Dto.toDto` (`Order.fs`) fills it for
-  the variables of a dose, next to their `Level`, with `Constraints.toMinMaxString`, which the prescription text uses
-  too. The text of a dose quantity ends with `/dosis`. `fromDto` does not read the text, as it does not read `Level`.
-  The text is empty without limits, and for an order variable that is not a dose.
-- Contract: `OrderVariable` in `Types.fs` and its `create` in `Models.fs` gain the text. Server
-  `ServerApi.Mappers.Order.fs`: `mapToOrderVariable` maps it; `mapFromOrderVariable` leaves it out, as it leaves out
-  `LargeIncr`.
-- The stored order plan holds the text, as it holds `Level`. The fixture `order_plan_v1.json` changes in place and the
-  JSON version stays 1. The digest for signing covers the text too; it is made again from the order each time, so equal
-  orders still give equal digests.
-- Client.Core `OrderDisplay.fs`: `splitUnit` and `joinByUnit`, taken from `renderValues`. Client.Core
-  `PlanCellPolicy.fs`: `doseLimits` takes for each dosed item the first text that is not empty: of the adjusted dose, of
-  the dose itself, and for a dose per time then of the dose quantity. An order without dosed items uses the dose of its
-  only component when that has limits, otherwise the dose of the orderable, as the prescription text does.
-  The text parsing of the prototype (`adjustedLimits`, `limitsOf`) is not migrated.
-- `Views/OrderPlan.fs`: the column, in dark grey. `Terms.fs`: ``Order Plan Dose Limits``, with its row in
-  `data/localization/localization.tsv`. The maintainer adds that row to the live Localization sheet; until then the
-  header is the English fallback.
-- Tests: GenORDER, for each schedule a written-out text on the dose variable that has the limits; an adjusted dose with
-  an absolute maximum, whose text leaves out that maximum; a norm dose as a single value; an empty text without limits.
-  Server, the text reaches the contract. Client.Core, `doseLimits` with one item, with
-  several items in one unit and in two units, with an item without limits, with only an absolute maximum, with a limit
-  per dose and without items. The tests that build an `OrderVariable` gain the field.
-
-After step 8 the prototype worktree and its branch are removed, when the user agrees.
+After step 7 the prototype worktree and its branch are removed, when the user agrees.
