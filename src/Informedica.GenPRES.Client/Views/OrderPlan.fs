@@ -44,12 +44,15 @@ module OrderPlan =
                 // True when the cell cannot be opened now: it is grey, and only an open popper can be closed.
                 disabled: bool
                 onOpen: unit -> unit
-                onToggle: unit -> unit
                 onClose: unit -> unit
             |})
         =
         let anchor, setAnchor = React.useState<Browser.Types.Element option> None
         let closeTimer = React.useRef (None: int option)
+
+        // A cell that is mounted anew has no anchor and so shows no popper, also when the table still has it as the
+        // open cell; the handlers use isOpen, so that such a cell can be opened again.
+        let isOpen = props.isOpen && anchor.IsSome
 
         let cancelClose () =
             closeTimer.current |> Option.iter JS.clearTimeout
@@ -58,9 +61,11 @@ module OrderPlan =
         let toggle (e: Browser.Types.Event) =
             e.stopPropagation ()
 
-            if not props.disabled || props.isOpen then
+            if isOpen then
+                props.onClose ()
+            elif not props.disabled then
                 setAnchor (Some(e.currentTarget :?> Browser.Types.Element))
-                props.onToggle ()
+                props.onOpen ()
 
         let onKey (e: Browser.Types.KeyboardEvent) =
             if e.key = "Enter" || e.key = " " then
@@ -79,18 +84,17 @@ module OrderPlan =
         let openOnHover (e: Browser.Types.Event) =
             cancelClose ()
 
-            if isMouse e && not props.disabled && not props.isOpen then
+            if isMouse e && not props.disabled && not isOpen then
                 setAnchor (Some(e.currentTarget :?> Browser.Types.Element))
                 props.onOpen ()
 
         let keepOpen (_: Browser.Types.Event) = cancelClose ()
 
         let closeAfterLeave (e: Browser.Types.Event) =
-            if isMouse e && props.isOpen then
+            if isMouse e && isOpen then
                 cancelClose ()
                 closeTimer.current <- Some(JS.setTimeout props.onClose closeDelayMs)
 
-        let isOpen = props.isOpen && anchor.IsSome
         let anchorEl = anchor |> Option.map box |> Option.defaultValue null
 
         // While the popper is open, a click that reaches the document closes it. A click on the cell or in the
@@ -410,7 +414,6 @@ module OrderPlan =
                         isOpen = openCell = Some key
                         disabled = cellsRest
                         onOpen = fun () -> setOpenCell (Some key)
-                        onToggle = fun () -> setOpenCell (if openCell = Some key then None else Some key)
                         onClose = fun () -> setOpenCell None
                     |}
             | None -> Html.text value |> toJsx
@@ -419,22 +422,51 @@ module OrderPlan =
         let rendered (cell: string -> string -> JSX.Element) =
             fun (pars: obj) -> cell (pars?id: string) (pars?value: string)
 
-        // The box of a value can shrink below its longest word, so that a long word wraps within the column.
+        // A word wider than the column breaks, so that a long value wraps within the column.
         let valueSx =
             {|
+                display = "inline-flex"
+                alignItems = "center"
+                gap = 0.5
                 fontWeight = valueWeight
-                minWidth = 0
+                overflowWrap = "anywhere"
             |}
 
-        // A value of the table, in the weight of the medication name.
-        let valueCell (cell: string -> string -> JSX.Element) (id: string) (value: string) =
+        // A value of the table, in the weight of the medication name, with the severity mark after it when a value of
+        // the cell is outside the limits of the rules.
+        let marked
+            (column: PlanCellPolicy.Column)
+            (cell: string -> string -> JSX.Element)
+            (id: string)
+            (value: string)
+            =
+            // the item name of a mark about one of several items; none for the value the cell shows
+            let markedName about =
+                match about with
+                | PlanCellPolicy.Marked.Shown -> None
+                | PlanCellPolicy.Marked.Item name -> Some name
+
+            let mark =
+                planContextOf id
+                |> Option.bind (snd >> OrderContext.contribution)
+                |> Option.map (fun sc ->
+                    sc.Order
+                    |> PlanCellPolicy.markedBy column
+                    |> Array.map (fun (about, ovar) -> about |> markedName, ovar)
+                    |> SeverityReasonPolicy.markOfAll lang
+                    |> ViewHelpers.toMark
+                )
+                |> Option.defaultValue ViewHelpers.noMark
+
             let content = cell id value
 
+            // The box is there with and without a mark: a cell that changes its structure is mounted anew, which
+            // closes its popper during a step.
             JSX.jsx
                 $"""
                 import Box from '@mui/material/Box';
 
-                <Box sx={valueSx}>{content}</Box>
+                <Box sx={valueSx}>{content}{Components.SeverityMark.View mark}</Box>
                 """
 
         let textCell (_: string) (value: string) = Html.text value |> toJsx
@@ -453,13 +485,17 @@ module OrderPlan =
         let renderMedicationCell = rendered medicationCell
         let renderRouteCell = rendered routeCell
 
-        let renderFrequencyCell = PlanCellPolicy.Column.Frequency |> steppingCell |> valueCell |> rendered
+        let renderMarked column cell = cell |> marked column |> rendered
 
-        let renderQuantityCell = textCell |> valueCell |> rendered
+        let renderStepping column = column |> steppingCell |> marked column |> rendered
 
-        let renderSolutionCell = PlanCellPolicy.Column.Solution |> steppingCell |> valueCell |> rendered
+        let renderFrequencyCell = renderStepping PlanCellPolicy.Column.Frequency
 
-        let renderDoseCell = textCell |> valueCell |> rendered
+        let renderQuantityCell = textCell |> renderMarked PlanCellPolicy.Column.Quantity
+
+        let renderSolutionCell = renderStepping PlanCellPolicy.Column.Solution
+
+        let renderDoseCell = textCell |> renderMarked PlanCellPolicy.Column.Dose
 
         // The columns share the width of the table in the ratio of flex, so the table never scrolls sideways; a text
         // that does not fit wraps.
