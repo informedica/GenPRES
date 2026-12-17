@@ -326,6 +326,17 @@ module PlanContextPolicyTests =
                     |> Expect.equal "no step command for it" QuantityModePolicy.Field.Other
                 }
 
+                test "an item dose and the time step through the orderable dose in the order plan alone" {
+                    [
+                        PlanContextPolicy.Editing.Workbench
+                        (PlanContextPolicy.Editing.PlanContext PlanContextPolicy.DoseShare.Fixed)
+                        (PlanContextPolicy.Editing.PlanContext PlanContextPolicy.DoseShare.Settable)
+                        PlanContextPolicy.Editing.Locked
+                    ]
+                    |> List.map PlanContextPolicy.stepsDerived
+                    |> Expect.equal "only an order in the order plan that is not locked" [ false; true; true; false ]
+                }
+
                 test "Reset on the workbench alone" {
                     [
                         PlanContextPolicy.Editing.Workbench

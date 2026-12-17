@@ -756,6 +756,10 @@ module Order =
                     minWidth
                     xs
             else
+                // Values with the same text are shown once in a field that cannot open. A field that can open keeps
+                // them, so that each value can be picked.
+                let xs = xs |> Array.distinctBy snd
+
                 // Several values with none picked would show blank in a field that cannot open, so the values
                 // show as one range from the first to the last.
                 let shown =
@@ -778,7 +782,54 @@ module Order =
                     shown
 
 
-        let fixPrecision = NumberText.ofDecimal lang
+        // The steps of the orderable dose quantity.
+        let doseQuantityStepper ord =
+            ViewHelpers.createDoseQtyStepper
+                lang
+                dispatch
+                ord
+                SetMinDoseQuantityProperty
+                DecreaseDoseQuantityProperty
+                SetMedianDoseQuantityProperty
+                IncreaseDoseQuantityProperty
+                SetMaxDoseQuantityProperty
+
+        // The steps of the orderable dose rate.
+        let doseRateStepper (ord: Order) =
+            let rate = ord.Orderable.Dose.Rate
+
+            ViewHelpers.doseRateStepper
+                lang
+                dispatch
+                (rate |> QuantityModePolicy.decideFor QuantityModePolicy.Field.DoseRate ord)
+                rate
+                SetMinDoseRateProperty
+                DecreaseDoseRateProperty
+                SetMedianDoseRateProperty
+                IncreaseDoseRateProperty
+                SetMaxDoseRateProperty
+
+        // The field of a value that follows from the orderable dose. In the order plan it has the steps of the
+        // orderable dose, so the preparation of an order with several components stays the same; otherwise it is the
+        // field of selectFor.
+        let selectOrStep derived field target lbl selected updateSelected mode mark minWidth xs =
+            match derived, shownOrder with
+            | Some(step: DerivedStepPolicy.Step), Some ord when props.editing |> PlanContextPolicy.stepsDerived ->
+                let stepMode =
+                    match step.Field with
+                    | QuantityModePolicy.Field.DoseRate -> doseRateStepper ord
+                    | QuantityModePolicy.Field.DoseQuantity -> doseQuantityStepper ord
+                    | QuantityModePolicy.Field.ComponentQuantity
+                    | QuantityModePolicy.Field.Frequency
+                    | QuantityModePolicy.Field.Other -> Components.QuantityField.Fixed
+                    |> ViewHelpers.derivedMode lang step
+
+                ViewHelpers.orderFixed texts false isOrderLoading false lbl None ignore stepMode mark minWidth xs
+            | _ -> selectFor field target lbl selected updateSelected mode mark minWidth xs
+
+
+        // The values of the items are calculated and show two significant digits, as in the order plan.
+        let itemNumber = NumberText.ofDecimal lang 2
 
         // The argumentation text of the context. It is edited here and sent as one command when the dialog
         // closes. The draft is reset when the text of the context changes.
@@ -932,16 +983,15 @@ module Order =
                         itms[i].Dose.Quantity.Variable.Vals
                         |> Option.map (fun v ->
                             (Terms.``Order Dose`` |> getTerm "dose" |> withUnit v.Unit),
-                            v.Value
-                            |> Array.map (fun (s, d) -> s, $"{d |> fixPrecision 3} {v.Unit}")
-                            |> Array.distinctBy snd
+                            v.Value |> Array.map (fun (s, d) -> s, $"{d |> itemNumber} {v.Unit}")
                         )
                         |> Option.defaultValue ("", [||])
 
                     let severity = itms[i].Dose.Quantity |> markOf
 
                     vals
-                    |> selectFor
+                    |> selectOrStep
+                        (itms[i].Dose.Quantity |> DerivedStepPolicy.ofItemDose ord)
                         "substDoseQty"
                         (itemTarget i ItemProperty.DoseQuantity)
                         label
@@ -963,16 +1013,15 @@ module Order =
                         itms[i].Dose.QuantityAdjust.Variable.Vals
                         |> Option.map (fun v ->
                             (Terms.``Order Dose`` |> getTerm "dose" |> withUnit v.Unit),
-                            v.Value
-                            |> Array.map (fun (s, d) -> s, $"{d |> fixPrecision 3} {v.Unit}")
-                            |> Array.distinctBy snd
+                            v.Value |> Array.map (fun (s, d) -> s, $"{d |> itemNumber} {v.Unit}")
                         )
                         |> Option.defaultValue ("", [||])
 
                     let severity = itms[i].Dose.QuantityAdjust |> markOf
 
                     vals
-                    |> selectFor
+                    |> selectOrStep
+                        (itms[i].Dose.QuantityAdjust |> DerivedStepPolicy.ofItemDose ord)
                         "substDoseQtyAdj"
                         (itemTarget i ItemProperty.DoseQuantityAdjust)
                         label
@@ -1001,20 +1050,21 @@ module Order =
                             (Terms.``Order Adjusted dose``
                              |> getTerm "adjusted dose"
                              |> fun s -> $"{s} ({v.Unit})"),
-                            v.Value
-                            |> Array.map (fun (s, d) -> s, $"{d |> fixPrecision 3} {v.Unit}")
-                            |> Array.distinctBy snd
+                            v.Value |> Array.map (fun (s, d) -> s, $"{d |> itemNumber} {v.Unit}")
                         )
                         |> Option.defaultValue ("", [||])
 
-                    let severity =
+                    let perTime =
                         if useAdjust then
-                            itms[i].Dose.PerTimeAdjust |> markOf
+                            itms[i].Dose.PerTimeAdjust
                         else
-                            itms[i].Dose.PerTime |> markOf
+                            itms[i].Dose.PerTime
+
+                    let severity = perTime |> markOf
 
                     vals
-                    |> selectFor
+                    |> selectOrStep
+                        (perTime |> DerivedStepPolicy.ofItemDose ord)
                         "substPerTime"
                         (itemTarget
                             i
@@ -1054,9 +1104,9 @@ module Order =
                             itms[i].Dose.Rate
 
                     ovar
-                    |> ViewHelpers.ovarVals (fixPrecision 3)
-                    |> Array.distinctBy snd
-                    |> selectFor
+                    |> ViewHelpers.ovarVals itemNumber
+                    |> selectOrStep
+                        (ovar |> DerivedStepPolicy.ofItemDose ord)
                         "substRate"
                         (itemTarget
                             i
@@ -1145,7 +1195,7 @@ module Order =
                             |> Option.defaultValue false
                         then
                             itm.ComponentConcentration
-                            |> ViewHelpers.ovarVals (fixPrecision 3)
+                            |> ViewHelpers.ovarVals (ViewHelpers.exactNumber lang)
                             |> selectFor
                                 "substCompConc"
                                 (Models.OrderContext.Target.Item(cname, iname, ItemProperty.ComponentConcentration))
@@ -1206,7 +1256,7 @@ module Order =
                     let severity = itms[i].OrderableQuantity |> markOf
 
                     itms[i].OrderableQuantity
-                    |> ViewHelpers.ovarVals (fixPrecision 3)
+                    |> ViewHelpers.ovarVals itemNumber
                     |> selectFor
                         "substOrdQty"
                         (itemTarget i ItemProperty.OrderableQuantity)
@@ -1228,7 +1278,7 @@ module Order =
                     let severity = itms[i].OrderableConcentration |> markOf
 
                     itms[i].OrderableConcentration
-                    |> ViewHelpers.ovarVals (fixPrecision 3)
+                    |> ViewHelpers.ovarVals itemNumber
                     |> selectFor
                         "substOrdConc"
                         (itemTarget i ItemProperty.OrderableConcentration)
@@ -1294,16 +1344,7 @@ module Order =
             let ordDoseQtySelect =
                 match shownOrder with
                 | Some ord when ord.Schedule.IsContinuous |> not ->
-                    let stepper =
-                        ViewHelpers.createDoseQtyStepper
-                            lang
-                            dispatch
-                            ord
-                            SetMinDoseQuantityProperty
-                            DecreaseDoseQuantityProperty
-                            SetMedianDoseQuantityProperty
-                            IncreaseDoseQuantityProperty
-                            SetMaxDoseQuantityProperty
+                    let stepper = doseQuantityStepper ord
 
                     let severity = ord.Orderable.Dose.Quantity |> markOf
 
@@ -1338,21 +1379,7 @@ module Order =
             let ordDoseRateSelect =
                 match shownOrder with
                 | Some ord when ord.Schedule.IsContinuous || ord.Schedule.IsTimed || ord.Schedule.IsOnceTimed ->
-                    let stepper =
-                        let mode =
-                            ord.Orderable.Dose.Rate
-                            |> QuantityModePolicy.decideFor QuantityModePolicy.Field.DoseRate ord
-
-                        ViewHelpers.doseRateStepper
-                            lang
-                            dispatch
-                            mode
-                            ord.Orderable.Dose.Rate
-                            SetMinDoseRateProperty
-                            DecreaseDoseRateProperty
-                            SetMedianDoseRateProperty
-                            IncreaseDoseRateProperty
-                            SetMaxDoseRateProperty
+                    let stepper = doseRateStepper ord
 
                     let severity = ord.Orderable.Dose.Rate |> markOf
 
@@ -1377,7 +1404,8 @@ module Order =
                     ord.Schedule.Time
                     |> ViewHelpers.ovarValsWithRange lang 2 2
                     |> Array.distinctBy snd
-                    |> selectFor
+                    |> selectOrStep
+                        (ord |> DerivedStepPolicy.ofTime)
                         "time"
                         (Models.OrderContext.Target.Schedule ScheduleProperty.Time)
                         (Terms.``Order Administration time`` |> getTerm "administration time")

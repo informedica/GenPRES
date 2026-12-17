@@ -492,6 +492,35 @@ module ViewHelpers =
             (rate |> largeStepText lang)
 
 
+    /// Returns the mode of a value that follows from the orderable dose, given the mode of that orderable dose. The
+    /// buttons send the steps of the orderable dose and show the value that follows, in the language lang. For an
+    /// inverse relation the buttons change sides, so an increase of the time decreases the rate. The large step shows
+    /// arrows and no amount, because it moves the orderable dose to a multiple of its increment, so the change of the
+    /// value shown differs per step.
+    let derivedMode lang (derived: DerivedStepPolicy.Step) mode =
+        match mode with
+        | Components.QuantityField.Stepable steps ->
+            let steps =
+                {| steps with
+                    step = steps.step |> Option.map (DerivedStepPolicy.stepOf lang derived)
+                    large = None
+                |}
+
+            match derived.Relation with
+            | DerivedStepPolicy.Relation.Proportional -> steps
+            | DerivedStepPolicy.Relation.Inverse ->
+                {| steps with
+                    first = steps.last
+                    decrease = steps.increase
+                    increase = steps.decrease
+                    last = steps.first
+                |}
+            |> Components.QuantityField.Stepable
+        | Components.QuantityField.Selectable
+        | Components.QuantityField.Navigable _
+        | Components.QuantityField.Fixed -> Components.QuantityField.Fixed
+
+
     /// Builds the steps and the mode of the orderable dose quantity field for the Order and Nutrition
     /// views. The value shown follows the clicks up to the ceiling, and the steps sent are capped at the
     /// ceiling, so the solver does not revert them. QuantityModePolicy decides the mode, which has no steps

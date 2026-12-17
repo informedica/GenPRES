@@ -49,6 +49,7 @@
     <Compile Include="Policies/ArgumentationPolicyTests.fs" />
     <Compile Include="Policies/QuantityModePolicyTests.fs" />
     <Compile Include="Policies/IntakePolicyTests.fs" />
+    <Compile Include="Policies/DerivedStepPolicyTests.fs" />
     <Compile Include="Policies/FieldOpenPolicyTests.fs" />
     <Compile Include="Policies/IntentPolicyTests.fs" />
     <Compile Include="Policies/PlanContextPolicyTests.fs" />

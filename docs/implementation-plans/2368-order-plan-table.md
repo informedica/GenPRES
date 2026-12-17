@@ -171,18 +171,27 @@ items opens the order view.
 
 - Client.Core `DerivedStepPolicy.fs`, a new file after `IntakePolicy.fs` in the project file: `ofItemDose` and `ofTime`
   give the orderable dose that is stepped, and `valueAt` gives the value that follows, in proportion for an item dose
-  and inversely for the time.
+  and inversely for the time. `textAt` gives the text of that value, with two significant digits and its unit, and
+  `stepOf` turns the step function of the orderable dose into one that shows that text, in the opposite direction for
+  the time.
 - Client.Core `PlanContextPolicy.fs`: `stepsDerived`, true only for an order in the plan that is not locked.
-- Client.Core `DerivedStepPolicy.fs` also gives the text of the value that follows a step, with its number and unit.
-  `Views/ViewHelpers.fs`: `derivedMode` puts that text on the step buttons of the quantity field; it stays there because
-  it takes and returns the mode of that component. For the time the buttons change sides.
+- `Views/ViewHelpers.fs`: `derivedMode` only puts `stepOf` in the mode of the quantity field and, for the time, changes
+  the sides of the buttons; it stays there because it takes and returns the mode of that component.
 - `Views/Order.fs`: `doseQuantityStepper`, `doseRateStepper` and `selectOrStep`, used by the item dose fields and the
-  time field. On the workbench the fields stay as they are.
+  time field. On the workbench the fields keep their select. The item dose and item quantity fields show two
+  significant digits, as the time field does, so the value on a step button is the value the field shows after the
+  answer of the server. The product strength of an item is a value of the product and shows with all its decimals. A
+  field that can be picked keeps values with the same text, so that each value can be picked; a field that cannot open
+  shows such values once.
+- Client.Core `PlanCellPolicy.fs`: `textOf` shows the item values of the quantity and the dose column with two
+  significant digits too, so the order plan and the order view show the same number.
 - A step that the server cannot make is handled as a step of the orderable dose is today, because the same command is
   sent.
-- Tests: `DerivedStepPolicyTests.fs`, the field per schedule, the value that follows and its text, a rate of zero, an
-  unsolved order and a dose with several values; `stepsDerived` for each editing. In the app: the values on the step
-  buttons are the values the server answers with.
+- Tests: `DerivedStepPolicyTests.fs`, the field and the value of the orderable dose per schedule, the value that follows
+  and its text, the two digits of the time, the step function for an item dose and for the time, an unsolved component
+  quantity and a dose with several values; `stepsDerived` for each editing; in `PlanCellPolicyTests.fs` the two digits
+  of an item value and the three of an orderable value. In the app: the values on the step buttons are the values
+  the server answers with.
 
 ### Step 7: step the dose in the table (client)
 
