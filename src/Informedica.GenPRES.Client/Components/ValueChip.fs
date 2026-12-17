@@ -43,13 +43,19 @@ module ValueChip =
         |}
 
 
-    let private chipSx = {| fontWeight = "bold" |}
+    // slightly rounded corners, as the cells of the order plan table that can be stepped
+    let private chipSx =
+        {|
+            fontWeight = "bold"
+            borderRadius = 1
+        |}
 
 
     // The chip draws its icon in its own colour, so the colour of the label icon is set here again.
     let iconChipSx =
         {|
             fontWeight = "bold"
+            borderRadius = 1
             backgroundColor = "common.white"
             ``& .MuiChip-icon`` = {| color = "primary.light" |}
         |}

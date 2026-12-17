@@ -337,6 +337,7 @@ module EmergencyList =
                 onSelectChange = handleSelectChange
                 showToolbar = true
                 showFooter = true
+                growRows = false
                 onPrint =
                     Some(fun filteredRows ->
                         setPrintData filteredRows
