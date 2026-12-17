@@ -444,6 +444,12 @@ module PlanCellPolicyTests =
                     [
                         let unnamed = List.map (fun v -> Marked.Shown, solvedAt v) >> List.toArray
 
+                        // the solution column also checks the preparation, which other tests cover
+                        let shownBy column ord =
+                            match column with
+                            | Column.Solution -> ord |> markedBy column |> Array.filter (fst >> (=) Marked.Shown)
+                            | _ -> ord |> markedBy column
+
                         for name, ord, column, exp in
                             [
                                 "discontinuous", discontinuous, Column.Dose, [ 104m; 103m ]
@@ -470,16 +476,157 @@ module PlanCellPolicyTests =
                                 "once", once, Column.Route, []
                             ] do
                             test $"the %A{column} column of a %s{name} order" {
-                                ord |> one |> markedBy column |> Expect.equal "its own variables" (unnamed exp)
+                                ord |> one |> shownBy column |> Expect.equal "its own variables" (unnamed exp)
                             }
 
                         test "without items the solution column checks the dose per time of the order" {
                             discontinuous
                             |> withItems [||]
-                            |> markedBy Column.Solution
+                            |> shownBy Column.Solution
                             |> Expect.equal
                                 "the dose quantity and the dose per time, each with its adjusted form"
                                 (unnamed [ 5m; 13m; 17m; 19m ])
+                        }
+
+                        // The marks with a raised level in the solution column, each with its level.
+                        let raisedMarks (ord: Order) =
+                            ord
+                            |> markedBy Column.Solution
+                            |> Array.filter (fun (_, ovar) -> ovar.Level <> IsNormal)
+                            |> Array.map (fun (about, ovar) -> about, ovar.Level)
+
+                        let marksOf name exp (ord: Order) = ord |> one |> raisedMarks |> Expect.equal name exp
+
+                        let raised level (ovar: OrderVariable) = { ovar with Level = level }
+
+                        test "the total quantity of the preparation marks the solution column" {
+                            { discontinuous with
+                                Order.Orderable.OrderableQuantity = orderableQuantity |> raised IsCaution
+                            }
+                            |> marksOf "a caution" [| Marked.Total, IsCaution |]
+                        }
+
+                        for name, ord in [ "timed", timed; "once timed", onceTimed ] do
+                            test $"the time and the rate of a %s{name} order mark the solution column as caution" {
+                                { ord with
+                                    Order.Schedule.Time = solvedVar |> raised IsCaution
+                                    Order.Orderable.Dose.Rate = doseRate |> raised IsAlert
+                                }
+                                |> marksOf "two cautions" [| Marked.Time, IsCaution; Marked.Rate, IsCaution |]
+                            }
+
+                        for name, ord in [ "discontinuous", discontinuous; "timed", timed; "once", once ] do
+                            test $"the quantity of an item in the preparation of a %s{name} order keeps its warning" {
+                                let item = { item "a" 100m with OrderableQuantity = solvedVar |> raised IsWarning }
+
+                                ord
+                                |> withItems [| item |]
+                                |> raisedMarks
+                                |> Expect.equal "a warning" [| Marked.Quantity "a", IsWarning |]
+                            }
+
+                        test "the time and the rate of an order without an administration time are not marked" {
+                            { discontinuous with
+                                Order.Schedule.Time = solvedVar |> raised IsCaution
+                                Order.Orderable.Dose.Rate = doseRate |> raised IsAlert
+                            }
+                            |> marksOf "no marks" [||]
+                        }
+
+                        test "the quantity of an additional item in the preparation is not marked" {
+                            let water =
+                                { item "water" 200m with
+                                    IsAdditional = true
+                                    OrderableQuantity = solvedVar |> raised IsWarning
+                                }
+
+                            discontinuous
+                            |> withItems [| item "a" 100m; water |]
+                            |> raisedMarks
+                            |> Expect.isEmpty "no marks"
+                        }
+
+                        for name, ord in [ "discontinuous", discontinuous; "continuous", continuous ] do
+                            test $"the caution of a component marks the solution column of a %s{name} order" {
+                                let cmp = ord.Orderable.Components[0]
+
+                                { ord with
+                                    Order.Orderable.Components =
+                                        [| { cmp with OrderableQuantity = solvedVar |> raised IsCaution } |]
+                                }
+                                |> marksOf "a caution" [| Marked.Quantity cmp.Name, IsCaution |]
+                            }
+
+                        test "the administration time of a continuous order marks the solution column" {
+                            { continuous with Order.Schedule.Time = solvedVar |> raised IsCaution }
+                            |> marksOf "a caution" [| Marked.Time, IsCaution |]
+                        }
+
+                        test "only the value the cell shows takes the colour of its mark" {
+                            [
+                                Marked.Shown
+                                Marked.Item "a"
+                                Marked.Time
+                                Marked.Rate
+                                Marked.Total
+                                Marked.Quantity "a"
+                                Marked.Concentration "a"
+                            ]
+                            |> List.filter isShown
+                            |> Expect.equal "the value and the value of an item" [ Marked.Shown; Marked.Item "a" ]
+                        }
+
+                        test "a continuous order marks the items of the other components in the solution column" {
+                            let cmp = continuous.Orderable.Components[0]
+                            let withItem name = { cmp with Items = [| item name 100m |] }
+
+                            { continuous with Order.Orderable.Components = [| withItem "a"; withItem "b" |] }
+                            |> markedBy Column.Solution
+                            |> Expect.equal
+                                "not the first component"
+                                [|
+                                    Marked.Shown, orderableQuantity
+                                    Marked.Quantity "b", solvedAt 107m
+                                    Marked.Time, continuous.Schedule.Time
+                                |]
+                        }
+
+                        test "a component whose limits do not show the reason is marked by its quantity" {
+                            let cmp = discontinuous.Orderable.Components[0]
+
+                            { cmp with OrderableQuantity = solvedVar |> raised IsCaution }
+                            |> componentCautions
+                            |> Array.map (fun (about, ovar) -> about, ovar.Level)
+                            |> Expect.equal "the quantity" [| Marked.Quantity cmp.Name, IsCaution |]
+                        }
+
+                        test "a concentration outside its limits is what the caution is about" {
+                            let cmp = discontinuous.Orderable.Components[0]
+                            let limit = QuantityModePolicyTests.variable None None None (Some [| 5m |])
+
+                            let concentration =
+                                { solvedAt 9m with
+                                    DefinedConstraints =
+                                        { limit with
+                                            Vals = None
+                                            Max = limit.Vals
+                                            MaxIncl = true
+                                        }
+                                }
+
+                            { cmp with
+                                OrderableQuantity = solvedVar |> raised IsCaution
+                                Items = [| { item "a" 100m with OrderableConcentration = concentration } |]
+                            }
+                            |> componentCautions
+                            |> Array.map (fun (about, ovar) -> about, ovar.Level)
+                            |> Expect.equal "the concentration of the item" [| Marked.Concentration "a", IsCaution |]
+                        }
+
+                        test "a component within its limits gives no caution" {
+                            discontinuous.Orderable.Components[0]
+                            |> componentCautions
+                            |> Expect.isEmpty "nothing to mark"
                         }
 
                         test "with several items each variable has the name of its item" {

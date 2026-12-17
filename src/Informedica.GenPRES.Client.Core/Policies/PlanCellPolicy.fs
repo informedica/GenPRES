@@ -134,15 +134,84 @@ module PlanCellPolicy =
         | Shown
         /// The same for one of several items in the cell, with the name of the item.
         | Item of string
+        /// The administration time.
+        | Time
+        /// The dose rate.
+        | Rate
+        /// The total quantity of the preparation.
+        | Total
+        /// The quantity of a component or an item in the preparation, with its name.
+        | Quantity of string
+        /// The concentration of a component or an item in the preparation, with its name.
+        | Concentration of string
+
+
+    /// Returns the order variable with the level caution when it has any raised level.
+    let asCaution (ovar: OrderVariable) =
+        match ovar.Level with
+        | IsNormal -> ovar
+        | IsCaution
+        | IsWarning
+        | IsAlert -> { ovar with Level = IsCaution }
+
+
+    /// Returns what the caution of a component in a preparation is about: each quantity or concentration that is
+    /// outside its limits, or the quantity when the limits do not show the reason. Empty without a caution. The level
+    /// of the quantity covers the concentrations, which have no level of their own.
+    let componentCautions (cmp: Component) =
+        match cmp.OrderableQuantity.Level with
+        | IsNormal -> [||]
+        | IsCaution
+        | IsWarning
+        | IsAlert ->
+            let outside =
+                [|
+                    Marked.Quantity cmp.Name, cmp.OrderableQuantity
+                    Marked.Concentration cmp.Name, cmp.OrderableConcentration
+                    for item in cmp.Items do
+                        Marked.Concentration item.Name, item.OrderableConcentration
+                |]
+                |> Array.filter (fun (_, ovar) ->
+                    SeverityReasonPolicy.ofConstraints ovar.DefinedConstraints ovar.Variable
+                    |> Option.isSome
+                )
+
+            if outside |> Array.isEmpty then
+                [| Marked.Quantity cmp.Name, cmp.OrderableQuantity |]
+            else
+                outside
+                |> Array.map (fun (marked, ovar) -> marked, { ovar with Level = cmp.OrderableQuantity.Level })
+
+
+    /// Returns whether a mark is about the value the cell shows, which takes the colour of the severity of the mark.
+    let isShown (about: Marked) =
+        match about with
+        | Marked.Shown
+        | Marked.Item _ -> true
+        | Marked.Time
+        | Marked.Rate
+        | Marked.Total
+        | Marked.Quantity _
+        | Marked.Concentration _ -> false
+
+
+    /// Returns the quantity in the preparation of each item of the components, without the additional items.
+    let itemQuantities (components: Component[]) =
+        components
+        |> Array.collect _.Items
+        |> Array.filter (_.IsAdditional >> not)
+        |> Array.map (fun item -> Marked.Quantity item.Name, item.OrderableQuantity)
 
 
     /// Returns the order variables whose severity marks a cell of an order, each with what it is about. The dose
     /// column checks the adjusted dose and the dose itself, so a dose above an absolute maximum is marked although the
-    /// cell shows the adjusted dose.
+    /// cell shows the adjusted dose. The solution column also checks the preparation, the administration time of an
+    /// order that has one, and the rate of a timed order, which have no column.
     let markedBy (column: Column) (ord: Order) =
         let schedule = ord.Schedule
         let items = ord |> dosedItems
         let dose = ord.Orderable.Dose
+        let components = ord.Orderable.Components
 
         let shown = ord |> shownIn column |> Array.map (fun ovar -> Marked.Shown, ovar)
 
@@ -167,7 +236,14 @@ module PlanCellPolicy =
         | Column.Quantity when schedule.IsDiscontinuous || schedule.IsTimed ->
             ofItems (fun item -> [| item.Dose.QuantityAdjust; item.Dose.Quantity |])
         | Column.Quantity -> ofItems (fun item -> [| item.Dose.Quantity |])
-        | Column.Solution when schedule.IsContinuous -> shown
+        | Column.Solution when schedule.IsContinuous ->
+            [|
+                yield! shown
+                yield! components |> Array.collect componentCautions
+                // the quantity column marks the items of the first component
+                yield! components[1..] |> itemQuantities
+                Marked.Time, schedule.Time
+            |]
         | Column.Solution ->
             [|
                 yield! shown
@@ -176,6 +252,13 @@ module PlanCellPolicy =
                 if items |> Array.isEmpty then
                     Marked.Shown, dose.PerTimeAdjust
                     Marked.Shown, dose.PerTime
+                Marked.Total, ord.Orderable.OrderableQuantity
+                yield! components |> Array.collect componentCautions
+                yield! components |> itemQuantities
+                if schedule.IsTimed || schedule.IsOnceTimed then
+                    Marked.Time, schedule.Time
+                    // a rate outside its limits is a caution when the order has an administration time
+                    Marked.Rate, dose.Rate |> asCaution
             |]
         | Column.Dose ->
             ofItems (fun item ->

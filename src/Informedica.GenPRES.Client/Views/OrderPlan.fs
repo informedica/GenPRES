@@ -433,33 +433,52 @@ module OrderPlan =
                 fontWeight = valueWeight
             |}
 
-        // A value of the table, in the weight of the medication name, with the severity mark after it when a value of
-        // the cell is outside the limits of the rules.
+        // A value of the table, in the weight of the medication name, with the severity mark after it when a value
+        // that the cell checks is outside the limits of the rules. The text has the colour of the severity only when
+        // the value it shows is outside those limits.
         let marked
             (column: PlanCellPolicy.Column)
             (cell: string -> string -> JSX.Element)
             (id: string)
             (value: string)
             =
-            // the item name of a mark about one of several items; none for the value the cell shows
+            // the name of what a mark is about; none for the value the cell shows
             let markedName about =
                 match about with
                 | PlanCellPolicy.Marked.Shown -> None
                 | PlanCellPolicy.Marked.Item name -> Some name
+                | PlanCellPolicy.Marked.Time ->
+                    Terms.``Order Administration time`` |> getTerm "administration time" |> Some
+                | PlanCellPolicy.Marked.Rate -> Terms.``Order Drip rate`` |> getTerm "drip rate" |> Some
+                | PlanCellPolicy.Marked.Total -> Terms.``Order Total Quantity`` |> getTerm "total quantity" |> Some
+                | PlanCellPolicy.Marked.Quantity name ->
+                    let quantity = Terms.``Order Preparation Quantity`` |> getTerm "preparation quantity"
+                    Some $"%s{name} %s{quantity}"
+                | PlanCellPolicy.Marked.Concentration name ->
+                    let concentration = Terms.``Order Concentration`` |> getTerm "concentration"
+                    Some $"%s{name} %s{concentration}"
 
-            let mark =
+            let markOf marks =
+                marks
+                |> Array.map (fun (about, ovar) -> about |> markedName, ovar)
+                |> SeverityReasonPolicy.markOfAll lang
+                |> ViewHelpers.toMark
+
+            let mark, shownMark =
                 planContextOf id
                 |> Option.bind (snd >> OrderContext.contribution)
                 |> Option.map (fun sc ->
-                    sc.Order
-                    |> PlanCellPolicy.markedBy column
-                    |> Array.map (fun (about, ovar) -> about |> markedName, ovar)
-                    |> SeverityReasonPolicy.markOfAll lang
-                    |> ViewHelpers.toMark
+                    let marks = sc.Order |> PlanCellPolicy.markedBy column
+                    marks |> markOf, marks |> Array.filter (fst >> PlanCellPolicy.isShown) |> markOf
                 )
-                |> Option.defaultValue ViewHelpers.noMark
+                |> Option.defaultValue (ViewHelpers.noMark, ViewHelpers.noMark)
 
             let content = value |> TextFormat.breakAfterSlash |> cell id
+
+            let sx =
+                match shownMark.severity |> Mui.Styles.severityColor with
+                | Some color -> Mui.Styles.mergeSx valueSx {| color = color |}
+                | None -> box valueSx
 
             // The box is there with and without a mark: a cell that changes its structure is mounted anew, which
             // closes its popper during a step.
@@ -467,7 +486,7 @@ module OrderPlan =
                 $"""
                 import Box from '@mui/material/Box';
 
-                <Box sx={valueSx}>{content}{Components.SeverityMark.View mark}</Box>
+                <Box sx={sx}>{content}{Components.SeverityMark.View mark}</Box>
                 """
 
         let textCell (_: string) (value: string) = Html.text value |> toJsx
