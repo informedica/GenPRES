@@ -467,6 +467,14 @@ module ResponsiveTable =
         // the text typed into the search, matched against every cell of a row
         let query, setQuery = React.useState ""
 
+        // the width the user gave a column by dragging its edge, by the field of the column
+        let widths, setWidths = React.useState Map.empty
+
+        let onColumnWidthChange (pars: obj) =
+            widths
+            |> Map.add (pars?colDef?field |> string) (pars?width |> unbox<float>)
+            |> setWidths
+
         let search =
             if props.searchLabel |> String.length = 0 || props.rows |> Array.isEmpty then
                 None
@@ -748,6 +756,19 @@ module ResponsiveTable =
                     width = "100%"
                 |}
 
+            // The grid takes the columns from their definitions again whenever it gets a new array, which happens
+            // on every render. A column the user resized gets that width without its flex, so it keeps the width.
+            let columns =
+                props.columns
+                |> Array.map (fun c ->
+                    match c?field |> string with
+                    | "id" -> createObj [ "field" ==> "id"; "hide" ==> true ]
+                    | field ->
+                        match widths |> Map.tryFind field with
+                        | Some width -> emitJsExpr (c, width) "({...$0, width: $1, flex: undefined})"
+                        | None -> c
+                )
+
             JSX.jsx
                 $"""
             import {{ DataGrid }} from '@mui/x-data-grid';
@@ -773,19 +794,8 @@ module ResponsiveTable =
                         hideFooter={not props.showFooter}
                         initialState =
                             { {| columns = {| columnVisibilityModel = {| id = false |} |} |} }
-                        columns=
-                            {props.columns
-                             |> Array.map (fun c ->
-                                 // Try to get the field property if it exists as a simple column
-                                 try
-                                     let simpleCol = unbox<{| field: string |}> c
-
-                                     match simpleCol.field with
-                                     | "id" -> createObj [ "field" ==> "id"; "hide" ==> true ]
-                                     | _ -> c
-                                 with _ ->
-                                     c // Already an object with custom properties
-                             )}
+                        onColumnWidthChange={onColumnWidthChange}
+                        columns={columns}
                     />
                     </div>
             </Box>
