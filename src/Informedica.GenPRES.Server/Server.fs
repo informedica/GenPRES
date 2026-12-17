@@ -35,6 +35,7 @@ module Config =
 
     open Informedica.ZIndex.Lib
     open Informedica.DataServices.Lib
+    open FsToolkit.ErrorHandling
 
     /// The GENPRES_* settings (and SERVER_PORT) as the server uses them, the help settings from the help settings file
     /// and the patient data mapping from its file.
@@ -415,23 +416,38 @@ module Config =
     let patientDataSource (settings: Settings) = sourceOf "GENPRES_PATIENT_DATA" settings.PatientData settings
 
 
-    /// Reads the mapping file of the hospital patient data provider at path. A file that is missing, cannot be read
-    /// or cannot be parsed gives an error.
+    /// Reads the mapping file of the hospital patient data provider at path, and the queries file beside it, with the
+    /// same name and the extension sql. A file that is missing, cannot be read or cannot be parsed gives an error.
     let readPatientDataMapping path =
-        let failed msg =
-            Error $"The patient data mapping file %s{path} cannot be read: %s{msg}"
+        let read path =
+            let failed msg = Error $"The patient data file %s{path} cannot be read: %s{msg}"
 
-        if File.Exists path then
-            try
-                path
-                |> File.ReadAllText
-                |> Mapping.parseSettings
-                |> Result.mapError (fun err -> $"The patient data mapping file %s{path} cannot be parsed: %A{err}")
-            with
-            | :? IOException as e -> failed e.Message
-            | :? UnauthorizedAccessException as e -> failed e.Message
-        else
-            failed "the file is missing"
+            if File.Exists path then
+                try
+                    path |> File.ReadAllText |> Ok
+                with
+                | :? IOException as e -> failed e.Message
+                | :? UnauthorizedAccessException as e -> failed e.Message
+            else
+                failed "the file is missing"
+
+        let sqlPath = Path.ChangeExtension(path, ".sql")
+
+        result {
+            let! json = read path
+            let! sql = read sqlPath
+
+            return!
+                Mapping.parseSettings json sql
+                |> Result.mapError (fun err ->
+                    let path =
+                        match err with
+                        | Mapping.SettingsError.InvalidQueries _ -> sqlPath
+                        | _ -> path
+
+                    $"The patient data file %s{path} cannot be parsed: %A{err}"
+                )
+        }
 
 
     /// Pairs the source read from a setting with the patient data mapping; None uses the stub. variable is the name

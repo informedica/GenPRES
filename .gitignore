@@ -180,6 +180,7 @@
 !/data/config/
 !/data/config/help.json
 !/data/config/patient-data.json
+!/data/config/patient-data.sql
 !/data/cache/
 !/data/cache/*.demo
 !/data/cache/interactions/

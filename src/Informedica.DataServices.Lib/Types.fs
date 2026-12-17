@@ -135,8 +135,7 @@ type UserRow =
         FirstName: string option
         /// The last name of the user.
         LastName: string option
-        /// The name of the user type (t_UsersType.UserTypeName) of a profile of the user, such as Artsen or
-        /// Verpleegkundigen; None for a user without a profile.
+        /// The name of the user type of a profile of the user; None for a user without a profile.
         UserType: string option
         /// The eMail column.
         Mail: string option

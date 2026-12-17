@@ -654,7 +654,7 @@ GENPRES_PATIENT_DATA=mv6       # Source of the hospital patient data: mv6 or dat
 GENPRES_PATIENT_DATA_CONNECTION=<conn> # Connection string of the patient data source, for mv6 the production database
 GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION=<conn> # Connection string of the mv6 archive database; mv6 only
 GENPRES_USER_REGISTRY=mv6      # Source of the users: mv6 or dataplatform, with the patient data connection strings; unset = stub registry, any other value refuses the start
-GENPRES_SHARE=<path>           # Share with cache/, rules/rules.xlsx, config/help.json and config/patient-data.json; ignores GENPRES_URL_ID; unset = data/ and GENPRES_URL_ID
+GENPRES_SHARE=<path>           # Share with cache/, rules/rules.xlsx, config/help.json, config/patient-data.json and config/patient-data.sql; ignores GENPRES_URL_ID; unset = data/ and GENPRES_URL_ID
 GENPRES_TRUSTED_PROXIES=<ips>  # Comma-separated IPs whose X-Forwarded-For is believed; unset = loopback only
 SERVER_PORT=8085               # Kestrel's listen port (no GENPRES_ prefix); the Vite dev proxy targets it
 ```
@@ -692,10 +692,13 @@ of the stub EHR patients. `mv6` reads the MV6 production and archive databases, 
 secrets; the banner never shows them. Unset means the stub EHR patients. An unknown value or a
 missing connection string makes the server refuse to start.
 
-The server reads the parameter id of each value and the department of each logical unit from the
-mapping file `config/patient-data.json`, on the share when `GENPRES_SHARE` is set, else in `data/`.
-The repository holds a demo file; an installation replaces it with its own mapping. When
-`GENPRES_PATIENT_DATA` is set, a missing mapping file or one that cannot be parsed makes the server
+The server reads the parameter id of each value, the department of each logical unit and the schema
+of each source from the mapping file `config/patient-data.json`, and the SQL queries from
+`config/patient-data.sql` beside it, on the share when `GENPRES_SHARE` is set, else in `data/`. In the
+queries file a line `-- name: admissions` starts a query; there are four: `admissions`, `signals`,
+`users` and `activePatient`. The repository holds demo files with made-up tables; an installation
+replaces both. When `GENPRES_PATIENT_DATA` or `GENPRES_USER_REGISTRY` is set, a file that is missing
+or cannot be parsed, or a query without one of its parameters or placeholders, makes the server
 refuse to start.
 
 A read that fails, or a patient id that is not a hospital number of seven digits, gives no patient:

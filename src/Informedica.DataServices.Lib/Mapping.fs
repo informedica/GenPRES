@@ -25,6 +25,10 @@ module Mapping =
             /// The name of a user type, compared trimmed and without case, to the role of a user of that type. A user
             /// type not in the list gives no role.
             UserTypes: (string * Role) list
+            /// The schema of each source.
+            Schemas: SourceSchemas
+            /// The queries on the source, with their placeholders.
+            Queries: SourceQueries
         }
 
 
@@ -50,6 +54,10 @@ module Mapping =
         | NotWholeNumber of field: string
         /// The field with this name is not a text.
         | NotText of field: string
+        /// The field with this name is a blank text.
+        | BlankText of field: string
+        /// The queries file gives no queries.
+        | InvalidQueries of Queries.ParseError
         /// The gender of the text with this name is not male or female.
         | UnknownGender of text: string
         /// The department kind is not one of the known kinds.
@@ -73,10 +81,11 @@ module Mapping =
         ]
 
 
-    /// Parses the mapping file: a JSON object with the parameter ids, the genders, the departments and the roles of
-    /// the user types. A key that ends in _comment is ignored. Returns the error of the first field that is missing or
-    /// wrong.
-    let parseSettings (json: string) =
+    /// Parses the mapping file json and the queries file sql. The mapping file is a JSON object with the parameter ids,
+    /// the genders, the departments, the roles of the user types and the schemas; a key that ends in _comment is
+    /// ignored. See Queries.parse for the queries file. Returns the error of the first field or query that is missing
+    /// or wrong.
+    let parseSettings (json: string) sql =
         let field (name: string) (el: JsonElement) =
             match el.TryGetProperty name with
             | true, value -> Ok value
@@ -173,6 +182,28 @@ module Mapping =
                 | None -> return! Error(invalid (SettingsError.UnknownDepartmentKind kind))
             }
 
+        let schema name el =
+            el
+            |> text name
+            |> Result.bind (fun s ->
+                if String.IsNullOrWhiteSpace s then
+                    Error(SettingsError.BlankText name)
+                else
+                    Ok(s.Trim())
+            )
+
+        let schemas el =
+            result {
+                let! mv6 = el |> schema "mv6"
+                let! dataPlatform = el |> schema "dataplatform"
+
+                return
+                    {
+                        Mv6 = mv6
+                        DataPlatform = dataPlatform
+                    }
+            }
+
         try
             use doc = JsonDocument.Parse json
             let root = doc.RootElement
@@ -191,12 +222,17 @@ module Mapping =
                     |> field "userTypes"
                     |> Result.bind (entries >> List.traverseResultM userType)
 
+                let! schemas = root |> field "schemas" |> Result.bind schemas
+                let! queries = sql |> Queries.parse |> Result.mapError SettingsError.InvalidQueries
+
                 return
                     {
                         Parameters = parameters
                         Genders = genders
                         Departments = departments
                         UserTypes = userTypes
+                        Schemas = schemas
+                        Queries = queries
                     }
             }
         with

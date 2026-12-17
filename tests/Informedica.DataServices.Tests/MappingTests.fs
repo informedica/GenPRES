@@ -14,13 +14,13 @@ let now = DateTime(2026, 12, 15, 10, 0, 0)
 
 let ids =
     {
-        BirthDate = 47
-        BirthWeight = 54
-        Weights = [ 50; 51; 52; 53; 55; 56 ]
-        Height = 42
-        GestationalWeeks = 3641
-        GestationalDays = 3640
-        Gender = 5373
+        BirthDate = 1
+        BirthWeight = 2
+        Weights = [ 3; 4 ]
+        Height = 5
+        GestationalWeeks = 6
+        GestationalDays = 7
+        Gender = 8
     }
 
 
@@ -29,11 +29,24 @@ let settings: Mapping.Settings =
         Parameters = ids
         Departments =
             [
-                "Intensive Care Kinderen", Department.pediatricICU "ICK"
-                "Neonatologie", Department.neonatalICU "NEO"
+                "Demo PICU", Department.pediatricICU "ICK"
+                "Demo NICU", Department.neonatalICU "NEO"
             ]
         Genders = [ "Man", Male; "Vrouw", Female ]
-        UserTypes = [ "Artsen", Role.Prescriber; "Verpleegkundigen", Role.Reader ]
+        UserTypes = [ "Demo doctor", Role.Prescriber; "Demo nurse", Role.Reader ]
+        Schemas =
+            {
+                Mv6 = "demo"
+                DataPlatform = "demo_copy"
+            }
+        Queries =
+            {
+                Admissions = "SELECT * FROM {schema}.A\nWHERE Hn = @hn"
+                Signals =
+                    "SELECT * FROM {schema}.S WHERE Hn = @hn AND (N IN ({numberIds}) OR D IN ({dateIds}) OR T IN ({textIds}))"
+                Users = "SELECT * FROM {schema}.U WHERE L = @login OR L LIKE @domainLogin"
+                ActivePatient = "SELECT * FROM {schema}.P WHERE (L = @login OR L LIKE @domainLogin) AND T >= @since"
+            }
     }
 
 
@@ -42,17 +55,40 @@ let mappingJson =
 {
   "_comment": "a test mapping",
   "parameters": {
-    "birthDate": 47, "birthWeight": 54, "weights": [ 50, 51, 52, 53, 55, 56 ], "height": 42,
-    "gestationalWeeks": 3641, "gestationalDays": 3640, "gender": 5373
+    "birthDate": 1, "birthWeight": 2, "weights": [ 3, 4 ], "height": 5,
+    "gestationalWeeks": 6, "gestationalDays": 7, "gender": 8
   },
   "genders": { "Man": "male", "Vrouw": "female", "genders_comment": "ignored" },
   "departments": {
-    "Intensive Care Kinderen": { "kind": "pediatricICU", "name": "ICK" },
-    "Neonatologie": { "kind": "neonatalICU", "name": "NEO" }
+    "Demo PICU": { "kind": "pediatricICU", "name": "ICK" },
+    "Demo NICU": { "kind": "neonatalICU", "name": "NEO" }
   },
-  "userTypes": { "Artsen": "prescriber", "Verpleegkundigen": "reader" }
+  "userTypes": { "Demo doctor": "prescriber", "Demo nurse": "reader" },
+  "schemas": { "mv6": "demo", "dataplatform": " demo_copy " }
 }
 """
+
+
+let queriesSql =
+    """
+-- a test file, with @hn in a comment
+  -- an indented comment
+-- name: admissions
+-- @hn is the hospital number
+SELECT * FROM {schema}.A
+
+WHERE Hn = @hn
+-- name: signals
+SELECT * FROM {schema}.S WHERE Hn = @hn AND (N IN ({numberIds}) OR D IN ({dateIds}) OR T IN ({textIds}))
+--name:users
+SELECT * FROM {schema}.U WHERE L = @login OR L LIKE @domainLogin
+-- name: activePatient
+SELECT * FROM {schema}.P WHERE (L = @login OR L LIKE @domainLogin) AND T >= @since
+"""
+
+
+/// Parses a mapping file with the test queries.
+let parse json = Mapping.parseSettings json queriesSql
 
 
 let admission id admitted discharged =
@@ -64,7 +100,7 @@ let admission id admitted discharged =
         BirthDate = Some(DateTime(2026, 11, 20))
         AdmissionDate = Some admitted
         DischargeDate = discharged
-        LogicalUnit = Some "Neonatologie"
+        LogicalUnit = Some "Demo NICU"
     }
 
 
@@ -103,8 +139,8 @@ let record =
             [
                 date ids.BirthDate (DateTime(2026, 11, 20, 8, 0, 0)) (DateTime(2026, 11, 19))
                 number ids.BirthWeight (DateTime(2026, 11, 20, 8, 0, 0)) 900m (Some "gram")
-                number 50 (DateTime(2026, 12, 10, 8, 0, 0)) 1.1m (Some "kg")
-                number 51 (DateTime(2026, 12, 14, 8, 0, 0)) 1.2m (Some "kg")
+                number 3 (DateTime(2026, 12, 10, 8, 0, 0)) 1.1m (Some "kg")
+                number 4 (DateTime(2026, 12, 14, 8, 0, 0)) 1.2m (Some "kg")
                 number ids.Height (DateTime(2026, 12, 14, 8, 0, 0)) 38m (Some "cm")
                 number ids.GestationalWeeks (DateTime(2026, 11, 20, 8, 0, 0)) 26m None
                 number ids.GestationalDays (DateTime(2026, 11, 20, 8, 0, 0)) 3m None
@@ -133,8 +169,7 @@ let tests =
                         "the birth date signal wins over the column"
                         (BirthDate.fromDate (DateTime(2026, 11, 19)))
                     pat.Data.Gender |> Expect.equal "the gender signal Man" Male
-                    pat.Data.Department
-                    |> Expect.equal "Neonatologie" (Department.neonatalICU "NEO")
+                    pat.Data.Department |> Expect.equal "Demo NICU" (Department.neonatalICU "NEO")
                     pat.Data.GestationalAge
                     |> Expect.equal "26 weeks 3 days" (Some(AgeWeeksDays.create 26<week> 3<day>))
                     pat.Data.Weight.Birth
@@ -149,7 +184,9 @@ let tests =
                     |> Expect.equal
                         "the latest height, measured"
                         (Some(Measured(HeightAtDate.create (Some(DateTime(2026, 12, 14))) (HeightValue.heightInCm 38m))))
-                    pat.Data.Age |> Expect.isSome "the age is calculated from the birth date"
+                    pat.Data.Age
+                    |> Option.map AgeValue.getAgeInDays
+                    |> Expect.equal "the age in days, from the birth date to now" (Some 26<day>)
             }
 
             test "no admission gives NoAdmission" {
@@ -238,33 +275,33 @@ let tests =
             }
 
             test "department names compare without case" {
-                Mapping.department settings (Some "intensive care KINDEREN")
+                Mapping.department settings (Some "demo PICU")
                 |> Expect.equal "ICK" (Department.pediatricICU "ICK")
             }
 
             test "a weight of zero is no weight" {
-                number 50 now 0m (Some "kg") |> Mapping.weightValue |> Expect.isNone "zero"
+                number 3 now 0m (Some "kg") |> Mapping.weightValue |> Expect.isNone "zero"
             }
 
             test "a height in meter" {
-                number 42 now 0.5m (Some "m")
+                number 5 now 0.5m (Some "m")
                 |> Mapping.heightValue
                 |> Expect.equal "0.5 m" (Some(HeightValue.heightInMeter 0.5m))
             }
 
             test "a weight or a height without a unit name is in kg or in cm" {
-                number 50 now 1.2m None
+                number 3 now 1.2m None
                 |> Mapping.weightValue
                 |> Expect.equal "1.2 kg" (Some(WeightValue.weightInKg 1.2m))
 
-                number 42 now 38m None
+                number 5 now 38m None
                 |> Mapping.heightValue
                 |> Expect.equal "38 cm" (Some(HeightValue.heightInCm 38m))
             }
 
             test "a weight or a height in another unit is no weight or height" {
-                number 50 now 1200m (Some "mg") |> Mapping.weightValue |> Expect.isNone "mg"
-                number 42 now 500m (Some "mm") |> Mapping.heightValue |> Expect.isNone "mm"
+                number 3 now 1200m (Some "mg") |> Mapping.weightValue |> Expect.isNone "mg"
+                number 5 now 500m (Some "mm") |> Mapping.heightValue |> Expect.isNone "mm"
             }
         ]
 
@@ -274,45 +311,41 @@ let settingsTests =
     testList
         "Mapping.parseSettings"
         [
-            test "the mapping file gives the parameter ids, the genders, the departments and the user types" {
-                mappingJson
-                |> Mapping.parseSettings
-                |> Expect.equal "the test settings" (Ok settings)
+            test
+                "the mapping file gives the parameter ids, the genders, the departments, the user types and the schemas" {
+                mappingJson |> parse |> Expect.equal "the test settings" (Ok settings)
             }
 
             test "the demo mapping file in data/config parses" {
                 Path.Combine(__SOURCE_DIRECTORY__, "..", "..", "data", "config", "patient-data.json")
-                |> File.ReadAllText
-                |> Mapping.parseSettings
+                |> fun path -> File.ReadAllText path, File.ReadAllText(Path.ChangeExtension(path, ".sql"))
+                ||> Mapping.parseSettings
                 |> Expect.isOk "the demo file parses"
             }
 
             test "a department without a kind names the logical unit in the error" {
                 mappingJson.Replace("\"kind\": \"neonatalICU\", ", "")
-                |> Mapping.parseSettings
+                |> parse
                 |> Expect.equal
                     "the unit"
                     (Error(
-                        Mapping.SettingsError.InvalidDepartment(
-                            "Neonatologie",
-                            Mapping.SettingsError.MissingField "kind"
-                        )
+                        Mapping.SettingsError.InvalidDepartment("Demo NICU", Mapping.SettingsError.MissingField "kind")
                     ))
             }
 
             test "a weight that is not a whole number is an error" {
-                mappingJson.Replace("[ 50, 51", "[ \"50\", 51")
-                |> Mapping.parseSettings
+                mappingJson.Replace("[ 3, 4", "[ \"3\", 4")
+                |> parse
                 |> Expect.equal "the weights" (Error(Mapping.SettingsError.NotWholeNumber "weights"))
             }
 
             test "a missing field, an unknown gender or an unknown department kind is an error" {
                 [
-                    mappingJson.Replace("\"height\": 42,", "")
+                    mappingJson.Replace("\"height\": 5,", "")
                     mappingJson.Replace("\"female\"", "\"woman\"")
                     mappingJson.Replace("\"neonatalICU\"", "\"neonatal\"")
                 ]
-                |> List.map Mapping.parseSettings
+                |> List.map parse
                 |> Expect.equal
                     "the three errors"
                     [
@@ -320,7 +353,7 @@ let settingsTests =
                         Error(Mapping.SettingsError.UnknownGender "Vrouw")
                         Error(
                             Mapping.SettingsError.InvalidDepartment(
-                                "Neonatologie",
+                                "Demo NICU",
                                 Mapping.SettingsError.UnknownDepartmentKind "neonatal"
                             )
                         )
@@ -329,12 +362,25 @@ let settingsTests =
 
             test "a user type with a role other than prescriber or reader is an error" {
                 mappingJson.Replace("\"reader\"", "\"admin\"")
-                |> Mapping.parseSettings
-                |> Expect.equal "the user type" (Error(Mapping.SettingsError.UnknownRole "Verpleegkundigen"))
+                |> parse
+                |> Expect.equal "the user type" (Error(Mapping.SettingsError.UnknownRole "Demo nurse"))
+            }
+
+            test "a blank schema is an error" {
+                mappingJson.Replace("\"demo\"", "\" \"")
+                |> parse
+                |> Expect.equal "the schema" (Error(Mapping.SettingsError.BlankText "mv6"))
+            }
+
+            test "a queries file that cannot be parsed is an InvalidQueries error" {
+                Mapping.parseSettings mappingJson ""
+                |> Expect.equal
+                    "no queries"
+                    (Error(Mapping.SettingsError.InvalidQueries(Queries.ParseError.MissingQuery "admissions")))
             }
 
             test "a file that is not JSON is an InvalidJson error" {
-                match "not json" |> Mapping.parseSettings with
+                match "not json" |> parse with
                 | Error(Mapping.SettingsError.InvalidJson _) -> ()
                 | other -> failtest $"%A{other}"
             }
