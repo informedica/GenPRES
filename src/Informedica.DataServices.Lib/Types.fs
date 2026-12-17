@@ -23,6 +23,31 @@ type ParameterIds =
     }
 
 
+/// The queries on the source, one text per query: with their placeholders as the queries file gives them, or with the
+/// placeholders filled in by Queries.forSchema.
+type SourceQueries =
+    {
+        /// The query for the admissions of a hospital number.
+        Admissions: string
+        /// The query for the signals of the admissions of a hospital number.
+        Signals: string
+        /// The query for the users with a login.
+        Users: string
+        /// The query for the patient a user has open.
+        ActivePatient: string
+    }
+
+
+/// The schema of the tables in each source, filled in for the placeholder schema of the queries.
+type SourceSchemas =
+    {
+        /// The schema in the MV6 databases.
+        Mv6: string
+        /// The schema in the data platform's copy of MV6.
+        DataPlatform: string
+    }
+
+
 /// One admission row of a patient: the Patients table, one row per admission, with the name of its logical unit.
 type AdmissionRow =
     {
