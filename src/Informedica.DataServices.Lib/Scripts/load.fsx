@@ -8,6 +8,7 @@
 #r "../../Informedica.GenCORE.Lib/bin/Debug/net10.0/Informedica.GenCORE.Lib.dll"
 
 #load "../Types.fs"
+#load "../Queries.fs"
 #load "../Mapping.fs"
 #load "../Sql.fs"
 #load "../PatientDataProvider.fs"

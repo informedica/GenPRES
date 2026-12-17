@@ -6,6 +6,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Types.fs" />
+    <Compile Include="Queries.fs" />
     <Compile Include="Mapping.fs" />
     <Compile Include="Sql.fs" />
     <Compile Include="PatientDataProvider.fs" />

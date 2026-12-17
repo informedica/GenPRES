@@ -10,6 +10,7 @@
 
   <ItemGroup>
     <Compile Include="MappingTests.fs" />
+    <Compile Include="QueriesTests.fs" />
     <Compile Include="SqlTests.fs" />
     <Compile Include="UsersTests.fs" />
     <Compile Include="IntegrationTests.fs" />
