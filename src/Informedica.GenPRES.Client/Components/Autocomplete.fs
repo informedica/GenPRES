@@ -29,14 +29,13 @@ module Autocomplete =
             |})
         =
 
+        // MUI passes the chosen value as the second argument, for a click and for Enter; null when cleared
         let handleChange =
-            fun ev ->
-                ev?target?innerText
-                |> string
-                |> function
-                    | s when s |> String.isNullOrWhiteSpace || s = "undefined" -> None
-                    | s -> s |> Some
-                |> props.updateSelected
+            Func<obj, string, unit>(fun _ value ->
+                match value with
+                | s when s |> String.isNullOrWhiteSpace -> props.updateSelected None
+                | s -> props.updateSelected (Some s)
+            )
 
         let renderInput pars =
             // Copy the MUI-provided params before mutating to avoid React reuse issues,
