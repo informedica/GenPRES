@@ -1,7 +1,8 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
 /// Decides which values each column of the order plan table shows, which cells the user can step, and which order
-/// variable a cell steps. A cell can be stepped only when its order context is not locked, the variable may be changed in the plan, and the value has steps.
+/// variable a cell steps. A cell can be stepped only when its order context is not locked, the variable may be changed
+/// in the plan, and the value has steps.
 module PlanCellPolicy =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -138,6 +139,8 @@ module PlanCellPolicy =
         | Time
         /// The dose rate.
         | Rate
+        /// The dose rate of an item, with the name of the item.
+        | ItemRate of string
         /// The total quantity of the preparation.
         | Total
         /// The quantity of a component or an item in the preparation, with its name.
@@ -190,6 +193,7 @@ module PlanCellPolicy =
         | Marked.Item _ -> true
         | Marked.Time
         | Marked.Rate
+        | Marked.ItemRate _
         | Marked.Total
         | Marked.Quantity _
         | Marked.Concentration _ -> false
@@ -205,8 +209,9 @@ module PlanCellPolicy =
 
     /// Returns the order variables whose severity marks a cell of an order, each with what it is about. The dose
     /// column checks the adjusted dose and the dose itself, so a dose above an absolute maximum is marked although the
-    /// cell shows the adjusted dose. The solution column also checks the preparation, the administration time of an
-    /// order that has one, and the rate of a timed order, which have no column.
+    /// cell shows the adjusted dose. For an order with an administration time the dose column also checks the dose
+    /// rate of each item, with its own level. The solution column also checks the preparation, the administration time
+    /// of an order that has one, and the rate of a timed order, which have no column.
     let markedBy (column: Column) (ord: Order) =
         let schedule = ord.Schedule
         let items = ord |> dosedItems
@@ -261,7 +266,14 @@ module PlanCellPolicy =
                     Marked.Rate, dose.Rate |> asCaution
             |]
         | Column.Dose ->
-            ofItems (fun item ->
-                let doses = item |> itemDoses ord
-                [| doses.Adjusted; doses.Absolute |]
-            )
+            [|
+                yield!
+                    ofItems (fun item ->
+                        let doses = item |> itemDoses ord
+                        [| doses.Adjusted; doses.Absolute |]
+                    )
+                if schedule.IsTimed || schedule.IsOnceTimed then
+                    for item in items do
+                        Marked.ItemRate item.Name, item.Dose.RateAdjust
+                        Marked.ItemRate item.Name, item.Dose.Rate
+            |]
