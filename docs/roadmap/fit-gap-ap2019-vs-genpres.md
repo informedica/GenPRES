@@ -172,7 +172,7 @@ AP2019's user management was lightweight: identity and role were **trusted from 
 | 10.2 | Role-based authorization (Beheerders / Apotheek / Prescriber) | **Gap** | — | AP2019 role-gated ribbon groups by user type (`GetVisibleAdmin`, `GetVisibleDevelopment`). GenPRES authorization is binary (admin password or not); no role tiers to gate features. Intended mechanism: the role travels in the launch record alongside the identity and governs prescribing, saving and pharmacy dispatch — see [UC-1 (launch)](../scenarios/integration/uc-01-launch.md) step 2 |
 | 10.3 | Prescriber registry + electronic signing (PIN, Signed state) | **Gap** | — | AP2019 had a `Prescriber` table, `GetPrescriberPIN`, and `Signed` bit columns; signing itself lived MetaVision-side. GenPRES has no prescriber registry, PIN, or per-order signed state. Tracked jointly with 9.8b |
 | 10.4 | Per-user audit trail (who viewed which patient, what changed) | **Gap** | — | AP2019 logged action + user login + hospital number (IGJ/GMP traceability). GenPRES logs server activity but not per clinical user; an MDR-relevant traceability gap. Related to 9.6. [UC-1 (launch)](../scenarios/integration/uc-01-launch.md) requires logging every launch-token issue, redemption and rejection, and intends the same for a deliberate out-of-limit value (confirmation, reason, attribution) |
-| 10.5 | EHR-sourced login provenance (MetaVision / registry) | **Gap** | — | AP2019 derived identity and role from MetaVision (`Users` ⨝ `t_UsersType`) and registry `HKCU\SOFTWARE\UMCU\MV`. GenPRES has no EHR identity source. **The intended design does not reproduce this**: GenPRES reads neither MetaVision nor the registry. Identity is handed over in the launch record and verified by redeeming it, so this row closes by implementing [UC-1 (launch)](../scenarios/integration/uc-01-launch.md), not by adding an EHR lookup |
+| 10.5 | EHR-sourced login provenance (MetaVision / registry) | **Partial** | — | AP2019 derived identity and role from the MetaVision users and their user types, and from the registry. With `GENPRES_USER_REGISTRY` set, GenPRES looks up the user of a launch in the users of MV6 or of the data platform, for the role, the name, the mail address and the active patient (#1661). The identity itself is handed over in the launch record and verified by redeeming it, see [UC-1 (launch)](../scenarios/integration/uc-01-launch.md); the identity provider is still a stub |
 
 ## 11. GenPRES-specific (no AP2019 equivalent)
 
@@ -196,8 +196,8 @@ rows are excluded from the summary counts.
 | Status | Count | Percentage |
 |---|---|---|
 | **Fit** | 62 | 58% |
-| **Partial** | 20 | 19% |
-| **Gap** | 24 | 23% |
+| **Partial** | 21 | 20% |
+| **Gap** | 23 | 22% |
 | **Total** | 106 | 100% |
 
 ### Strengths (Fit)
@@ -217,6 +217,7 @@ GenPRES covers the core prescribing workflow well: generic/indication/route/form
 - Patient-field validation ranges; renal (GFR) auto-calculation from labs
 - In-app formulary/knowledge-base editing (currently external Google Sheets only)
 - Order start/stop: field exists on the order type but is neither shown in the front end nor processed server-side
+- EHR-sourced login: the role, the name, the mail address and the active patient are looked up in MV6 or the data platform, but the identity provider is still a stub (10.5)
 
 ### Gaps (not yet implemented)
 
@@ -227,7 +228,7 @@ GenPRES covers the core prescribing workflow well: generic/indication/route/form
 - **TPN rules**: "Extra" exclusion from totals, non-glucose-solvent-blocks-protein coupling, removal of individual components within an infusion (5.17). Pump stand (5.7) and infusion-time warning (5.10) are *not* listed here — both are Partial, needing only an intended administration period on the dose rule
 - **Integration**: order file export (9.8c), HIX import, multi-user conflict detection. EHR data sync (9.8a) is Out of scope by design, not a gap
 - **Persistence**: Patient data versioning and being able to save/restore patient state across sessions
-- **User & access management**: per-user identity, role-based authorization (Admin/Pharmacy/Prescriber), prescriber registry + electronic signing, per-user audit trail, and EHR-sourced login — GenPRES has only a single shared admin password
+- **User & access management**: per-user identity, role-based authorization (Admin/Pharmacy/Prescriber), prescriber registry + electronic signing, and per-user audit trail — GenPRES has only a single shared admin password
 
 ---
 

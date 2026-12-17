@@ -8,8 +8,8 @@ behind `master`. This plan migrates that prototype.
 
 The server has stub adapters only for the external systems (#1661). This plan covers two of the four ports the issue
 names: the patient data port (`EhrPatientPort`, `ServerApi.Ports.fs:203`) and the user registry
-(`UserRegistryPort`, line 199). Both read the hospital's MV6 database, or the data platform's copy of it in the
-schema `icc_mv6`. The identity provider (Entra ID) and the mail service stay stubs, and production still switches
+(`UserRegistryPort`, line 199). Both read the hospital's MV6 database, or the data platform's copy of it. The
+identity provider (Entra ID) and the mail service stay stubs, and production still switches
 the session port off, so this plan does not close #1661.
 
 ## Approaches considered
@@ -41,7 +41,7 @@ The approach of the prototype:
   `Informedica.DataServices.Tests`, goes with it.
 - **Plain ADO.NET with `Microsoft.Data.SqlClient`**, in the `Main` Paket group. Parameters are SQL parameters; the
   parameter ids are integers from the mapping file and are inlined.
-- **One query template for both sources**: the queries follow MV6 and take the schema name, `dbo` or `icc_mv6`;
+- **One query template for both sources**: the queries follow MV6 and take the schema name of the source;
   the data platform is read like MV6, without its row version columns. MV6 reads the patient data from the
   production and the archive database and merges them; the users and the user log come from the production
   database only.
@@ -54,18 +54,18 @@ The approach of the prototype:
   files: the parameter id of each value (the weights by kind, the birth weight, the height, the birth date, the
   gestational age and the gender), the department of each logical unit and the role of each user type. The code
   holds no ids, no unit names and no user types.
-- **The gender is a signal**, read by its parameter id like the other values; the `GenderID` column of `Patients` and
+- **The gender is a signal**, read by its parameter id like the other values; the gender column of the admission and
   the gender map of the prototype go.
 - **A read that fails gives no patient or no standing**, with a warning that never holds the patient id or the
   login: the session opens without EHR data (UC-1, 6a), and a launch without a standing is refused.
-- **The role of a user** comes from the user types of the user's profiles, read through the role tables
-  (`Roles_UserRoles`, `Roles_Profiles`, `Roles_ProfileConfigurations`, `t_UsersType`), not from `Users.UserTypeID`.
+- **The role of a user** comes from the user types of the user's profiles, read through the role tables of the
+  source, not from the user type on the user.
   The mapping file gives each user type its role, prescriber or reader. A user with a prescriber type is a
   prescriber, else a user with a reader type is a reader. A user with no listed type, or without a profile, gets no
   role, so the launch is refused.
-- **The active patient** is the patient whose file the user has open in `UsersPatientsLog`: the entry without a
-  `ToTime` with the latest `FromTime`, opened at most `UserRegistry.maxOpenAge` (24 hours) ago, so an entry left
-  open by a crash does not stay active.
+- **The active patient** is the patient whose file the user has open in the log of opened patient files: the open
+  entry opened last, at most `UserRegistry.maxOpenAge` (24 hours) ago, so an entry left open by a crash does not stay
+  active.
 - **Integration tests run when `GENPRES_PATIENT_DATA_IT*` is set**, and are skipped otherwise.
 - **The documentation says "hospital patient data provider"** in place of "patient data platform", and the old
   statements that GenPRES never reads MetaVision go from `docs/roadmap/feature-patient-persistence.md`.
@@ -90,16 +90,15 @@ mapping file (the parameter ids and the unit names) is the hospital's configurat
 
 ## Open points for the user
 
-- Which entries of `UsersPatientsLog` count for the active patient. The query takes the latest entry of the user
-  without a `ToTime`, whatever the entry is. The table also has the columns `LogType`, `StatusFlag` and
-  `SourceOfAccess`, but nothing in the code or in the cached schemas says what they hold. So it is not known whether
-  the log has entries other than a user opening a patient file, nor whether one of these columns tells such entries
-  apart. A query on the MV6 database that lists the values of the three columns, with the hospital's explanation of
-  each value, answers this.
-- Whether `t_UsersType`, the role tables and `UsersPatientsLog` exist on the data platform: its cached schema does
-  not have them.
-- Whether the user types of a user's profiles agree with the user type on the user (`Users.UserTypeID`), which
-  AfsprakenProgramma 2019 read. A query on the MV6 database that compares the two for every active user answers this;
+- Which entries of the log of opened patient files count for the active patient. The query takes the latest open
+  entry of the user, whatever the entry is. The log also has three columns of which nothing in the code or in the
+  cached schemas says what they hold. So it is not known whether the log has entries other than a user opening a
+  patient file, nor whether one of these columns tells such entries apart. A query on the MV6 database that lists
+  the values of the three columns, with the hospital's explanation of each value, answers this.
+- Whether the user types, the role tables and the log of opened patient files exist on the data platform: its cached
+  schema does not have them.
+- Whether the user types of a user's profiles agree with the user type on the user, which AfsprakenProgramma 2019
+  read. A query on the MV6 database that compares the two for every active user answers this;
   it cannot be run now.
 
 Steps 5 and 6 do not wait for these answers. A change to the active-patient query that follows from them is a step
@@ -188,7 +187,7 @@ selects the new library, and the server behaves as before. Step 2 goes over the 
   `normalizeLogin`, `role`, `toRegisteredUser`.
 - `Mapping.fs`: `Settings.UserTypes`, the role of each user type, read from `userTypes` in the mapping file, with
   `SettingsError.UnknownRole`; `fullName` in place of `name`, shared with `Users`. `data/config/patient-data.json`:
-  `userTypes` with Artsen and Supervisor as prescribers.
+  `userTypes` with the prescriber and reader user types.
 - `Sql.fs`: `loginCondition`, `usersQuery`, `domainLoginPattern`, `addLogin`, `readUsers`, `activePatientQuery`,
   `readActivePatient`. `UserRegistry.fs`: `connectionOf`, `read`, `maxOpenAge`, `activePatient`.
 - Tests: `UsersTests.fs`, the user tests of `SqlTests.fs`, and the user test of `IntegrationTests.fs`.
