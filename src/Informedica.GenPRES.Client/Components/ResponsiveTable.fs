@@ -395,6 +395,11 @@ module ResponsiveTable =
     let toolbarSlots = createObj [ "toolbar" ==> Toolbar ]
 
 
+    // The height of a row that grows with its cells. It is one function for every render, because the grid
+    // calculates all row heights again when it gets another function.
+    let private autoRowHeight (_: obj) = "auto"
+
+
     [<JSX.Component>]
     let View
         (props:
@@ -420,6 +425,8 @@ module ResponsiveTable =
                 onSelectChange: string[] -> unit
                 showToolbar: bool
                 showFooter: bool
+                // a row grows with the lines of its cells when true, else every row has the same height
+                growRows: bool
                 onPrint:
                     ({|
                             cells:
@@ -575,6 +582,23 @@ module ResponsiveTable =
                             ]
                 ]
 
+        // A growing row is never lower than a row of the fixed height. The grid applies the density only to a fixed
+        // height, so the minimum follows the density with the heights the grid uses: 52, 36 compact, 67 comfortable.
+        let growSx =
+            {|
+                ``& .MuiDataGrid-cell`` = {| minHeight = 52 |}
+                ``&.MuiDataGrid-root--densityCompact .MuiDataGrid-cell`` = {| minHeight = 36 |}
+                ``&.MuiDataGrid-root--densityComfortable .MuiDataGrid-cell`` = {| minHeight = 67 |}
+            |}
+
+        let gridSx =
+            if props.growRows then
+                [| stripedSx; box growSx |] |> box
+            else
+                stripedSx
+
+        let rowHeight = if props.growRows then box autoRowHeight else null
+
         let needle = query.Trim().ToLowerInvariant()
 
         let matchesQuery
@@ -709,7 +733,8 @@ module ResponsiveTable =
                 {controls}
                 <div style={gridWrapperStyle}>
                     <DataGrid
-                        sx={stripedSx}
+                        sx={gridSx}
+                        getRowHeight={rowHeight}
                         showToolbar={props.showToolbar}
                         checkboxSelection={props.checkboxSelection}
                         disableRowSelectionOnClick

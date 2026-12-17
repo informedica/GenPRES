@@ -111,35 +111,26 @@ module OrderPlan =
             [| box isOpen |]
         )
 
-        // a cell that can be stepped reads as a control: a light blue box with a pencil, darker
-        // under the pointer and while its field is open; grey while it cannot be opened
+        // a cell that can be stepped reads as a control: the text of the table in a white box with a pencil, with a
+        // blue border under the pointer and while its field is open; grey while it cannot be opened. The pencil has
+        // the colour of the icon of a nutrition value chip.
         let border, background, text, icon =
             if props.disabled then
                 Mui.Colors.Grey.``300``, Mui.Colors.Grey.``100``, Mui.Colors.Grey.``600``, Mui.Colors.Grey.``500``
             elif isOpen then
-                Mui.Colors.Blue.``700``, Mui.Colors.Blue.``100``, Mui.Colors.Blue.``900``, Mui.Colors.Blue.``700``
+                Mui.Colors.Blue.``700``, "white", "inherit", "primary.light"
             else
-                Mui.Colors.Blue.``200``, Mui.Colors.Blue.``50``, Mui.Colors.Blue.``900``, Mui.Colors.Blue.``700``
+                Mui.Colors.Grey.``400``, "white", "inherit", "primary.light"
 
-        let hover =
-            if props.disabled then
-                {|
-                    borderColor = border
-                    backgroundColor = background
-                |}
-            else
-                {|
-                    borderColor = Mui.Colors.Blue.``700``
-                    backgroundColor = Mui.Colors.Blue.``100``
-                |}
+        let hover = {| borderColor = if props.disabled then border else Mui.Colors.Blue.``700`` |}
 
         let cellSx =
             {|
                 display = "inline-flex"
                 alignItems = "center"
                 gap = 0.5
-                paddingX = 0.75
-                paddingY = 0.25
+                paddingX = 1.25
+                paddingY = 0.5
                 borderRadius = 1
                 border = $"1px solid %s{border}"
                 backgroundColor = background
@@ -255,6 +246,9 @@ module OrderPlan =
                 gap = 1
             |}
 
+        // the weight of the medication name and the values in the table
+        let valueWeight = 600
+
         // The medication name looks like a link, because a click opens the order: blue, bold and underlined
         // under the pointer, after the icon of the edit button on the prescribe page.
         let medicationSx =
@@ -262,8 +256,10 @@ module OrderPlan =
                 display = "inline-flex"
                 alignItems = "center"
                 color = Mui.Colors.Blue.``800``
-                fontWeight = 600
+                fontWeight = valueWeight
                 gap = 1
+                // a name without spaces breaks when it is wider than the column, so it is never cut off
+                overflowWrap = "anywhere"
                 ``& svg`` = {| fontSize = 18 |}
                 ``&:hover`` = {| textDecoration = "underline" |}
             |}
@@ -423,10 +419,50 @@ module OrderPlan =
         let rendered (cell: string -> string -> JSX.Element) =
             fun (pars: obj) -> cell (pars?id: string) (pars?value: string)
 
-        let renderMedicationCell = rendered medicationCell
-        let renderFrequencyCell = rendered (steppingCell PlanCellPolicy.Column.Frequency)
-        let renderSolutionCell = rendered (steppingCell PlanCellPolicy.Column.Solution)
+        // The box of a value can shrink below its longest word, so that a long word wraps within the column.
+        let valueSx =
+            {|
+                fontWeight = valueWeight
+                minWidth = 0
+            |}
 
+        // A value of the table, in the weight of the medication name.
+        let valueCell (cell: string -> string -> JSX.Element) (id: string) (value: string) =
+            let content = cell id value
+
+            JSX.jsx
+                $"""
+                import Box from '@mui/material/Box';
+
+                <Box sx={valueSx}>{content}</Box>
+                """
+
+        let textCell (_: string) (value: string) = Html.text value |> toJsx
+
+        let routeSx = {| fontSize = "0.85em" |}
+
+        // The route is in a smaller font than the other cells.
+        let routeCell (_: string) (value: string) =
+            JSX.jsx
+                $"""
+                import Box from '@mui/material/Box';
+
+                <Box sx={routeSx}>{value}</Box>
+                """
+
+        let renderMedicationCell = rendered medicationCell
+        let renderRouteCell = rendered routeCell
+
+        let renderFrequencyCell = PlanCellPolicy.Column.Frequency |> steppingCell |> valueCell |> rendered
+
+        let renderQuantityCell = textCell |> valueCell |> rendered
+
+        let renderSolutionCell = PlanCellPolicy.Column.Solution |> steppingCell |> valueCell |> rendered
+
+        let renderDoseCell = textCell |> valueCell |> rendered
+
+        // The columns share the width of the table in the ratio of flex, so the table never scrolls sideways; a text
+        // that does not fit wraps.
         let columns =
             [|
                 {|
@@ -440,7 +476,8 @@ module OrderPlan =
                 {|
                     field = "medication"
                     headerName = Terms.``Continuous Medication Medication`` |> getTerm "Medication"
-                    width = 200
+                    flex = 225
+                    minWidth = 80
                     filterable = true
                     // no sort, which would part a linked order from its main order
                     sortable = false
@@ -451,15 +488,19 @@ module OrderPlan =
                 {|
                     field = "route"
                     headerName = Terms.Route |> getTerm "Route"
-                    width = 150
+                    flex = 100
+                    minWidth = 80
                     filterable = true
                     sortable = false
+                    renderCell = renderRouteCell
+                    renderCard = renderRouteCell
                 |}
                 |> box
                 {|
                     field = "frequency"
                     headerName = Terms.``Order Plan Frequency`` |> getTerm "Frequency"
-                    width = 150
+                    flex = 130
+                    minWidth = 80
                     filterable = false
                     sortable = false
                     renderCell = renderFrequencyCell
@@ -469,15 +510,19 @@ module OrderPlan =
                 {|
                     field = "quantity"
                     headerName = Terms.``Continuous Medication Quantity`` |> getTerm "Quantity"
-                    width = 150
+                    flex = 115
+                    minWidth = 80
                     filterable = false
                     sortable = false
+                    renderCell = renderQuantityCell
+                    renderCard = renderQuantityCell
                 |}
                 |> box
                 {|
                     field = "solution"
                     headerName = Terms.``Continuous Medication Solution`` |> getTerm "Solution"
-                    width = 150
+                    flex = 120
+                    minWidth = 80
                     filterable = false
                     sortable = false
                     renderCell = renderSolutionCell
@@ -487,9 +532,12 @@ module OrderPlan =
                 {|
                     field = "dose"
                     headerName = Terms.``Continuous Medication Dose`` |> getTerm "Dose"
-                    width = 200
+                    flex = 215
+                    minWidth = 80
                     filterable = false
                     sortable = false
+                    renderCell = renderDoseCell
+                    renderCard = renderDoseCell
                 |}
                 |> box //``type`` = "number"
             |]
@@ -821,6 +869,7 @@ module OrderPlan =
                     onSelectChange = filterOrders
                     showToolbar = true
                     showFooter = true
+                    growRows = true
                     onPrint = None
                     selectedFilter = None
                     onFilterChange = None

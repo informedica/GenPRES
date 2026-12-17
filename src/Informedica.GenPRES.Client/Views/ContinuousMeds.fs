@@ -277,6 +277,7 @@ module ContinuousMeds =
                 onSelectChange = handleSelectChange
                 showToolbar = true
                 showFooter = true
+                growRows = false
                 onPrint =
                     Some(fun filteredRows ->
                         setPrintData filteredRows
