@@ -403,7 +403,8 @@ let tests =
 
                                 if ord |> Order.splitPerConcentration 16 (fun _ -> true) |> List.length = 1 then
                                     match
-                                        ord |> OrderProcessor.OrderAction.run caps logger OrderAction.CalcConstraints,
+                                        ord
+                                        |> OrderProcessor.OrderAction.run caps logger [ OrderAction.CalcConstraints ],
                                         ord |> whole OrderAction.CalcConstraints
                                     with
                                     | Ok a, Ok b when a = b -> ()
@@ -426,7 +427,10 @@ let tests =
                             |> List.map (amoxDose >> values)
                             |> Set.unionMany
 
-                        match ord |> OrderProcessor.OrderAction.run caps logger OrderAction.CalcConstraints with
+                        match
+                            ord
+                            |> OrderProcessor.OrderAction.run caps logger [ OrderAction.CalcConstraints ]
+                        with
                         | Error(_, f) -> failtest $"not created: %A{f}"
                         | Ok created ->
                             created
@@ -488,7 +492,7 @@ let tests =
 
                     test "a waiting rate offers no values until the dose quantity has one value" {
                         let ord = Scenarios.amfoTwoStrengthsTimedOneHour |> Tests.TestOrder.toOrder
-                        let run action o = o |> OrderProcessor.OrderAction.run caps logger action
+                        let run action o = o |> OrderProcessor.OrderAction.run caps logger [ action ]
                         let listed (o: Order) =
                             o
                             |> Order.toOrdVars
@@ -526,7 +530,7 @@ let tests =
 
                     test "an item orderable concentration offers no values until the orderable quantity has one value" {
                         let ord = Scenarios.amfoTwoStrengths |> Tests.TestOrder.toOrder
-                        let run action o = o |> OrderProcessor.OrderAction.run caps logger action
+                        let run action o = o |> OrderProcessor.OrderAction.run caps logger [ action ]
                         let orbQty (o: Order) = o.Orderable.OrderableQuantity |> OrderVariable.Quantity.toOrdVar
 
                         let concentrations (o: Order) =
@@ -581,7 +585,8 @@ let tests =
                         |> Expect.equal "two NaCl strengths" 2
 
                         match
-                            ord |> OrderProcessor.OrderAction.run caps logger OrderAction.CalcConstraints,
+                            ord
+                            |> OrderProcessor.OrderAction.run caps logger [ OrderAction.CalcConstraints ],
                             ord |> whole OrderAction.CalcConstraints
                         with
                         | Ok a, Ok b -> a |> Expect.equal "the whole order" b

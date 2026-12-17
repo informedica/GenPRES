@@ -6437,11 +6437,20 @@ module MedianPresetTests =
 
     open TestOrder
 
+    module Concentration = OrderVariable.Concentration
     module Quantity = OrderVariable.Quantity
     module Rate = OrderVariable.Rate
 
 
     let private calculated med = med |> toOrder |> solve CalcMinMax
+
+
+    /// The item with the name n of the first component of an order.
+    let private item n (ord: Order) =
+        ord.Orderable.Components
+        |> List.head
+        |> _.Items
+        |> List.find (_.Name >> Name.toString >> String.equalsCapInsens n)
 
 
     let private componentQuantities (ord: Order) =
@@ -6600,6 +6609,46 @@ module MedianPresetTests =
                     |> Quantity.toOrdVar
                     |> valuesOf
                     |> Expect.equal "every volume is left" [| 20N; 50N; 100N |]
+                }
+
+                test "amfoTwoStrengthsNorm: the norm dose is set within the run of each strength" {
+                    let amfo = Scenarios.amfoTwoStrengthsNorm |> calculated |> item "amfotericine b liposomaal"
+
+                    // The norm is 4 mg/kg/dag at 14 kg, 56 mg, and each strength gets its own dose. A norm dose set on
+                    // the union of the strengths would give 60 mg, at 2 mg/mL only.
+                    amfo.Dose.Quantity
+                    |> Quantity.toOrdVar
+                    |> valuesOf
+                    |> Expect.equal "54 or 56 mg" [| 54N; 56N |]
+
+                    amfo.ComponentConcentration
+                    |> Concentration.toOrdVar
+                    |> valuesOf
+                    |> Expect.equal "both strengths" [| 2N; 4N |]
+                }
+
+                test "SetNormDose sets the norm dose and keeps the order on failure" {
+                    match
+                        Scenarios.amfoTwoStrengthsNorm
+                        |> toOrder
+                        |> OrderProcessor.OrderAction.effects OrderAction.SetNormDose
+                    with
+                    | Ok [ OrderEffect.KeepOrderOnFailure [ OrderEffect.Unless _; OrderEffect.SetNormDose ] ] -> ()
+                    | res -> failtest $"not the norm dose effects: %A{res}"
+                }
+
+                test "calcMinMax runs the constraints, then the median preset, then the norm dose" {
+                    match OrderProcessor.OrderAction.calcMinMax with
+                    | [ OrderAction.CalcConstraints; OrderAction.PresetMedian; OrderAction.SetNormDose ] -> ()
+                    | actions -> failtest $"not the actions in order: %A{actions}"
+                }
+
+                test "SetNormDose has no effects on an order without a norm dose" {
+                    Scenarios.amfo
+                    |> toOrder
+                    |> OrderProcessor.OrderAction.effects OrderAction.SetNormDose
+                    |> Result.exists List.isEmpty
+                    |> Expect.isTrue "no effects"
                 }
 
                 test "naclLargeRate: an order with one component is not preset" {

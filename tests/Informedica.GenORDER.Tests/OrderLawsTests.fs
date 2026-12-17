@@ -13,10 +13,10 @@ open Expecto.Flip
 let caps = Order.ValueCaps.defaults
 
 
-/// The order after the action, with the failure as text.
-let run action ord =
+/// The order after the actions, with the failure as text.
+let run actions ord =
     ord
-    |> OrderProcessor.OrderAction.run caps OrderLogging.noOp action
+    |> OrderProcessor.OrderAction.run caps OrderLogging.noOp actions
     |> Result.mapError (fun (_, f) -> $"%A{f}")
 
 
@@ -116,12 +116,12 @@ let fixtures =
 
                 let created =
                     ord
-                    |> run OrderAction.CalcConstraints
+                    |> run OrderProcessor.OrderAction.calcMinMax
                     |> Result.defaultWith (fun e -> failtest $"%s{name} not created: %s{e}")
 
                 let valued =
                     created
-                    |> run OrderAction.CalcValues
+                    |> run [ OrderAction.CalcValues ]
                     |> Result.defaultWith (fun e -> failtest $"%s{name} no values: %s{e}")
 
                 name, ord, created, valued, valued |> Tests.TestOrder.solve SolveOrder
@@ -144,9 +144,9 @@ let tests =
                     for name, ord, created, valued, solved in fixtures.Value do
                         for cmd, action, before in
                             [
-                                CalcMinMax, OrderAction.CalcConstraints, ord
-                                CalcValues, OrderAction.CalcValues, created
-                                ReCalcValues, OrderAction.Reset, solved
+                                CalcMinMax, OrderProcessor.OrderAction.calcMinMax, ord
+                                CalcValues, [ OrderAction.CalcValues ], created
+                                ReCalcValues, [ OrderAction.Reset ], solved
                             ] do
                             match
                                 cmd before |> OrderProcessor.processPipeline OrderLogging.noOp, before |> run action
@@ -168,9 +168,9 @@ let tests =
                                 OrderLogging.noOp
                                 [ OrderEffect.SetAllOrderVariableRangesBack SetBackTo.Calculated ]
                             |> Result.mapError (fun (_, f) -> $"%A{f}")
-                            |> Result.bind (run OrderAction.Reset)
+                            |> Result.bind (run [ OrderAction.Reset ])
 
-                        match first, solved |> run OrderAction.Reset with
+                        match first, solved |> run [ OrderAction.Reset ] with
                         | Ok a, Ok b ->
                             for n in differ a b do
                                 $"%s{name}: %s{n}"
@@ -184,8 +184,8 @@ let tests =
                     for name, _, _, _, solved in fixtures.Value do
                         match
                             solved
-                            |> run OrderAction.Reset
-                            |> Result.bind (fun a -> a |> run OrderAction.Reset |> Result.map (fun b -> a, b))
+                            |> run [ OrderAction.Reset ]
+                            |> Result.bind (fun a -> a |> run [ OrderAction.Reset ] |> Result.map (fun b -> a, b))
                         with
                         | Ok(a, b) ->
                             for n in differ a b do
@@ -198,7 +198,7 @@ let tests =
             test "making the values of a solved order changes nothing" {
                 [
                     for name, _, _, _, solved in fixtures.Value do
-                        match solved |> run OrderAction.CalcValues with
+                        match solved |> run [ OrderAction.CalcValues ] with
                         | Ok after ->
                             for n in differ solved after do
                                 $"%s{name}: %s{n}"
@@ -210,7 +210,7 @@ let tests =
             test "a solve for min and max after each calculation changes nothing" {
                 [
                     for name, _, created, valued, solved in fixtures.Value do
-                        let reset = solved |> run OrderAction.Reset
+                        let reset = solved |> run [ OrderAction.Reset ]
 
                         for label, res in [ "created", Ok created; "valued", Ok valued; "reset", reset ] do
                             match
@@ -297,7 +297,7 @@ let tests =
                                 "created", Ok created
                                 "valued", Ok valued
                                 "solved", Ok solved
-                                "reset", solved |> run OrderAction.Reset
+                                "reset", solved |> run [ OrderAction.Reset ]
                             ] do
                             match res with
                             | Ok ord ->
@@ -317,7 +317,7 @@ let hydrocortisonBeforeNormDose (med: Medication) =
     let created =
         med
         |> Tests.TestOrder.toOrder
-        |> run OrderAction.CalcConstraints
+        |> run OrderProcessor.OrderAction.calcMinMax
         |> Result.defaultWith (fun e -> failtest $"not created: %s{e}")
         |> OrderProcessor.OrderEffect.run
             caps
@@ -325,7 +325,7 @@ let hydrocortisonBeforeNormDose (med: Medication) =
             [ OrderEffect.SetAllOrderVariableRangesBack SetBackTo.Calculated ]
         |> Result.defaultWith (fun (_, f) -> failtest $"not set back: %A{f}")
 
-    created |> run OrderAction.CalcValues |> Result.defaultValue created
+    created |> run [ OrderAction.CalcValues ] |> Result.defaultValue created
 
 
 let diluentDose = OrderVariableReference.ComponentDose("NaCl 0,9%", DoseProperty.Quantity)

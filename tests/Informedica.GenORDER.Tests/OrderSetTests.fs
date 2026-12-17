@@ -105,7 +105,7 @@ let tests =
                             |> OrderProcessor.OrderAction.run
                                 Order.ValueCaps.defaults
                                 OrderLogging.noOp
-                                (OrderAction.Set(ovarRef, choice))
+                                [ OrderAction.Set(ovarRef, choice) ]
                         with
                         | Error(_, ActionFailure.NoRecipe _) -> ()
                         | Error(_, f) -> $"%s{name} %A{ovarRef} %A{choice}: %A{f}"

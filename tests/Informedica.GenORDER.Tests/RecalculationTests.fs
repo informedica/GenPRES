@@ -58,7 +58,7 @@ module Fixture =
     let recalculated ord =
         ord
         |> Order.withoutCalculatedConstraints
-        |> OrderProcessor.OrderAction.run caps logger OrderAction.CalcConstraints
+        |> OrderProcessor.OrderAction.run caps logger [ OrderAction.CalcConstraints ]
         |> Result.toOption
 
     let unitOf ord =
@@ -642,10 +642,12 @@ let tests =
                 |> OrderProcessor.OrderAction.run
                     Fixture.caps
                     Fixture.logger
-                    (OrderAction.Set(
-                        OrderVariableReference.OrderableDose DoseProperty.Quantity,
-                        Choice.Step(1, StepIncrement.Defined)
-                    ))
+                    [
+                        OrderAction.Set(
+                            OrderVariableReference.OrderableDose DoseProperty.Quantity,
+                            Choice.Step(1, StepIncrement.Defined)
+                        )
+                    ]
                 |> Result.isOk
                 |> Expect.isTrue "stepped"
             }

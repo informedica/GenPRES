@@ -13,7 +13,7 @@ A request passes three layers:
 | Layer | What | Document |
 |---|---|---|
 | **Intent** | what the client sends; the client asks an intent only for an action the variable allows (Table 13b). The server maps the intent to one or more DSL actions (Table 8) and refuses an intent it has no mapping for; it does not check Table 13b itself | section 4.1, Table 8 |
-| **Action** | the DSL: `CalcConstraints`, `CalcValues`, `Set v c`, `ReCalc v`, `Reset` | section 5.3, `action` |
+| **Action** | the DSL: `CalcConstraints`, `PresetMedian`, `SetNormDose`, `CalcValues`, `Set v c`, `ReCalc v`, `Reset` | section 5.3, `action` |
 | **Effects** | what the program turns an action into; the recipes live here | sections 4.4 and 5.3, `effect`; Tables 13 and 13a |
 
 Terms used throughout:
@@ -34,7 +34,7 @@ Terms used throughout:
 | **DSL** | the small language in which every action is processed to a list of effects, run by one program, the order processor | section 5.3 |
 | **rules** | the dose rule and the solution rule of the medication an order is created from. The dose rule bounds the doses, the frequencies, the administration time and the treatment duration; the solution rule bounds the preparation. Where the text says "the rule", it means the one of these two that bounds the variable in question | |
 | **creation** | makes an order from a medication and a patient, turns the rules and the products into the defined constraints; outside the DSL | section 1.3, notes on Table 3, section 5.1 |
-| **CalcConstraints** | the first program on the created order: it solves for min and max, and records the calculated constraints | section 5.1 |
+| **CalcConstraints** | the action that solves for min and max and records the calculated constraints; the first program runs it before PresetMedian and SetNormDose | section 5.1 |
 | **defined constraints** | the first of the three parts of every variable, written once at creation from the rules and the products | section 5.1 |
 | **calculated constraints** | the second part: the solved range CalcConstraints records | section 5.1 |
 | **current range** | the third part, the `Value`, which every later operation moves | section 5.1 |
@@ -345,7 +345,7 @@ The DSL has one `Set` action, with a variable and a choice, and one `ReCalc` act
 | none today; `ComponentInStock` is a case of the shipped `ChangePropertyCommand` that no wire command reaches and the processor does not implement | `NarrowProducts` |
 | Clear of a property, to be renamed ReCalc; the list of selected names it carries today goes, only the variable name to be recalculated remains | `ReCalc v`; refused for a variable that no kind recalculates (Table 13) |
 | ResetOrderScenario | `Reset` |
-| SetNthFilter, ClearFilter, ClearAllFilter; SetNthDiluent, ClearDiluent; SetNthComponents; SelectNthOrderScenario | the context is evaluated again and its orders created from the medication and the patient: creation, outside the DSL, then CalcConstraints |
+| SetNthFilter, ClearFilter, ClearAllFilter; SetNthDiluent, ClearDiluent; SetNthComponents; SelectNthOrderScenario | the context is evaluated again and its orders created from the medication and the patient: creation, outside the DSL, then CalcConstraints, PresetMedian and SetNormDose |
 | SetArgumentation | text on the context; outside the DSL |
 
 The state of section 5 is the contract's context, with the order inside. The client holds it between requests and sends it back, so a request on the state the client returns equals the request on the state the server last sent.
@@ -567,8 +567,8 @@ The state is what a program of the DSL runs on: every operation is a function fr
 
 - An order is created once from a medication and a patient; a changed patient gives a new order.
 - Creation turns the rules and the products into defined constraints and is outside the DSL.
-- The first program is CalcConstraints: it solves for min and max, and records the calculated constraints.
-- Every other program starts from the state CalcConstraints leaves, which is what a scenario fixture of the test project freezes.
+- The first program runs CalcConstraints, PresetMedian and SetNormDose: it solves for min and max, records the calculated constraints, presets the medians and sets the norm dose.
+- Every other program starts from the state the first program leaves, which is what a scenario fixture of the test project freezes.
 
 The state holds:
 
@@ -610,14 +610,14 @@ The equations hold between units as between numbers, and every arithmetic operat
 
 ### 5.3 The DSL
 
-There is one program, the order processor. It takes an action and an order. The action gives the list of effects to run, and one interpreter runs them in turn.
+There is one program, the order processor. It takes one or more actions and an order. The actions give the list of effects to run, each decided on the order the program received, and one interpreter runs them in turn.
 
-- A failure stops the run and returns the order as it was before the action. A failure is an empty range, a solve past its loop limit, or a variable the order lacks.
+- A failure stops the run and returns the order as it was before the actions. A failure is an empty range, a solve past its loop limit, or a variable the order lacks.
 - The server refuses an intent that has no mapping to a DSL action (Table 8), or whose action the shape does not admit (section 4.2) or the DSL has no recipe for, and returns the order as it was. The client takes care never to send an intent that is not defined for the variable (Table 13b); the server does not check this. When the choice finds no value in the range, for example an nth past the end of the list, the action fails instead.
 
 ```text
-program  := run (effects action order) order
-action   := CalcConstraints | CalcValues | Set v c | ReCalc v | Reset
+program  := run (effects action order ; effects action order ; ...) order
+action   := CalcConstraints | PresetMedian | SetNormDose | CalcValues | Set v c | ReCalc v | Reset
 effects  := effect ; effect ; ...
 effect   := SetOrderVariableRangeBack v target | SetAllOrderVariableRangesBack target
           | SetBackUndetermined kept stays target
@@ -630,8 +630,9 @@ effect   := SetOrderVariableRangeBack v target | SetAllOrderVariableRangesBack t
 
 CalcConstraints := SetAllOrderVariableRangesBack CalculatedElseDefined ;
                    SolveOrder MinMax ;
-                   CoarsenIncrements 10 ; RecordCalculatedConstraints ; preset ;
-                   KeepOrderOnFailure norm dose
+                   CoarsenIncrements 10 ; RecordCalculatedConstraints
+PresetMedian    := preset
+SetNormDose     := when the order has a norm dose KeepOrderOnFailure norm dose
 CalcValues      := Unless solved EnumerateOrderVariableValues Default rate ;
                    when the rate waits Unless solved EnumerateRateValues Default selectMedianRate
 Set v c         := select     ConstrainOrderVariableRange v x ; SolveOrder MinMax ;
@@ -696,6 +697,7 @@ Further notes on the programs:
 - A percentile selects its value with `SelectOrderVariableValue` after its recipe and a solve, from the range they give.
 - The solve between the percentile recipe and its select narrows the orderable dose quantity by what the recipe keeps and the floors it sets (Table 13a).
 - `CalcValues` and the norm dose run for at most two components only.
+- The command CalcMinMax runs CalcConstraints, PresetMedian and SetNormDose as one program, so with a component in several concentrations the norm dose is set within the run of each concentration.
 - The preset comes before the norm dose, so a norm dose cannot leave component quantities that no complete order with that dose reaches. A norm dose that cannot be set leaves the order as the preset left it.
 - Narrowing the products, the shipped `ComponentInStock`, not implemented, becomes the action `NarrowProducts` (Table 8), which the grammar does not hold yet.
 
