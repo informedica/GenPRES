@@ -6,6 +6,7 @@ namespace Views
 module OrderPlan =
 
     open Informedica.GenPRES.Client.Core.Models
+    open Informedica.GenPRES.Client.Core.Helpers
     open Informedica.GenPRES.Client.Core.Policies
     open Informedica.GenPRES.Client.Core.StateMachines
     open Informedica.GenPRES.Client.Core.MachinePolicies
@@ -422,14 +423,14 @@ module OrderPlan =
         let rendered (cell: string -> string -> JSX.Element) =
             fun (pars: obj) -> cell (pars?id: string) (pars?value: string)
 
-        // A word wider than the column breaks, so that a long value wraps within the column.
+        // A value wraps at a space, after a slash or after the hyphen of a range, never inside a number: 17,5 split
+        // over two lines can be misread as two numbers.
         let valueSx =
             {|
                 display = "inline-flex"
                 alignItems = "center"
                 gap = 0.5
                 fontWeight = valueWeight
-                overflowWrap = "anywhere"
             |}
 
         // A value of the table, in the weight of the medication name, with the severity mark after it when a value of
@@ -458,7 +459,7 @@ module OrderPlan =
                 )
                 |> Option.defaultValue ViewHelpers.noMark
 
-            let content = cell id value
+            let content = value |> TextFormat.breakAfterSlash |> cell id
 
             // The box is there with and without a mark: a cell that changes its structure is mounted anew, which
             // closes its popper during a step.
