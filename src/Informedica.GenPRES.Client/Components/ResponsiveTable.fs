@@ -44,6 +44,8 @@ module ResponsiveTable =
                     markedRow: string option
                     // each card has a checkbox before its title when true
                     checkboxSelection: bool
+                    // the field whose value names the checkbox of a card; the title of the card when none
+                    checkboxNameField: string option
                     selectedRows: string[]
                     onSelectChange: string[] -> unit
                 |})
@@ -90,16 +92,17 @@ module ResponsiveTable =
                                     marginRight = 1
                                 |}
 
-                            // the shown values of the card name the checkbox for a screen reader, because the
-                            // title alone can be the same on several cards
+                            // a screen reader reads the value of a single field as the name of the checkbox
                             let checkboxSlotProps =
                                 let label =
                                     row.cells
-                                    |> Array.filter (fun c ->
-                                        c.field <> "id" && c.value |> String.isNullOrWhiteSpace |> not
+                                    |> Array.tryFind (fun c ->
+                                        match props.checkboxNameField with
+                                        | Some field -> c.field = field
+                                        | None -> c.field <> "id" && c.value |> String.isNullOrWhiteSpace |> not
                                     )
-                                    |> Array.map _.value.Replace("*", "")
-                                    |> String.concat " "
+                                    |> Option.map _.value.Replace("*", "")
+                                    |> Option.defaultValue ""
 
                                 {| input = {| ``aria-label`` = label |} |}
 
@@ -421,6 +424,9 @@ module ResponsiveTable =
                 // the row shown as marked; none when no row is marked
                 markedRow: string option
                 checkboxSelection: bool
+                // the field whose value names the checkbox of a card for a screen reader; the title of the card
+                // when none
+                checkboxNameField: string option
                 selectedRows: string[]
                 onSelectChange: string[] -> unit
                 showToolbar: bool
@@ -699,6 +705,7 @@ module ResponsiveTable =
                 onRowClick = props.onRowClick
                 markedRow = props.markedRow
                 checkboxSelection = props.checkboxSelection
+                checkboxNameField = props.checkboxNameField
                 selectedRows = props.selectedRows
                 onSelectChange = props.onSelectChange
             |}

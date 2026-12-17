@@ -273,6 +273,7 @@ module ContinuousMeds =
                 onRowClick = handleRowClick
                 markedRow = None
                 checkboxSelection = true
+                checkboxNameField = Some "medication"
                 selectedRows = selectedRows
                 onSelectChange = handleSelectChange
                 showToolbar = true

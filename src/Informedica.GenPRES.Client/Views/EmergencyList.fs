@@ -333,6 +333,7 @@ module EmergencyList =
                 onRowClick = handleRowClick
                 markedRow = None
                 checkboxSelection = true
+                checkboxNameField = Some "intervention"
                 selectedRows = selectedRows
                 onSelectChange = handleSelectChange
                 showToolbar = true

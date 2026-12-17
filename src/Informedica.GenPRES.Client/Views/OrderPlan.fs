@@ -903,6 +903,7 @@ module OrderPlan =
                     onRowClick = selectOrder
                     markedRow = markedRow
                     checkboxSelection = true
+                    checkboxNameField = Some "medication"
                     selectedRows = selectedRows
                     onSelectChange = filterOrders
                     showToolbar = true
