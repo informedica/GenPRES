@@ -8,6 +8,7 @@ module IntakeSlider =
     open Fable.Core.JsInterop
     open Feliz
     open Informedica.GenPRES.Shared
+    open Informedica.GenPRES.Client.Core.Models
 
 
     /// The caption and the sentence that tells the percentage of the total.
@@ -56,6 +57,7 @@ module IntakeSlider =
 
     [<JSX.Component>]
     let View (props: Props) =
+        let context: Global.Context = React.useContext Global.context
         // The position while the user drags. Without it the slider shows the share of the order.
         // A new order clears it.
         let dragged, setDragged = React.useState (None: int option)
@@ -80,8 +82,7 @@ module IntakeSlider =
         let sliderSx = if position.IsSome then null else box noHandleSx
         let track: obj = if position.IsSome then box "normal" else box false
 
-        let percentText (pct: float) =
-            pct |> decimal |> Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 3
+        let percentText (pct: float) = pct |> decimal |> NumberText.ofDecimal context.Localization 3
 
         // the caption shows the exact share, as the handle cannot show a change of less than a percent
         let shareText =

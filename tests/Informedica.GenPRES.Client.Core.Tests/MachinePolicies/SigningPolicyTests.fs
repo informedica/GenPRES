@@ -278,6 +278,7 @@ let tests =
 
                     test "only what differs, the plan's beside the EHR's" {
                         noticeRows
+                            Localization.Dutch
                             named
                             (weighed 11000<gram>)
                             (notice (Some { weighed 12500<gram> with Department = Some "ICK" }))
@@ -287,7 +288,7 @@ let tests =
                                 {
                                     Label = Terms.``Patient Weight``
                                     Plan = "11 kg"
-                                    Ehr = "12.5 kg"
+                                    Ehr = "12,5 kg"
                                 }
                                 {
                                     Label = Terms.``Patient Department``
@@ -299,6 +300,7 @@ let tests =
 
                     test "the age and the mark as an adult are not shown, even when they differ" {
                         noticeRows
+                            Localization.Dutch
                             named
                             patient
                             (notice (
@@ -323,6 +325,7 @@ let tests =
 
                     test "the order of the access devices is no difference" {
                         noticeRows
+                            Localization.Dutch
                             named
                             { patient with Access = [ CVL; PVL ] }
                             (notice (Some { patient with Access = [ PVL; CVL ] }))
@@ -339,13 +342,14 @@ let tests =
                                     }
                             }
 
-                        noticeRows named estimated (notice (Some(weighed 28000<gram>)))
+                        noticeRows Localization.Dutch named estimated (notice (Some(weighed 28000<gram>)))
                         |> List.map (fun r -> r.Plan, r.Ehr)
                         |> Expect.equal "estimated beside measured" [ "28 kg (<Patient Estimated>)", "28 kg" ]
                     }
 
                     test "the gestational age is in words, as in the patient line" {
                         noticeRows
+                            Localization.Dutch
                             named
                             patient
                             (notice (
@@ -366,11 +370,13 @@ let tests =
                     }
 
                     test "an unverified notice has no lines" {
-                        noticeRows named patient (notice None) |> Expect.isEmpty "no lines"
+                        noticeRows Localization.Dutch named patient (notice None)
+                        |> Expect.isEmpty "no lines"
                     }
 
                     test "without the sheet the renal function and the gender are in English" {
                         noticeRows
+                            Localization.Dutch
                             english
                             { patient with
                                 Gender = Male

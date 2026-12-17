@@ -36,7 +36,10 @@ module PatientNotice =
         let tr term =
             Global.getLocalizedTerm localizationTerms context.Localization (PatientReadinessPolicy.english term) term
 
-        match envPatient.Draft |> PatientReadinessPolicy.patientMessage tr props.needs with
+        match
+            envPatient.Draft
+            |> PatientReadinessPolicy.patientMessage context.Localization tr props.needs
+        with
         | None -> null
         | Some message ->
             let notice =

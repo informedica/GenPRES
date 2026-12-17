@@ -58,6 +58,8 @@ module ParenteralPrint =
                 getTerm: string -> Terms -> string
             |})
         =
+        let context: Global.Context = React.useContext Global.context
+        let lang = context.Localization
         let getTerm = props.getTerm
         let printLabels = Global.printLabels getTerm
         let notConfigured = Terms.``Not Configured`` |> getTerm "not configured"
@@ -70,7 +72,8 @@ module ParenteralPrint =
         let dosePerKgLabel = Terms.``Print Dose Per Kg`` |> getTerm "Dose/kg"
         let totalVolumeLabel = Terms.``Print Total Volume`` |> getTerm "Total volume"
         let totalsLabel = Terms.``Print Totals`` |> getTerm "Totals"
-        let weightKg = ViewHelpers.PrintView.patientWeight printLabels.unknown (props.plan.PatientData |> Some)
+        let weightKg =
+            ViewHelpers.PrintView.patientWeight lang printLabels.unknown (props.plan.PatientData |> Some)
 
         let tableSx =
             {|
@@ -114,12 +117,9 @@ module ParenteralPrint =
                     let componentRows =
                         ord.Orderable.Components
                         |> Array.map (fun cmp ->
-                            let cmpQty = cmp.OrderableQuantity |> OrderDisplay.OrderVariable.displayString
-                            let fixPrec2 = Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 2
+                            let cmpQty = cmp.OrderableQuantity |> OrderDisplay.OrderVariable.displayString lang 3
 
-                            let doseAdj =
-                                cmp.Dose.QuantityAdjust
-                                |> OrderDisplay.OrderVariable.displayStringFormatted fixPrec2
+                            let doseAdj = cmp.Dose.QuantityAdjust |> OrderDisplay.OrderVariable.displayString lang 2
 
                             JSX.jsx
                                 $"""
@@ -134,15 +134,16 @@ module ParenteralPrint =
                             """
                         )
 
-                    let totalVolume = ord.Orderable.OrderableQuantity |> OrderDisplay.OrderVariable.displayString
+                    let totalVolume =
+                        ord.Orderable.OrderableQuantity
+                        |> OrderDisplay.OrderVariable.displayString lang 3
 
                     // A continuous or timed order shows its pump rate and run time, a discontinuous order such as
                     // a discontinuous flush its frequency and the quantity per dose.
                     let administrationDisplay =
                         if ord.Schedule.IsContinuous || ord.Schedule.IsTimed then
-                            let rate = ord.Orderable.Dose.Rate |> OrderDisplay.OrderVariable.displayString
-                            let fixPrec2 = Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 2
-                            let time = ord.Schedule.Time |> OrderDisplay.OrderVariable.displayStringFormatted fixPrec2
+                            let rate = ord.Orderable.Dose.Rate |> OrderDisplay.OrderVariable.displayString lang 3
+                            let time = ord.Schedule.Time |> OrderDisplay.OrderVariable.displayString lang 2
 
                             JSX.jsx
                                 $"""
@@ -159,8 +160,9 @@ module ParenteralPrint =
                             </Box>
                             """
                         else if ord.Schedule.IsDiscontinuous then
-                            let frequency = ord.Schedule.Frequency |> OrderDisplay.OrderVariable.displayString
-                            let doseQuantity = ord.Orderable.Dose.Quantity |> OrderDisplay.OrderVariable.displayString
+                            let frequency = ord.Schedule.Frequency |> OrderDisplay.OrderVariable.displayString lang 3
+                            let doseQuantity =
+                                ord.Orderable.Dose.Quantity |> OrderDisplay.OrderVariable.displayString lang 3
 
                             JSX.jsx
                                 $"""

@@ -12,15 +12,19 @@ module Settings =
     open Feliz
     open Informedica.GenPRES.Shared
     open Informedica.GenPRES.Shared.Types
+    open type System.Math
 
 
-    let private formatSize (bytes: int64) =
+    /// Formats a file size in B, KB or MB as a number in the language lang, KB and MB with at most one decimal.
+    let private formatSize lang (bytes: int64) =
+        let oneDecimal (size: decimal) = Round(size, 1) |> NumberText.ofDecimal lang -1
+
         if bytes < 1024L then
-            $"%d{bytes} B"
+            $"%s{decimal bytes |> NumberText.ofDecimal lang -1} B"
         elif bytes < 1024L * 1024L then
-            $"%.1f{float bytes / 1024.0} KB"
+            $"%s{decimal bytes / 1024m |> oneDecimal} KB"
         else
-            $"%.1f{float bytes / (1024.0 * 1024.0)} MB"
+            $"%s{decimal bytes / (1024m * 1024m) |> oneDecimal} MB"
 
 
     [<JSX.Component>]
@@ -134,7 +138,7 @@ module Settings =
                     files
                     |> Array.map (fun f ->
                         let onClick = handleFileClick f.FileName
-                        let sizeText = formatSize f.SizeBytes
+                        let sizeText = formatSize lang f.SizeBytes
 
                         JSX.jsx
                             $"""

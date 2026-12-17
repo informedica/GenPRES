@@ -947,9 +947,7 @@ module NutritionSlot =
 
         let isMobile = Mui.Hooks.useIsMobile ()
 
-        let fixPrecision = Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision
-
-        let markOf = ViewHelpers.markOf
+        let markOf = ViewHelpers.markOf lang
 
         let evaluate cmd = props.evaluateContext (ncId, cmd)
 
@@ -1109,7 +1107,7 @@ module NutritionSlot =
         let doseShareText =
             shownOrder
             |> Option.bind IntakePolicy.doseShare
-            |> Option.map (Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision 3)
+            |> Option.map (NumberText.ofDecimal lang 3)
             |> Option.defaultValue ""
 
         // the notice of the dose share may be dismissed; it comes back when the dose drops below the
@@ -1195,7 +1193,7 @@ module NutritionSlot =
 
                 // A row for a component of the order: the label cell, the quantity field and the range.
                 let componentRow (cmp: Component) labelCell =
-                    let qtyVals = cmp.OrderableQuantity |> ViewHelpers.ovarValsWithRange string 3
+                    let qtyVals = cmp.OrderableQuantity |> ViewHelpers.ovarValsWithRange lang -1 3
 
                     let nav =
                         let cmpName = cmp.Name
@@ -1213,8 +1211,8 @@ module NutritionSlot =
                             (SetMedianComponentQuantityProperty cmpName)
                             (fun (n, uc) -> IncreaseComponentQuantityProperty(cmpName, n, uc))
                             (SetMaxComponentQuantityProperty cmpName)
-                            (cmp.OrderableQuantity |> ViewHelpers.ovarStep string)
-                            (cmp.OrderableQuantity |> ViewHelpers.largeStepText)
+                            (cmp.OrderableQuantity |> ViewHelpers.ovarStep (ViewHelpers.exactNumber lang))
+                            (cmp.OrderableQuantity |> ViewHelpers.largeStepText lang)
 
                     let qtyWarning = cmp.OrderableQuantity |> markOf
 
@@ -1239,7 +1237,7 @@ module NutritionSlot =
                     let range, rangeCaption =
                         match
                             cmp.OrderableQuantity.CalculatedConstraints
-                            |> OrderDisplay.Variable.renderValue 3
+                            |> OrderDisplay.Variable.renderValue lang 3
                         with
                         | "" -> "", ""
                         | r -> $"(%s{r})", recommendedRange
@@ -1306,10 +1304,11 @@ module NutritionSlot =
                     ord.Orderable.Dose.Quantity
                     |> ViewHelpers.ovarLabel (Terms.``Order Dose Quantity`` |> getTerm "dose quantity")
 
-                let vals = ord.Orderable.Dose.Quantity |> ViewHelpers.ovarValsWithRange string 3
+                let vals = ord.Orderable.Dose.Quantity |> ViewHelpers.ovarValsWithRange lang -1 3
 
                 let doseQtyNav =
                     ViewHelpers.createDoseQtyStepper
+                        lang
                         dispatch
                         ord
                         SetMinDoseQuantityProperty
@@ -1334,7 +1333,7 @@ module NutritionSlot =
             match displayOrder with
             | Some ord ->
                 ord.Orderable.Dose.PerTimeAdjust
-                |> ViewHelpers.ovarDisplay display "dosering" (fixPrecision 3) selectMinWidth
+                |> ViewHelpers.ovarDisplay lang display "dosering" 3 selectMinWidth
             | None -> null
 
         let frequencyControl =
@@ -1342,7 +1341,7 @@ module NutritionSlot =
             | Some ord when ord.Schedule.IsDiscontinuous || ord.Schedule.IsTimed ->
                 let severity = ord.Schedule.Frequency |> markOf
                 let label = ord.Schedule.Frequency |> ViewHelpers.ovarLabel "frequentie"
-                let freqVals = ord.Schedule.Frequency |> ViewHelpers.ovarValsWithRange string 3
+                let freqVals = ord.Schedule.Frequency |> ViewHelpers.ovarValsWithRange lang -1 3
 
                 let freqNav =
                     let mode =
@@ -1389,6 +1388,7 @@ module NutritionSlot =
                         |> QuantityModePolicy.decideFor QuantityModePolicy.Field.DoseRate ord
 
                     ViewHelpers.doseRateStepper
+                        lang
                         dispatch
                         mode
                         ord.Orderable.Dose.Rate
@@ -1402,7 +1402,7 @@ module NutritionSlot =
                 let label = ord.Orderable.Dose.Rate |> ViewHelpers.ovarLabel "infuussnelheid"
 
                 ord.Orderable.Dose.Rate
-                |> ViewHelpers.ovarValsWithRange string 3
+                |> ViewHelpers.ovarValsWithRange lang -1 3
                 |> select
                     false
                     label
@@ -1418,8 +1418,7 @@ module NutritionSlot =
         let timeDisplay minWidth =
             match displayOrder with
             | Some ord when ord |> isTimedOrContinuous ->
-                ord.Schedule.Time
-                |> ViewHelpers.ovarDisplay display "looptijd" (fixPrecision 3) minWidth
+                ord.Schedule.Time |> ViewHelpers.ovarDisplay lang display "looptijd" 3 minWidth
             | _ -> null
 
         let rateControl =

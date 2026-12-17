@@ -347,6 +347,7 @@ module OrderPlan =
                     Terms.``Order Frequency`` |> getTerm "frequency"
                 | QuantityModePolicy.Field.DoseQuantity ->
                     ViewHelpers.createDoseQtyStepper
+                        lang
                         evaluate
                         ord
                         Api.OrderViewCommand.SetMinOrderableDoseQuantityProperty
@@ -357,6 +358,7 @@ module OrderPlan =
                     Terms.``Order Dose Quantity`` |> getTerm "dose quantity"
                 | QuantityModePolicy.Field.DoseRate ->
                     ViewHelpers.doseRateStepper
+                        lang
                         evaluate
                         stepable
                         ovar
@@ -370,7 +372,7 @@ module OrderPlan =
                 | QuantityModePolicy.Field.Other -> Components.QuantityField.Fixed, ""
 
             ovar
-            |> ViewHelpers.ovarValsWithRange string 3
+            |> ViewHelpers.ovarValsWithRange lang -1 3
             |> ViewHelpers.orderFixed
                 fieldTexts
                 false
@@ -380,7 +382,7 @@ module OrderPlan =
                 None
                 ignore
                 mode
-                (ovar |> ViewHelpers.markOf)
+                (ovar |> ViewHelpers.markOf lang)
                 None
 
         // A cell of a column that can step: the quantity field in a popper when the plan cell policy lets
@@ -493,7 +495,7 @@ module OrderPlan =
             |]
 
         let rows =
-            let parseVals = OrderDisplay.Variable.renderValues 3
+            let parseVals = OrderDisplay.Variable.renderValues lang 3
 
             match orderPlan with
             | OrderPlanView.Settled(tp, _)
@@ -503,9 +505,9 @@ module OrderPlan =
                 |> Array.mapi (fun i o ->
                     let freq =
                         if o.Schedule.IsDiscontinuous || o.Schedule.IsTimed then
-                            o.Schedule.Frequency.Variable |> OrderDisplay.Variable.renderValue 3
+                            o.Schedule.Frequency.Variable |> OrderDisplay.Variable.renderValue lang 3
                         else if o.Schedule.IsContinuous then
-                            o.Orderable.Dose.Rate.Variable |> OrderDisplay.Variable.renderValue 3
+                            o.Orderable.Dose.Rate.Variable |> OrderDisplay.Variable.renderValue lang 3
                         else
                             ""
 
@@ -526,7 +528,7 @@ module OrderPlan =
                             itms
                             |> Array.tryHead
                             |> Option.map (fun i ->
-                                i.OrderableQuantity.Variable |> OrderDisplay.Variable.renderValue 3
+                                i.OrderableQuantity.Variable |> OrderDisplay.Variable.renderValue lang 3
                             )
                             |> Option.defaultValue ""
                         else
@@ -539,16 +541,17 @@ module OrderPlan =
                             || o.Schedule.IsOnce
                             || o.Schedule.IsOnceTimed
                         then
-                            o.Orderable.Dose.Quantity.Variable |> OrderDisplay.Variable.renderValue 3
+                            o.Orderable.Dose.Quantity.Variable |> OrderDisplay.Variable.renderValue lang 3
                         else if o.Schedule.IsContinuous then
-                            o.Orderable.OrderableQuantity.Variable |> OrderDisplay.Variable.renderValue 3
+                            o.Orderable.OrderableQuantity.Variable
+                            |> OrderDisplay.Variable.renderValue lang 3
                         else
                             ""
 
                     // An order without a per kg or per m2 limit leaves the adjusted dose empty, so the dose
                     // itself is shown.
                     let adjustedOr adj dose =
-                        if adj |> OrderDisplay.Variable.renderValue 3 = "" then
+                        if adj |> OrderDisplay.Variable.renderValue lang 3 = "" then
                             dose
                         else
                             adj
@@ -563,7 +566,7 @@ module OrderPlan =
                             |> Array.tryHead
                             |> Option.map (fun i ->
                                 adjustedOr i.Dose.RateAdjust.Variable i.Dose.Rate.Variable
-                                |> OrderDisplay.Variable.renderValue 3
+                                |> OrderDisplay.Variable.renderValue lang 3
                             )
                             |> Option.defaultValue ""
 

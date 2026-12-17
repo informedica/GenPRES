@@ -30,28 +30,26 @@ module OrderDisplay =
     /// Renders the values or the range of a variable, or of the variables of one component, as text with the unit.
     module Variable =
 
-        /// Renders a variable as its single value, or as its range, with the unit and precision prec.
+        /// Renders a variable as its single value, or as its range, with the unit and precision prec. The values are
+        /// numbers in the language lang.
         /// Returns an empty string for a variable without values and without a minimum and maximum.
-        let renderValue prec (var: Variable) =
+        let renderValue lang prec (var: Variable) =
+            let render pick (vu: ValueUnit) = vu.Value |> pick |> snd |> NumberText.ofDecimal lang prec
+
             match var.Min, var.Max, var.Vals with
-            | _, _, Some vals when vals.Value.Length = 1 ->
-                let v = vals.Value |> Array.head |> snd |> Decimal.fixPrecision prec
-                $"{v} {vals.Unit}"
+            | _, _, Some vals when vals.Value.Length = 1 -> $"%s{vals |> render Array.head} %s{vals.Unit}"
             | _, _, Some vals when vals.Value.Length > 1 ->
-                let minVal = vals.Value |> Array.minBy snd |> snd |> Decimal.fixPrecision prec
-                let maxVal = vals.Value |> Array.maxBy snd |> snd |> Decimal.fixPrecision prec
-                $"{minVal} - {maxVal} {vals.Unit}"
+                $"%s{vals |> render (Array.minBy snd)} - %s{vals |> render (Array.maxBy snd)} %s{vals.Unit}"
             | Some min, Some max, _ ->
-                let minVal = min.Value |> Array.minBy snd |> snd |> Decimal.fixPrecision prec
-                let maxVal = max.Value |> Array.maxBy snd |> snd |> Decimal.fixPrecision prec
-                $"{minVal} - {maxVal} {min.Unit}"
+                $"%s{min |> render (Array.minBy snd)} - %s{max |> render (Array.maxBy snd)} %s{min.Unit}"
             | _ -> ""
 
 
         /// <summary>Renders the variables of the items of one component as one string, grouped by unit.</summary>
+        /// <param name="lang">The language of the numbers.</param>
         /// <param name="prec">The precision.</param>
         /// <param name="vars">The variables, one per item.</param>
-        let renderValues prec (vars: Variable[]) =
+        let renderValues lang prec (vars: Variable[]) =
             // Splits a rendered variable into its value and its unit. The unit is the last token,
             // because a unit never contains a space.
             let split s =
@@ -63,7 +61,7 @@ module OrderDisplay =
                 |}
 
             vars
-            |> Array.map (renderValue prec)
+            |> Array.map (renderValue lang prec)
             |> Array.filter String.notEmpty
             |> Array.map split
             |> Array.groupBy _.Unit
@@ -103,22 +101,14 @@ module OrderDisplay =
                    |> Option.defaultValue false
 
 
-        let displayString (ovar: OrderVariable) =
+        /// Renders the first value of an order variable with its unit, as a number in the language lang with
+        /// precision prec. Returns an empty string for an order variable without values.
+        let displayString lang prec (ovar: OrderVariable) =
             ovar.Variable.Vals
             |> Option.bind (fun v ->
                 v.Value
                 |> Array.tryHead
-                |> Option.map (fun (_, d) -> (d |> Decimal.toStringNumberNLWithoutTrailingZeros) + " " + v.Unit)
-            )
-            |> Option.defaultValue ""
-
-
-        let displayStringFormatted (format: decimal -> string) (ovar: OrderVariable) =
-            ovar.Variable.Vals
-            |> Option.bind (fun v ->
-                v.Value
-                |> Array.tryHead
-                |> Option.map (fun (_, d) -> (d |> format) + " " + v.Unit)
+                |> Option.map (fun (_, d) -> $"%s{d |> NumberText.ofDecimal lang prec} %s{v.Unit}")
             )
             |> Option.defaultValue ""
 

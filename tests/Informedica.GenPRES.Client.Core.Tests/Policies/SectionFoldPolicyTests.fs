@@ -162,6 +162,20 @@ module SectionFoldPolicyTests =
                     ]
 
                 testList
+                    "hasValsOrRange"
+                    [
+                        test "a minimum and a maximum without values are a range" {
+                            range |> SectionFoldPolicy.hasValsOrRange |> Expect.isTrue "should be a range"
+                        }
+
+                        test "a minimum without a maximum is no range" {
+                            { range with Variable = { range.Variable with Max = None } }
+                            |> SectionFoldPolicy.hasValsOrRange
+                            |> Expect.isFalse "should not be a range"
+                        }
+                    ]
+
+                testList
                     "selectedComponent"
                     [
                         let twoComps =

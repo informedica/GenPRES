@@ -30,6 +30,3 @@ module PatientRead =
         |> function
             | [] -> None
             | xs -> xs |> List.sum |> Some
-
-
-    let getWeightInKg (pat: PatientData) = pat |> getWeight |> Option.map (fun x -> float x / 1000.)

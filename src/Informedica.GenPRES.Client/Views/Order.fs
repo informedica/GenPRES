@@ -715,7 +715,7 @@ module Order =
 
         let toggleFold = fun () -> setFold (fold |> SectionFoldPolicy.toggle)
 
-        let markOf = ViewHelpers.markOf
+        let markOf = ViewHelpers.markOf lang
 
         // The component and the item selects change the dialog alone and send no request. A component and
         // an item are always picked, so neither select can be cleared.
@@ -778,7 +778,7 @@ module Order =
                     shown
 
 
-        let fixPrecision = Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision
+        let fixPrecision = NumberText.ofDecimal lang
 
         // The argumentation text of the context. It is edited here and sent as one command when the dialog
         // closes. The draft is reset when the text of the context changes.
@@ -1083,7 +1083,7 @@ module Order =
 
                     let vals =
                         cmp
-                        |> Option.map (_.OrderableQuantity >> ViewHelpers.ovarValsWithRange string 3)
+                        |> Option.map (_.OrderableQuantity >> ViewHelpers.ovarValsWithRange lang -1 3)
                         |> Option.defaultValue [||]
 
                     let stepper =
@@ -1102,8 +1102,8 @@ module Order =
                                 SetMedianComponentQuantityProperty
                                 IncreaseComponentQuantityProperty
                                 SetMaxComponentQuantityProperty
-                                (cmp.OrderableQuantity |> ViewHelpers.ovarStep string)
-                                (cmp.OrderableQuantity |> ViewHelpers.largeStepText)
+                                (cmp.OrderableQuantity |> ViewHelpers.ovarStep (ViewHelpers.exactNumber lang))
+                                (cmp.OrderableQuantity |> ViewHelpers.largeStepText lang)
 
                     let severity =
                         cmp
@@ -1175,7 +1175,7 @@ module Order =
                                     |> Option.defaultValue false
                                 then
                                     itm.ComponentConcentration
-                                    |> ViewHelpers.ovarVals string
+                                    |> ViewHelpers.ovarVals (ViewHelpers.exactNumber lang)
                                     |> selectFor
                                         "substCompConc"
                                         (Models.OrderContext.Target.Item(
@@ -1246,7 +1246,7 @@ module Order =
                     let severity = ord.Orderable.OrderableQuantity |> markOf
 
                     ord.Orderable.OrderableQuantity
-                    |> ViewHelpers.ovarVals string
+                    |> ViewHelpers.ovarVals (ViewHelpers.exactNumber lang)
                     |> selectFor
                         "ordQty"
                         (Models.OrderContext.Target.Orderable OrderableProperty.Quantity)
@@ -1261,7 +1261,7 @@ module Order =
             let frequencySelect =
                 match shownOrder with
                 | Some ord when ord.Schedule.IsDiscontinuous || ord.Schedule.IsTimed ->
-                    let xs = ord.Schedule.Frequency |> ViewHelpers.ovarValsWithRange string 3
+                    let xs = ord.Schedule.Frequency |> ViewHelpers.ovarValsWithRange lang -1 3
 
                     let stepper =
                         let mode =
@@ -1296,6 +1296,7 @@ module Order =
                 | Some ord when ord.Schedule.IsContinuous |> not ->
                     let stepper =
                         ViewHelpers.createDoseQtyStepper
+                            lang
                             dispatch
                             ord
                             SetMinDoseQuantityProperty
@@ -1307,7 +1308,7 @@ module Order =
                     let severity = ord.Orderable.Dose.Quantity |> markOf
 
                     ord.Orderable.Dose.Quantity
-                    |> ViewHelpers.ovarValsWithRange string 3
+                    |> ViewHelpers.ovarValsWithRange lang -1 3
                     |> selectFor
                         "ordDoseQty"
                         (Models.OrderContext.Target.Orderable OrderableProperty.DoseQuantity)
@@ -1343,6 +1344,7 @@ module Order =
                             |> QuantityModePolicy.decideFor QuantityModePolicy.Field.DoseRate ord
 
                         ViewHelpers.doseRateStepper
+                            lang
                             dispatch
                             mode
                             ord.Orderable.Dose.Rate
@@ -1355,7 +1357,7 @@ module Order =
                     let severity = ord.Orderable.Dose.Rate |> markOf
 
                     ord.Orderable.Dose.Rate
-                    |> ViewHelpers.ovarValsWithRange string 3
+                    |> ViewHelpers.ovarValsWithRange lang -1 3
                     |> selectFor
                         "ordDoseRate"
                         (Models.OrderContext.Target.Orderable OrderableProperty.DoseRate)
@@ -1373,7 +1375,7 @@ module Order =
                     let severity = ord.Schedule.Time |> markOf
 
                     ord.Schedule.Time
-                    |> ViewHelpers.ovarValsWithRange (fixPrecision 2) 2
+                    |> ViewHelpers.ovarValsWithRange lang 2 2
                     |> Array.distinctBy snd
                     |> selectFor
                         "time"

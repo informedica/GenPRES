@@ -190,7 +190,7 @@ module SignDialog =
         let noticeTable =
             match notice with
             | Some(plan, notice) ->
-                match noticeRows tr plan.PatientData notice with
+                match noticeRows context.Localization tr plan.PatientData notice with
                 | [] -> null
                 | rows ->
                     let lines =

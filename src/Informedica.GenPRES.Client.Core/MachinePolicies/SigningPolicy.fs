@@ -135,7 +135,7 @@ module SigningPolicy =
 
     /// Returns the lines of the data notice, one for every field that differs. The age and the adult mark
     /// are left out, because the EHR has neither. An unverified notice has no lines.
-    let noticeRows (tr: Terms -> string) (patient: PatientData) (notice: DataNotice) =
+    let noticeRows lang (tr: Terms -> string) (patient: PatientData) (notice: DataNotice) =
         let text value show = value |> Option.map show |> Option.defaultValue "-"
 
         let row label held ehr show =
@@ -148,8 +148,6 @@ module SigningPolicy =
                         Plan = text held show
                         Ehr = text ehr show
                     }
-
-        let height (c: int<cm>) = $"%i{int c} cm"
 
         // A measured value, else the estimate. Whether it is measured counts as a difference, because
         // taking the EHR data can turn an estimate into a measurement of the same value.
@@ -189,12 +187,12 @@ module SigningPolicy =
                     Terms.``Patient Weight``
                     (measure patient.Weight.Measured patient.Weight.Estimated)
                     (measure ehr.Weight.Measured ehr.Weight.Estimated)
-                    (labelled PatientText.weightText)
+                    (labelled (PatientText.weightText lang))
                 row
                     Terms.``Patient Length``
                     (measure patient.Height.Measured patient.Height.Estimated)
                     (measure ehr.Height.Measured ehr.Height.Estimated)
-                    (labelled height)
+                    (labelled (PatientText.heightText lang))
                 row
                     Terms.``Patient GA Age``
                     (patient.GestationalAge |> Models.GestationalAge.value)
