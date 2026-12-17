@@ -8,9 +8,9 @@
     <Compile Include="Types.fs" />
     <Compile Include="Queries.fs" />
     <Compile Include="Mapping.fs" />
+    <Compile Include="Users.fs" />
     <Compile Include="Sql.fs" />
     <Compile Include="PatientDataProvider.fs" />
-    <Compile Include="Users.fs" />
     <Compile Include="UserRegistry.fs" />
     <None Include="Scripts\load.fsx" />
   </ItemGroup>

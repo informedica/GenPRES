@@ -10,7 +10,7 @@
 #load "../Types.fs"
 #load "../Queries.fs"
 #load "../Mapping.fs"
+#load "../Users.fs"
 #load "../Sql.fs"
 #load "../PatientDataProvider.fs"
-#load "../Users.fs"
 #load "../UserRegistry.fs"

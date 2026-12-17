@@ -90,7 +90,7 @@ let unreadable () =
     let port =
         UserRegistryAdapter.port
             warnings.Add
-            (UserRegistryAdapter.activePatientFrom warnings.Add source (fun () -> DateTime(2026, 12, 15)))
+            (UserRegistryAdapter.activePatientFrom warnings.Add (mapping ()) source (fun () -> DateTime(2026, 12, 15)))
             (mapping ())
             source
 
@@ -147,6 +147,7 @@ let userRegistryTests =
                 identity
                 |> UserRegistryAdapter.activePatientFrom
                     warnings.Add
+                    (mapping ())
                     (PatientDataSource.DataPlatform "not a connection string")
                     (fun () -> DateTime(2026, 12, 15))
                 |> Async.RunSynchronously

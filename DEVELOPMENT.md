@@ -687,7 +687,7 @@ location gets only the rules without a location.
 `GENPRES_PATIENT_DATA` makes the server read the EHR patient from the hospital's database in place
 of the stub EHR patients. `mv6` reads the MV6 production and archive databases, through
 `GENPRES_PATIENT_DATA_CONNECTION` and `GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION`, and merges them;
-`dataplatform` reads the copy of MV6 on the data platform, in the schema `icc_mv6`, through
+`dataplatform` reads the copy of MV6 on the data platform, through
 `GENPRES_PATIENT_DATA_CONNECTION` only. The connection strings are SQL Server connection strings and
 secrets; the banner never shows them. Unset means the stub EHR patients. An unknown value or a
 missing connection string makes the server refuse to start.
@@ -697,9 +697,14 @@ of each source from the mapping file `config/patient-data.json`, and the SQL que
 `config/patient-data.sql` beside it, on the share when `GENPRES_SHARE` is set, else in `data/`. In the
 queries file a line `-- name: admissions` starts a query; there are four: `admissions`, `signals`,
 `users` and `activePatient`. The repository holds demo files with made-up tables; an installation
-replaces both. When `GENPRES_PATIENT_DATA` or `GENPRES_USER_REGISTRY` is set, a file that is missing
-or cannot be parsed, or a query without one of its parameters or placeholders, makes the server
-refuse to start.
+replaces both. Each query takes the SQL parameters and returns the columns of its query in the demo
+file; a query that does not return one of these columns fails when it runs. When `GENPRES_PATIENT_DATA`
+or `GENPRES_USER_REGISTRY` is set, a file that is missing or cannot be parsed, or a query without one
+of its parameters or placeholders, makes the server refuse to start.
+
+A query that returns data of another patient or another user than the one asked for fails. The files
+decide which data the server reads, so restrict who can change them, and give the connection an account
+that can only read.
 
 A read that fails, or a patient id that is not a hospital number of seven digits, gives no patient:
 the session opens without EHR data, and the server writes a warning without the patient id.

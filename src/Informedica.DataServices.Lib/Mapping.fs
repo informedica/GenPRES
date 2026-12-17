@@ -240,6 +240,16 @@ module Mapping =
         | :? InvalidOperationException as e -> Error(SettingsError.InvalidJson e.Message)
 
 
+    /// The queries of the settings for a source, with the schema of the source and the parameter ids filled in.
+    let queriesOf source settings =
+        let schema =
+            match source with
+            | PatientDataSource.Mv6 _ -> settings.Schemas.Mv6
+            | PatientDataSource.DataPlatform _ -> settings.Schemas.DataPlatform
+
+        settings.Queries |> Queries.forSchema schema settings.Parameters
+
+
     /// The admission the patient data is taken from: the admission without a discharge date with the latest admission
     /// date, else the admission with the latest admission date. None for no admission.
     let currentAdmission (admissions: AdmissionRow list) =

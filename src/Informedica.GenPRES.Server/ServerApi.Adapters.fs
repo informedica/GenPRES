@@ -468,7 +468,7 @@ module Adapters =
 
                          UserRegistryAdapter.port
                              warn
-                             (UserRegistryAdapter.activePatientFrom warn source now)
+                             (UserRegistryAdapter.activePatientFrom warn mapping source now)
                              mapping
                              source
                      | None -> directory.registry)

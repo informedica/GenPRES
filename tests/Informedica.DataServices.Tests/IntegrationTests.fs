@@ -77,7 +77,7 @@ let tests =
                     | other -> failtest $"%A{other}"
 
                     match
-                        UserRegistry.activePatient (TimeSpan.FromSeconds 30.) src DateTime.Now login
+                        UserRegistry.activePatient (mapping ()) (TimeSpan.FromSeconds 30.) src DateTime.Now login
                         |> Async.RunSynchronously
                     with
                     | Ok _ -> ()
