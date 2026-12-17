@@ -32,26 +32,28 @@ module PatientDataProvider =
         }
 
 
-    /// Reads the record of a hospital number, with the signals of the parameter ids, from the source: MV6 from both
-    /// its databases, the data platform from its single database. The token cancels the read.
-    let fetch timeout ids source hn ct =
+    /// Reads the record of a hospital number from the source with the queries of the settings: MV6 from both its
+    /// databases, the data platform from its single database. The token cancels the read.
+    let fetch settings timeout source hn ct =
+        let queries = settings |> Mapping.queriesOf source
+
         task {
             match source with
             | PatientDataSource.Mv6(prod, arch) ->
-                let! p = Sql.readRecord prod timeout Sql.mv6 ids hn ct
-                let! a = Sql.readRecord arch timeout Sql.mv6 ids hn ct
+                let! p = Sql.readRecord prod timeout queries hn ct
+                let! a = Sql.readRecord arch timeout queries hn ct
                 return merge p a
-            | PatientDataSource.DataPlatform conn -> return! Sql.readRecord conn timeout Sql.dataPlatform ids hn ct
+            | PatientDataSource.DataPlatform conn -> return! Sql.readRecord conn timeout queries hn ct
         }
 
 
     /// Reads the patient with a patient id at now. Ok None when the source has no admission for the hospital number.
-    let read (settings: Mapping.Settings) timeout source now pid =
+    let read settings timeout source now pid =
         async {
             if not (isHospitalNumber pid) then
                 return Error ReadError.NotAHospitalNumber
             else
-                match! Sql.run timeout (fetch timeout settings.Parameters source pid) with
+                match! Sql.run timeout (fetch settings timeout source pid) with
                 | Error msg -> return Error(ReadError.SourceFailed msg)
                 | Ok record ->
                     match record |> Mapping.toPatient settings now pid with

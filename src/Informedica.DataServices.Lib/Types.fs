@@ -48,7 +48,7 @@ type SourceSchemas =
     }
 
 
-/// One admission row of a patient: the Patients table, one row per admission, with the name of its logical unit.
+/// One admission of a patient, with the name of its logical unit.
 type AdmissionRow =
     {
         /// The id of the admission in the source.
@@ -110,7 +110,7 @@ type PatientDataSource =
     /// The MV6 database: the production database and the archive database. A patient's earlier admissions, and the
     /// birth data recorded during them, can be in the archive.
     | Mv6 of prod: string * arch: string
-    /// The data platform's copy of the MV6 database, in the schema icc_mv6, read like MV6.
+    /// The data platform's copy of the MV6 database, read with the same queries in its own schema.
     | DataPlatform of connection: string
 
 
@@ -123,8 +123,8 @@ type Role =
     | Reader
 
 
-/// One row of a user of the source: the Users table with the name of one user type of the user. A user with more
-/// than one profile has a row per user type.
+/// One row of a user of the source, with the name of one user type of the user. A user with more than one profile has
+/// a row per user type.
 type UserRow =
     {
         /// The id of the user; the rows of one user have the same id.
@@ -137,7 +137,7 @@ type UserRow =
         LastName: string option
         /// The name of the user type of a profile of the user; None for a user without a profile.
         UserType: string option
-        /// The eMail column.
+        /// The mail address.
         Mail: string option
         /// A deleted user is no user of GenPRES.
         IsDeleted: bool

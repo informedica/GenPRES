@@ -7,7 +7,7 @@
 -- patient-data.json.
 
 -- name: admissions
--- Every admission of the hospital number @hn.
+-- Every admission of the hospital number @hn. AdmissionId is an int.
 SELECT a.Id AS AdmissionId, a.HospitalNumber, a.LastName, a.FirstName, a.BirthDate,
        a.Admitted AS AdmissionDate, a.Discharged AS DischargeDate, a.Ward AS LogicalUnit
 FROM {schema}.DemoAdmissions a
@@ -16,7 +16,8 @@ WHERE a.HospitalNumber = @hn
 -- name: signals
 -- The valid signals of every admission of the hospital number @hn, with the value in the column of its kind: a
 -- number with the name of its unit, a date or a text. {numberIds}, {dateIds} and {textIds} are the parameter ids
--- of patient-data.json, by kind.
+-- of patient-data.json, by kind. ParameterId is an int and NumberValue a decimal: cast a number of another type, as
+-- in CAST(s.Value AS decimal(18, 4)) AS NumberValue. The server leaves out a row without a value.
 SELECT s.HospitalNumber, s.ParameterId, s.Time, s.NumberValue, s.UnitName, s.DateValue, s.TextValue
 FROM {schema}.DemoSignals s
 WHERE s.HospitalNumber = @hn
@@ -25,8 +26,8 @@ WHERE s.HospitalNumber = @hn
 
 -- name: users
 -- The users with the login @login, or with a domain login that matches the LIKE pattern @domainLogin, which has
--- ! as its escape character; a row per user type of a user. IsDeleted and IsServiceUser are bits that are never
--- null.
+-- ! as its escape character; a row per user type of a user. UserId is an int; IsDeleted and IsServiceUser are bits
+-- that are never null.
 SELECT u.Id AS UserId, u.Login, u.FirstName, u.LastName, u.UserType, u.Mail, u.IsDeleted, u.IsServiceUser
 FROM {schema}.DemoUsers u
 WHERE u.Login = @login OR u.Login LIKE @domainLogin ESCAPE '!'

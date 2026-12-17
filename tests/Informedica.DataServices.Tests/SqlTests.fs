@@ -1,6 +1,7 @@
 module SqlTests
 
 open System
+open System.Data
 open System.Threading
 open System.Threading.Tasks
 open Expecto
@@ -8,39 +9,160 @@ open Expecto.Flip
 open Informedica.DataServices.Lib
 
 
+/// A database null.
+let none = box DBNull.Value
+
+
+/// A reader over rows with these columns, each with its name and type.
+let reader columns rows =
+    let table = new DataTable()
+
+    for name, t: Type in columns do
+        table.Columns.Add(name, t) |> ignore
+
+    for row: obj list in rows do
+        row |> Array.ofList |> table.Rows.Add |> ignore
+
+    table.CreateDataReader()
+
+
 [<Tests>]
 let tests =
     testList
         "Sql"
         [
-            test "the mv6 queries read dbo" {
-                let sql = Sql.admissionsQuery Sql.mv6 + Sql.signalsQuery Sql.mv6 MappingTests.ids
-                sql |> Expect.stringContains "dbo" "dbo.Patients"
-                sql.Contains "icc_mv6" |> Expect.isFalse "not the data platform schema"
+            testTask "the signals are read by the names of the columns, in any order, a row without a value as none" {
+                let time = DateTime(2026, 12, 1, 8, 0, 0)
+                let date = DateTime(2026, 11, 19)
+
+                use reader =
+                    reader
+                        [
+                            "TextValue", typeof<string>
+                            "DateValue", typeof<DateTime>
+                            "UnitName", typeof<string>
+                            "NumberValue", typeof<decimal>
+                            "Time", typeof<DateTime>
+                            "ParameterId", typeof<int>
+                            "HospitalNumber", typeof<string>
+                        ]
+                        [
+                            [ none; none; "kg"; 1.2m; time; 3; "1234567" ]
+                            [ none; date; none; none; time; 1; "1234567" ]
+                            [ "Male"; none; none; none; time; 8; "1234567" ]
+                            [ none; none; none; none; time.AddDays 1.; 3; "1234567" ]
+                        ]
+
+                let! rows = Sql.readRows Queries.signals Sql.signalRow reader CancellationToken.None
+
+                let signal id value =
+                    Some "1234567",
+                    Some
+                        {
+                            ParameterId = id
+                            Time = time
+                            Value = value
+                        }
+
+                rows
+                |> Expect.equal
+                    "a number, a date, a text and no signal"
+                    [
+                        signal 3 (SignalValue.Number(1.2m, Some "kg"))
+                        signal 1 (SignalValue.Date date)
+                        signal 8 (SignalValue.Text "Male")
+                        Some "1234567", None
+                    ]
             }
 
-            test "the data platform queries read icc_mv6" {
-                let sql =
-                    Sql.admissionsQuery Sql.dataPlatform
-                    + Sql.signalsQuery Sql.dataPlatform MappingTests.ids
-                sql |> Expect.stringContains "schema" "icc_mv6.Signals"
-                sql.Contains "dbo." |> Expect.isFalse "not the mv6 schema"
+            testTask "the admissions are read by the names of the columns, in any order" {
+                let birthDate = DateTime(2026, 11, 19)
+                let admitted = DateTime(2026, 11, 20)
+                let discharged = DateTime(2026, 11, 25)
+
+                use reader =
+                    reader
+                        [
+                            "LogicalUnit", typeof<string>
+                            "DischargeDate", typeof<DateTime>
+                            "AdmissionDate", typeof<DateTime>
+                            "BirthDate", typeof<DateTime>
+                            "FirstName", typeof<string>
+                            "LastName", typeof<string>
+                            "HospitalNumber", typeof<string>
+                            "AdmissionId", typeof<int>
+                        ]
+                        [
+                            [ "Demo NICU"; discharged; admitted; birthDate; "Piet"; "Jansen"; "1234567"; 1 ]
+                            [ none; none; none; none; none; none; "1234567"; 2 ]
+                        ]
+
+                let! rows = Sql.readRows Queries.admissions Sql.admissionRow reader CancellationToken.None
+
+                rows
+                |> Expect.equal
+                    "a full admission and one with only the required columns"
+                    [
+                        {
+                            AdmissionId = 1
+                            HospitalNumber = "1234567"
+                            LastName = Some "Jansen"
+                            FirstName = Some "Piet"
+                            BirthDate = Some birthDate
+                            AdmissionDate = Some admitted
+                            DischargeDate = Some discharged
+                            LogicalUnit = Some "Demo NICU"
+                        }
+                        {
+                            AdmissionId = 2
+                            HospitalNumber = "1234567"
+                            LastName = None
+                            FirstName = None
+                            BirthDate = None
+                            AdmissionDate = None
+                            DischargeDate = None
+                            LogicalUnit = None
+                        }
+                    ]
             }
 
-            test "the hospital number is a parameter, the ids are inlined" {
-                let sql = Sql.signalsQuery Sql.mv6 MappingTests.ids
-                sql |> Expect.stringContains "parameter" "@hn"
-                sql |> Expect.stringContains "number ids" "IN (2, 5, 7, 6, 3, 4)"
-                sql |> Expect.stringContains "date ids" "IN (1)"
-                sql |> Expect.stringContains "text ids" "IN (8)"
+            testTask "a query without a column of its contract fails, also without rows" {
+                use reader = reader [ "Login", typeof<string> ] []
+
+                let! result =
+                    Sql.run (TimeSpan.FromSeconds 5.) (Sql.readRows Queries.activePatient Sql.activePatientRow reader)
+
+                result
+                |> Expect.equal "the column" (Error "the activePatient query does not return: HospitalNumber")
             }
 
-            test "the signals of junk admissions are left out" {
-                let sql = Sql.signalsQuery Sql.mv6 MappingTests.ids
+            test "a hospital number of a row is the requested one when it is the same without spaces" {
+                [ Some "1234567"; Some " 1234567 "; Some "7654321"; None ]
+                |> List.map (Sql.isHospitalNumberOf "1234567")
+                |> Expect.equal "the same number, also padded" [ true; true; false; false ]
+            }
 
-                sql.Split "ISNULL(p.IsJunk, 0) = 0"
-                |> Array.length
-                |> Expect.equal "in the number, date and text signals" 4
+            testTask "rows that are not all requested fail without a value in the message" {
+                let check rows =
+                    Sql.run
+                        (TimeSpan.FromSeconds 5.)
+                        (fun _ ->
+                            task {
+                                return rows |> Sql.onlyRequested Queries.signals (Sql.isHospitalNumberOf "1234567")
+                            }
+                        )
+
+                let! same = check [ Some "1234567"; Some " 1234567 " ]
+
+                same
+                |> Expect.equal "the requested rows" (Ok [ Some "1234567"; Some " 1234567 " ])
+
+                let! other = check [ Some "1234567"; Some "7654321" ]
+                let! missing = check [ Some "1234567"; None ]
+
+                [ other; missing ]
+                |> List.distinct
+                |> Expect.equal "refused" [ Error "the signals query returns rows of another patient or user" ]
             }
 
             testAsync "run cancels a read at the time limit" {
@@ -93,14 +215,6 @@ let tests =
                 cancelled |> Expect.isTrue "the run ends in a cancellation"
                 work.Value.IsCanceled |> Expect.isTrue "the read is stopped"
             }
-
-            test "a text signal reads the text of its choice" {
-                let sql = Sql.signalsQuery Sql.dataPlatform MappingTests.ids
-                sql |> Expect.stringContains "text signals" "icc_mv6.TextSignals s"
-
-                sql
-                |> Expect.stringContains "the choice" "pt.ParameterID = s.ParameterID AND pt.TextID = s.TextID"
-            }
         ]
 
 
@@ -109,36 +223,98 @@ let userTests =
     testList
         "Sql users"
         [
-            test "the users query reads the user types through the role tables and matches a domain login" {
-                let sql = Sql.usersQuery Sql.mv6
-                sql |> Expect.stringContains "profiles" "dbo.Roles_UserRoles"
-                sql |> Expect.stringContains "user type" "ut.UserTypeID = rpc.UserTypeID"
-                sql
-                |> Expect.stringContains "login" "u.Login = @login OR u.Login LIKE @domainLogin"
-            }
-
-            test "the data platform users query reads icc_mv6" {
-                let sql = Sql.usersQuery Sql.dataPlatform + Sql.activePatientQuery Sql.dataPlatform
-                sql |> Expect.stringContains "the schema" "icc_mv6.Users"
-                sql.Contains "dbo." |> Expect.isFalse "not the mv6 schema"
-            }
-
             test "the domain login pattern escapes the LIKE characters" {
                 Sql.domainLoginPattern "jan_de%vries"
                 |> Expect.equal "escaped" @"%\jan!_de!%vries"
             }
 
-            test "the active patient query takes the open file the login opened last" {
-                let sql = Sql.activePatientQuery Sql.mv6
-                sql |> Expect.stringContains "log" "dbo.UsersPatientsLog upl"
-                sql |> Expect.stringContains "open" "upl.ToTime IS NULL"
-                sql |> Expect.stringContains "not stale" "upl.FromTime >= @since"
-                sql |> Expect.stringContains "latest" "ORDER BY upl.FromTime DESC"
+            test "a login of a row is the requested one as a domain login and in another case, not as another login" {
+                [ "jan"; "DEMO\\JAN"; "jan@example.org"; "DEMO\\piet" ]
+                |> List.map (Sql.isLoginOf "jan")
+                |> Expect.equal "the login" [ true; true; true; false ]
             }
 
-            test "the active patient query leaves out deleted users and service users" {
-                let sql = Sql.activePatientQuery Sql.mv6
-                sql |> Expect.stringContains "deleted" "ISNULL(u.IsDeleted, 0) = 0"
-                sql |> Expect.stringContains "service" "ISNULL(u.IsServiceUser, 0) = 0"
+            test "the active patient is the hospital number of the first row" {
+                [
+                    [ "jan", Some " 1234567 "; "jan", Some "7654321" ]
+                    [ "jan", None; "jan", Some "7654321" ]
+                    [ "jan", Some " " ]
+                    [ "jan", None ]
+                    []
+                ]
+                |> List.map UserRegistry.firstPatient
+                |> Expect.equal "the first" [ Some "1234567"; None; None; None; None ]
+            }
+
+            testTask "the users are read by the names of the columns, in any order" {
+                use reader =
+                    reader
+                        [
+                            "IsServiceUser", typeof<bool>
+                            "IsDeleted", typeof<bool>
+                            "Mail", typeof<string>
+                            "UserType", typeof<string>
+                            "LastName", typeof<string>
+                            "FirstName", typeof<string>
+                            "Login", typeof<string>
+                            "UserId", typeof<int>
+                        ]
+                        [
+                            [ false; true; "jan@example.org"; "Demo doctor"; "Jansen"; "Jan"; "jan"; 1 ]
+                            [ true; false; none; none; none; none; "service"; 2 ]
+                        ]
+
+                let! rows = Sql.readRows Queries.users Sql.userRow reader CancellationToken.None
+
+                rows
+                |> Expect.equal
+                    "a full user and one with only the required columns"
+                    [
+                        {
+                            UserId = 1
+                            Login = "jan"
+                            FirstName = Some "Jan"
+                            LastName = Some "Jansen"
+                            UserType = Some "Demo doctor"
+                            Mail = Some "jan@example.org"
+                            IsDeleted = true
+                            IsServiceUser = false
+                        }
+                        {
+                            UserId = 2
+                            Login = "service"
+                            FirstName = None
+                            LastName = None
+                            UserType = None
+                            Mail = None
+                            IsDeleted = false
+                            IsServiceUser = true
+                        }
+                    ]
+            }
+
+            testTask "the active patients are read by the names of the columns, in any order" {
+                use reader =
+                    reader
+                        [ "HospitalNumber", typeof<string>; "Login", typeof<string> ]
+                        [ [ "1234567"; "jan" ]; [ none; "jan" ] ]
+
+                let! rows = Sql.readRows Queries.activePatient Sql.activePatientRow reader CancellationToken.None
+
+                rows
+                |> Expect.equal "with and without a number" [ "jan", Some "1234567"; "jan", None ]
+            }
+
+            test "the users are read from the production database of mv6 or the data platform, each in its schema" {
+                [ PatientDataSource.Mv6("prod", "arch"); PatientDataSource.DataPlatform "conn" ]
+                |> List.map (fun source ->
+                    UserRegistry.connectionOf source, (MappingTests.settings |> Mapping.queriesOf source).Users
+                )
+                |> Expect.equal
+                    "the connection and the users query"
+                    [
+                        "prod", "SELECT * FROM demo.U WHERE L = @login OR L LIKE @domainLogin"
+                        "conn", "SELECT * FROM demo_copy.U WHERE L = @login OR L LIKE @domainLogin"
+                    ]
             }
         ]

@@ -90,9 +90,9 @@ module UserRegistryAdapter =
 
     /// Returns the hospital number of the patient the user has open in the source, at now in the local time of the
     /// source. A source that cannot be read gives no active patient and a warning, so the launch is refused.
-    let activePatientFrom warn source now (identity: BrowserIdentity) =
+    let activePatientFrom warn settings source now (identity: BrowserIdentity) =
         async {
-            match! UserRegistry.activePatient PatientDataAdapter.timeout source (now ()) identity.Login with
+            match! UserRegistry.activePatient settings PatientDataAdapter.timeout source (now ()) identity.Login with
             | Ok pid -> return pid
             | Error msg ->
                 warn $"the active patient could not be read: %s{msg}"
