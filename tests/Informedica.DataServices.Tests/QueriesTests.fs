@@ -104,11 +104,20 @@ let parseTests =
     testList
         "Queries.parse"
         [
-            test "the named queries are read without their comments, with any line ending" {
+            test "the named queries are read with their comments, with any line ending" {
                 [ queriesSql; queriesSql.Replace("\n", "\r\n") ]
                 |> List.map Queries.parse
                 |> List.distinct
                 |> Expect.equal "the test queries" [ Ok MappingTests.settings.Queries ]
+            }
+
+            test "a blank line, or a line that starts with a comment sign, in a string stays in the query" {
+                let admissionsSql = "SELECT 'first\n\n--second' AS Note FROM {schema}.A WHERE Hn = @hn"
+
+                queriesSql.Replace(MappingTests.settings.Queries.Admissions, admissionsSql)
+                |> Queries.parse
+                |> Result.map _.Admissions
+                |> Expect.equal "the query with the string" (Ok admissionsSql)
             }
 
             test "a query without one of its parameters or placeholders, or with an unknown placeholder, is an error" {

@@ -41,7 +41,7 @@ let settings: Mapping.Settings =
             }
         Queries =
             {
-                Admissions = "SELECT * FROM {schema}.A\nWHERE Hn = @hn"
+                Admissions = "-- @hn is the hospital number\nSELECT * FROM {schema}.A\n\nWHERE Hn = @hn"
                 Signals =
                     "SELECT * FROM {schema}.S WHERE Hn = @hn AND (N IN ({numberIds}) OR D IN ({dateIds}) OR T IN ({textIds}))"
                 Users = "SELECT * FROM {schema}.U WHERE L = @login OR L LIKE @domainLogin"

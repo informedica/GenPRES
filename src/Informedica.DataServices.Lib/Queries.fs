@@ -143,24 +143,21 @@ module Queries =
         ]
 
 
-    /// Returns the text without blank lines and lines that are only a comment.
-    let withoutCommentLines (text: string) =
-        text.Split '\n'
-        |> Array.map _.Trim('\r')
-        |> Array.filter (fun line -> line.Trim() <> "" && not (line.TrimStart().StartsWith "--"))
-        |> String.concat "\n"
+    /// Returns true when the text of a query holds only white space, comments and string literals.
+    let isBlank sql = removeStringsAndComments sql |> String.IsNullOrWhiteSpace
 
 
     /// Splits the text of the queries file into the named queries: a line "-- name: admissions" starts a query, which
-    /// runs to the next name line. Lines that are only a comment, and blank lines, are left out. Returns an error when
-    /// SQL comes before the first name line.
+    /// runs to the next name line. A query keeps its text with its comments, without the white space around it and
+    /// with each Windows line ending made a single line feed. Returns an error when SQL comes before the first name
+    /// line.
     let split text =
         // The text before the first name line, then the name and the text of each query in turn.
         let parts =
             Regex.Split(text, @"^[ \t]*--[ \t]*name[ \t]*:[ \t]*(\S+)[ \t\r]*$", RegexOptions.Multiline)
-            |> Array.map withoutCommentLines
+            |> Array.map _.Replace("\r\n", "\n").Trim()
 
-        if parts[0] = "" then
+        if isBlank parts[0] then
             parts
             |> Array.tail
             |> Array.chunkBySize 2
@@ -185,8 +182,8 @@ module Queries =
 
             let query contract =
                 match queries |> List.filter (fst >> (=) contract.Name) |> List.map snd with
-                | []
-                | [ "" ] -> Error(ParseError.MissingQuery contract.Name)
+                | [] -> Error(ParseError.MissingQuery contract.Name)
+                | [ sql ] when isBlank sql -> Error(ParseError.MissingQuery contract.Name)
                 | [ sql ] ->
                     match problems contract sql with
                     | [] -> Ok sql
