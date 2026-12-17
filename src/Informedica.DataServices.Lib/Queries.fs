@@ -97,9 +97,18 @@ module Queries =
         }
 
 
+    /// Returns the text of a query with every string literal and comment replaced by a space.
+    let removeStringsAndComments sql =
+        // One pass from left to right, so that a comment sign in a string and a quote in a comment are skipped.
+        // Block comments can be nested; n counts the open ones.
+        Regex.Replace(sql, @"'[^']*'|--.*|/\*(?:/\*(?<n>)|\*/(?<-n>)|(?!/\*|\*/)[\s\S])*(?(n)(?!))\*/", " ")
+
+
     /// Returns the parameters and placeholders that are missing from the text of a query, and the placeholders in the
-    /// text that the code does not fill in.
-    let problems contract (sql: string) =
+    /// text that the code does not fill in. A parameter or placeholder in a string or a comment does not count.
+    let problems contract sql =
+        let sql = removeStringsAndComments sql
+
         let hasParameter name =
             Regex.IsMatch(sql, $@"(?<![\w@])%s{Regex.Escape name}\b", RegexOptions.IgnoreCase)
 

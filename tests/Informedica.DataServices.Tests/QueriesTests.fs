@@ -46,6 +46,29 @@ let tests =
                 |> Expect.equal "missed" [ [ "the parameter @hn is missing" ] ]
             }
 
+            test "a parameter in a string or a comment does not count" {
+                [
+                    "SELECT '@hn'"
+                    "SELECT 'it''s @hn'"
+                    "SELECT 1 -- @hn"
+                    "SELECT 1 /* Hn = \n @hn */"
+                    "SELECT * FROM A /* WHERE /* number */ Hn = @hn */"
+                ]
+                |> List.map (Queries.problems Queries.admissions)
+                |> List.distinct
+                |> Expect.equal "missed" [ [ "the parameter @hn is missing" ] ]
+
+                "/* a */ -- it's\nWHERE A = '--' AND Hn = @hn AND B = 'c' /* d */"
+                |> Queries.problems Queries.admissions
+                |> Expect.isEmpty "a parameter between strings and comments"
+            }
+
+            test "a placeholder in a comment does not count" {
+                "SELECT * FROM S WHERE Hn = @hn AND N IN ({numberIds}) AND D IN ({dateIds}) -- {textIds} {other}"
+                |> Queries.problems Queries.signals
+                |> Expect.equal "the placeholders" [ "the placeholder {textIds} is missing" ]
+            }
+
             test "a missing placeholder and a placeholder the code does not fill in are problems, the schema is not" {
                 "SELECT * FROM {schema}.S WHERE Hn = @hn AND N IN ({numberIds}) AND D IN ({dateIds}) AND X = {other}"
                 |> Queries.problems Queries.signals
