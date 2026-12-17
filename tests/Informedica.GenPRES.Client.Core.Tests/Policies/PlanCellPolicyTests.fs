@@ -427,8 +427,9 @@ module PlanCellPolicyTests =
                             |> Expect.equal "the text of the range" "10 - 20 mg"
                         }
 
-                        // every value has four significant digits, so a rounded value shows
-                        let precise (ord: Order) =
+                        // every value has four significant digits, so a rounded value shows; the orderable
+                        // values are made by at, with or without an increment
+                        let precise at (ord: Order) =
                             let a = item "a" 100m
 
                             let dose =
@@ -449,10 +450,15 @@ module PlanCellPolicyTests =
                                     |]
 
                             { ord with
-                                Order.Orderable.Dose.Quantity = solvedAt 16.94m
-                                Order.Orderable.Dose.Rate = solvedAt 27.94m
-                                Order.Orderable.OrderableQuantity = solvedAt 38.94m
+                                Order.Orderable.Dose.Quantity = at 16.94m
+                                Order.Orderable.Dose.Rate = at 127.9m
+                                Order.Orderable.OrderableQuantity = at 38.94m
                             }
+
+                        // a solved order variable without an increment
+                        let unsteppedAt (v: decimal) =
+                            QuantityModePolicyTests.variable None None None (Some [| v |])
+                            |> QuantityModePolicyTests.withoutIncr
 
                         for name, ord, column, exp in
                             [
@@ -463,18 +469,37 @@ module PlanCellPolicyTests =
                             ] do
                             test
                                 $"the item value in the %A{column} column of a %s{name} order has two significant digits" {
-                                ord |> precise |> textOf Dutch column |> Expect.equal "the rounded value" exp
+                                ord
+                                |> precise solvedAt
+                                |> textOf Dutch column
+                                |> Expect.equal "the rounded value" exp
+                            }
+
+                        for name, ord, column, exp in
+                            [
+                                "discontinuous", discontinuous, Column.Solution, "16,94 mg"
+                                "continuous", continuous, Column.Frequency, "127,9 mg"
+                                "continuous", continuous, Column.Solution, "38,94 mg"
+                            ] do
+                            test
+                                $"the orderable value with an increment in the %A{column} column of a %s{name} order has all decimals" {
+                                ord
+                                |> precise solvedAt
+                                |> textOf Dutch column
+                                |> Expect.equal "the exact value" exp
                             }
 
                         for name, ord, column, exp in
                             [
                                 "discontinuous", discontinuous, Column.Solution, "16,9 mg"
-                                "continuous", continuous, Column.Frequency, "27,9 mg"
                                 "continuous", continuous, Column.Solution, "38,9 mg"
                             ] do
                             test
-                                $"the orderable value in the %A{column} column of a %s{name} order has three significant digits" {
-                                ord |> precise |> textOf Dutch column |> Expect.equal "the rounded value" exp
+                                $"the orderable value without an increment in the %A{column} column of a %s{name} order has three significant digits" {
+                                ord
+                                |> precise unsteppedAt
+                                |> textOf Dutch column
+                                |> Expect.equal "the rounded value" exp
                             }
 
                         test "the numbers are in the language of the user" {

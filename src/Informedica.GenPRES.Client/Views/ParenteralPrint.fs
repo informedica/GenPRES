@@ -114,10 +114,15 @@ module ParenteralPrint =
                     let ord = sc.Order
                     let orderableName = ord.Orderable.Name
 
+                    // the first value of an order variable, with all decimals when the order variable has an increment
+                    let valueText (ovar: OrderVariable) =
+                        ovar
+                        |> OrderDisplay.OrderVariable.displayString lang (ovar |> OrderDisplay.OrderVariable.precision)
+
                     let componentRows =
                         ord.Orderable.Components
                         |> Array.map (fun cmp ->
-                            let cmpQty = cmp.OrderableQuantity |> OrderDisplay.OrderVariable.displayString lang 3
+                            let cmpQty = cmp.OrderableQuantity |> valueText
 
                             let doseAdj = cmp.Dose.QuantityAdjust |> OrderDisplay.OrderVariable.displayString lang 2
 
@@ -134,15 +139,13 @@ module ParenteralPrint =
                             """
                         )
 
-                    let totalVolume =
-                        ord.Orderable.OrderableQuantity
-                        |> OrderDisplay.OrderVariable.displayString lang 3
+                    let totalVolume = ord.Orderable.OrderableQuantity |> valueText
 
                     // A continuous or timed order shows its pump rate and run time, a discontinuous order such as
                     // a discontinuous flush its frequency and the quantity per dose.
                     let administrationDisplay =
                         if ord.Schedule.IsContinuous || ord.Schedule.IsTimed then
-                            let rate = ord.Orderable.Dose.Rate |> OrderDisplay.OrderVariable.displayString lang 3
+                            let rate = ord.Orderable.Dose.Rate |> valueText
                             let time = ord.Schedule.Time |> OrderDisplay.OrderVariable.displayString lang 2
 
                             JSX.jsx
@@ -160,9 +163,8 @@ module ParenteralPrint =
                             </Box>
                             """
                         else if ord.Schedule.IsDiscontinuous then
-                            let frequency = ord.Schedule.Frequency |> OrderDisplay.OrderVariable.displayString lang 3
-                            let doseQuantity =
-                                ord.Orderable.Dose.Quantity |> OrderDisplay.OrderVariable.displayString lang 3
+                            let frequency = ord.Schedule.Frequency |> valueText
+                            let doseQuantity = ord.Orderable.Dose.Quantity |> valueText
 
                             JSX.jsx
                                 $"""

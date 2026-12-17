@@ -373,7 +373,7 @@ module OrderPlan =
                 | QuantityModePolicy.Field.Other -> Components.QuantityField.Fixed, ""
 
             ovar
-            |> ViewHelpers.ovarValsWithRange lang -1 3
+            |> OrderDisplay.OrderVariable.valueTextsByIncrement lang
             |> ViewHelpers.orderFixed
                 fieldTexts
                 false
