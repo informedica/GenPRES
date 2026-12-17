@@ -450,6 +450,9 @@ module OrderPlan =
                 | PlanCellPolicy.Marked.Time ->
                     Terms.``Order Administration time`` |> getTerm "administration time" |> Some
                 | PlanCellPolicy.Marked.Rate -> Terms.``Order Drip rate`` |> getTerm "drip rate" |> Some
+                | PlanCellPolicy.Marked.ItemRate name ->
+                    let rate = Terms.``Order Drip rate`` |> getTerm "drip rate"
+                    Some $"%s{name} %s{rate}"
                 | PlanCellPolicy.Marked.Total -> Terms.``Order Total Quantity`` |> getTerm "total quantity" |> Some
                 | PlanCellPolicy.Marked.Quantity name ->
                     let quantity = Terms.``Order Preparation Quantity`` |> getTerm "preparation quantity"

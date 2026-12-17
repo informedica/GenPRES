@@ -444,11 +444,16 @@ module PlanCellPolicyTests =
                     [
                         let unnamed = List.map (fun v -> Marked.Shown, solvedAt v) >> List.toArray
 
-                        // the solution column also checks the preparation, which other tests cover
+                        // the solution column also checks the preparation, and the dose column of an order with an
+                        // administration time the item rates, which other tests cover
                         let shownBy column ord =
+                            let marks = ord |> markedBy column
+                            let onlyShown = Array.filter (fst >> (=) Marked.Shown)
+
                             match column with
-                            | Column.Solution -> ord |> markedBy column |> Array.filter (fst >> (=) Marked.Shown)
-                            | _ -> ord |> markedBy column
+                            | Column.Solution -> marks |> onlyShown
+                            | Column.Dose when ord.Schedule.IsTimed || ord.Schedule.IsOnceTimed -> marks |> onlyShown
+                            | _ -> marks
 
                         for name, ord, column, exp in
                             [
@@ -488,14 +493,15 @@ module PlanCellPolicyTests =
                                 (unnamed [ 5m; 13m; 17m; 19m ])
                         }
 
-                        // The marks with a raised level in the solution column, each with its level.
-                        let raisedMarks (ord: Order) =
+                        // The marks with a raised level in a column, each with its level.
+                        let raisedMarks column (ord: Order) =
                             ord
-                            |> markedBy Column.Solution
+                            |> markedBy column
                             |> Array.filter (fun (_, ovar) -> ovar.Level <> IsNormal)
                             |> Array.map (fun (about, ovar) -> about, ovar.Level)
 
-                        let marksOf name exp (ord: Order) = ord |> one |> raisedMarks |> Expect.equal name exp
+                        let marksOf name exp (ord: Order) =
+                            ord |> one |> raisedMarks Column.Solution |> Expect.equal name exp
 
                         let raised level (ovar: OrderVariable) = { ovar with Level = level }
 
@@ -521,9 +527,56 @@ module PlanCellPolicyTests =
 
                                 ord
                                 |> withItems [| item |]
-                                |> raisedMarks
+                                |> raisedMarks Column.Solution
                                 |> Expect.equal "a warning" [| Marked.Quantity "a", IsWarning |]
                             }
+
+                        for name, ord in [ "timed", timed; "once timed", onceTimed ] do
+                            test $"the dose rate of an item of a %s{name} order marks the dose column with its level" {
+                                let item = { item "a" 100m with Item.Dose.Rate = solvedAt 105m |> raised IsAlert }
+
+                                ord
+                                |> withItems [| item |]
+                                |> raisedMarks Column.Dose
+                                |> Expect.equal "an alert about the rate of item a" [| Marked.ItemRate "a", IsAlert |]
+                            }
+
+                        test "the dose column of a timed order checks the adjusted dose rate of each item" {
+                            timed
+                            |> two
+                            |> markedBy Column.Dose
+                            |> Array.filter (fst >> isShown >> not)
+                            |> Expect.equal
+                                "the adjusted dose rate and the dose rate of each item"
+                                [|
+                                    Marked.ItemRate "a", solvedAt 106m
+                                    Marked.ItemRate "a", solvedAt 105m
+                                    Marked.ItemRate "b", solvedAt 206m
+                                    Marked.ItemRate "b", solvedAt 205m
+                                |]
+                        }
+
+                        test "the dose column checks no rate of an additional item or of another component" {
+                            let cmp = timed.Orderable.Components[0]
+                            let water = { item "water" 200m with IsAdditional = true }
+
+                            { timed with
+                                Order.Orderable.Components =
+                                    [|
+                                        { cmp with Items = [| item "a" 100m; water |] }
+                                        { cmp with Items = [| item "b" 300m |] }
+                                    |]
+                            }
+                            |> markedBy Column.Dose
+                            |> Expect.equal
+                                "the doses and the rates of item a"
+                                [|
+                                    Marked.Shown, solvedAt 104m
+                                    Marked.Shown, solvedAt 103m
+                                    Marked.ItemRate "a", solvedAt 106m
+                                    Marked.ItemRate "a", solvedAt 105m
+                                |]
+                        }
 
                         test "the time and the rate of an order without an administration time are not marked" {
                             { discontinuous with
@@ -542,7 +595,7 @@ module PlanCellPolicyTests =
 
                             discontinuous
                             |> withItems [| item "a" 100m; water |]
-                            |> raisedMarks
+                            |> raisedMarks Column.Solution
                             |> Expect.isEmpty "no marks"
                         }
 
@@ -568,6 +621,7 @@ module PlanCellPolicyTests =
                                 Marked.Item "a"
                                 Marked.Time
                                 Marked.Rate
+                                Marked.ItemRate "a"
                                 Marked.Total
                                 Marked.Quantity "a"
                                 Marked.Concentration "a"

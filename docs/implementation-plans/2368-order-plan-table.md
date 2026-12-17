@@ -151,17 +151,18 @@ About 180 lines. Addresses #1186.
 
 About 100 lines. Closes #1186.
 
-- Client.Core `PlanCellPolicy.fs`: `Marked` gains `Time`, `Rate`, `Total`, `Quantity` and `Concentration`;
+- Client.Core `PlanCellPolicy.fs`: `Marked` gains `Time`, `Rate`, `ItemRate`, `Total`, `Quantity` and `Concentration`;
   `componentCautions` names the quantity or the concentration a caution of a component is about; `itemQuantities` gives
   the quantities of the items in the preparation, with their warning; `asCaution` lowers the level of the dose rate of
   a timed order to a caution, as the prescribe view shows it. The solution column of `markedBy` uses these, and marks
-  the administration time of a continuous order as well. `isShown` tells whether a mark is about the value the cell
-  shows.
+  the administration time of a continuous order as well. For a timed or once timed order the dose column of `markedBy`
+  also marks the dose rate of each item, as `ItemRate`, with its own level. `isShown` tells whether a mark is about the
+  value the cell shows.
 - `Views/OrderPlan.fs`: `markedName` translates what a mark is about, with terms that exist already. The text of a cell
   has the colour of the severity of the marks that `isShown` selects.
 - Tests: the total, the time and the rate as a caution; a component whose limits show the reason and one whose limits do
   not; the quantity of an item as a warning; the items of the other components of a continuous order; the time of a
-  continuous order; the marks that colour the value.
+  continuous order; the marks that colour the value; the dose rate of an item of a timed and a once timed order.
 
 ### Step 6: step an item dose and the administration time in the order view (client)
 
