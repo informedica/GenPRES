@@ -58,8 +58,9 @@ The changes after the review of 2026-12-17 still need a check in the browser, an
 
 ## Open points for the user
 
-1. **Does an icon close #1186 (step 5)?** The issue asks that the value itself takes the colour of the severity. The
-   prototype shows the severity mark after the value, and leaves the colour of the value as it is.
+None. Decided: the value a cell shows takes the colour of its severity, besides the severity mark after it, so step 5
+closes #1186. A mark about a value the cell does not show, such as the administration time in the solution cell, gives
+the mark but not the colour.
 
 ## Steps
 
@@ -148,15 +149,19 @@ About 180 lines. Addresses #1186.
 
 ### Step 5: the severity marks of the preparation and the administration (client)
 
-About 100 lines. Closes #1186, subject to open point 1.
+About 100 lines. Closes #1186.
 
 - Client.Core `PlanCellPolicy.fs`: `Marked` gains `Time`, `Rate`, `Total`, `Quantity` and `Concentration`;
   `componentCautions` names the quantity or the concentration a caution of a component is about; `itemQuantities` gives
   the quantities of the items in the preparation, with their warning; `asCaution` lowers the level of the dose rate of
-  a timed order to a caution, as the prescribe view shows it. The solution column of `markedBy` uses these.
-- `Views/OrderPlan.fs`: `markedName` translates what a mark is about, with terms that exist already.
+  a timed order to a caution, as the prescribe view shows it. The solution column of `markedBy` uses these, and marks
+  the administration time of a continuous order as well. `isShown` tells whether a mark is about the value the cell
+  shows.
+- `Views/OrderPlan.fs`: `markedName` translates what a mark is about, with terms that exist already. The text of a cell
+  has the colour of the severity of the marks that `isShown` selects.
 - Tests: the total, the time and the rate as a caution; a component whose limits show the reason and one whose limits do
-  not; the quantity of an item as a warning; the items of the other components of a continuous order.
+  not; the quantity of an item as a warning; the items of the other components of a continuous order; the time of a
+  continuous order; the marks that colour the value.
 
 ### Step 6: step an item dose and the administration time in the order view (client)
 
