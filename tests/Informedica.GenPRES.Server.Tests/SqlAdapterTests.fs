@@ -617,14 +617,17 @@ let tests engine =
 
             testOnDb
                 engine
-                "makeAppEnvWith with a database applies the migrations and signs into the database"
+                "makeAppEnvWithSources with a database applies the migrations and signs into the database"
                 (fun db ->
                     async {
                         let directory = StubDirectory.make (fun () -> DateTime.UtcNow) PublicKey.randomId
                         let key = LaunchSeal.newKey Security.Cryptography.RandomNumberGenerator.GetBytes
 
                         let env =
-                            Adapters.makeAppEnvWith
+                            Adapters.makeAppEnvWithSources
+                                // the stub EHR patients and the stub registry
+                                None
+                                None
                                 true
                                 // no default location
                                 None
@@ -697,12 +700,15 @@ let tests engine =
                     )
             }
 
-            test "makeAppEnvWith without a connection string keeps the record in memory" {
+            test "makeAppEnvWithSources without a connection string keeps the record in memory" {
                 let directory = StubDirectory.make (fun () -> DateTime.UtcNow) PublicKey.randomId
                 let key = LaunchSeal.newKey Security.Cryptography.RandomNumberGenerator.GetBytes
 
                 let env =
-                    Adapters.makeAppEnvWith
+                    Adapters.makeAppEnvWithSources
+                        // the stub EHR patients and the stub registry
+                        None
+                        None
                         true
                         // no default location
                         None

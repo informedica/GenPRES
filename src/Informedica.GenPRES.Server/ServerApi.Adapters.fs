@@ -493,8 +493,3 @@ module Adapters =
                     ))
             logger = requestLogger
         }
-
-
-    /// Makes the server environment on the stub EHR patients and the stub registry; see makeAppEnvWithSources.
-    let makeAppEnvWith demo defaultLocation store zone sessionIdle launchKey directory mail provider =
-        makeAppEnvWithSources None None demo defaultLocation store zone sessionIdle launchKey directory mail provider

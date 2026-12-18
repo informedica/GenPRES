@@ -1,9 +1,14 @@
-/// The helpers the tests of the server share: the session callback composed from the members the server calls, and
-/// the count of the options of an order context.
+/// The helpers the tests of the server share: the session callback composed from the members the server calls, the
+/// mappers that build a version of the record, and the count of the options of an order context.
 module Informedica.GenPRES.Server.Tests.TestHelpers
 
+open Informedica.GenForm.Lib
+open Informedica.GenOrder.Lib
 open ServerApi
+// Opened last, so an unqualified case name refers to the contract case.
 open Informedica.GenPRES.Shared.Types
+
+module ModelTotals = Informedica.GenPRES.Shared.Models.Totals
 
 
 /// The session machine members the tests compose from the members the server calls.
@@ -88,6 +93,43 @@ module Session =
         let commit zone now newId digest standing send sid signature state =
             let fresh = Session.sessionKeys sid state |> standingOf standing
             Session.commit zone now newId digest fresh send sid signature state
+
+
+/// The session mappers the tests use to build a version of the record.
+module SessionMapper =
+
+    /// Maps a user to the signer of a version; the role is not stored, because only a prescriber signs.
+    let signer (user: UserContext) : Signer =
+        {
+            UserId = user.UserId
+            DisplayName = user.DisplayName
+        }
+
+
+    /// Maps a signed order plan to a version on the date today, or returns the errors of an invalid order plan.
+    let ofSigned today (signed: SignedOrderPlan) : Result<OrderPlanVersion, Types.DtoError list> =
+        ({
+            PatientData = signed.PatientData |> Patient.ofModel
+            Filtered = [||]
+            Contexts = signed.OrderContexts |> Array.map OrderContextMapper.ofModel
+            Totals = ModelTotals.empty |> OrderContextMapper.totals
+            Norms = signed.Norms |> Array.map OrderContextMapper.norm
+        }
+        : OrderPlan.Dto.Dto)
+        |> OrderPlan.Dto.fromDto today
+        |> Result.map (fun plan ->
+            {
+                Id = signed.Head.Id
+                No = signed.Head.No
+                PatientId = signed.PatientId
+                Base = signed.Base
+                SignedBy = signed.Head.By |> signer
+                SignedAt = signed.Head.SignedAt
+                Plan = plan
+                Verified = signed.Verified
+                EhrPatient = None
+            }
+        )
 
 
 /// The options of an order context the tests count.

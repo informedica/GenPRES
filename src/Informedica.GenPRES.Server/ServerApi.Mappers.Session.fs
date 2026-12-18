@@ -69,48 +69,12 @@ module SessionMapper =
 
     module CorePatientData = Informedica.GenCore.Lib.Patients.PatientData
 
-    /// Maps a user to the signer of a version. The role is not stored, because only a prescriber
-    /// signs.
-    let signer (user: UserContext) : Signer =
-        {
-            UserId = user.UserId
-            DisplayName = user.DisplayName
-        }
-
-
     let signerBack (signer: Signer) : UserContext =
         {
             UserId = signer.UserId
             DisplayName = signer.DisplayName
             Role = UserRole.Prescriber
         }
-
-
-    /// Maps a signed order plan to a version on the date today. Returns the errors of an invalid
-    /// order plan.
-    let ofSigned today (signed: SignedOrderPlan) : Result<OrderPlanVersion, Types.DtoError list> =
-        ({
-            PatientData = signed.PatientData |> Patient.ofModel
-            Filtered = [||]
-            Contexts = signed.OrderContexts |> Array.map OrderContextMapper.ofModel
-            Totals = Informedica.GenPRES.Shared.Models.Totals.empty |> OrderContextMapper.totals
-            Norms = signed.Norms |> Array.map OrderContextMapper.norm
-        }
-        : OrderPlan.Dto.Dto)
-        |> OrderPlan.Dto.fromDto today
-        |> Result.map (fun plan ->
-            {
-                Id = signed.Head.Id
-                No = signed.Head.No
-                PatientId = signed.PatientId
-                Base = signed.Base
-                SignedBy = signed.Head.By |> signer
-                SignedAt = signed.Head.SignedAt
-                Plan = plan
-                Verified = signed.Verified
-                EhrPatient = None
-            }
-        )
 
 
     /// Maps a patient identity to the contract: the name and the birth date.
@@ -147,13 +111,6 @@ module SessionMapper =
             PatientData = plan.PatientData |> Patient.toModel
             PatientIdentity = whom |> Option.map identity
             Verified = v.Verified
-        }
-
-
-    let notice (token: string) (data: CorePatientData.Dto.Dto option) : DataNotice =
-        {
-            PatientData = data |> Option.map Patient.toModel
-            Token = token
         }
 
 

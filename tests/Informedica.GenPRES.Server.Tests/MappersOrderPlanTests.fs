@@ -1,5 +1,5 @@
 /// The order plan and session mappers: an order plan to the domain's Dto and back, a signed
-/// order plan as the record's version and back, a data notice's patient, the opened session.
+/// order plan as the record's version and back, the opened session.
 module Informedica.GenPRES.Server.Tests.MappersOrderPlanTests
 
 open System
@@ -11,6 +11,7 @@ open Informedica.GenOrder.Lib
 // after Expecto, whose FocusState has a Normal case too
 open Informedica.GenPRES.Shared.Types
 open ServerApi
+open Informedica.GenPRES.Server.Tests.TestHelpers
 open Informedica.GenPRES.Server.Tests.TestTotals
 
 
@@ -218,34 +219,6 @@ let tests =
                 |> SessionMapper.ofSigned readAt
                 |> Result.map (SessionMapper.toSigned false None >> _.Head.By.Role)
                 |> Expect.equal "only a Prescriber signs" (Ok UserRole.Prescriber)
-            }
-
-            test "the version of a signed order plan holds what the wire carries" {
-                match signed |> SessionMapper.ofSigned readAt with
-                | Ok v ->
-                    v.Id |> Expect.equal "id" "plan-2"
-                    v.No |> Expect.equal "no" 2
-                    v.Base |> Expect.equal "base" (Some "plan-1")
-                    v.SignedBy.DisplayName |> Expect.equal "signer" "Stub Prescriber"
-                    v.Verified |> Expect.isTrue "verified"
-                    v.Plan.Contexts.Length |> Expect.equal "the contexts" 2
-                    v.Plan.Filtered |> Expect.isEmpty "no filter on the wire"
-                    v.Plan.Totals |> Expect.equal "no totals on the wire" Totals.empty
-                | Error e -> failtest $"no version: %A{e}"
-            }
-
-            test "a data notice's patient goes through the patient mapper, none stays none" {
-                let n =
-                    {
-                        PatientData = Some StubEhrPatient.contractPatient
-                        Token = "t-1"
-                    }
-
-                let data = StubEhrPatient.contractPatient |> ServerApi.Patient.ofModel |> Some
-                SessionMapper.notice "t-1" data |> Expect.equal "the same notice" n
-
-                SessionMapper.notice "t-1" None
-                |> Expect.equal "none stays none" { n with PatientData = None }
             }
 
             test

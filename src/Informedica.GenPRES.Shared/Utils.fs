@@ -54,9 +54,6 @@ module String =
     let contains = fun (s1: string) (s2: string) -> (s2 |> get).Contains(s1)
 
 
-    let trim (s: string) = s.Trim()
-
-
     /// Get the length of s
     let length s = (s |> get).Length
 

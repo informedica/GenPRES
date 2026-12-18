@@ -286,16 +286,19 @@ module OrderContextMachine =
 
 
         /// An empty medication context for the patient.
+        /// Only the tests call it, directly and through opening.
         let emptyMedication pat = OrderContextWorkbench.emptyOf OrderCategory.Medication pat
 
 
         /// A medication state: the context evaluated for the patient, nothing under way.
+        /// Only the tests call it: the state record is private, so the tests cannot build this state themselves.
         let evaluated pat ctx =
             { noPatientData with Workbench = OrderContextWorkbench.Evaluated(pat, ctx) }
 
 
         /// A medication state: a command under way over the context sent; a failure goes back to the
         /// context before the command.
+        /// Only the tests call it: the state record is private, so the tests cannot build this state themselves.
         let changing pat cmd (sent: OrderContext) before request =
             { evaluated pat before with
                 InFlight =
@@ -308,12 +311,14 @@ module OrderContextMachine =
 
 
         /// A medication state: the first evaluation for the patient under way, with the empty context shown.
+        /// Only the tests call it: the state record is private, so the tests cannot build this state themselves.
         let opening pat request =
             let empty = emptyMedication pat
             changing pat OrderViewCommand.ClearAllFilterProperty empty empty request
 
 
         /// A medication state: the context refused for the patient, as sent, with the reason.
+        /// Only the tests call it: the state record is private, so the tests cannot build this state themselves.
         let refused pat ctx refusal =
             { noPatientData with Workbench = OrderContextWorkbench.Refused(pat, ctx, refusal) }
 
