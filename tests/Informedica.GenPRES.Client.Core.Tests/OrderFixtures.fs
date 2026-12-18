@@ -211,6 +211,14 @@ module PreparationFixtures =
     let additional conc = { item conc with IsAdditional = true }
 
 
+    /// The item with the dose rate rate.
+    let withItemRate rate (itm: Item) = { itm with Item.Dose.Rate = rate }
+
+
+    /// The empty order variable of an item without a dose rate.
+    let noRate = (item solved).Dose.Rate
+
+
     /// The order with a component for each pair of an orderable quantity and items in cmps.
     let withComponents cmps (ord: Order) =
         { ord with
@@ -236,3 +244,7 @@ module PreparationFixtures =
 
     /// The order as a continuous order.
     let continuous (ord: Order) = { ord with Order.Schedule.IsContinuous = true }
+
+
+    /// The order as a timed order.
+    let timed (ord: Order) = { ord with Order.Schedule.IsTimed = true }

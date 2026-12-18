@@ -302,6 +302,26 @@ let hasValsOrRangeTests =
         ]
 
 
+[<Tests>]
+let hasToBeChosenTests =
+    testList
+        "OrderVariable hasToBeChosen"
+        [
+            for name, ovar, exp in
+                [
+                    "a single value", solved, false
+                    "several values", several, true
+                    "a range without values", withMaximum, true
+                    "no values and no range", noRate, false
+                ] do
+                test $"%s{name}: %b{exp}" {
+                    ovar
+                    |> OrderDisplay.OrderVariable.hasToBeChosen
+                    |> Expect.equal "whether the variable still has to be chosen" exp
+                }
+        ]
+
+
 let perDayValues vu =
     vu
     |> OrderDisplay.perDay
@@ -365,6 +385,32 @@ let preparationTests =
                     ord
                     |> OrderDisplay.isPreparationSolved
                     |> Expect.equal "whether the preparation is solved" exp
+                }
+        ]
+
+
+[<Tests>]
+let itemDoseRateTests =
+    testList
+        "hasItemDoseRateToChoose"
+        [
+            for name, ord, exp in
+                [
+                    "items without a dose rate", order [ (solved, [ item solved ]) ] |> continuous, false
+                    "a single dose rate",
+                    order [ (solved, [ item solved |> withItemRate solved ]) ] |> continuous,
+                    false
+                    "a dose rate that is a range",
+                    order [ (solved, [ item solved |> withItemRate withMaximum ]) ] |> continuous,
+                    true
+                    "a dose rate that is a range in a timed order",
+                    order [ (solved, [ item solved |> withItemRate withMaximum ]) ] |> timed,
+                    false
+                ] do
+                test $"%s{name}: %b{exp}" {
+                    ord
+                    |> OrderDisplay.hasItemDoseRateToChoose
+                    |> Expect.equal "whether an item dose rate still has to be chosen" exp
                 }
         ]
 
