@@ -2,6 +2,7 @@
 module OrderSetTests
 
 open Informedica.Utils.Lib
+open Informedica.Utils.Lib.BCL
 open Informedica.GenOrder.Lib
 
 open Expecto
@@ -130,4 +131,62 @@ let tests =
                 ]
                 |> Expect.isEmpty "every select solves or is refused"
             }
+
+            testList
+                "a min, max or median of the dose rate"
+                [
+                    let rateCommands = [ SetMinOrderableDoseRate; SetMaxOrderableDoseRate; SetMedianOrderableDoseRate ]
+
+                    let solve cmd ord =
+                        ord
+                        |> change cmd
+                        |> Result.defaultWith (fun (_, msgs) -> failtest $"not solved: %A{msgs}")
+
+                    test "changes nothing while a waiting rate has a dose quantity with more than one value" {
+                        // the timed amfo with NaCl and two strengths gets no preset, so the dose quantity
+                        // has more than one value
+                        let ord = Scenarios.amfoWithNaClTwoStrengthsTimed |> OrderReCalcTests.processed
+
+                        ord |> Order.rateWaits |> Expect.isTrue "the rate waits"
+                        ord
+                        |> OrderReCalcTests.doseQuantity
+                        |> OrderVariable.isSolved
+                        |> Expect.isFalse "more than one dose quantity"
+
+                        rateCommands
+                        |> List.map (fun cmd -> ord |> solve cmd = ord)
+                        |> Expect.equal "every command keeps the order" [ true; true; true ]
+                    }
+
+                    test "sets the rate once the dose quantity has one value" {
+                        // the reset of the morfine timed with NaCl offers the rate list 2,1 to 2,5 mL/uur
+                        let ord =
+                            Scenarios.morfTimedWithNaCl
+                            |> Tests.TestOrder.processed
+                            |> Tests.TestOrder.solve ReCalcValues
+
+                        ord
+                        |> OrderReCalcTests.doseQuantity
+                        |> OrderVariable.isSolved
+                        |> Expect.isTrue "one dose quantity"
+                        ord
+                        |> OrderReCalcTests.rate
+                        |> OrderVariable.isSolved
+                        |> Expect.isFalse "more than one rate"
+
+                        rateCommands
+                        |> List.map (fun cmd -> ord |> solve cmd |> OrderReCalcTests.rate |> Tests.TestOrder.valuesOf)
+                        |> Expect.equal
+                            "the min, max and median rate"
+                            [ [| 21N / 10N |]; [| 25N / 10N |]; [| 23N / 10N |] ]
+                    }
+
+                    test "sets one rate on a continuous order" {
+                        let ord = Scenarios.morfCont |> OrderReCalcTests.processed
+
+                        rateCommands
+                        |> List.map (fun cmd -> ord |> solve cmd |> OrderReCalcTests.rate |> OrderVariable.isSolved)
+                        |> Expect.equal "every command sets one rate" [ true; true; true ]
+                    }
+                ]
         ]

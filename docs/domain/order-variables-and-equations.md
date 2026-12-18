@@ -374,7 +374,7 @@ sequenceDiagram
 
 ### 4.2 The user actions
 
-Every `Set` brings its target to one value and solves in MinMax mode; after an nth it also makes the value lists. A select and a step constrain the target to the value `x`; a percentile selects its value after its recipe and a solve (section 5.3).
+Every `Set` brings its target to one value and solves in MinMax mode; after an nth it also makes the value lists. One exception: when the rate waits and the dose is not solved, a min, max or median of the orderable dose rate changes nothing, as the median rate of the preset does, because the rate range then holds the rates of every dose and its min, max or median can belong to no complete order. A select and a step constrain the target to the value `x`; a percentile selects its value after its recipe and a solve (section 5.3).
 
 - A select runs no recipe and sets nothing back.
 - A step runs the step recipe of its target (Table 13a). It is a deliberate act to go past the limits, so the target and the variables its recipe frees may cross their calculated and their defined constraints.
@@ -635,7 +635,9 @@ PresetMedian    := preset
 SetNormDose     := when the order has a norm dose KeepOrderOnFailure norm dose
 CalcValues      := Unless solved EnumerateOrderVariableValues Default rate ;
                    when the rate waits Unless solved EnumerateRateValues Default selectMedianRate
-Set v c         := select     ConstrainOrderVariableRange v x ; SolveOrder MinMax ;
+Set v c         := a min, max or median of orb_dos_rte when the rate waits and the dose is not solved
+                              no effects
+                 | select     ConstrainOrderVariableRange v x ; SolveOrder MinMax ;
                               after an nth values selectMedianRate
                  | select from an order with values
                               ConstrainOrderVariableRange v x ; a min, max or median SolveOrder Values,
