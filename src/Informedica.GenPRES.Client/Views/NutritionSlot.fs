@@ -898,7 +898,8 @@ module NutritionSlot =
             /// total, with an action that sets the dose to 100%.
             CompositionNotice: JSX.Element
             /// The warning shown when the order is locked in the plan, or when the rules give more than
-            /// one scenario so no order can be shown.
+            /// one scenario so no order can be shown; otherwise the notice that asks to choose the preparation,
+            /// when the dose is chosen and the preparation is not solved.
             ScenarioNotice: JSX.Element
         }
 
@@ -1562,8 +1563,15 @@ module NutritionSlot =
             else
                 null
 
+        // With a single scenario, the term of the notice that asks to choose the preparation, once the dose is
+        // chosen and the preparation is still not solved, because until then the order cannot be prescribed.
+        let preparationNotice =
+            ctx
+            |> OrderContext.contribution
+            |> Option.bind (_.Order >> ScenarioNoticePolicy.preparationNotice)
+
         // Warns that the order is locked in the plan, or that the rules give more than one scenario,
-        // so no order is shown.
+        // so no order is shown. Otherwise asks to choose the preparation when preparationNotice has a term.
         let scenarioNotice =
             if isLocked then
                 Components.Notice.View
@@ -1588,7 +1596,17 @@ module NutritionSlot =
                         onClose = None
                     |}
             else
-                null
+                match preparationNotice with
+                | Some term ->
+                    Components.Notice.View
+                        {|
+                            kind = Components.Notice.Kind.Info
+                            title = None
+                            message = term |> getTerm (ScenarioNoticePolicy.english term)
+                            action = None
+                            onClose = None
+                        |}
+                | None -> null
 
         let canSetDoseShare = PlanContextPolicy.canSetDoseShare props.plan ctx
 

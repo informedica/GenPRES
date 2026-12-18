@@ -1444,6 +1444,21 @@ module Order =
 
             let whileOpen field = if preparationOpen then field else null
 
+            // Asks to choose the preparation once the dose is chosen and the preparation is still not solved:
+            // until then the rate is fixed and the order cannot be prescribed.
+            let preparationNotice =
+                match shownOrder |> Option.bind ScenarioNoticePolicy.preparationNotice with
+                | Some term ->
+                    Components.Notice.View
+                        {|
+                            kind = Components.Notice.Kind.Info
+                            title = None
+                            message = term |> getTerm (ScenarioNoticePolicy.english term)
+                            action = None
+                            onClose = None
+                        |}
+                | None -> null
+
             // The argumentation field, last: shown when the rules mark the order or a text is present, and
             // limited to the maximum length of the policy.
             let argumentationField =
@@ -1497,6 +1512,7 @@ module Order =
                     substPerTimeSelect
                     substRateSelect
                     preparationDivider
+                    preparationNotice
                     whileOpen compOrdQtySelect
                     whileOpen substCompConcSelect
                     whileOpen substOrdQtySelect

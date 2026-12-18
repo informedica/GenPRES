@@ -111,6 +111,7 @@ module PlanCellPolicyTests =
             Name = name
             IsAdditional = false
             OrderableQuantity = solvedAt (n + 7m)
+            ComponentConcentration = solvedAt (n + 8m)
             Dose =
                 { dose with
                     Quantity = solvedAt (n + 1m)

@@ -89,6 +89,11 @@ module OrderDisplay =
             |> Option.defaultValue false
 
 
+        /// Whether the variable has no values and no maximum, as a quantity of a continuous order has before its run
+        /// time is set.
+        let isOpen (ovar: OrderVariable) = ovar.Variable.Vals.IsNone && ovar.Variable.Max.IsNone
+
+
         /// Whether the variable has at least one value, or a range to show when it has no values.
         let hasValsOrRange (ovar: OrderVariable) =
             match ovar.Variable.Vals with
@@ -162,11 +167,10 @@ module OrderDisplay =
                 ord.Orderable.Dose.Quantity
             ]
 
-        let isOpen (ovar: OrderVariable) = ovar.Variable.Vals.IsNone && ovar.Variable.Max.IsNone
-
         if ord.Schedule.IsContinuous then
             ord.Orderable.Dose.Rate |> OrderVariable.isSolved
-            && quantities |> List.forall (fun q -> q |> OrderVariable.isSolved || q |> isOpen)
+            && quantities
+               |> List.forall (fun q -> q |> OrderVariable.isSolved || q |> OrderVariable.isOpen)
         else
             [
                 yield! quantities
@@ -178,6 +182,23 @@ module OrderDisplay =
                     ord.Schedule.Frequency
             ]
             |> List.forall OrderVariable.isSolved
+
+
+    /// Tells whether the preparation of an order is solved: the concentration of every item in its component
+    /// has a single value, and the orderable quantity of every component has a single value. An additional
+    /// item, such as an excipient, is left out, because its concentration can differ between products with the
+    /// same strength. A component quantity without values and without a maximum, as a continuous order has
+    /// before its run time is set, counts as solved.
+    let isPreparationSolved (ord: Order) =
+        let isSolvedItem (itm: Item) =
+            itm.IsAdditional || itm.ComponentConcentration |> OrderVariable.isSolved
+
+        let isSolvedComponent (cmp: Component) =
+            (cmp.OrderableQuantity |> OrderVariable.isSolved
+             || cmp.OrderableQuantity |> OrderVariable.isOpen)
+            && cmp.Items |> Array.forall isSolvedItem
+
+        ord.Orderable.Components |> Array.forall isSolvedComponent
 
 
     /// Turns a single value per hour into the value per day: 24 times the value, with uur or hour in the unit

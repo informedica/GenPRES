@@ -23,6 +23,8 @@ module ScenarioNoticePolicy =
         | Terms.``Prescribe Notice Not preparable`` ->
             "The dose cannot be prepared with the divisibility of the product: a check by the pharmacy or a second validation is needed"
         | Terms.``Prescribe Notice No preparation`` -> "No preparation"
+        | Terms.``Prescribe Notice Choose preparation`` ->
+            "Choose the preparation first: the volume or the strength of each component. Then the order can be prescribed."
         | term -> $"{term}"
 
 
@@ -41,6 +43,19 @@ module ScenarioNoticePolicy =
             | ScenarioNotice.NoPreparation -> Caution [| Normal(Terms.``Prescribe Notice No preparation`` |> tr) |]
         )
         |> List.toArray
+
+
+    /// Returns the term of the notice that asks to choose the preparation, when the dose quantity of the order has a
+    /// single value and the preparation is not solved, else None. While the dose quantity has several values, the
+    /// dose is chosen first, and choosing it can solve the preparation.
+    let preparationNotice (ord: Order) =
+        if
+            ord.Orderable.Dose.Quantity |> OrderDisplay.OrderVariable.isSolved
+            && ord |> OrderDisplay.isPreparationSolved |> not
+        then
+            Some Terms.``Prescribe Notice Choose preparation``
+        else
+            None
 
 
     /// Returns the prescription text of a scenario with its notices below it, one notice per line.

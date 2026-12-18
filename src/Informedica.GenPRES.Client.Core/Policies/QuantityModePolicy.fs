@@ -81,6 +81,9 @@ module QuantityModePolicy =
                 Mode.Selectable
 
 
-    /// Returns the mode of a field of an order.
+    /// Returns the mode of a field of an order. The dose rate is Fixed while the preparation of the order is not
+    /// solved, because a rate chosen before the preparation can belong to no complete order.
     let decideFor (field: Field) (ord: Order) (ovar: OrderVariable) =
-        ovar |> decide (ord |> canStep field) (ord |> OrderDisplay.isSolved)
+        match field with
+        | Field.DoseRate when not (ord |> OrderDisplay.isPreparationSolved) -> Mode.Fixed
+        | _ -> ovar |> decide (ord |> canStep field) (ord |> OrderDisplay.isSolved)

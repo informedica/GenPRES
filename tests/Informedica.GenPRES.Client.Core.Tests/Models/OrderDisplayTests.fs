@@ -7,25 +7,8 @@ open Informedica.GenPRES.Shared.Localization
 open Informedica.GenPRES.Shared.Types
 open Informedica.GenPRES.Shared.Models
 open Informedica.GenPRES.Client.Core.Models
-
-
-/// A value unit with an explicit unit, one value per element
-let vu u vals =
-    Order.ValueUnit.create (vals |> Array.map (fun v -> (string v, v))) u "mass" true "nl" ""
-
-/// A variable with a single value
-let valVar u v =
-    Order.Variable.create "test" false None false None None false (vu u [| v |] |> Some)
-
-/// A variable with several values
-let valsVar u vals =
-    Order.Variable.create "test" false None false None None false (vu u vals |> Some)
-
-/// A variable with a min and a max, i.e. an unnarrowed range
-let rangeVar u min max =
-    Order.Variable.create "test" false (vu u [| min |] |> Some) false None (vu u [| max |] |> Some) false None
-
-let emptyVar = Order.Variable.create "test" false None false None None false None
+open Informedica.GenPRES.Client.Core.Tests.OrderFixtures.Variables
+open Informedica.GenPRES.Client.Core.Tests.OrderFixtures.PreparationFixtures
 
 
 [<Tests>]
@@ -126,11 +109,6 @@ let renderValueTests =
                 |> Expect.equal "should render as 1,5 - 10,5 mg" "1,5 - 10,5 mg"
             }
         ]
-
-
-/// An order variable with the variable var.
-let orderVar var =
-    Order.OrderVariable.create "test" emptyVar emptyVar var None IsNormal
 
 
 [<Tests>]
@@ -356,4 +334,36 @@ let perDayTests =
             test "a unit not per hour gives none" {
                 vu "mL/dag" [| 6m |] |> perDayValues |> Expect.isNone "should be none"
             }
+        ]
+
+
+[<Tests>]
+let preparationTests =
+    testList
+        "isPreparationSolved"
+        [
+            for name, ord, exp in
+                [
+                    "a single component quantity and a single item concentration",
+                    order [ solved, [ item solved ] ],
+                    true
+                    "a second item with several concentrations", order [ solved, [ item solved; item several ] ], false
+                    "an additional item with several concentrations",
+                    order [ solved, [ item solved; additional several ] ],
+                    true
+                    "a second component quantity with several values",
+                    order [ solved, [ item solved ]; several, [ item solved ] ],
+                    false
+                    "a component quantity of a continuous order without values and without a maximum",
+                    order [ (withoutMaximum, [ item solved ]) ] |> continuous,
+                    true
+                    "a component quantity without values and with a maximum",
+                    order [ withMaximum, [ item solved ] ],
+                    false
+                ] do
+                test $"%s{name}: %b{exp}" {
+                    ord
+                    |> OrderDisplay.isPreparationSolved
+                    |> Expect.equal "whether the preparation is solved" exp
+                }
         ]

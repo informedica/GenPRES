@@ -1862,13 +1862,13 @@ let workbenchOfferTests =
             }
 
             test "ataluren with the evening dose off or on, narrowed, can be prescribed" {
-                offered |> Client.workbenchPrescribable |> Expect.isTrue "off"
-                eveningTurnedOn |> Client.workbenchPrescribable |> Expect.isTrue "on"
+                offered |> Client.workbenchPrescribable "o-main" |> Expect.isTrue "off"
+                eveningTurnedOn |> Client.workbenchPrescribable "o-main" |> Expect.isTrue "on"
             }
 
             test "the evening dose turned on with two sachets keeps ataluren from being prescribed" {
                 eveningOfTwoTurnedOn
-                |> Client.workbenchPrescribable
+                |> Client.workbenchPrescribable "o-main"
                 |> Expect.isFalse "not narrowed"
             }
         ]

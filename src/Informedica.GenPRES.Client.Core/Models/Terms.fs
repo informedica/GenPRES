@@ -78,6 +78,7 @@ type Terms =
     | ``Prescribe Notice Dose changed to fit time``
     | ``Prescribe Notice Not preparable``
     | ``Prescribe Notice No preparation``
+    | ``Prescribe Notice Choose preparation``
     | ``Order``
     | ``Order Frequency``
     | ``Order Dose``

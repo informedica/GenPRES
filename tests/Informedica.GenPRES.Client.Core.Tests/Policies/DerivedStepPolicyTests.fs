@@ -11,6 +11,8 @@ module DerivedStepPolicyTests =
     open Informedica.GenPRES.Shared.Types
     open Informedica.GenPRES.Shared.Localization
 
+    module Preparation = Informedica.GenPRES.Client.Core.Tests.OrderFixtures.PreparationFixtures
+
 
     /// An order variable with an increment and the single value v.
     let solvedAt v =
@@ -49,6 +51,15 @@ module DerivedStepPolicyTests =
 
     let doseQuantity = QuantityModePolicy.Field.DoseQuantity, 10m
     let doseRate = QuantityModePolicy.Field.DoseRate, 5m
+
+
+    /// The order with an item in several concentrations in each component, so the preparation is not solved.
+    let withItemInSeveralConcentrations (ord: Order) =
+        let components =
+            ord.Orderable.Components
+            |> Array.map (fun cmp -> { cmp with Items = [| Preparation.item unsolved |] })
+
+        { ord with Order.Orderable.Components = components }
 
 
     [<Tests>]
@@ -158,5 +169,19 @@ module DerivedStepPolicyTests =
                     solvedAt 3m
                     |> DerivedStepPolicy.ofItemDose ord
                     |> Expect.isNone "the order is not solved"
+                }
+
+                test
+                    "an item dose of a continuous order with a single rate and an item in several concentrations is not stepped" {
+                    solvedAt 3m
+                    |> DerivedStepPolicy.ofItemDose (continuous |> withItemInSeveralConcentrations)
+                    |> Expect.isNone "the rate is fixed while the preparation is not solved"
+                }
+
+                test "the time of a timed order with a single rate and an item in several concentrations is not stepped" {
+                    timed
+                    |> withItemInSeveralConcentrations
+                    |> DerivedStepPolicy.ofTime
+                    |> Expect.isNone "the rate is fixed while the preparation is not solved"
                 }
             ]

@@ -469,6 +469,19 @@ module SectionFoldPolicyTests =
                             |> SectionFoldPolicy.preparationOpens false None None
                             |> Expect.isFalse "should stay folded"
                         }
+
+                        test
+                            "opens on a continuous order with a single dose quantity, a rate list and a component quantity still to pick" {
+                            let ord = order continuous oneVal [| item "a" false oneVal |]
+                            let cmp = { ord.Orderable.Components[0] with OrderableQuantity = twoVals }
+
+                            { ord with
+                                Order.Orderable.Dose.Rate = twoVals
+                                Order.Orderable.Components = [| cmp |]
+                            }
+                            |> SectionFoldPolicy.preparationOpens false None None
+                            |> Expect.isTrue "should open"
+                        }
                     ]
 
                 testList
