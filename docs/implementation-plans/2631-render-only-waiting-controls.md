@@ -41,7 +41,7 @@ The decisions are the user's, from the prototype, on 2026-12-18:
 - **Approach 2 for the pages.** A count disables the Order Plan page and no other page. A count can start only from a
   field on the Prescribe, Order Plan or Nutrition page:
   - on the Prescribe page the field is in the order dialog, a MUI `Modal` (`Components/DialogShell.fs:49`) that covers
-    the page, so the page needs no disabling;
+    the page, so the page needs no disabling; the dialog itself must not close during a count, see below;
   - on the Order Plan page the field of a cell is in a non-modal `Popper` that opens on hover
     (`Views/OrderPlan.fs:189`), so without disabling, another cell, a row and the sign button would be usable during
     the count; the page stays disabled, as today;
@@ -50,8 +50,17 @@ The decisions are the user's, from the prototype, on 2026-12-18:
 - **Approach 2 for the totals bar.**
 - **The Nutrition page gets a memo in the shell.**
 
-Two differences from the prototype:
+The order dialog closes through `close` in `Order.View` (`Order.fs:868-871`), from Ok, from Escape and from a click
+outside (`DialogShell.fs:41`). `close` and Ok wait for the page busy value that the Prescribe page passes
+(`Prescribe.fs:854`). Once a count no longer disables the Prescribe page, the dialog could close during a count; the
+quantity field then unmounts and drops the clicks not yet sent (`QuantityField.fs:425-434`), so the step the user saw
+is not saved. The frame and the action bar of the dialog therefore wait for the count through `CountWait`, in the same
+step that stops the count from disabling the page. The review of this implementation plan found this; the prototype
+does not have it.
 
+Three differences from the prototype:
+
+- The close of the order dialog waits for a count, as described above.
 - The prototype let a count leave the Order Plan page enabled, and added `IBusy.AnyButCount` and
   `Client.busyAnyButCount` so that the Order Plan memo did not render on a count. With the Order Plan page disabled
   during a count, its memo renders on a count anyway, so neither is migrated. The newer-plan button of the Order Plan
@@ -94,34 +103,40 @@ INP of real clicks, with the steps of the table above.
 
 | Step | Content | Lines |
 | --- | --- | --- |
-| 1 | A count disables the Order Plan page only | 5 |
-| 2 | CountWait, and the controls of a slot and of the parenteral nutrition wait for a count themselves | 190 |
+| 1 | CountWait; a count disables the Order Plan page only, and the order dialog does not close during a count | 35 |
+| 2 | The controls of a slot and of the parenteral nutrition wait for a count themselves | 175 |
 | 3 | The enteral nutrition and the lines, the totals bar, and the memo of the Nutrition page | 140 |
 
-### Step 1: a count disables the Order Plan page only
+### Step 1: CountWait; a count disables the Order Plan page only, and the order dialog does not close during a count
 
-About 5 lines.
+About 35 lines.
 
+- `Components/CountWait.fs`, new, in the project file after `Components/Memo.fs`: `CountWait.View` takes `waits` and
+  `control: bool -> JSX.Element`, reads `Global.counting` and renders `control (waits || counting.Counting)`. Only this
+  component reads the count, so a count that starts or ends renders the control and not the view around it.
 - `Policies/BusyPolicy.fs` in Client.Core, `changes` (`BusyPolicy.fs:24-25`): the two count cases become
   `| Request.Counting, Page.OrderPlan -> true` and `| Request.Counting, _ -> false`, with a comment that says why: the
   order dialog covers the Prescribe page, the cell field of the Order Plan is in a non-modal popper, and the fields of
   the Nutrition page wait for the count themselves.
 - `BusyPolicy.any` does not change: the menu, the title bar and the patient panel stay inert during a count.
+- `Views/Order.fs`, `View`: the frame (`Components.DialogShell.View`, `Order.fs:1608-1614`) and the action bar
+  (`Order.fs:892-907`) render through `CountWait` with `props.busy`. While the control waits, the `onClose` of the frame
+  does nothing and Ok is disabled, so Ok, Escape and a click outside do not close the dialog during a count. The card
+  is built once per render of `View` and passed to the frame unchanged, so a count renders the frame and the action
+  bar, not the content of the dialog. `close` keeps its own check of `props.busy` for the other requests.
 - Test, in `MachinePolicies/BusyTests.fs`: the test "a field counting step clicks disables every page but Nutrition,
   whose fields wait themselves" (`BusyTests.fs:169`) becomes "a field counting step clicks disables only the Order Plan
   page": `Lanes.out true idleLanes []` gives `[ Request.Counting ]`, `BusyPolicy.any` is true, and for every page
   `BusyPolicy.page` is true for `Page.OrderPlan` alone.
 - Check in the app: a step in the order dialog of the Prescribe page renders ~600 components at the start of the count,
-  not ~1,290, and no long task; during the count the other fields of the dialog wait; a step in a cell of the Order Plan
-  still disables the page during the count.
+  not ~1,290, and no long task; during the count the other fields of the dialog wait, Ok is disabled, and Escape and a
+  click outside leave the dialog open; after the answer, Ok closes the dialog and the step is saved; a step in a cell of the
+  Order Plan still disables the page during the count.
 
-### Step 2: CountWait, and the controls of a slot and of the parenteral nutrition wait for a count themselves
+### Step 2: the controls of a slot and of the parenteral nutrition wait for a count themselves
 
-About 190 lines.
+About 175 lines.
 
-- `Components/CountWait.fs`, new, in the project file after `Components/Memo.fs`: `CountWait.View` takes `waits` and
-  `control: bool -> JSX.Element`, reads `Global.counting` and renders `control (waits || counting.Counting)`. Only this
-  component reads the count, so a count that starts or ends renders the control and not the view around it.
 - `Views/NutritionSlot.fs`, `useSlot`:
   - The slot no longer reads the counting context (`NutritionSlot.fs:1074-1075`); `held` goes.
   - The controls that send a request wait through `CountWait` with `fieldsWait`: the filter selects, the checkbox, the
