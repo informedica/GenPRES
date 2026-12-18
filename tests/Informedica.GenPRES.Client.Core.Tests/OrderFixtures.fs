@@ -140,3 +140,99 @@ let head: SignedOrderPlan =
         PatientIdentity = None
         Verified = true
     }
+
+
+/// Variables and order variables to build the values of an order from.
+module Variables =
+
+    open Informedica.GenPRES.Shared.Models
+
+
+    /// A value unit with the unit u, one value per element of vals.
+    let vu u vals =
+        Order.ValueUnit.create (vals |> Array.map (fun v -> (string v, v))) u "mass" true "nl" ""
+
+
+    /// A variable with the single value v in the unit u.
+    let valVar u v =
+        Order.Variable.create "test" false None false None None false (vu u [| v |] |> Some)
+
+
+    /// A variable with the values vals in the unit u.
+    let valsVar u vals =
+        Order.Variable.create "test" false None false None None false (vu u vals |> Some)
+
+
+    /// A variable with the minimum min and the maximum max in the unit u, and no values.
+    let rangeVar u min max =
+        Order.Variable.create "test" false (vu u [| min |] |> Some) false None (vu u [| max |] |> Some) false None
+
+
+    /// A variable without values, minimum or maximum.
+    let emptyVar = Order.Variable.create "test" false None false None None false None
+
+
+    /// An order variable with the variable var.
+    let orderVar var =
+        Order.OrderVariable.create "test" emptyVar emptyVar var None IsNormal
+
+
+/// Orders with a solved and with an open preparation.
+module PreparationFixtures =
+
+    open Variables
+
+
+    /// An order variable with the single value 5 mL.
+    let solved = valVar "mL" 5m |> orderVar
+
+
+    /// An order variable with the values 5 and 10 mL.
+    let several = valsVar "mL" [| 5m; 10m |] |> orderVar
+
+
+    /// An order variable without values, from 1 to 10 mL.
+    let withMaximum = rangeVar "mL" 1m 10m |> orderVar
+
+
+    /// An order variable without values and without a maximum, from 1 mL.
+    let withoutMaximum = { rangeVar "mL" 1m 10m with Max = None } |> orderVar
+
+
+    /// An item with the component concentration conc.
+    let item conc : Item =
+        { defaultFor<Item>() with
+            IsAdditional = false
+            ComponentConcentration = conc
+        }
+
+
+    /// An additional item, such as an excipient, with the component concentration conc.
+    let additional conc = { item conc with IsAdditional = true }
+
+
+    /// The order with a component for each pair of an orderable quantity and items in cmps.
+    let withComponents cmps (ord: Order) =
+        { ord with
+            Order.Orderable.Components =
+                cmps
+                |> List.map (fun (qty, items) ->
+                    { defaultFor<Component>() with
+                        OrderableQuantity = qty
+                        Items = items |> List.toArray
+                    }
+                )
+                |> List.toArray
+        }
+
+
+    /// The order with the dose quantity qty.
+    let withDoseQuantity qty (ord: Order) = { ord with Order.Orderable.Dose.Quantity = qty }
+
+
+    /// An order with a component for each pair of an orderable quantity and items in cmps.
+    let order cmps = defaultFor<Order>() |> withComponents cmps
+
+
+    /// The order as a continuous order.
+    let continuous (ord: Order) = { ord with Order.Schedule.IsContinuous = true }

@@ -141,7 +141,14 @@ never stops the prescriber without a reason.
 
 - Client.Core `OrderDisplay.fs`: `isPreparationSolved`. `isOpen` moves from inside `isSolved` to the module
   `OrderVariable`, so that both use it.
-- Client.Core `QuantityModePolicy.fs`: `decideFor` gives `Fixed` for the dose rate while the preparation is not solved.
+- Client.Core `QuantityModePolicy.fs`: `canChoose` is false for the dose rate while the preparation is not solved, and
+  `decideFor` gives `Fixed` for a field that cannot be chosen.
+- Client.Core `FieldOpenPolicy.fs`: `rateField` gives the rate texts to choose from, or the texts that are only shown
+  while the rate cannot be chosen. `Views/Order.fs` and `Views/NutritionSlot.fs` render its answer, so the list and the
+  recalculation of the rate are closed as well. The prototype does not have the read-only rate. The item dose and the
+  time can still be chosen from their lists.
+- Client.Core `OrderDisplay.fs`: `fixedTexts` takes the texts that a read-only field shows out of `Views/Order.fs`, so
+  that `rateField` shows a read-only rate the same way.
 - Client.Core `CompletedOrderPolicy.fs`: `isSolved` also asks for a solved preparation, so a nutrition slot with an
   open preparation is not completed and cannot be prescribed.
 - Client.Core `Lanes.fs`: `preparationSolved` for an order context, and `workbenchToPrescribe`, which gives the order
@@ -168,8 +175,12 @@ never stops the prescriber without a reason.
     second component quantity with several values, and a component quantity without values, with and without a maximum.
   - `QuantityModePolicyTests.fs`: a rate range is `Fixed` with an open preparation and `Navigable` with a solved one; a
     component quantity with several values stays `Selectable`.
-  - `DerivedStepPolicyTests.fs`: on a continuous order with a single rate and an item in several concentrations, the
-    item dose and the time are not stepped. This test is new; the prototype has none.
+    `canChoose` is false for the rate with an open preparation and true with a solved one, and true for a component
+    quantity. `OrderDisplayTests.fs`: `fixedTexts` shows several values as one range when none is selected.
+    `FieldOpenPolicyTests.fs`: `rateField` lists the rates with a solved preparation and shows them as one range with
+    an open one.
+  - `DerivedStepPolicyTests.fs`: with a single rate and an item in several concentrations, the item dose of a
+    continuous order and the time of a timed order are not stepped. These tests are new; the prototype has none.
   - `LanesTests.fs`: the prescribe adds an order and its linked order when both are solved, and sends nothing when
     either is not. `CompletedOrderPolicyTests.fs`: several concentrations are not completed.
   - `ScenarioNoticePolicyTests.fs`: the notice, and no notice with several dose quantities or a solved preparation.
@@ -180,7 +191,8 @@ never stops the prescriber without a reason.
 - In the app: the timed order of #2571, where the rate cannot be chosen until the volume is; an order with an excipient
   in two concentrations, which can be prescribed; an order with an open preparation in the order view and on the order
   plan, where the rate, the item dose and the time cannot be stepped; an order with a linked order; a nutrition slot
-  with an open preparation, with its notice; the mobile layout of the notice.
+  with an open preparation, with its notice; an order with several dose quantities and an open preparation, which
+  cannot be prescribed and shows no notice until the dose is chosen; the mobile layout of the notice.
 
 ### Step 3: list rows with an open preparation cannot be checked (client)
 

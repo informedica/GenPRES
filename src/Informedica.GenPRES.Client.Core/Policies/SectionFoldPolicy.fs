@@ -1,9 +1,9 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
 
-/// Decides whether the preparation of an order is open or folded: open only when every variable of the dosing
-/// section and of the administration section has a single value and a preparation variable has no single value,
-/// unless the user toggled the preparation.
+/// Decides whether the preparation of an order is open or folded: open when every variable of the dosing section
+/// and of the administration section has a single value and a preparation variable has no single value, or when the
+/// order asks to choose the preparation, unless the user toggled the preparation.
 module SectionFoldPolicy =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -186,9 +186,12 @@ module SectionFoldPolicy =
 
     /// Whether the rule opens the preparation: every variable of the dosing section, for the item that dosingItem
     /// picks, and of the administration section has a single value, and a preparation variable has no single value.
+    /// The preparation also opens when the order asks to choose the preparation, because the dose rate of a timed or
+    /// continuous order cannot be chosen before the preparation.
     let preparationOpens useAdjust componentName itemName ord =
-        doseAndAdministrationSolved useAdjust componentName itemName ord
-        && not (ord |> preparationVariables componentName itemName |> allSolved)
+        (doseAndAdministrationSolved useAdjust componentName itemName ord
+         && not (ord |> preparationVariables componentName itemName |> allSolved))
+        || ord |> ScenarioNoticePolicy.preparationNotice |> Option.isSome
 
 
     /// The fold of the preparation when first shown, without a user toggle.

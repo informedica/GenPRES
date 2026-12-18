@@ -63,9 +63,10 @@ type IOrderContext =
     abstract SelectScenario: string option -> unit
     /// The linked orders the link rules offer with the workbench order, each turned on or off.
     abstract Offers: OrderContextMachine.LinkedOffer[]
-    /// Whether the workbench order can be prescribed with its linked orders; false while a linked order
-    /// turned on is not narrowed to one scenario.
-    abstract Prescribable: bool
+    /// Whether the workbench order with the id can be prescribed with its linked orders; false while a linked
+    /// order turned on is not narrowed to one scenario, or while one of the orders has a preparation that is not
+    /// solved.
+    abstract Prescribable: orderId: string -> bool
     /// Turns the linked order at the index on or off.
     abstract TurnOffer: index: int * OrderContextMachine.OfferSwitch -> unit
     /// Sends a command to the linked order at the index.

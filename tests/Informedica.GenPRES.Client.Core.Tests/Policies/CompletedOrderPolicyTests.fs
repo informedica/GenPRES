@@ -11,6 +11,7 @@ module CompletedOrderPolicyTests =
     open Expecto.Flip
 
     module OrderFixtures = Informedica.GenPRES.Client.Core.Tests.OrderFixtures
+    module Preparation = Informedica.GenPRES.Client.Core.Tests.OrderFixtures.PreparationFixtures
 
 
     /// The context with the orderable quantity and the dose quantity of every scenario set to a single value; the
@@ -38,6 +39,24 @@ module CompletedOrderPolicyTests =
     let unsolved id = OrderFixtures.context id "TPN"
 
 
+    /// A solved context whose component has a single orderable quantity and an item with several concentrations.
+    let severalConcentrations id =
+        let ctx = solved id
+
+        { ctx with
+            Scenarios =
+                ctx.Scenarios
+                |> Array.map (fun sc ->
+                    { sc with
+                        Order =
+                            sc.Order
+                            |> Preparation.withComponents
+                                [ (Preparation.solved, [ Preparation.item Preparation.several ]) ]
+                    }
+                )
+        }
+
+
     [<Tests>]
     let tests =
         testList
@@ -48,6 +67,12 @@ module CompletedOrderPolicyTests =
                     [
                         test "a single scenario with every value set is solved" {
                             solved "s-1" |> CompletedOrderPolicy.isSolved |> Expect.isTrue "solved"
+                        }
+
+                        test "a single scenario with several component concentrations is not solved" {
+                            severalConcentrations "s-1"
+                            |> CompletedOrderPolicy.isSolved
+                            |> Expect.isFalse "the preparation is not solved"
                         }
 
                         test "a single scenario without a dose is not solved" {
@@ -66,6 +91,11 @@ module CompletedOrderPolicyTests =
                 testList
                     "isCompleted"
                     [
+                        test "a nutrition order with several component concentrations is not completed" {
+                            CompletedOrderPolicy.isCompleted (severalConcentrations "s-1") [||]
+                            |> Expect.isFalse "not completed"
+                        }
+
                         test "a solved order without linked orders is completed" {
                             CompletedOrderPolicy.isCompleted (solved "s-1") [||]
                             |> Expect.isTrue "completed"

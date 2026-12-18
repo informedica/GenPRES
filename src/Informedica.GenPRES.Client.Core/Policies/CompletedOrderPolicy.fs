@@ -11,11 +11,12 @@ module CompletedOrderPolicy =
 
 
     /// Whether the order context holds a single scenario whose order is solved: the frequency, the dose and the
-    /// other values of the order each have a single value.
+    /// other values of the order each have a single value, and so has the preparation, because the order plan
+    /// cannot change the preparation.
     let isSolved (ctx: OrderContext) =
         ctx
         |> OrderContext.contribution
-        |> Option.exists (_.Order >> OrderDisplay.isSolved)
+        |> Option.exists (fun sc -> OrderDisplay.isSolved sc.Order && OrderDisplay.isPreparationSolved sc.Order)
 
 
     /// Whether a main order and its linked orders turned on are completed: every one of them is solved.

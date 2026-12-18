@@ -1795,3 +1795,87 @@ let prescribeLinkedTests =
                 lanes.OrderContext |> turnedOn |> Expect.isEmpty "the workbench has none"
             }
         ]
+
+
+module PreparationGateFixtures =
+
+    module Preparation = Informedica.GenPRES.Client.Core.Tests.OrderFixtures.PreparationFixtures
+
+
+    /// The context with a component in each of its orders, whose orderable quantity is qty.
+    let withComponentQuantity qty (ctx: OrderContext) =
+        { ctx with
+            Scenarios =
+                ctx.Scenarios
+                |> Array.map (fun sc ->
+                    { sc with
+                        Order =
+                            sc.Order
+                            |> Preparation.withComponents [ (qty, [ Preparation.item Preparation.solved ]) ]
+                    }
+                )
+        }
+
+
+    /// The context with a component whose orderable quantity has a single value.
+    let solved = withComponentQuantity Preparation.solved
+
+
+    /// The context with a component whose orderable quantity has several values.
+    let notSolved = withComponentQuantity Preparation.several
+
+
+    /// The lanes with the main order on the workbench and the linked order turned on.
+    let withLinked main linked =
+        { Lanes.initial (Some draft) with
+            OrderPlan = shown
+            OrderContext = answered selectScenario main [| linked |] |> turnOn 0
+        }
+
+
+[<Tests>]
+let preparationGateTests =
+    let solved = PreparationGateFixtures.solved
+    let notSolved = PreparationGateFixtures.notSolved
+
+    testList
+        "only orders with a solved preparation enter the order plan"
+        [
+            test "the prescribe adds an order and its linked order, both with a solved preparation" {
+                let _, _, steps =
+                    PreparationGateFixtures.withLinked (solved atalurenMain) (solved atalurenEvening)
+                    |> Lanes.transition (counter ()) (LanesMsg.Prescribe("o-main", "r-3"))
+
+                steps
+                |> addedWithLinked
+                |> Expect.equal "o-main with o-avond" [ ("", [| "o-main" |], [| "o-avond" |]) ]
+            }
+
+            for name, main, linked in
+                [
+                    "the order", notSolved atalurenMain, solved atalurenEvening
+                    "the linked order", solved atalurenMain, notSolved atalurenEvening
+                ] do
+                test $"the prescribe does nothing while the preparation of %s{name} is not solved" {
+                    let lanes = PreparationGateFixtures.withLinked main linked
+
+                    let after, effects, steps =
+                        lanes |> Lanes.transition (counter ()) (LanesMsg.Prescribe("o-main", "r-3"))
+
+                    (effects, steps) |> Expect.equal "nothing is sent and the page stays" ([], [])
+                    after |> Expect.equal "the lanes as before" lanes
+                }
+
+            for name, main, linked, exp in
+                [
+                    "both orders with a solved preparation", solved atalurenMain, solved atalurenEvening, true
+                    "the order not solved", notSolved atalurenMain, solved atalurenEvening, false
+                    "the linked order not solved", solved atalurenMain, notSolved atalurenEvening, false
+                ] do
+                test $"the workbench order can be prescribed with %s{name}: %b{exp}" {
+                    PreparationGateFixtures.withLinked main linked
+                    |> Lanes.workbenchToPrescribe "o-main"
+                    |> Option.isSome
+                    |> Expect.equal "whether the order can be prescribed" exp
+                }
+        ]

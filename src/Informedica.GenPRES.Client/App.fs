@@ -599,7 +599,7 @@ type private Projection(state: State, dispatch: Msg -> unit) =
 
         member _.Offers = Client.workbenchOffers state
 
-        member _.Prescribable = Client.workbenchPrescribable state
+        member _.Prescribable orderId = Client.workbenchPrescribable orderId state
 
         member _.TurnOffer(index, switch) =
             match switch with

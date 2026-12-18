@@ -557,10 +557,10 @@ module Client =
     let workbenchOffers (state: ClientState) = state.Lanes.OrderContext |> OrderContextState.linkedOffers
 
 
-    /// Whether the workbench order can be prescribed with its linked orders; false while a linked order turned
-    /// on is not narrowed to one scenario.
-    let workbenchPrescribable (state: ClientState) =
-        state.Lanes.OrderContext |> OrderContextState.linkedToPrescribe |> Option.isSome
+    /// Whether the workbench order with the id can be prescribed with its linked orders; false while a linked order
+    /// turned on is not narrowed to one scenario, or while one of the orders has a preparation that is not solved.
+    let workbenchPrescribable orderId (state: ClientState) =
+        state.Lanes |> workbenchToPrescribe orderId |> Option.isSome
 
 
     /// The workbench dialog, if one is open.

@@ -739,6 +739,21 @@ module Order =
                 busy = isOrderLoading
             |}
 
+        // Shows the values xs in a field that cannot open.
+        let fixedFor lbl selected mark minWidth xs =
+            ViewHelpers.orderFixed
+                texts
+                false
+                true
+                false
+                lbl
+                selected
+                ignore
+                Components.QuantityField.Fixed
+                mark
+                minWidth
+                xs
+
         let selectFor field target lbl selected updateSelected mode mark minWidth xs =
             if PlanContextPolicy.canEdit props.editing field then
                 ViewHelpers.orderSelect
@@ -756,30 +771,7 @@ module Order =
                     minWidth
                     xs
             else
-                // Values with the same text are shown once in a field that cannot open. A field that can open keeps
-                // them, so that each value can be picked.
-                let xs = xs |> Array.distinctBy snd
-
-                // Several values with none picked would show blank in a field that cannot open, so the values
-                // show as one range from the first to the last.
-                let shown =
-                    if xs |> Array.length > 1 && selected |> Option.isNone then
-                        [| "fixed", $"%s{xs |> Array.head |> snd} – %s{xs |> Array.last |> snd}" |]
-                    else
-                        xs
-
-                ViewHelpers.orderFixed
-                    texts
-                    false
-                    true
-                    false
-                    lbl
-                    selected
-                    ignore
-                    Components.QuantityField.Fixed
-                    mark
-                    minWidth
-                    shown
+                xs |> OrderDisplay.fixedTexts selected |> fixedFor lbl selected mark minWidth
 
 
         // The steps of the orderable dose quantity.
@@ -1382,18 +1374,21 @@ module Order =
                     let stepper = doseRateStepper ord
 
                     let severity = ord.Orderable.Dose.Rate |> markOf
+                    let label = Terms.``Order Drip rate`` |> getTerm "drip rate"
 
-                    ord.Orderable.Dose.Rate
-                    |> OrderDisplay.OrderVariable.valueTextsByIncrement lang
-                    |> selectFor
-                        "ordDoseRate"
-                        (Models.OrderContext.Target.Orderable OrderableProperty.DoseRate)
-                        (Terms.``Order Drip rate`` |> getTerm "drip rate")
-                        None
-                        (ChangeOrderableDoseRate >> dispatch)
-                        stepper
-                        severity
-                        None
+                    match ord |> FieldOpenPolicy.rateField lang with
+                    | FieldOpenPolicy.RateField.Choosable xs ->
+                        xs
+                        |> selectFor
+                            "ordDoseRate"
+                            (Models.OrderContext.Target.Orderable OrderableProperty.DoseRate)
+                            label
+                            None
+                            (ChangeOrderableDoseRate >> dispatch)
+                            stepper
+                            severity
+                            None
+                    | FieldOpenPolicy.RateField.ReadOnly xs -> xs |> fixedFor label None severity None
                 | _ -> null
 
             let timeSelect =
@@ -1443,6 +1438,21 @@ module Order =
                         |}
 
             let whileOpen field = if preparationOpen then field else null
+
+            // Asks to choose the preparation once the dose is chosen and the preparation is still not solved:
+            // until then the rate is fixed and the order cannot be prescribed.
+            let preparationNotice =
+                match shownOrder |> Option.bind ScenarioNoticePolicy.preparationNotice with
+                | Some term ->
+                    Components.Notice.View
+                        {|
+                            kind = Components.Notice.Kind.Info
+                            title = None
+                            message = term |> getTerm (ScenarioNoticePolicy.english term)
+                            action = None
+                            onClose = None
+                        |}
+                | None -> null
 
             // The argumentation field, last: shown when the rules mark the order or a text is present, and
             // limited to the maximum length of the policy.
@@ -1497,6 +1507,7 @@ module Order =
                     substPerTimeSelect
                     substRateSelect
                     preparationDivider
+                    preparationNotice
                     whileOpen compOrdQtySelect
                     whileOpen substCompConcSelect
                     whileOpen substOrdQtySelect

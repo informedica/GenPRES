@@ -7,6 +7,7 @@ open Expecto
 open Expecto.Flip
 open Informedica.GenPRES.Shared.Types
 open Informedica.GenPRES.Client.Core.Tests
+open Informedica.GenPRES.Client.Core.Tests.OrderFixtures.PreparationFixtures
 
 
 /// A translator that shows which term was asked for, so a test can assert terms, not prose.
@@ -64,5 +65,26 @@ let tests =
                         |]
                         [| Caution [| Normal(named Terms.``Prescribe Notice No preparation``) |] |]
                     |]
+            }
+
+            test "the notice asks to choose the preparation once the dose quantity has a single value" {
+                order [ (several, [ item solved ]) ]
+                |> withDoseQuantity solved
+                |> ScenarioNoticePolicy.preparationNotice
+                |> Expect.equal "the notice" (Some Terms.``Prescribe Notice Choose preparation``)
+            }
+
+            test "no notice about the preparation while the dose quantity has several values" {
+                order [ (several, [ item solved ]) ]
+                |> withDoseQuantity several
+                |> ScenarioNoticePolicy.preparationNotice
+                |> Expect.isNone "no notice"
+            }
+
+            test "no notice about the preparation once the preparation is solved" {
+                order [ (solved, [ item solved ]) ]
+                |> withDoseQuantity solved
+                |> ScenarioNoticePolicy.preparationNotice
+                |> Expect.isNone "no notice"
             }
         ]

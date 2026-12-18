@@ -251,6 +251,15 @@ module QuantityModePolicyTests =
                             |> QuantityModePolicy.decideFor QuantityModePolicy.Field.DoseQuantity ord
                             |> Expect.equal "should be Fixed" QuantityModePolicy.Mode.Fixed
                         }
+
+                        test
+                            "a component quantity with several values is Selectable while the preparation is not solved" {
+                            let ord = order [ unsolvedVar ] solvedVar
+
+                            ord.Orderable.Components[0].OrderableQuantity
+                            |> QuantityModePolicy.decideFor QuantityModePolicy.Field.ComponentQuantity ord
+                            |> Expect.equal "should be Selectable" QuantityModePolicy.Mode.Selectable
+                        }
                     ]
 
                 testList
@@ -284,6 +293,48 @@ module QuantityModePolicyTests =
                             continuousOrder solvedVar unsolvedVar
                             |> OrderDisplay.isSolved
                             |> Expect.isFalse "should not be solved"
+                        }
+
+                        test "a rate range is Fixed while the component quantity has several values" {
+                            let ord = continuousOrder boundedVar unsolvedVar
+
+                            ord.Orderable.Dose.Rate
+                            |> QuantityModePolicy.decideFor QuantityModePolicy.Field.DoseRate ord
+                            |> Expect.equal "should be Fixed" QuantityModePolicy.Mode.Fixed
+                        }
+
+                        test "a rate with several values is Fixed while the component quantity has several values" {
+                            let ord = continuousOrder unsolvedVar unsolvedVar
+
+                            ord.Orderable.Dose.Rate
+                            |> QuantityModePolicy.decideFor QuantityModePolicy.Field.DoseRate ord
+                            |> Expect.equal "should be Fixed" QuantityModePolicy.Mode.Fixed
+                        }
+
+                        test "a rate range is Navigable once the preparation is solved" {
+                            let ord = continuousOrder boundedVar openVar
+
+                            ord.Orderable.Dose.Rate
+                            |> QuantityModePolicy.decideFor QuantityModePolicy.Field.DoseRate ord
+                            |> Expect.equal "should be Navigable" QuantityModePolicy.Mode.Navigable
+                        }
+
+                        test "the rate cannot be chosen while the component quantity has several values" {
+                            continuousOrder unsolvedVar unsolvedVar
+                            |> QuantityModePolicy.canChoose QuantityModePolicy.Field.DoseRate
+                            |> Expect.isFalse "should not be choosable"
+                        }
+
+                        test "the rate can be chosen once the preparation is solved" {
+                            continuousOrder unsolvedVar openVar
+                            |> QuantityModePolicy.canChoose QuantityModePolicy.Field.DoseRate
+                            |> Expect.isTrue "should be choosable"
+                        }
+
+                        test "the component quantity can be chosen while the preparation is not solved" {
+                            continuousOrder unsolvedVar unsolvedVar
+                            |> QuantityModePolicy.canChoose QuantityModePolicy.Field.ComponentQuantity
+                            |> Expect.isTrue "should be choosable"
                         }
 
                         test "a single rate with an increment is Stepable when the quantities are open" {

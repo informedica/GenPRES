@@ -18,6 +18,7 @@ module Lanes =
     open OrderContextMachine
 
     module SharedOrderContext = Informedica.GenPRES.Shared.Models.OrderContext
+    module OrderDisplay = Informedica.GenPRES.Client.Core.Models.OrderDisplay
 
 
     /// The states of all state machines of the client.
@@ -114,6 +115,26 @@ module Lanes =
     /// Replaces the nutrition slot with the id, keeping its position.
     let withSlot id next (lanes: LanesState) =
         { lanes with Slots = lanes.Slots |> List.map (fun (i, s) -> i, (if i = id then next else s)) }
+
+
+    /// Whether the order context holds a single scenario whose order has a solved preparation.
+    let preparationSolved (ctx: OrderContext) =
+        ctx
+        |> SharedOrderContext.contribution
+        |> Option.exists (_.Order >> OrderDisplay.isPreparationSolved)
+
+
+    /// Returns the workbench order context narrowed to the order with the id, and the linked orders turned on, when
+    /// they can be prescribed: every linked order turned on is narrowed to one scenario, and every one of the orders
+    /// has a solved preparation, because the order plan cannot change the preparation. None otherwise.
+    let workbenchToPrescribe orderId (lanes: LanesState) =
+        match
+            lanes.OrderContext |> OrderContextState.narrowedTo orderId,
+            lanes.OrderContext |> OrderContextState.linkedToPrescribe
+        with
+        | Some ctx, Some linked when Array.append [| ctx |] linked |> Array.forall preparationSolved ->
+            Some(ctx, linked)
+        | _ -> None
 
 
     /// Returns each completed nutrition slot as its order context, narrowed to the single scenario and carrying the
@@ -267,13 +288,9 @@ module Lanes =
         // the order. Nothing changes the workbench meanwhile: a plan request disables every page except the
         // nutrition page and locks the menu.
         | LanesMsg.Prescribe(orderId, request) ->
-            // A linked order that is turned on but not narrowed to one scenario stops the prescribe.
-            match
-                lanes.OrderContext |> OrderContextState.narrowedTo orderId,
-                lanes.OrderContext |> OrderContextState.linkedToPrescribe
-            with
-            | Some ctx, Some linked -> lanes |> addToPlan None (OrderPlanChange.Add(ctx, linked)) request
-            | _ -> lanes, [], []
+            match lanes |> workbenchToPrescribe orderId with
+            | Some(ctx, linked) -> lanes |> addToPlan None (OrderPlanChange.Add(ctx, linked)) request
+            | None -> lanes, [], []
         // As for the workbench, the plan page opens at once, but only when the plan request was sent.
         | LanesMsg.PrescribeContexts(contexts, request) ->
             lanes

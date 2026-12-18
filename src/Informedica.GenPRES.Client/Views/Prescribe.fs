@@ -50,6 +50,10 @@ module Prescribe =
     let private textTableContainerSx = {| overflowX = "auto" |}
 
 
+    /// The margin of the notice that asks to choose the preparation first, on the side of the card content.
+    let private preparationNoticeSx = {| marginX = 1 |}
+
+
     let private textTableSx =
         {|
             tableLayout = "auto"
@@ -493,8 +497,9 @@ module Prescribe =
                     | OrderPlanView.Changing _ -> true
 
                 // Disabled while the plan is busy, when the plan has the order already, or when the order
-                // context is not prescribable, such as with an offer turned on that is not narrowed to one scenario.
-                let prescribeDisabled = planBusy || inPlan || not envOrderContext.Prescribable
+                // context is not prescribable, such as with an offer turned on that is not narrowed to one scenario
+                // or an order whose preparation is not solved.
+                let prescribeDisabled = planBusy || inPlan || not (envOrderContext.Prescribable sc.Order.Id)
 
                 // Selects the scenario and narrows the workbench to it, which calculates it.
                 let handleEditClick () =
@@ -602,6 +607,28 @@ module Prescribe =
                     </React.Fragment>
                     """
 
+                // Asks to choose the preparation once the dose is chosen and the preparation is still not
+                // solved, the reason the prescribe button is disabled.
+                let preparationNotice =
+                    match sc.Order |> ScenarioNoticePolicy.preparationNotice with
+                    | Some term ->
+                        let notice =
+                            Components.Notice.View
+                                {|
+                                    kind = Components.Notice.Kind.Info
+                                    title = None
+                                    message = term |> noticeTr
+                                    action = None
+                                    onClose = None
+                                |}
+
+                        JSX.jsx
+                            $"""
+                        import Box from '@mui/material/Box';
+                        <Box sx={preparationNoticeSx}>{notice}</Box>
+                        """
+                    | None -> null
+
                 let actions =
                     Components.ActionBar.View
                         {|
@@ -639,6 +666,7 @@ module Prescribe =
                         <CardContent sx={ {| padding = 0 |} }>
                             {content}
                         </CardContent>
+                        {preparationNotice}
                         <CardActions>
                             {actions}
                         </CardActions>
