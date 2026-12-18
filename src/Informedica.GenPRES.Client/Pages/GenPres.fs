@@ -104,6 +104,15 @@ module GenPres =
             |})
         =
 
+        // The shell shows the page through a deferred value. The render for a click that changes the page still shows
+        // the old page, so it is short, and React renders the new page after that, in a transition. The deferred value
+        // is the index of the page in the list of pages, because a union case can be a new object on every render and
+        // the deferred value compares by reference.
+        let pageIndex = Hooks.useDeferredValue (Page.all |> List.findIndex ((=) props.page))
+        let deferredPage = Page.all[pageIndex]
+        let pagePending = deferredPage <> props.page
+        let props = {| props with page = deferredPage |}
+
         let context: Global.Context = React.useContext Global.context
         let lang = context.Localization
         let isMobile = Mui.Hooks.useIsMobile ()
@@ -323,6 +332,19 @@ module GenPres =
             | Global.Pages.Settings -> Views.Settings.View appEnvProps
             | Global.Pages.Help -> Views.Help.View appEnvProps
 
+        // The element of the page of the last commit. A layout effect stores it after a commit only, because a
+        // transition render that React leaves or starts again must not set it.
+        let committedPageView = React.useRef pageView
+
+        React.useLayoutEffect (fun () ->
+            if not pagePending then
+                committedPageView.current <- pageView
+        )
+
+        // While the new page renders in the transition, the shell shows the page of the last commit. React skips the
+        // same element, so the old page does not render again with the state the message left it in.
+        let shownPageView = if pagePending then committedPageView.current else pageView
+
         // The whole page is disabled while a pending request can change it.
         let pageDisabled = pageBusy.Page props.page
 
@@ -337,7 +359,7 @@ module GenPres =
                             $"""
                         import Box from '@mui/material/Box';
                         <Box id="page-box" sx={sxPageBox}>
-                            {pageView}
+                            {shownPageView}
                         </Box>
                         """
                 |}
