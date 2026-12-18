@@ -87,4 +87,28 @@ let tests =
                 |> ScenarioNoticePolicy.preparationNotice
                 |> Expect.isNone "no notice"
             }
+
+            test "no notice about the preparation while the adjusted dose rate of an item has several values" {
+                order [ (several, [ item solved |> withItemRate noRate several ]) ]
+                |> continuous
+                |> withDoseQuantity solved
+                |> ScenarioNoticePolicy.preparationNotice
+                |> Expect.isNone "no notice"
+            }
+
+            test "no notice about the preparation while the dose rate of an item is a range" {
+                order [ (several, [ item solved |> withItemRate withMaximum noRate ]) ]
+                |> continuous
+                |> withDoseQuantity solved
+                |> ScenarioNoticePolicy.preparationNotice
+                |> Expect.isNone "no notice"
+            }
+
+            test "the notice asks to choose the preparation once the dose rate of every item is chosen" {
+                order [ (several, [ item several |> withItemRate solved solved ]) ]
+                |> continuous
+                |> withDoseQuantity solved
+                |> ScenarioNoticePolicy.preparationNotice
+                |> Expect.equal "the notice" (Some Terms.``Prescribe Notice Choose preparation``)
+            }
         ]

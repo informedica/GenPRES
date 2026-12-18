@@ -101,6 +101,10 @@ module OrderDisplay =
             | None -> ovar.Variable.Min.IsSome && ovar.Variable.Max.IsSome
 
 
+        /// Whether the order variable still has to be chosen: it has no single value, but several values or a range.
+        let hasToBeChosen ovar = ovar |> isSolved |> not && ovar |> hasValsOrRange
+
+
         let isNavigable (ovar: OrderVariable) =
             if ovar |> isSolved then
                 false
@@ -211,6 +215,16 @@ module OrderDisplay =
             && cmp.Items |> Array.forall isSolvedItem
 
         ord.Orderable.Components |> Array.forall isSolvedComponent
+
+
+    /// Whether the dose rate of an item of the order, per time or per time and kg or m2, still has to be chosen.
+    let hasItemDoseRateToChoose (ord: Order) =
+        ord.Orderable.Components
+        |> Array.collect _.Items
+        |> Array.exists (fun itm ->
+            itm.Dose.Rate |> OrderVariable.hasToBeChosen
+            || itm.Dose.RateAdjust |> OrderVariable.hasToBeChosen
+        )
 
 
     /// Turns a single value per hour into the value per day: 24 times the value, with uur or hour in the unit
