@@ -1253,7 +1253,7 @@ let emergencyListTests =
                     ]
             }
 
-            test "a resource reload queries the list again for the current query" {
+            test "a resource reload does not query the list, which the client queries again" {
                 let _, effects =
                     run
                         [
@@ -1261,14 +1261,6 @@ let emergencyListTests =
                             landedList 1 (answered [| row "adrenaline" |])
                             LoaderMsg.ResourcesReloaded
                         ]
-
-                effects
-                |> fetches
-                |> Expect.equal "fetched again" [ LoaderEffect.FetchEmergencyList(2, withAge) ]
-            }
-
-            test "a resource reload without a query does not query the list" {
-                let _, effects = run [ LoaderMsg.ResourcesReloaded ]
 
                 effects |> fetches |> Expect.isEmpty "no request"
             }
@@ -1451,7 +1443,7 @@ let continuousListTests =
                 state.ContinuousList |> Expect.equal "the rows" (Resolved [| row "morfine" |])
             }
 
-            test "a resource reload queries the list again for the current query" {
+            test "a resource reload does not query the list, which the client queries again" {
                 let _, effects =
                     run
                         [
@@ -1459,14 +1451,6 @@ let continuousListTests =
                             landedContinuous 1 (answered [| row "morfine" |])
                             LoaderMsg.ResourcesReloaded
                         ]
-
-                effects
-                |> continuousFetches
-                |> Expect.equal "fetched again" [ LoaderEffect.FetchContinuousList(2, located) ]
-            }
-
-            test "a resource reload without a query does not query the list" {
-                let _, effects = run [ LoaderMsg.ResourcesReloaded ]
 
                 effects |> continuousFetches |> Expect.isEmpty "no request"
             }

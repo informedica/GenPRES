@@ -890,26 +890,51 @@ let listFetches (_, effects, _) =
     )
 
 
-[<Tests>]
-let emergencyListQueryTests =
-    testList
-        "the emergency list query the client sends"
+/// The message of a finished resource reload.
+let reloaded = ClientMsg.Admin(AdminMsg.Landed(Landing.Reload(Ok AdminResponse.ResourcesReloaded)))
+
+
+/// A row of the emergency list with an order with a solved preparation, so the row can be checked.
+let adrenalineRow =
+    { Intervention.emptyIntervention with OrderContext = Some(context "c-1" "adrenaline" |> PreparationGate.solved) }
+
+
+/// The client on the life support page with the emergency list loaded for the patient with an age. The list
+/// has one row.
+let emergencyListLoaded () =
+    withPageAndPatient Page.Page.LifeSupport None
+    |> play
         [
-            test "is the patient while the list page is shown and the patient has an age" {
+            ClientMsg.Loader(LoaderMsg.PatientSet(Some draft))
+            landed (Landing.EmergencyList(1, None, answered [| adrenalineRow |]))
+        ]
+    |> stateOf
+
+
+/// The patient with an age of eleven years.
+let older = { draft with Age = Some { ten with Age.Years = 11<year> } }
+
+
+[<Tests>]
+let emergencyListTests =
+    testList
+        "the emergency list"
+        [
+            test "is calculated for a patient with an age" {
                 withPageAndPatient Page.Page.LifeSupport (Some draft)
-                |> emergencyListQuery
+                |> emergencyListPatient
                 |> Expect.equal "the patient" (Some draft)
             }
 
-            test "is the patient while the list page is shown and the patient is marked as an adult" {
+            test "is calculated for a patient marked as an adult" {
                 let adult = { PatientData.empty with AdultMark = AdultMark.MarkableAdult true }
 
                 withPageAndPatient Page.Page.LifeSupport (Some adult)
-                |> emergencyListQuery
+                |> emergencyListPatient
                 |> Expect.equal "the patient" (Some adult)
             }
 
-            test "is the patient while the list page is shown and the patient has a measured weight and height" {
+            test "is calculated for a patient with a measured weight and height" {
                 let measured =
                     { PatientData.empty with
                         Weight = { PatientData.empty.Weight with Measured = Some 10000<gram> }
@@ -917,35 +942,29 @@ let emergencyListQueryTests =
                     }
 
                 withPageAndPatient Page.Page.LifeSupport (Some measured)
-                |> emergencyListQuery
+                |> emergencyListPatient
                 |> Expect.equal "the patient" (Some measured)
             }
 
-            test "is None for a patient with a weight but without an age and a height" {
+            test "is not calculated for a patient with a weight but without an age and a height" {
                 let weighed =
                     { PatientData.empty with Weight = { PatientData.empty.Weight with Measured = Some 10000<gram> } }
 
                 withPageAndPatient Page.Page.LifeSupport (Some weighed)
-                |> emergencyListQuery
-                |> Expect.isNone "no query"
+                |> emergencyListPatient
+                |> Expect.isNone "no patient data"
             }
 
-            test "is None for a patient without data" {
+            test "is not calculated for a patient without data" {
                 withPageAndPatient Page.Page.LifeSupport (Some PatientData.empty)
-                |> emergencyListQuery
-                |> Expect.isNone "no query"
+                |> emergencyListPatient
+                |> Expect.isNone "no patient data"
             }
 
-            test "is None without a patient" {
+            test "is not calculated without a patient" {
                 withPageAndPatient Page.Page.LifeSupport None
-                |> emergencyListQuery
-                |> Expect.isNone "no query"
-            }
-
-            test "is None on another page" {
-                withPageAndPatient Page.Page.Prescribe (Some draft)
-                |> emergencyListQuery
-                |> Expect.isNone "no query"
+                |> emergencyListPatient
+                |> Expect.isNone "no patient data"
             }
 
             test "a patient answer on the list page requests the list" {
@@ -963,31 +982,154 @@ let emergencyListQueryTests =
             }
 
             test "the same patient answer again requests nothing" {
-                withPageAndPatient Page.Page.LifeSupport None
-                |> play [ ClientMsg.Loader(LoaderMsg.PatientSet(Some draft)) ]
-                |> stateOf
+                emergencyListLoaded ()
                 |> play [ ClientMsg.Loader(LoaderMsg.PatientSet(Some draft)) ]
                 |> listFetches
                 |> Expect.isEmpty "nothing"
             }
 
-            test "moving to the list page with a patient requests the list" {
+            test "a patient data update on the list page requests the list" {
+                emergencyListLoaded ()
+                |> play [ ClientMsg.Loader(LoaderMsg.PatientSet(Some older)) ]
+                |> listFetches
+                |> Expect.equal "requested" [ older ]
+            }
+
+            test "patient data that are not enough to calculate with empty the rows" {
+                emergencyListLoaded ()
+                |> play [ ClientMsg.Loader(LoaderMsg.PatientSet(Some PatientData.empty)) ]
+                |> stateOf
+                |> _.Loader.EmergencyList
+                |> Expect.equal "emptied" HasNotStartedYet
+            }
+
+            test "a patient data update on another page empties the rows without a request" {
+                let state, effects, steps =
+                    emergencyListLoaded ()
+                    |> play
+                        [
+                            ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe)
+                            ClientMsg.Loader(LoaderMsg.PatientSet(Some older))
+                        ]
+
+                state.Loader.EmergencyList |> Expect.equal "emptied" HasNotStartedYet
+                (state, effects, steps) |> listFetches |> Expect.isEmpty "nothing requested"
+            }
+
+            test "moving to the list page with an empty list requests the list" {
                 withPageAndPatient Page.Page.Prescribe (Some draft)
                 |> play [ ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.LifeSupport) ]
                 |> listFetches
                 |> Expect.equal "requested" [ draft ]
             }
 
-            test "leaving the list page clears the rows" {
+            test "moving to the list page after a patient data update elsewhere requests the list" {
+                emergencyListLoaded ()
+                |> play
+                    [
+                        ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe)
+                        ClientMsg.Loader(LoaderMsg.PatientSet(Some older))
+                        ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.LifeSupport)
+                    ]
+                |> listFetches
+                |> Expect.equal "requested" [ older ]
+            }
+
+            test "leaving the list page keeps the rows" {
+                emergencyListLoaded ()
+                |> play [ ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe) ]
+                |> stateOf
+                |> _.Loader.EmergencyList
+                |> Expect.equal "the rows" (Resolved [| adrenalineRow |])
+            }
+
+            test "moving to the list page again for the same patient data requests nothing" {
+                emergencyListLoaded ()
+                |> play
+                    [
+                        ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe)
+                        ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.LifeSupport)
+                    ]
+                |> listFetches
+                |> Expect.isEmpty "nothing"
+            }
+
+            test "leaving the list page and coming back keeps the checked rows" {
+                emergencyListLoaded ()
+                |> play
+                    [
+                        ClientMsg.Loader(LoaderMsg.CheckEmergencyListRows [| 1 |])
+                        ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe)
+                        ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.LifeSupport)
+                    ]
+                |> stateOf
+                |> _.Loader.EmergencyListChecked
+                |> Expect.equal "still checked" [| 1 |]
+            }
+
+            test "an answer that lands after leaving the list page is shown" {
                 withPageAndPatient Page.Page.LifeSupport None
                 |> play
                     [
                         ClientMsg.Loader(LoaderMsg.PatientSet(Some draft))
                         ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe)
+                        landed (Landing.EmergencyList(1, None, answered [||]))
                     ]
                 |> stateOf
                 |> _.Loader.EmergencyList
-                |> Expect.equal "cleared" HasNotStartedYet
+                |> Expect.equal "the rows" (Resolved [||])
+            }
+
+            test "a failed request does not request the list again by itself" {
+                withPageAndPatient Page.Page.LifeSupport None
+                |> play
+                    [
+                        ClientMsg.Loader(LoaderMsg.PatientSet(Some draft))
+                        landed (Landing.EmergencyList(1, None, Error [| "down" |]))
+                    ]
+                |> listFetches
+                |> Expect.isEmpty "nothing"
+            }
+
+            test "moving to the list page after a failed request requests the list again" {
+                withPageAndPatient Page.Page.LifeSupport None
+                |> play
+                    [
+                        ClientMsg.Loader(LoaderMsg.PatientSet(Some draft))
+                        landed (Landing.EmergencyList(1, None, Error [| "down" |]))
+                        ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe)
+                        ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.LifeSupport)
+                    ]
+                |> listFetches
+                |> Expect.equal "requested again" [ draft ]
+            }
+
+            test "a resource reload on the list page requests the list again" {
+                emergencyListLoaded ()
+                |> play [ reloaded ]
+                |> listFetches
+                |> Expect.equal "requested again" [ draft ]
+            }
+
+            test "a resource reload on another page empties the rows without a request" {
+                let state, effects, steps =
+                    emergencyListLoaded ()
+                    |> play [ ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe); reloaded ]
+
+                state.Loader.EmergencyList |> Expect.equal "emptied" HasNotStartedYet
+                (state, effects, steps) |> listFetches |> Expect.isEmpty "nothing requested"
+            }
+
+            test "moving to the list page after a resource reload elsewhere requests the list" {
+                emergencyListLoaded ()
+                |> play
+                    [
+                        ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe)
+                        reloaded
+                        ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.LifeSupport)
+                    ]
+                |> listFetches
+                |> Expect.equal "requested" [ draft ]
             }
         ]
 
@@ -1006,39 +1148,44 @@ let continuousFetches (_, effects, _) =
     )
 
 
-[<Tests>]
-let continuousListQueryTests =
-    testList
-        "the continuous list query the client sends"
+/// The client on the continuous medication page with the list loaded for the patient with a Location.
+let continuousListLoaded () =
+    withPageAndPatient Page.Page.ContinuousMeds None
+    |> play
         [
-            test "is the patient while the list page is shown and the patient has a Location and an age" {
+            ClientMsg.Loader(LoaderMsg.PatientSet(Some located))
+            landed (Landing.ContinuousList(1, None, answered [||]))
+        ]
+    |> stateOf
+
+
+[<Tests>]
+let continuousListTests =
+    testList
+        "the continuous medication list"
+        [
+            test "is calculated for a patient with a Location and an age" {
                 withPageAndPatient Page.Page.ContinuousMeds (Some located)
-                |> continuousListQuery
+                |> continuousListPatient
                 |> Expect.equal "the patient" (Some located)
             }
 
-            test "is None for a patient without a Location" {
+            test "is not calculated for a patient without a Location" {
                 withPageAndPatient Page.Page.ContinuousMeds (Some draft)
-                |> continuousListQuery
-                |> Expect.isNone "no query"
+                |> continuousListPatient
+                |> Expect.isNone "no patient data"
             }
 
-            test "is None for a patient with a Location but without data the server can calculate with" {
+            test "is not calculated for a patient with a Location but without data the server can calculate with" {
                 withPageAndPatient Page.Page.ContinuousMeds (Some { PatientData.empty with Location = Some "UMCU" })
-                |> continuousListQuery
-                |> Expect.isNone "no query"
+                |> continuousListPatient
+                |> Expect.isNone "no patient data"
             }
 
-            test "is None without a patient" {
+            test "is not calculated without a patient" {
                 withPageAndPatient Page.Page.ContinuousMeds None
-                |> continuousListQuery
-                |> Expect.isNone "no query"
-            }
-
-            test "is None on another page" {
-                withPageAndPatient Page.Page.LifeSupport (Some located)
-                |> continuousListQuery
-                |> Expect.isNone "no query"
+                |> continuousListPatient
+                |> Expect.isNone "no patient data"
             }
 
             test "a patient answer on the list page requests the list" {
@@ -1048,32 +1195,82 @@ let continuousListQueryTests =
                 |> Expect.equal "requested" [ located ]
             }
 
-            test "the same patient answer again requests nothing" {
-                withPageAndPatient Page.Page.ContinuousMeds None
-                |> play [ ClientMsg.Loader(LoaderMsg.PatientSet(Some located)) ]
-                |> stateOf
+            test "a patient answer on another page requests nothing" {
+                withPageAndPatient Page.Page.Prescribe None
                 |> play [ ClientMsg.Loader(LoaderMsg.PatientSet(Some located)) ]
                 |> continuousFetches
                 |> Expect.isEmpty "nothing"
             }
 
-            test "moving to the list page with a patient requests the list" {
+            test "the same patient answer again requests nothing" {
+                continuousListLoaded ()
+                |> play [ ClientMsg.Loader(LoaderMsg.PatientSet(Some located)) ]
+                |> continuousFetches
+                |> Expect.isEmpty "nothing"
+            }
+
+            test "a patient data update on another page empties the rows without a request" {
+                let state, effects, steps =
+                    continuousListLoaded ()
+                    |> play
+                        [
+                            ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe)
+                            ClientMsg.Loader(LoaderMsg.PatientSet(Some { located with Age = older.Age }))
+                        ]
+
+                state.Loader.ContinuousList |> Expect.equal "emptied" HasNotStartedYet
+                (state, effects, steps)
+                |> continuousFetches
+                |> Expect.isEmpty "nothing requested"
+            }
+
+            test "moving to the list page with an empty list requests the list" {
                 withPageAndPatient Page.Page.Prescribe (Some located)
                 |> play [ ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.ContinuousMeds) ]
                 |> continuousFetches
                 |> Expect.equal "requested" [ located ]
             }
 
-            test "leaving the list page clears the rows" {
+            test "moving to the list page again for the same patient data requests nothing" {
+                continuousListLoaded ()
+                |> play
+                    [
+                        ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe)
+                        ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.ContinuousMeds)
+                    ]
+                |> continuousFetches
+                |> Expect.isEmpty "nothing"
+            }
+
+            test "moving to the list page after a failed request requests the list again" {
                 withPageAndPatient Page.Page.ContinuousMeds None
                 |> play
                     [
                         ClientMsg.Loader(LoaderMsg.PatientSet(Some located))
+                        landed (Landing.ContinuousList(1, None, Error [| "down" |]))
                         ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe)
+                        ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.ContinuousMeds)
                     ]
-                |> stateOf
-                |> _.Loader.ContinuousList
-                |> Expect.equal "cleared" HasNotStartedYet
+                |> continuousFetches
+                |> Expect.equal "requested again" [ located ]
+            }
+
+            test "a resource reload on the list page requests the list again" {
+                continuousListLoaded ()
+                |> play [ reloaded ]
+                |> continuousFetches
+                |> Expect.equal "requested again" [ located ]
+            }
+
+            test "a resource reload on another page empties the rows without a request" {
+                let state, effects, steps =
+                    continuousListLoaded ()
+                    |> play [ ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.Prescribe); reloaded ]
+
+                state.Loader.ContinuousList |> Expect.equal "emptied" HasNotStartedYet
+                (state, effects, steps)
+                |> continuousFetches
+                |> Expect.isEmpty "nothing requested"
             }
         ]
 
@@ -1144,6 +1341,47 @@ let emergencyListCheckedTests =
                 withChecked HasNotStartedYet [| 2 |]
                 |> emergencyListCheckedContexts
                 |> Expect.isEmpty "none"
+            }
+        ]
+
+
+[<Tests>]
+let prescribedRowsTests =
+    let solved = context "c-1" "adrenaline" |> PreparationGate.solved
+
+    // The client with a row of both lists checked, with or without an order plan to prescribe to.
+    let withChecked plan =
+        let state = initial Url.none
+
+        { state with
+            Lanes = { Lanes.initial (Some draft) with OrderPlan = plan }
+            Loader =
+                { state.Loader with
+                    EmergencyListChecked = [| 1 |]
+                    ContinuousListChecked = [| 1 |]
+                }
+        }
+
+    let checkedRows state =
+        state.Loader.EmergencyListChecked, state.Loader.ContinuousListChecked
+
+    testList
+        "the checked rows after a prescribe from a list"
+        [
+            test "are cleared in both lists when the order plan request is sent" {
+                withChecked (OrderPlanState.settled patient one None)
+                |> play [ ClientMsg.Lanes(LanesMsg.PrescribeContexts([| solved |], "r-1")) ]
+                |> stateOf
+                |> checkedRows
+                |> Expect.equal "cleared" ([||], [||])
+            }
+
+            test "stay checked when no order plan request is sent" {
+                withChecked OrderPlanState.noPatientData
+                |> play [ ClientMsg.Lanes(LanesMsg.PrescribeContexts([| solved |], "r-1")) ]
+                |> stateOf
+                |> checkedRows
+                |> Expect.equal "still checked" ([| 1 |], [| 1 |])
             }
         ]
 
