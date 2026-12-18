@@ -323,4 +323,32 @@ module IntentPolicyTests =
                     |> List.exists IntentPolicy.isReCalc
                     |> Expect.isFalse "nothing else"
                 }
+
+                test "reCalcCommand is the inverse of reCalcTarget" {
+                    [
+                        Ctx.Target.Schedule ScheduleProperty.Time
+                        Ctx.Target.Orderable OrderableProperty.Quantity
+                        Ctx.Target.Component("cmp", ComponentProperty.DoseQuantityAdjust)
+                        itemTarget ItemProperty.DoseRate
+                    ]
+                    |> List.map (fun t -> t |> IntentPolicy.reCalcCommand |> IntentPolicy.reCalcTarget = Some t)
+                    |> Expect.allEqual "every target comes back" true
+                }
+
+                test "setNthCommand picks the value of the variable the target addresses" {
+                    [
+                        IntentPolicy.setNthCommand (Ctx.Target.Schedule ScheduleProperty.Time) 1
+                        IntentPolicy.setNthCommand (Ctx.Target.Orderable OrderableProperty.Quantity) 2
+                        IntentPolicy.setNthCommand (Ctx.Target.Component("cmp", ComponentProperty.DoseQuantityAdjust)) 3
+                        IntentPolicy.setNthCommand (itemTarget ItemProperty.DoseRate) 4
+                    ]
+                    |> Expect.equal
+                        "a command per kind of target"
+                        [
+                            OrderViewCommand.SetNthScheduleProperty(ScheduleProperty.Time, 1)
+                            OrderViewCommand.SetNthOrderableProperty(OrderableProperty.Quantity, 2)
+                            OrderViewCommand.SetNthComponentProperty("cmp", ComponentProperty.DoseQuantityAdjust, 3)
+                            OrderViewCommand.SetNthItemProperty("cmp", "itm", ItemProperty.DoseRate, 4)
+                        ]
+                }
             ]

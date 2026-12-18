@@ -20,3 +20,7 @@ module NumberText =
         | German
         | Spanish
         | Italian -> text
+
+
+    /// Formats d in the language lang with all its decimals, for a value that must not be rounded.
+    let exact lang d = d |> ofDecimal lang -1

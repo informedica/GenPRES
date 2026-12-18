@@ -4221,6 +4221,42 @@ let weightTextTests =
         ]
 
 
+[<Tests>]
+let weightOrUnknownTests =
+    let withWeight measured estimated =
+        { PatientData.empty with
+            Weight =
+                { PatientData.empty.Weight with
+                    Measured = measured
+                    Estimated = estimated
+                }
+        }
+
+    testList
+        "PatientText.weightOrUnknown"
+        [
+            test "the measured weight is written in the language" {
+                withWeight (Some 14500<gram>) (Some 20000<gram>)
+                |> Some
+                |> PatientText.weightOrUnknown Dutch "onbekend"
+                |> Flip.Expect.equal "the measured weight" "14,5 kg"
+            }
+
+            test "without a measured weight the estimated weight is written" {
+                withWeight None (Some 20000<gram>)
+                |> Some
+                |> PatientText.weightOrUnknown Dutch "onbekend"
+                |> Flip.Expect.equal "the estimated weight" "20 kg"
+            }
+
+            test "without a weight or a patient the text is unknown" {
+                [ withWeight None None |> Some; None ]
+                |> List.map (PatientText.weightOrUnknown Dutch "onbekend")
+                |> Flip.Expect.equal "unknown twice" [ "onbekend"; "onbekend" ]
+            }
+        ]
+
+
 let weightEstimateText measured estimated p3 p97 =
     PatientText.estimateText Dutch "geschat" PatientText.kilograms "kg" measured estimated p3 p97
 

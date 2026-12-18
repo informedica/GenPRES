@@ -41,7 +41,7 @@ module ContinuousMeds =
         let adviceLabel = Terms.``Continuous Medication Advice`` |> getTerm "Advice"
 
         let printLabels = Global.printLabels getTerm
-        let weightKg = ViewHelpers.PrintView.patientWeight lang printLabels.unknown patient
+        let weightKg = PatientText.weightOrUnknown lang printLabels.unknown patient
 
         let renderQuantityCell =
             fun (pars: obj) ->

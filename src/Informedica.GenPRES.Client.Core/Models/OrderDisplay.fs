@@ -130,17 +130,31 @@ module OrderDisplay =
             | _ -> 3
 
 
+        /// Returns the values of an order variable as keys and texts, each number written by format with the unit.
+        /// Returns an empty array without values.
+        let valueTextsWith format (ovar: OrderVariable) =
+            ovar.Variable.Vals
+            |> Option.map (fun v -> v.Value |> Array.map (fun (s, d) -> s, $"%s{d |> format} %s{v.Unit}"))
+            |> Option.defaultValue [||]
+
+
         /// Returns the values of an order variable as keys and texts, or the range with the key "range" when it has
         /// no values, with precision prec. The numbers are in the language lang. Empty without values and range.
         let valueTexts lang prec (ovar: OrderVariable) =
-            let format = NumberText.ofDecimal lang prec
-
             match ovar.Variable.Vals with
-            | Some v -> v.Value |> Array.map (fun (s, d) -> s, $"%s{d |> format} %s{v.Unit}")
+            | Some _ -> ovar |> valueTextsWith (NumberText.ofDecimal lang prec)
             | None ->
                 match ovar.Variable |> Variable.renderValue lang prec with
                 | "" -> [||]
                 | s -> [| "range", s |]
+
+
+        /// Returns the label of a field: the name with the unit of the values of the order variable, or the name alone
+        /// when the order variable has no values.
+        let label name (ovar: OrderVariable) =
+            ovar.Variable.Vals
+            |> Option.map (fun v -> $"%s{name} (%s{v.Unit})")
+            |> Option.defaultValue name
 
 
         /// Returns the value texts of an order variable with the precision of the order variable: all decimals with

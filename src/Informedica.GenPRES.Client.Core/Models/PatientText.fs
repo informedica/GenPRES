@@ -126,6 +126,15 @@ module PatientText =
     let weightText lang g = $"%s{g |> kilograms |> number lang} kg"
 
 
+    /// Returns the weight of the patient as a text in the language lang, or the text unknown when the patient has no
+    /// weight.
+    let weightOrUnknown lang unknown patient =
+        patient
+        |> Option.bind getWeight
+        |> Option.map (weightText lang)
+        |> Option.defaultValue unknown
+
+
     /// A height in cm in the language lang, as the patient line shows it.
     let heightText lang (h: int<cm>) = $"%s{float h |> number lang} cm"
 
