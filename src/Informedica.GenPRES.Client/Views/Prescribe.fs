@@ -320,10 +320,14 @@ module Prescribe =
         // True while a request that changes the page is out; the dialog and the offers wait for it.
         let busy = (AppEnv.asEnv<AppEnv.IPageBusy> props.appEnv).Page Global.Pages.Prescribe
 
+        // The filters skip a render when their values stay the same, so their handlers read the order context of the
+        // latest render and not the one of the render that made them.
+        let latestOrderContext = Components.Memo.useStableFn (fun () -> orderContext)
+
         // Sends a pick as its position in the options of the field, and an emptied field as a clear. A value
         // the field does not offer is a bug: it is logged and not sent.
         let pick buildCommand (options: OrderContext -> 'a[]) (picked: 'a option) =
-            match orderContext with
+            match latestOrderContext () with
             | OrderContextView.Settled pr
             | OrderContextView.Refused(pr, _) ->
                 buildCommand (pr |> options) picked
@@ -343,7 +347,7 @@ module Prescribe =
         let diluentChange s = pick PickPolicy.diluentCommand _.Filter.Diluents s
 
         let componentsChange (cs: string[]) =
-            match orderContext with
+            match latestOrderContext () with
             | OrderContextView.Settled pr
             | OrderContextView.Refused(pr, _) ->
                 let ns = cs |> Array.choose (fun c -> pr.Filter.Components |> Array.tryFindIndex ((=) c))
@@ -358,7 +362,7 @@ module Prescribe =
             filterPick OrderContext.DoseType _.Filter.DoseTypes (s |> Option.map DoseTypeText.doseTypeFromString)
 
         let clear () =
-            match orderContext with
+            match latestOrderContext () with
             | OrderContextView.Settled _
             | OrderContextView.Refused _ -> orderContextMsg Api.OrderViewCommand.ClearAllFilterProperty
             | _ -> ()
@@ -439,6 +443,13 @@ module Prescribe =
                     """
             | _ -> null
 
+        // One change to the plan at a time: while the plan is busy a click on Prescribe would be lost.
+        let planBusy =
+            match orderPlan with
+            | OrderPlanView.Settled _ -> false
+            | OrderPlanView.NoPatientData
+            | OrderPlanView.Changing _ -> true
+
         let displayScenario (pr: OrderContext) med (sc: OrderScenario) =
             if med |> Option.isNone then
                 null
@@ -488,13 +499,6 @@ module Prescribe =
 
                 // the plan holds this order already: the server would refuse it
                 let inPlan = orderPlan |> OrderPlanView.hasOrder sc.Order.Id
-
-                // One change to the plan at a time: while the plan is busy a click would be lost.
-                let planBusy =
-                    match orderPlan with
-                    | OrderPlanView.Settled _ -> false
-                    | OrderPlanView.NoPatientData
-                    | OrderPlanView.Changing _ -> true
 
                 // Disabled while the plan is busy, when the plan has the order already, or when the order
                 // context is not prescribable, such as with an offer turned on that is not narrowed to one scenario
@@ -696,7 +700,8 @@ module Prescribe =
             |> unbox<seq<ReactElement>>
             |> React.Fragment
 
-        let scenarios =
+        // The cards of the scenarios and the offers.
+        let scenarios () =
             JSX.jsx
                 $"""
             import Stack from '@mui/material/Stack';
@@ -714,7 +719,8 @@ module Prescribe =
             </Stack>
             """
 
-        let cards =
+        // The heading, the filters and the reset button; the scenarios follow them in the same stack.
+        let filters () =
             JSX.jsx
                 $"""
             import CardContent from '@mui/material/CardContent';
@@ -722,7 +728,6 @@ module Prescribe =
             import Stack from '@mui/material/Stack';
 
             <React.Fragment>
-                <Stack direction="column" spacing={if isMobile then 1 else 3}>
                     <Typography sx={ {| fontSize = 14 |} } color="text.secondary" >
                         {Terms.``Prescribe Scenarios`` |> getTerm "Medication scenarios"}
                     </Typography>
@@ -838,9 +843,70 @@ module Prescribe =
                     <Box sx={ {| marginTop = 2 |} }>
                         {resetBar}
                     </Box>
-                    {scenarios}
-                </Stack>
             </React.Fragment>
+            """
+
+        let shownContext = orderContext |> OrderContextView.context
+
+        // The filters render again only when the filter, the number of scenarios, the language or the width changes,
+        // so a step in the order dialog does not render them.
+        let filtersView =
+            Components.Memo.View
+                [
+                    [|
+                        box (
+                            shownContext
+                            |> Option.map (fun ctx -> ctx.Filter, ctx.Scenarios |> Array.length)
+                        )
+                        box localizationTerms
+                        box lang
+                        box isMobile
+                    |]
+                ]
+                filters
+
+        // While the order dialog is open, the scenarios behind it show the values from when the dialog opened, and
+        // render again when the dialog closes. Otherwise they render again when a value they show changes.
+        let scenariosView =
+            // Whether the plan holds the order of each scenario, and whether the order can be prescribed.
+            let prescribeStates =
+                shownContext
+                |> Option.map (fun ctx ->
+                    ctx.Scenarios
+                    |> Array.map (fun sc ->
+                        orderPlan |> OrderPlanView.hasOrder sc.Order.Id, envOrderContext.Prescribable sc.Order.Id
+                    )
+                )
+                |> Option.defaultValue [||]
+
+            // The memo compares the length of the dependencies too, so the change from the full list to the empty list
+            // renders the scenarios when the dialog opens, and the change back renders them when it closes.
+            let deps =
+                if dialog.IsSome then
+                    [||]
+                else
+                    [|
+                        box shownContext
+                        box planBusy
+                        box prescribeStates
+                        box envOrderContext.Offers
+                        box (envOrderContext.Offers |> Array.isEmpty |> not && busy)
+                        box localizationTerms
+                        box lang
+                        box isMobile
+                    |]
+
+            Components.Memo.View [ deps ] scenarios
+
+        let cards =
+            JSX.jsx
+                $"""
+            import Stack from '@mui/material/Stack';
+
+            <Stack direction="column" spacing={if isMobile then 1 else 3}>
+                {filtersView}
+                {scenariosView}
+            </Stack>
             """
 
         let orderView =

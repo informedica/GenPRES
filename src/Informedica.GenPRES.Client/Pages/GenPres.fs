@@ -575,23 +575,49 @@ module GenPres =
                 marginTop = 2
             |}
 
+        // While the order dialog of the Prescribe page is open, the totals bar behind it shows the totals from when the
+        // dialog opened, and renders again when the dialog closes.
+        let workbenchDialogOpen =
+            props.page = Global.Pages.Prescribe
+            && (AppEnv.asEnv<AppEnv.IOrderContext> props.appEnv).Dialog.IsSome
+
+        // The totals of the last commit without an open order dialog. A layout effect stores them after a commit only.
+        let committedTotals = React.useRef totalsContent
+
+        React.useLayoutEffect (fun () ->
+            if not workbenchDialogOpen then
+                committedTotals.current <- totalsContent
+        )
+
+        // While the dialog is open, the totals bar shows the stored totals, also while new totals load and are absent.
+        let shownTotals =
+            if workbenchDialogOpen then
+                committedTotals.current
+            else
+                totalsContent
+
         // The totals bar renders again only when the totals it shows can have changed: the page, the language and its
-        // terms, and the interfaces the totals of that page read. The commands it holds only dispatch.
+        // terms, and the interfaces the totals of that page read. The commands it holds only dispatch. While the order
+        // dialog is open the list is empty. The memo compares the length of the dependencies too, so the change back to
+        // the full list renders the totals of the closed dialog, also when they did not change after the last answer.
         let totalsDeps =
-            [
-                [| box props.page; box lang |]
-                localization.Deps
-                match props.page with
-                | Global.Pages.Prescribe -> (AppEnv.asEnv<AppEnv.IWorkbenchTotals> props.appEnv).Deps
-                | Global.Pages.Nutrition ->
-                    (AppEnv.asEnv<AppEnv.INutrition> props.appEnv).Deps
-                    planEnv.Deps
-                | Global.Pages.OrderPlan -> planEnv.Deps
-                | _ -> ()
-            ]
+            if workbenchDialogOpen then
+                []
+            else
+                [
+                    [| box props.page; box lang |]
+                    localization.Deps
+                    match props.page with
+                    | Global.Pages.Prescribe -> (AppEnv.asEnv<AppEnv.IWorkbenchTotals> props.appEnv).Deps
+                    | Global.Pages.Nutrition ->
+                        (AppEnv.asEnv<AppEnv.INutrition> props.appEnv).Deps
+                        planEnv.Deps
+                    | Global.Pages.OrderPlan -> planEnv.Deps
+                    | _ -> ()
+                ]
 
         let totalsView =
-            match totalsContent with
+            match shownTotals with
             | Some totals ->
                 let content = Components.Memo.View totalsDeps (fun () -> totals)
 
