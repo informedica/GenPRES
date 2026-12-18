@@ -311,7 +311,18 @@ module GenPres =
                         [| box (pageBusy.Page Global.Pages.Prescribe) |]
                     ]
                     (fun () -> Views.Prescribe.View appEnvProps)
-            | Global.Pages.Nutrition -> Views.Nutrition.View appEnvProps
+            | Global.Pages.Nutrition ->
+                // The Nutrition page reads IOrderPlan, INutrition, ILocalization, IPatient for the patient notice and
+                // the busy value of its own page. The controls of the page wait for a count themselves.
+                Components.Memo.View
+                    [
+                        planEnv.Deps
+                        (AppEnv.asEnv<AppEnv.INutrition> props.appEnv).Deps
+                        localization.Deps
+                        (AppEnv.asEnv<AppEnv.IPatient> props.appEnv).Deps
+                        [| box (pageBusy.Page Global.Pages.Nutrition) |]
+                    ]
+                    (fun () -> Views.Nutrition.View appEnvProps)
             | Global.Pages.OrderPlan ->
                 // The Order Plan page reads IOrderPlan, ISession, ISigning, ILocalization, IBusy for a button that
                 // waits for any request, IPatient for the patient notice and the busy value of its own page.

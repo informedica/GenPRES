@@ -60,6 +60,12 @@ module BusyPolicy =
         )
 
 
+    /// Whether a pending request other than a count of step clicks disables the menu, the title bar and the patient
+    /// panel.
+    let anyButCount out =
+        out |> List.filter (fun request -> request <> Request.Counting) |> any
+
+
     /// Whether the page is disabled because a pending request can change it.
     let page p out = out |> List.exists (fun request -> changes request p)
 
@@ -76,15 +82,8 @@ module BusyPolicy =
     let summaryBusyLayer isOpen slotsLoading = not isOpen && slotsLoading |> List.contains true
 
 
-    /// Whether the prescribe of the completed nutrition orders waits: while a request that disables the Nutrition page,
-    /// a plan request or a count of step clicks is pending. The prescribe sits outside the disabled page, and a
-    /// pending slot request would leave the slot with the values from before that request.
+    /// Whether the prescribe of the completed nutrition orders waits: while a request that disables the Nutrition page
+    /// or a plan request is pending. The prescribe sits outside the disabled page, and a pending slot request would
+    /// leave the slot with the values from before that request. The view waits for a count of step clicks itself.
     let prescribeCompletedWaits out =
-        out |> page Page.Page.Nutrition
-        || out
-           |> List.exists (
-               function
-               | Request.Plan
-               | Request.Counting -> true
-               | _ -> false
-           )
+        out |> page Page.Page.Nutrition || out |> List.contains Request.Plan

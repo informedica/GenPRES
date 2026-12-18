@@ -176,11 +176,42 @@ let tests =
                     out |> BusyPolicy.page p |> Expect.equal $"%A{p}" (p = Page.Page.OrderPlan)
             }
 
-            test "the prescribe of the completed orders waits for a slot, a plan request or a count" {
-                for request in [ Request.Slots; Request.Plan; Request.Counting; Request.Patient ] do
+            test "anyButCount is false when nothing is pending and for a count alone" {
+                [] |> BusyPolicy.anyButCount |> Expect.isFalse "nothing pending"
+                [ Request.Counting ] |> BusyPolicy.anyButCount |> Expect.isFalse "a count alone"
+            }
+
+            test "anyButCount is true for a plan request, alone or with a count" {
+                [ Request.Plan ] |> BusyPolicy.anyButCount |> Expect.isTrue "a plan request"
+
+                [ Request.Counting; Request.Plan ]
+                |> BusyPolicy.anyButCount
+                |> Expect.isTrue "a count with a plan request"
+            }
+
+            test "anyButCount is false for a count with the totals load, which does not disable the menu" {
+                [ Request.Counting; Request.Load Load.Totals ]
+                |> BusyPolicy.anyButCount
+                |> Expect.isFalse "a count with the totals load"
+            }
+
+            test "the prescribe of the completed orders waits for a slot, a plan request or a patient change" {
+                for request in [ Request.Slots; Request.Plan; Request.Patient ] do
                     [ request ]
                     |> BusyPolicy.prescribeCompletedWaits
                     |> Expect.isTrue $"%A{request}"
+            }
+
+            test "a count alone does not make the prescribe of the completed orders wait" {
+                [ Request.Counting ]
+                |> BusyPolicy.prescribeCompletedWaits
+                |> Expect.isFalse "a count alone"
+            }
+
+            test "a count with a plan request makes the prescribe of the completed orders wait" {
+                [ Request.Counting; Request.Plan ]
+                |> BusyPolicy.prescribeCompletedWaits
+                |> Expect.isTrue "a count with a plan request"
             }
 
             test "the prescribe of the completed orders does not wait for the totals or a list" {

@@ -698,9 +698,19 @@ module Totals =
                 $"table{i + 1}", Components.BasicTable.View {| rows = mapRow props.totals col |} |> toReact
             )
 
-        // a notice of the kind with an optional action button, above the rows
-        let notice kind action message =
-            let view =
+        // a notice of the kind with an optional action button, above the rows; the action sends a request, so it
+        // also waits while a field counts its step clicks
+        let notice
+            kind
+            (action:
+                {|
+                    label: string
+                    onClick: unit -> unit
+                    disabled: bool
+                |} option)
+            message
+            =
+            let noticeOf action =
                 Components.Notice.View
                     {|
                         kind = kind
@@ -709,6 +719,16 @@ module Totals =
                         action = action
                         onClose = None
                     |}
+
+            let view =
+                match action with
+                | Some action ->
+                    Components.CountWait.View
+                        {|
+                            waits = action.disabled
+                            control = fun waiting -> noticeOf (Some {| action with disabled = waiting |})
+                        |}
+                | None -> noticeOf None
 
             JSX.jsx
                 $"""

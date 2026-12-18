@@ -444,9 +444,10 @@ module Client =
 
 
     /// Whether a volume correction waits: while the totals of the nutrition page are being asked, because the
-    /// direction comes from the totals shown, and while any request runs, because the correction carries the order
-    /// contexts of the last answers.
-    let volumeCorrectionWaits (state: ClientState) = nutritionTotalsPending state || busyAny state
+    /// direction comes from the totals shown, and while a request other than a count runs, because the correction
+    /// carries the order contexts of the last answers. The view waits for a count of step clicks itself.
+    let volumeCorrectionWaits (state: ClientState) =
+        nutritionTotalsPending state || state |> busy |> BusyPolicy.anyButCount
 
 
     /// Returns the start-up status; once started, it stays started.

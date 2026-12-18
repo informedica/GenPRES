@@ -170,18 +170,10 @@ module EnteralNutrition =
         let context: Global.Context = React.useContext Global.context
         let getTerm = Global.getLocalizedTerm props.localizationTerms context.Localization
 
-        let counting = React.useContext Global.counting
-        let waiting = props.busy || counting.Counting
+        let turnOff () =
+            props.nutrition.TurnOffer(props.slotId, props.index, OrderContextMachine.OfferSwitch.Off)
 
-        let bin =
-            Components.RemoveIconButton.View
-                {|
-                    label = Terms.``Delete`` |> getTerm "Delete"
-                    onRemove =
-                        fun () ->
-                            props.nutrition.TurnOffer(props.slotId, props.index, OrderContextMachine.OfferSwitch.Off)
-                    busy = waiting
-                |}
+        let bin = removeButton getTerm props.busy (Some turnOff)
 
         let nameSx =
             {|
@@ -430,12 +422,8 @@ module EnteralNutrition =
             </Stack>
             """
 
-        // The controls that send a request also wait while a field counts its step clicks. The page
-        // itself stays enabled then, because the counting field is on the page.
-        let counting = React.useContext Global.counting
-        let waiting = props.busy || counting.Counting
-
-        slot |> slotFrame getTerm waiting props.onRemove details props.nutritionContext
+        slot
+        |> slotFrame getTerm props.busy props.onRemove details props.nutritionContext
 
 
     /// Shows the enteral section: a heading that sticks to the top, then one collapsible panel with the feeding
@@ -460,11 +448,6 @@ module EnteralNutrition =
         let expanded, toggle = usePanelOpen NutritionPartPolicy.NutritionPart.Enteral
 
         let plan = props.plan
-
-        // The controls that send a request also wait while a field counts its step clicks. The page
-        // itself stays enabled then, because the counting field is on the page.
-        let counting = React.useContext Global.counting
-        let waiting = props.busy || counting.Counting
 
         let slotsShown =
             props.slots
@@ -504,20 +487,33 @@ module EnteralNutrition =
                     """
                 )
 
+            // The menu sends a request, so it also waits while a field counts its step clicks.
             let addOffer =
                 if offersOff |> Array.isEmpty then
                     None
                 else
-                    AddOfferMenu
+                    Components.CountWait.View
                         {|
-                            label = Terms.``Nutrition Add Supplement`` |> getTerm "Add supplement"
-                            offers =
-                                offersOff
-                                |> Array.map (fun (index, offer) -> index, OrderContextText.offerName offer.Context)
-                            onPick =
-                                fun index ->
-                                    props.nutrition.TurnOffer(slot.Id, index, OrderContextMachine.OfferSwitch.On)
-                            disabled = busy || waiting
+                            waits = busy
+                            control =
+                                fun waiting ->
+                                    AddOfferMenu
+                                        {|
+                                            label = Terms.``Nutrition Add Supplement`` |> getTerm "Add supplement"
+                                            offers =
+                                                offersOff
+                                                |> Array.map (fun (index, offer) ->
+                                                    index, OrderContextText.offerName offer.Context
+                                                )
+                                            onPick =
+                                                fun index ->
+                                                    props.nutrition.TurnOffer(
+                                                        slot.Id,
+                                                        index,
+                                                        OrderContextMachine.OfferSwitch.On
+                                                    )
+                                            disabled = waiting
+                                        |}
                         |}
                     |> Some
 
@@ -538,12 +534,10 @@ module EnteralNutrition =
         let slots = slotsShown |> List.map slotOf |> List.toArray
 
         let feedingAddButton =
-            Components.AddButton.View
-                {|
-                    label = Terms.``Nutrition Enteral Feeding`` |> getTerm "Enteral feeding"
-                    onClick = fun () -> props.nutrition.StartSlot NutritionCategory.EnteralFeeding
-                    disabled = waiting
-                |}
+            addButton
+                (Terms.``Nutrition Enteral Feeding`` |> getTerm "Enteral feeding")
+                props.busy
+                (fun () -> props.nutrition.StartSlot NutritionCategory.EnteralFeeding)
 
         let summary =
             let totals =
