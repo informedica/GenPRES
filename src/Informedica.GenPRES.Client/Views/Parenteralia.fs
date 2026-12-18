@@ -94,6 +94,9 @@ module Parenteralia =
 
         let stackDirection = if isMobile then "column" else "row"
 
+        // In a row, the filters and the delete button line up at the bottom.
+        let stackSx = {| alignItems = if isMobile then "stretch" else "flex-end" |}
+
         let content =
             let subtitleSx =
                 {|
@@ -158,7 +161,7 @@ module Parenteralia =
                 <Typography sx={subtitleSx} color="text.secondary" gutterBottom>
                     {Terms.Parenteralia |> getTerm "Parenteralia"}
                 </Typography>
-                <Stack direction={stackDirection} spacing={3} >
+                <Stack direction={stackDirection} sx={stackSx} spacing={3} >
                     {match parenteralia with
                      | Resolved par
                      | Refreshing par -> par.Generic, par.Generics
