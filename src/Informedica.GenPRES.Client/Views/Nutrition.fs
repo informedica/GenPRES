@@ -60,12 +60,16 @@ module Nutrition =
                 |> props.getTerm "{0} order(s) completed and ready to prescribe"
                 |> TermText.fill [ completed |> List.length |> string ]
 
+            // The prescribe button sends a request, so it also waits while a field counts its step clicks.
             let prescribeButton =
-                Components.ActionBar.prescribe
-                    props.getTerm
-                    props.nutrition.PrescribeCompleted
-                    props.nutrition.PrescribeCompletedWaits
-                |> Components.ActionBar.ActionButton
+                Components.CountWait.View
+                    {|
+                        waits = props.nutrition.PrescribeCompletedWaits
+                        control =
+                            fun waiting ->
+                                Components.ActionBar.prescribe props.getTerm props.nutrition.PrescribeCompleted waiting
+                                |> Components.ActionBar.ActionButton
+                    |}
 
             JSX.jsx
                 $"""

@@ -1916,9 +1916,17 @@ let slotViewTests =
                         |> Expect.isTrue "waits"
                     }
 
-                    test "a counted field is being counted" {
+                    test "a count alone is left to the view" {
                         settled
                         |> after (ClientMsg.Shell(ShellMsg.CountingChanged true))
+                        |> Client.volumeCorrectionWaits
+                        |> Expect.isFalse "the view waits"
+                    }
+
+                    test "a request of a slot during a count still makes the correction wait" {
+                        settled
+                        |> after (ClientMsg.Shell(ShellMsg.CountingChanged true))
+                        |> after (slotCommand "s-2")
                         |> Client.volumeCorrectionWaits
                         |> Expect.isTrue "waits"
                     }

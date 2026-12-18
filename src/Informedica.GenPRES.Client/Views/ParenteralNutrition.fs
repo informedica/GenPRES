@@ -384,20 +384,7 @@ module ParenteralNutrition =
 
         let slots = slotsShown |> List.map slotOf |> List.toArray
 
-        // The add button sends a request, so it also waits while a field counts its step clicks.
-        let addButton =
-            Components.CountWait.View
-                {|
-                    waits = props.busy
-                    control =
-                        fun waiting ->
-                            Components.AddButton.View
-                                {|
-                                    label = props.label
-                                    onClick = fun () -> props.nutrition.StartSlot props.category
-                                    disabled = waiting
-                                |}
-                |}
+        let addButton = addButton props.label props.busy (fun () -> props.nutrition.StartSlot props.category)
 
         let summary =
             let totals =

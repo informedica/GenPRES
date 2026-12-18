@@ -78,12 +78,8 @@ module LinesNutrition =
             </Stack>
             """
 
-        // The controls that send a request also wait while a field counts its step clicks.
-        let counting = React.useContext Global.counting
-        let waiting = props.busy || counting.Counting
-
         slot
-        |> slotFrame getTerm waiting (Some props.onRemove) details props.nutritionContext
+        |> slotFrame getTerm props.busy (Some props.onRemove) details props.nutritionContext
 
 
     /// Shows the lines section: one collapsible panel with the flush slots, the daily totals of the flushes in its
@@ -106,10 +102,6 @@ module LinesNutrition =
         let isMobile = Mui.Hooks.useIsMobile ()
 
         let expanded, toggle = usePanelOpen NutritionPartPolicy.NutritionPart.Lines
-
-        // The controls that send a request also wait while a field counts its step clicks.
-        let counting = React.useContext Global.counting
-        let waiting = props.busy || counting.Counting
 
         let slotsShown =
             props.slots
@@ -139,23 +131,18 @@ module LinesNutrition =
             |> List.toArray
             |> withKey
 
-        let addButton category label =
-            Components.AddButton.View
-                {|
-                    label = label
-                    onClick = fun () -> props.nutrition.StartSlot category
-                    disabled = waiting
-                |}
+        let flushAddButton category label =
+            addButton label props.busy (fun () -> props.nutrition.StartSlot category)
 
         let continuousAddButton =
             Terms.``Nutrition Continuous Flush``
             |> getTerm "Continuous flush"
-            |> addButton NutritionCategory.ContinuousFlush
+            |> flushAddButton NutritionCategory.ContinuousFlush
 
         let discontinuousAddButton =
             Terms.``Nutrition Discontinuous Flush``
             |> getTerm "Discontinuous flush"
-            |> addButton NutritionCategory.DiscontinuousFlush
+            |> flushAddButton NutritionCategory.DiscontinuousFlush
 
         let summary =
             let totals =

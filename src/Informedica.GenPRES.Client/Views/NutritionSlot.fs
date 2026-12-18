@@ -1766,8 +1766,8 @@ module NutritionSlot =
         """
 
 
-    /// The remove button of a slot when onRemove is given, otherwise null. The button waits while busy is true or a
-    /// field counts its step clicks, because the plan takes one change at a time.
+    /// The remove button of a slot or a supplement when onRemove is given, otherwise null. The button waits while busy
+    /// is true or a field counts its step clicks, because the plan takes one change at a time.
     let removeButton getTerm busy onRemove =
         match onRemove with
         | Some onRemove ->
@@ -1784,6 +1784,23 @@ module NutritionSlot =
                                 |}
                 |}
         | None -> null
+
+
+    /// The button with the label that starts a slot. The button waits while busy is true or a field counts its step
+    /// clicks, because the plan takes one change at a time.
+    let addButton label busy onClick =
+        Components.CountWait.View
+            {|
+                waits = busy
+                control =
+                    fun waiting ->
+                        Components.AddButton.View
+                            {|
+                                label = label
+                                onClick = onClick
+                                disabled = waiting
+                            |}
+            |}
 
 
     /// Lays out a slot that shows its fields on one row: the heading with the chosen composition, or the label of
