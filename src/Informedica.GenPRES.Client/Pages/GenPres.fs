@@ -284,13 +284,39 @@ module GenPres =
                         |}
                 )
 
+        let pageBusy = AppEnv.asEnv<AppEnv.IPageBusy> props.appEnv
+
         let pageView =
             match props.page with
             | Global.Pages.LifeSupport -> Views.EmergencyList.View appEnvProps
             | Global.Pages.ContinuousMeds -> Views.ContinuousMeds.View appEnvProps
-            | Global.Pages.Prescribe -> Views.Prescribe.View appEnvProps
+            | Global.Pages.Prescribe ->
+                // The Prescribe page reads IOrderContext, IOrderPlan, IPatient, ILocalization and the busy value of
+                // its own page.
+                Components.Memo.View
+                    [
+                        (AppEnv.asEnv<AppEnv.IOrderContext> props.appEnv).Deps
+                        planEnv.Deps
+                        (AppEnv.asEnv<AppEnv.IPatient> props.appEnv).Deps
+                        localization.Deps
+                        [| box (pageBusy.Page Global.Pages.Prescribe) |]
+                    ]
+                    (fun () -> Views.Prescribe.View appEnvProps)
             | Global.Pages.Nutrition -> Views.Nutrition.View appEnvProps
-            | Global.Pages.OrderPlan -> Views.OrderPlan.View appEnvProps
+            | Global.Pages.OrderPlan ->
+                // The Order Plan page reads IOrderPlan, ISession, ISigning, ILocalization, IBusy for a button that
+                // waits for any request, IPatient for the patient notice and the busy value of its own page.
+                Components.Memo.View
+                    [
+                        planEnv.Deps
+                        session.Deps
+                        (AppEnv.asEnv<AppEnv.ISigning> props.appEnv).Deps
+                        localization.Deps
+                        (AppEnv.asEnv<AppEnv.IBusy> props.appEnv).Deps
+                        (AppEnv.asEnv<AppEnv.IPatient> props.appEnv).Deps
+                        [| box (pageBusy.Page Global.Pages.OrderPlan) |]
+                    ]
+                    (fun () -> Views.OrderPlan.View appEnvProps)
             | Global.Pages.Interactions -> Views.Interactions.View appEnvProps
             | Global.Pages.Formulary -> Views.Formulary.View appEnvProps
             | Global.Pages.Parenteralia -> Views.Parenteralia.View appEnvProps
@@ -298,7 +324,6 @@ module GenPres =
             | Global.Pages.Help -> Views.Help.View appEnvProps
 
         // The whole page is disabled while a pending request can change it.
-        let pageBusy = AppEnv.asEnv<AppEnv.IPageBusy> props.appEnv
         let pageDisabled = pageBusy.Page props.page
 
         // The page box scrolls, so the disabled overlay wraps the box and its spinner stays in view.
@@ -364,7 +389,7 @@ module GenPres =
             match props.page with
             // The Prescribe page shows the totals of the workbench order, checked against the norms of the plan.
             | Global.Pages.Prescribe ->
-                (AppEnv.asEnv<AppEnv.IOrderContext> props.appEnv).WorkbenchTotals
+                (AppEnv.asEnv<AppEnv.IWorkbenchTotals> props.appEnv).WorkbenchTotals
                 |> Option.map (fun totals ->
                     Views.Totals.View
                         {|
@@ -517,9 +542,26 @@ module GenPres =
                 marginTop = 2
             |}
 
+        // The totals bar renders again only when the totals it shows can have changed: the page, the language and its
+        // terms, and the interfaces the totals of that page read. The commands it holds only dispatch.
+        let totalsDeps =
+            [
+                [| box props.page; box lang |]
+                localization.Deps
+                match props.page with
+                | Global.Pages.Prescribe -> (AppEnv.asEnv<AppEnv.IWorkbenchTotals> props.appEnv).Deps
+                | Global.Pages.Nutrition ->
+                    (AppEnv.asEnv<AppEnv.INutrition> props.appEnv).Deps
+                    planEnv.Deps
+                | Global.Pages.OrderPlan -> planEnv.Deps
+                | _ -> ()
+            ]
+
         let totalsView =
             match totalsContent with
-            | Some content ->
+            | Some totals ->
+                let content = Components.Memo.View totalsDeps (fun () -> totals)
+
                 JSX.jsx
                     $"""
                 import Box from '@mui/material/Box';

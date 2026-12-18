@@ -66,9 +66,6 @@ type IPageBusy =
 type IOrderContext =
     /// The workbench as the pages show it.
     abstract OrderContext: OrderContextMachine.OrderContextView
-    /// The totals of the workbench order checked against the norms of the plan; None while they are not loaded, on
-    /// another page than the Prescribe page and without a context in the workbench.
-    abstract WorkbenchTotals: Totals option
     abstract OrderContextMsg: Api.OrderViewCommand -> unit
     /// Restores the workbench as it was before the recalculation, when the recalculation list closes
     /// without a selection.
@@ -87,6 +84,20 @@ type IOrderContext =
     abstract TurnOffer: index: int * OrderContextMachine.OfferSwitch -> unit
     /// Sends a command to the linked order at the index.
     abstract OfferCommand: index: int * Api.OrderViewCommand -> unit
+    /// The values the other members read; a memo renders a view again only when one of them changed.
+    abstract Deps: obj[]
+
+
+/// The totals of the workbench order, apart from IOrderContext, so a view of the workbench does not render again when
+/// the totals arrive.
+/// Mangled because one object implements this and the other interfaces with a member Deps.
+[<Interface; Mangle>]
+type IWorkbenchTotals =
+    /// The totals of the workbench order checked against the norms of the plan; None while they are not loaded, on
+    /// another page than the Prescribe page and without a context in the workbench.
+    abstract WorkbenchTotals: Totals option
+    /// The values the other members read; a memo renders a view again only when one of them changed.
+    abstract Deps: obj[]
 
 
 /// The order plan, nutrition included, and its commands.
@@ -118,6 +129,8 @@ type IOrderPlan =
     /// Returns the order contexts of the plan that are new, changed or removed since the version last
     /// opened or signed.
     abstract PlanDifferences: OrderPlan -> (OrderContext * PlanDifferencePolicy.Difference)[]
+    /// The values the other members read; a memo renders a view again only when one of them changed.
+    abstract Deps: obj[]
 
 
 /// The nutrition slots outside the plan, the combined totals, the totals of each part, and their commands.
@@ -162,6 +175,8 @@ type INutrition =
     abstract TurnOffer: slotId: string * index: int * OrderContextMachine.OfferSwitch -> unit
     /// Sends a command to the linked order at the index in the slot with this id.
     abstract OfferCommand: slotId: string * index: int * Api.OrderViewCommand -> unit
+    /// The values the other members read; a memo renders a view again only when one of them changed.
+    abstract Deps: obj[]
 
 
 /// The patient data and their updates.
@@ -243,7 +258,8 @@ type ISession =
 
 
 /// The signing of the open Session as the dialog shows it, and the actions the dialog offers on it.
-[<Interface>]
+/// Mangled because one object implements this and the other interfaces with a member Deps.
+[<Interface; Mangle>]
 type ISigning =
     abstract Signing: SigningMachine.SigningView
     /// The orders that differ from the version last opened or signed, as they were when the signature
@@ -261,6 +277,8 @@ type ISigning =
     /// Confirms the signature with the PIN; each confirmation gets a new idempotency key.
     abstract Confirm: string -> unit
     abstract Cancel: unit -> unit
+    /// The values the other members read; a memo renders a view again only when one of them changed.
+    abstract Deps: obj[]
 
 
 /// The admin authentication state and its commands.
