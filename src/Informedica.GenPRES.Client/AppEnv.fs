@@ -2,6 +2,7 @@
 /// environment to one interface.
 module AppEnv
 
+open Fable.Core
 open Informedica.GenPRES.Client.Core.Helpers
 open Informedica.GenPRES.Client.Core.Policies
 open Informedica.GenPRES.Client.Core.StateMachines
@@ -15,15 +16,21 @@ let inline asEnv<'T> (appEnv: obj) : 'T = unbox<'T> appEnv
 
 
 /// The localization terms.
-[<Interface>]
+/// Mangled because one object implements this and the other interfaces with a member Deps.
+[<Interface; Mangle>]
 type ILocalization =
     abstract LocalizationTerms: Deferred<string[][]>
+    /// The values the other members read; a memo renders a view again only when one of them changed.
+    abstract Deps: obj[]
 
 
 /// The server settings loaded at start-up.
-[<Interface>]
+/// Mangled because one object implements this and the other interfaces with a member Deps.
+[<Interface; Mangle>]
 type ISettings =
     abstract Settings: Deferred<Api.ServerSettings>
+    /// The values the other members read; a memo renders a view again only when one of them changed.
+    abstract Deps: obj[]
 
 
 /// The start-up state; the start-up screen covers the application until it has started.
@@ -33,7 +40,8 @@ type IStartup =
 
 
 /// Which pending requests disable parts of the screen.
-[<Interface>]
+/// Mangled because one object implements this and the other interfaces with a member Deps.
+[<Interface; Mangle>]
 type IBusy =
     /// Whether a pending request disables the menu, the title bar and the patient panel.
     abstract Any: bool
@@ -41,12 +49,14 @@ type IBusy =
     abstract Page: Page.Page -> bool
     /// Whether the page shows the busy layer for a pending request.
     abstract BusyLayer: Page.Page -> bool
+    /// The values the other members read; a memo renders a view again only when one of them changed.
+    abstract Deps: obj[]
 
 
 /// The workbench order context and its commands.
 /// Mangled because one object implements this and IOrderPlan, which share member names;
 /// without mangling Fable emits two members with the same name as one property.
-[<Interface; Fable.Core.Mangle>]
+[<Interface; Mangle>]
 type IOrderContext =
     /// The workbench as the pages show it.
     abstract OrderContext: OrderContextMachine.OrderContextView
@@ -75,7 +85,7 @@ type IOrderContext =
 
 /// The order plan, nutrition included, and its commands.
 /// Mangled because one object implements this and IOrderContext, which share member names.
-[<Interface; Fable.Core.Mangle>]
+[<Interface; Mangle>]
 type IOrderPlan =
     /// The order plan as the pages show it, with the context selected for the dialog.
     abstract OrderPlan: OrderPlanMachine.OrderPlanView
@@ -106,7 +116,7 @@ type IOrderPlan =
 
 /// The nutrition slots outside the plan, the combined totals, the totals of each part, and their commands.
 /// Mangled because one object implements this and the other interfaces, which share member names.
-[<Interface; Fable.Core.Mangle>]
+[<Interface; Mangle>]
 type INutrition =
     /// The nutrition slots in the order they were started.
     abstract Slots: Informedica.GenPRES.Client.Core.Client.SlotView list
@@ -149,7 +159,8 @@ type INutrition =
 
 
 /// The patient data and their updates.
-[<Interface>]
+/// Mangled because one object implements this and the other interfaces with a member Deps.
+[<Interface; Mangle>]
 type IPatient =
     /// The patient data the panel shows and edits; the lists are calculated from these data.
     abstract Draft: PatientData option
@@ -168,6 +179,8 @@ type IPatient =
     abstract AsksNewPatient: bool
     /// Clears the order plan and the workbench, and sends the edit for the patient data the panel showed.
     abstract NewPatient: Api.PatientDataEdit -> unit
+    /// The values the other members read; a memo renders a view again only when one of them changed.
+    abstract Deps: obj[]
 
 
 /// The formulary and its updates.
@@ -201,7 +214,8 @@ type IResources =
 
 
 /// The launch Session as the pages show it, and the actions the UI offers on it.
-[<Interface>]
+/// Mangled because one object implements this and the other interfaces with a member Deps.
+[<Interface; Mangle>]
 type ISession =
     abstract Session: SessionMachine.SessionView
     /// Closes the open Session.
@@ -218,6 +232,8 @@ type ISession =
     abstract OpenSignedPlan: string -> unit
     /// Reads the patient data again from the EHR; the plan and the workbench update with them.
     abstract Refresh: unit -> unit
+    /// The values the other members read; a memo renders a view again only when one of them changed.
+    abstract Deps: obj[]
 
 
 /// The signing of the open Session as the dialog shows it, and the actions the dialog offers on it.
@@ -242,11 +258,14 @@ type ISigning =
 
 
 /// The admin authentication state and its commands.
-[<Interface>]
+/// Mangled because one object implements this and the other interfaces with a member Deps.
+[<Interface; Mangle>]
 type IAuthentication =
     abstract IsAuthenticated: bool
     abstract Login: string -> unit
     abstract Logout: unit -> unit
+    /// The values the other members read; a memo renders a view again only when one of them changed.
+    abstract Deps: obj[]
 
 
 /// The log files, the log analysis and their commands.

@@ -565,19 +565,27 @@ let private program () =
 
 
 /// Implements the AppEnv interfaces: the views read the client state and dispatch their messages
-/// through them.
-type private Projection(state: State, dispatch: Msg -> unit) =
+/// through them. A command that reads the state reads it through latest, so that a memoized view, which keeps the
+/// interfaces of an earlier render, acts on the current state.
+type private Projection(state: State, dispatch: Msg -> unit, latest: unit -> State) =
 
     interface AppEnv.ILocalization with
+        member _.Deps = [| box (Client.localization state) |]
+
         member _.LocalizationTerms = Client.localization state
 
     interface AppEnv.ISettings with
+        member _.Deps = [| box (Client.settings state) |]
+
         member _.Settings = Client.settings state
 
     interface AppEnv.IStartup with
         member _.Startup = Client.startup state
 
     interface AppEnv.IBusy with
+        // the requests in progress, which every member reads
+        member _.Deps = [| box (Client.busy state) |]
+
         member _.Any = Client.busyAny state
         member _.Page page = Client.busyPage page state
         member _.BusyLayer page = Client.busyLayerPage page state
@@ -685,6 +693,14 @@ type private Projection(state: State, dispatch: Msg -> unit) =
             |> dispatch
 
     interface AppEnv.IPatient with
+        member _.Deps =
+            [|
+                box (Client.draft state)
+                box (Client.changing state)
+                box (Client.currentPatient state)
+                box (Client.asksNewPatient state)
+            |]
+
         member _.Draft = Client.draft state
 
         member _.Changing = Client.changing state
@@ -720,8 +736,10 @@ type private Projection(state: State, dispatch: Msg -> unit) =
         member _.ReloadResources() = Msg.Admin AdminMachine.AdminMsg.ReloadResources |> dispatch
 
     interface AppEnv.ISession with
+        member _.Deps = [| box (Client.session state); box (Client.newerPlan state) |]
+
         member _.Session = Client.session state
-        member _.Close() = Messages.session (Client.closeSession state) |> dispatch
+        member _.Close() = Messages.session (Client.closeSession (latest ())) |> dispatch
         member _.RetryLaunch() = Messages.session SessionMsg.RetryLaunch |> dispatch
 
         member _.OpenAnonymously() = Messages.session SessionMsg.ContinueAnonymous |> dispatch
@@ -757,6 +775,8 @@ type private Projection(state: State, dispatch: Msg -> unit) =
         member _.Cancel() = Messages.signing SigningMsg.Cancel |> dispatch
 
     interface AppEnv.IAuthentication with
+        member _.Deps = [| box (Client.isAuthenticated state) |]
+
         member _.IsAuthenticated = Client.isAuthenticated state
         member _.Login password = Msg.Admin(AdminMachine.AdminMsg.Login password) |> dispatch
 
@@ -773,7 +793,7 @@ type private Projection(state: State, dispatch: Msg -> unit) =
     interface AppEnv.IEmergencyList with
         member _.EmergencyList = Client.emergencyList state
         member _.OnEmergencyListRowChosen number =
-            Client.emergencyListRowContext state number
+            Client.emergencyListRowContext (latest ()) number
             |> Option.iter (Msg.EmergencyListRowChosen >> dispatch)
 
         member _.EmergencyListChecked = Client.emergencyListChecked state
@@ -784,7 +804,7 @@ type private Projection(state: State, dispatch: Msg -> unit) =
             Msg.Loader(LoaderMachine.LoaderMsg.CheckEmergencyListRows numbers) |> dispatch
 
         member _.OnEmergencyListPrescribe() =
-            let contexts = Client.emergencyListCheckedContexts state
+            let contexts = Client.emergencyListCheckedContexts (latest ())
             Msg.Lanes(LanesMsg.PrescribeContexts(contexts, Elmish.newRequest ()))
             |> dispatch
         member _.EmergencyListFilter = Client.emergencyListFilter state
@@ -794,7 +814,7 @@ type private Projection(state: State, dispatch: Msg -> unit) =
     interface AppEnv.IContinuousList with
         member _.ContinuousList = Client.continuousList state
         member _.OnContinuousListRowChosen number =
-            Client.continuousListRowContext state number
+            Client.continuousListRowContext (latest ()) number
             |> Option.iter (Msg.ContinuousListRowChosen >> dispatch)
 
         member _.ContinuousListChecked = Client.continuousListChecked state
@@ -805,7 +825,7 @@ type private Projection(state: State, dispatch: Msg -> unit) =
             Msg.Loader(LoaderMachine.LoaderMsg.CheckContinuousListRows numbers) |> dispatch
 
         member _.OnContinuousListPrescribe() =
-            let contexts = Client.continuousListCheckedContexts state
+            let contexts = Client.continuousListCheckedContexts (latest ())
             Msg.Lanes(LanesMsg.PrescribeContexts(contexts, Elmish.newRequest ()))
             |> dispatch
         member _.ContinuousListFilter = Client.continuousMedsFilter state
@@ -822,13 +842,24 @@ let View () =
 
     let getTerm = Global.getLocalizedTerm (Client.localization state) (Client.language state)
 
-    let context: Global.Context =
-        {
-            Localization = Client.language state
-            Hospital = Client.hospital state
-        }
+    // The commands read the latest state through this reference.
+    let stateRef = React.useRef state
+    stateRef.current <- state
 
-    let appEnv = Projection(state, dispatch) :> obj
+    // A new context renders every view that reads it, also a memoized one, so the context is new only when one of
+    // its values changed. The counting value below is made the same way.
+    let context: Global.Context =
+        React.useMemo (
+            (fun () ->
+                {
+                    Localization = Client.language state
+                    Hospital = Client.hospital state
+                }
+            ),
+            [| box (Client.language state); box (Client.hospital state) |]
+        )
+
+    let appEnv = Projection(state, dispatch, (fun () -> stateRef.current)) :> obj
 
     let pageSx =
         if isMobile then
@@ -926,10 +957,15 @@ let View () =
 
     // The quantity fields read whether one of them is counting, and report their own counting.
     let counting: Global.Counting =
-        {
-            Counting = Client.counting state
-            Report = ShellMachine.ShellMsg.CountingChanged >> Msg.Shell >> dispatch
-        }
+        React.useMemo (
+            (fun () ->
+                {
+                    Counting = Client.counting state
+                    Report = ShellMachine.ShellMsg.CountingChanged >> Msg.Shell >> dispatch
+                }
+            ),
+            [| box (Client.counting state); box dispatch |]
+        )
 
     let genPresProps =
         {|

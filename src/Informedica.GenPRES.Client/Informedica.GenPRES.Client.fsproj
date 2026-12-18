@@ -15,6 +15,7 @@
     <Compile Include="./Components/FelizRouter.fs" />
     <Compile Include="./Components/Router.fs" />
     <Compile Include="./Components/Context.fs" />
+    <Compile Include="./Components/Memo.fs" />
     <Compile Include="./Components/Localization.fs" />
     <Compile Include="./Components/Autocomplete.fs" />
     <Compile Include="./Components/SearchField.fs" />
