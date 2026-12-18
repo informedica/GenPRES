@@ -901,7 +901,36 @@ module NutritionSlot =
             /// one scenario so no order can be shown; otherwise the notice that asks to choose the preparation,
             /// when the dose is chosen and the preparation is not solved.
             ScenarioNotice: JSX.Element
+            /// The component that sets the dose of a composed TPN to 100% of the total while nothing waits. It shows
+            /// nothing; the view of the order renders it once.
+            IntakeStart: JSX.Element
         }
+
+
+    /// Runs start after a render in which the order context or the wait changed, while nothing waits: waits is false
+    /// and no quantity field counts its step clicks. Shows nothing. The component reads the count for the slot, so a
+    /// count does not render the slot again.
+    [<JSX.Component>]
+    let IntakeStart
+        (props:
+            {|
+                context: OrderContext
+                waits: bool
+                start: unit -> unit
+            |})
+        =
+        let counting = React.useContext Global.counting
+        let waits = props.waits || counting.Counting
+
+        React.useEffect (
+            (fun () ->
+                if not waits then
+                    props.start ()
+            ),
+            [| box props.context; box waits |]
+        )
+
+        Unchecked.defaultof<JSX.Element>
 
 
     /// Builds the controls of a slot from its order context; every change is sent as a command. This
@@ -1071,8 +1100,14 @@ module NutritionSlot =
         // The page stays enabled while a field counts its step clicks, because the counting field is
         // on the page; the controls that send a request wait for the count. The fields use fieldsWait,
         // without the count, because the counting field must see its own request go out and come back.
-        let counting = React.useContext Global.counting
-        let held = fieldsWait || counting.Counting
+        // Each control that waits for the count reads the count itself, so a count does not render the slot
+        // again.
+        let waitsForCount control =
+            Components.CountWait.View
+                {|
+                    waits = fieldsWait
+                    control = control
+                |}
 
         let texts = ViewHelpers.quantityFieldTexts getTerm
         let select = ViewHelpers.orderSelect texts true fieldsWait
@@ -1083,10 +1118,10 @@ module NutritionSlot =
         let sentFor = React.useRef (None: (string * decimal option[]) option)
 
         // Once the TPN is composed, its dose is set to 100% of the total, so the dose count has a
-        // single value and the intake slider can take over.
+        // single value and the intake slider can take over. IntakeStart runs this while nothing waits.
         let startIntake () =
             match shownOrder with
-            | Some ord when isTpn && not held ->
+            | Some ord when isTpn ->
                 match ord |> IntakePolicy.start sentFor.current with
                 | IntakePolicy.Start.Clear -> sentFor.current <- None
                 | IntakePolicy.Start.Wait -> ()
@@ -1096,8 +1131,6 @@ module NutritionSlot =
                     // useElmish is replacing.
                     updateTraced StartDoseQuantityPercProperty state |> ignore
             | _ -> ()
-
-        React.useEffect (startIntake, [| box ctx; box held |])
 
         // While the TPN dose is less than 100% of the total, a notice shows the share and offers to set
         // the dose to 100%.
@@ -1133,8 +1166,14 @@ module NutritionSlot =
         // The filters of a locked order show the selection and take no input. A selection is sent at
         // once, so the filters also wait during a request and while a field counts its step clicks,
         // because a request under way drops the command that follows it.
-        let filterSelect = Components.FilterSelect.scrollWhen (not held)
-        let responsiveFilter = Components.FilterSelect.responsiveWhen (not held) isMobile
+        let filterSelect lbl selected change xs =
+            waitsForCount (fun waiting -> xs |> Components.FilterSelect.scrollWhen (not waiting) lbl selected change)
+
+        let responsiveFilter lbl selected change xs =
+            waitsForCount (fun waiting ->
+                xs
+                |> Components.FilterSelect.responsiveWhen (not waiting) isMobile lbl selected change
+            )
 
         let displayOrder = shownOrder
 
@@ -1169,28 +1208,32 @@ module NutritionSlot =
 
                     let color = if inOrder then "text.primary" else "text.disabled"
 
-                    JSX.jsx
-                        $"""
-                    import Stack from '@mui/material/Stack';
-                    import Checkbox from '@mui/material/Checkbox';
-                    <Stack direction="row" sx={alignCenterSx}>
-                        <Checkbox checked={inOrder} disabled={held} onChange={toggle} />
-                        {componentName color name}
-                    </Stack>
-                    """
+                    waitsForCount (fun waiting ->
+                        JSX.jsx
+                            $"""
+                        import Stack from '@mui/material/Stack';
+                        import Checkbox from '@mui/material/Checkbox';
+                        <Stack direction="row" sx={alignCenterSx}>
+                            <Checkbox checked={inOrder} disabled={waiting} onChange={toggle} />
+                            {componentName color name}
+                        </Stack>
+                        """
+                    )
 
                 let diluentSelect name choices =
-                    Components.PickField.View
-                        {|
-                            label = Terms.Diluent |> getTerm "Diluent"
-                            options = choices |> Array.map (fun s -> s, s)
-                            selected = Some name
-                            onChange = diluentChange
-                            clearable = false
-                            isLoading = false
-                            enabled = not held
-                            shape = Components.PickField.Shape.Scroll
-                        |}
+                    waitsForCount (fun waiting ->
+                        Components.PickField.View
+                            {|
+                                label = Terms.Diluent |> getTerm "Diluent"
+                                options = choices |> Array.map (fun s -> s, s)
+                                selected = Some name
+                                onChange = diluentChange
+                                clearable = false
+                                isLoading = false
+                                enabled = not waiting
+                                shape = Components.PickField.Shape.Scroll
+                            |}
+                    )
 
                 // A row for a component of the order: the label cell, the quantity field and the range.
                 let componentRow (cmp: Component) labelCell =
@@ -1497,20 +1540,22 @@ module NutritionSlot =
                 // request before the click arrives.
                 let keepFocus (e: Browser.Types.MouseEvent) = e.preventDefault ()
 
-                JSX.jsx
-                    $"""
-                import IconButton from '@mui/material/IconButton';
-                import RefreshIcon from '@mui/icons-material/Refresh';
-                <IconButton
-                    size="small"
-                    aria-label={resetLabel}
-                    disabled={held}
-                    onClick={onClickReset}
-                    onMouseDown={keepFocus}
-                >
-                    <RefreshIcon fontSize="small" />
-                </IconButton>
-                """
+                waitsForCount (fun waiting ->
+                    JSX.jsx
+                        $"""
+                    import IconButton from '@mui/material/IconButton';
+                    import RefreshIcon from '@mui/icons-material/Refresh';
+                    <IconButton
+                        size="small"
+                        aria-label={resetLabel}
+                        disabled={waiting}
+                        onClick={onClickReset}
+                        onMouseDown={keepFocus}
+                    >
+                        <RefreshIcon fontSize="small" />
+                    </IconButton>
+                    """
+                )
             | None -> null
 
         // The text of the dose share with the share in bold. The percent sign after the placeholder,
@@ -1543,20 +1588,22 @@ module NutritionSlot =
         let compositionNotice =
             if isDoseBelowTotal && not shareNoticeDismissed then
                 let notice =
-                    Components.Notice.ElementView
-                        {|
-                            kind = Components.Notice.Kind.Info
-                            title = None
-                            message = doseShareMessage
-                            action =
-                                Some
-                                    {|
-                                        label = setDoseTo100Text
-                                        onClick = setDoseTo100
-                                        disabled = held
-                                    |}
-                            onClose = Some(fun () -> setShareNoticeDismissed true)
-                        |}
+                    waitsForCount (fun waiting ->
+                        Components.Notice.ElementView
+                            {|
+                                kind = Components.Notice.Kind.Info
+                                title = None
+                                message = doseShareMessage
+                                action =
+                                    Some
+                                        {|
+                                            label = setDoseTo100Text
+                                            onClick = setDoseTo100
+                                            disabled = waiting
+                                        |}
+                                onClose = Some(fun () -> setShareNoticeDismissed true)
+                            |}
+                    )
 
                 JSX.jsx
                     $"""
@@ -1685,6 +1732,13 @@ module NutritionSlot =
             DoseQuantityShare = shownOrder |> Option.bind IntakePolicy.doseShare
             CompositionNotice = compositionNotice
             ScenarioNotice = scenarioNotice
+            IntakeStart =
+                IntakeStart
+                    {|
+                        context = ctx
+                        waits = fieldsWait
+                        start = startIntake
+                    |}
         }
 
 
@@ -1712,30 +1766,34 @@ module NutritionSlot =
         """
 
 
+    /// The remove button of a slot when onRemove is given, otherwise null. The button waits while busy is true or a
+    /// field counts its step clicks, because the plan takes one change at a time.
+    let removeButton getTerm busy onRemove =
+        match onRemove with
+        | Some onRemove ->
+            Components.CountWait.View
+                {|
+                    waits = busy
+                    control =
+                        fun waiting ->
+                            Components.RemoveIconButton.View
+                                {|
+                                    label = Terms.``Delete`` |> getTerm "Delete"
+                                    onRemove = onRemove
+                                    busy = waiting
+                                |}
+                |}
+        | None -> null
+
+
     /// Lays out a slot that shows its fields on one row: the heading with the chosen composition, or the label of
     /// the slot before one is chosen, then the filters, then the details once there is an order. The slot has a
-    /// remove button when onRemove is given; the button waits while waiting is true, because the plan takes one
-    /// change at a time. Before there is an order the remove button is on the heading. Once there is an order,
-    /// details receives the reset and remove buttons to show them in the field row, and the composition filter
-    /// is part of the details, so the filters leave it out.
-    let slotFrame
-        getTerm
-        waiting
-        (onRemove: (unit -> unit) option)
-        details
-        (nutritionContext: OrderContext)
-        (slot: Slot)
-        =
-        let removeButton =
-            match onRemove with
-            | Some onRemove ->
-                Components.RemoveIconButton.View
-                    {|
-                        label = Terms.``Delete`` |> getTerm "Delete"
-                        onRemove = onRemove
-                        busy = waiting
-                    |}
-            | None -> null
+    /// remove button when onRemove is given; the button waits while busy is true or a field counts its step clicks,
+    /// because the plan takes one change at a time. Before there is an order the remove button is on the heading.
+    /// Once there is an order, details receives the reset and remove buttons to show them in the field row, and the
+    /// composition filter is part of the details, so the filters leave it out.
+    let slotFrame getTerm busy (onRemove: (unit -> unit) option) details (nutritionContext: OrderContext) (slot: Slot) =
+        let removeButton = removeButton getTerm busy onRemove
 
         let heading =
             (if slot.Order.IsSome then None else Some removeButton)
