@@ -419,7 +419,8 @@ module QuantityField =
 
         // The clicks of all four buttons are sent as one command for their net count, 700 ms after
         // the last click, so no click is lost to the request of another button. Meanwhile the other
-        // fields and the page wait, so no other request runs when the clicks are sent.
+        // fields, the menu, the title bar, the patient panel and the Order Plan page wait, so no other
+        // request runs when the clicks are sent.
         let timerRef = React.useRef (None: int option)
 
         // a field unmounted while counting drops its clicks and reports that counting has ended

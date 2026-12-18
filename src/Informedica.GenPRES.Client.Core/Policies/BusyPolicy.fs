@@ -19,10 +19,11 @@ module BusyPolicy =
         | Request.Signature, _
         | Request.Load Load.Settings, _
         | Request.Load Load.Localization, _ -> true
-        // The counted field is on the Nutrition page, so disabling the page would disable that field.
-        // The other fields on that page wait for the count themselves.
-        | Request.Counting, Page.Nutrition -> false
-        | Request.Counting, _ -> true
+        // The cell field of the Order Plan is in a popper that does not cover the page, so the page waits for
+        // the count. The order dialog covers the Prescribe page, and the other fields of the Nutrition page
+        // wait for the count themselves.
+        | Request.Counting, Page.OrderPlan -> true
+        | Request.Counting, _ -> false
         | Request.Workbench, (Page.Prescribe | Page.LifeSupport | Page.ContinuousMeds)
         | Request.Workbench, (Page.Formulary | Page.Parenteralia)
         // A plan request does not disable the Nutrition page: only the prescribed slot waits for it.

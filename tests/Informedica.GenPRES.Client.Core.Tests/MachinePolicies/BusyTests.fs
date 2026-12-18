@@ -166,14 +166,14 @@ let tests =
                     out |> BusyPolicy.page p |> Expect.isTrue $"%A{p}"
             }
 
-            test "a field counting step clicks disables every page but Nutrition, whose fields wait themselves" {
+            test "a field counting step clicks disables only the Order Plan page" {
                 let out = Lanes.out true idleLanes []
 
                 out |> Expect.equal "the count" [ Request.Counting ]
                 out |> BusyPolicy.any |> Expect.isTrue "the menu and the title bar wait"
 
                 for p in allPages do
-                    out |> BusyPolicy.page p |> Expect.equal $"%A{p}" (p <> Page.Page.Nutrition)
+                    out |> BusyPolicy.page p |> Expect.equal $"%A{p}" (p = Page.Page.OrderPlan)
             }
 
             test "the prescribe of the completed orders waits for a slot, a plan request or a count" {
