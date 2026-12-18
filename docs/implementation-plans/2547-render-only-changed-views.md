@@ -132,18 +132,18 @@ About 15 lines.
 About 170 lines.
 
 - `Components/Memo.fs`, new, in the project file before the components:
-  - `Memo.View name deps render` renders the element of `render` again only when one of `deps` changed. `deps` is a
+  - `Memo.View deps render` renders the element of `render` again only when one of `deps` changed. `deps` is a
     list of arrays: the `Deps` of every interface the subtree reads, and an array of the other values its props and
     handlers use.
   - The comparison is structural for arrays, plain objects and F# values, and by reference for functions and React
     elements. Fable's own equality walks into the fibers of a React element.
-  - `useStable` returns the value of the previous render when the new value is equal by structure, so its reference
-    stays the same. `useStableFn` returns one function for the life of the component that calls the latest function.
   - The diagnostic of the prototype, which records the changed dependencies in `window.__memoDiffs`, is not migrated.
 - `AppEnv.fs`: `ILocalization`, `ISettings`, `ISession`, `IPatient`, `IAuthentication` and `IBusy` get
-  `[<Fable.Core.Mangle>]` and a member `Deps: obj[]`, with the values the other members read. Mangle gives each `Deps`
+  `[<Mangle>]` from `Fable.Core` and a member `Deps: obj[]`, with the values the other members read. Mangle gives each `Deps`
   a name of its own, because one object implements all the interfaces. A change of the attribute needs a full Fable
   compile; the watch compiles only the changed files.
+- The `Deps` of `IBusy` are the requests in progress, which `Any`, `Page` and `BusyLayer` all read. The patient panel
+  and the title bar therefore also render when a request starts or ends; step 3 replaces these `Deps`.
 - `App.fs`:
   - `Projection` fills each `Deps` from the same `Client` accessors its members call.
   - `Projection` takes a function that returns the latest state, from a reference the view sets on every render.
@@ -189,6 +189,9 @@ About 60 lines.
 
 About 135 lines.
 
+- `Components/Memo.fs`: `useStable` returns the value of the previous render when the new value is equal by structure,
+  so its reference stays the same. `useStableFn` returns one function for the life of the component that calls the
+  latest function. They come with this step, the first that calls them.
 - `Components/ResponsiveTable.fs`. The DataGrid puts every prop into its root context, so one new prop renders every
   cell. The grid gets the same values while nothing changed:
   - the rows, the selected ids, the columns and the sx through `Memo.useStable` and `React.useMemo`;

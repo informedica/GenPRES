@@ -123,13 +123,15 @@ module GenPres =
         let lang = context.Localization
         let isMobile = Mui.Hooks.useIsMobile ()
 
-        let localizationTerms = (AppEnv.asEnv<AppEnv.ILocalization> props.appEnv).LocalizationTerms
+        let localization = AppEnv.asEnv<AppEnv.ILocalization> props.appEnv
+        let localizationTerms = localization.LocalizationTerms
         let getTerm = Global.getLocalizedTerm localizationTerms lang
 
         let planEnv = AppEnv.asEnv<AppEnv.IOrderPlan> props.appEnv
         let orderPlan = planEnv.OrderPlan
         let auth = AppEnv.asEnv<AppEnv.IAuthentication> props.appEnv
         let busy = AppEnv.asEnv<AppEnv.IBusy> props.appEnv
+        let session = AppEnv.asEnv<AppEnv.ISession> props.appEnv
 
         let updatePageRef = React.useRef props.updatePage
         updatePageRef.current <- props.updatePage
@@ -171,7 +173,17 @@ module GenPres =
             | Global.Pages.Settings
             | Global.Pages.Help -> Unchecked.defaultof<JSX.Element>
             | _ ->
-                let patView = Views.Patient.View appEnvProps
+                // The patient panel reads IPatient, ILocalization, ISettings, ISession and IBusy.
+                let patView =
+                    Components.Memo.View
+                        [
+                            (AppEnv.asEnv<AppEnv.IPatient> props.appEnv).Deps
+                            localization.Deps
+                            (AppEnv.asEnv<AppEnv.ISettings> props.appEnv).Deps
+                            session.Deps
+                            busy.Deps
+                        ]
+                        (fun () -> Views.Patient.View appEnvProps)
 
                 let sxPatientBox = {| flexBasis = 1 |}
 
@@ -197,21 +209,33 @@ module GenPres =
             if props.isDemo then $"%s{s} - %s{demoText}" else s
 
 
+        // The title bar reads ISession, ILocalization and IBusy; the props add the login, the title, the hospitals and
+        // the dispatch of the side menu. The other props only dispatch or read a reference.
         let titleBar =
-            Components.TitleBar.View
-                {|
-                    title = title
-                    toggleSideMenu = fun _ -> ToggleMenu |> dispatch
-                    languages = props.languages
-                    hospitals = props.hospitals
-                    switchLang = props.switchLang
-                    switchHosp = props.switchHosp
-                    isAuthenticated = auth.IsAuthenticated
-                    onLogin = auth.Login
-                    onLogout = auth.Logout
-                    openHelp = fun () -> guardedUpdatePage Global.Pages.Help
-                    appEnv = props.appEnv
-                |}
+            Components.Memo.View
+                [
+                    session.Deps
+                    localization.Deps
+                    auth.Deps
+                    busy.Deps
+                    [| box title; box props.hospitals; box dispatch |]
+                ]
+                (fun () ->
+                    Components.TitleBar.View
+                        {|
+                            title = title
+                            toggleSideMenu = fun _ -> ToggleMenu |> dispatch
+                            languages = props.languages
+                            hospitals = props.hospitals
+                            switchLang = props.switchLang
+                            switchHosp = props.switchHosp
+                            isAuthenticated = auth.IsAuthenticated
+                            onLogin = auth.Login
+                            onLogout = auth.Logout
+                            openHelp = fun () -> guardedUpdatePage Global.Pages.Help
+                            appEnv = props.appEnv
+                        |}
+                )
 
         let interactions = (AppEnv.asEnv<AppEnv.IInteractions> props.appEnv).Interactions
 
@@ -252,15 +276,19 @@ module GenPres =
             )
 
         let sideMenu =
-            Components.SideMenu.View
-                {|
-                    anchor = "left"
-                    isOpen = state.SideMenuIsOpen
-                    isMobile = isMobile
-                    toggle = fun _ -> ToggleMenu |> dispatch
-                    menuClick = SideMenuClick >> dispatch
-                    items = menuItems
-                |}
+            Components.Memo.View
+                [ [| box state.SideMenuIsOpen; box isMobile; box menuItems; box dispatch |] ]
+                (fun () ->
+                    Components.SideMenu.View
+                        {|
+                            anchor = "left"
+                            isOpen = state.SideMenuIsOpen
+                            isMobile = isMobile
+                            toggle = fun _ -> ToggleMenu |> dispatch
+                            menuClick = SideMenuClick >> dispatch
+                            items = menuItems
+                        |}
+                )
 
         let pageView =
             match props.page with
@@ -429,7 +457,7 @@ module GenPres =
         let sessionGateOpen =
             StartupPolicy.isGated
                 (AppEnv.asEnv<AppEnv.IStartup> props.appEnv).Startup
-                (AppEnv.asEnv<AppEnv.ISession> props.appEnv).Session
+                session.Session
                 (AppEnv.asEnv<AppEnv.ISigning> props.appEnv).Signing
 
         let sessionGateView = Views.SessionGate.View {| appEnv = props.appEnv |}
