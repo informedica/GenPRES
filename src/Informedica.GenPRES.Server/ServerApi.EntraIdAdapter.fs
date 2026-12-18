@@ -5,7 +5,14 @@ namespace ServerApi
 
 open System
 open System.Collections.Generic
+open System.Net.Http
 open System.Text.Json
+open System.Threading.Tasks
+open FsToolkit.ErrorHandling
+open Microsoft.IdentityModel.Tokens
+open Microsoft.IdentityModel.JsonWebTokens
+open Microsoft.IdentityModel.Protocols
+open Microsoft.IdentityModel.Protocols.OpenIdConnect
 open Informedica.DataServices.Lib
 
 
@@ -40,7 +47,7 @@ type EntraIdError =
     | NoLoginClaim of claim: string
 
 
-/// The urls, the token request and the identity of a login through Entra ID.
+/// Builds the IdentityProviderPort for Entra ID from the settings of the app registration.
 module EntraIdAdapter =
 
     /// The Entra ID host of the public cloud.
@@ -137,6 +144,61 @@ module EntraIdAdapter =
         | None -> Error(EntraIdError.NoLoginClaim loginClaim)
 
 
+    /// Returns the validation parameters of an ID token: the issuer and the signing keys from the configuration of
+    /// the tenant, the client id as audience, and the lifetime.
+    let validationParameters settings (configuration: BaseConfigurationManager) =
+        TokenValidationParameters(
+            ValidAudience = settings.ClientId,
+            ConfigurationManager = configuration,
+            ValidateIssuer = true,
+            ValidateAudience = true,
+            ValidateLifetime = true,
+            ValidateIssuerSigningKey = true
+        )
+
+
+    /// Validates an ID token and returns its claims, or the reason it is not valid.
+    let validate (handler: JsonWebTokenHandler) parameters (token: string) =
+        async {
+            let! result = handler.ValidateTokenAsync(token, parameters) |> Async.AwaitTask
+
+            match result.IsValid, result.Exception with
+            | true, _ -> return Ok result.Claims
+            | false, null -> return Error(EntraIdError.InvalidIdToken "not valid")
+            | false, e -> return Error(EntraIdError.InvalidIdToken $"%s{e.GetType().Name}: %s{e.Message}")
+        }
+
+
+    /// Posts the form to the token endpoint and returns the HTTP status and the body, or why the endpoint could not
+    /// be reached.
+    let postToken (http: HttpClient) settings form =
+        async {
+            try
+                use content =
+                    new FormUrlEncodedContent(form |> List.map (fun (name, value) -> KeyValuePair(name, value)))
+
+                use! response = http.PostAsync(tokenEndpoint settings, content) |> Async.AwaitTask
+                let! body = response.Content.ReadAsStringAsync() |> Async.AwaitTask
+                return Ok(int response.StatusCode, body)
+            with
+            // Async.AwaitTask passes the exception of a failed task on inside an AggregateException.
+            | :? AggregateException as e when (e.InnerException :? HttpRequestException) ->
+                return Error(EntraIdError.TokenEndpointUnreachable e.InnerException.Message)
+            | :? TaskCanceledException -> return Error(EntraIdError.TokenEndpointUnreachable "no answer in time")
+        }
+
+
+    /// Exchanges a callback code for the identity: posts the code, reads the ID token, validates it and reads the
+    /// login. The post and the validation are passed in, so that the exchange can be tested without Entra ID.
+    let redeemWith postForm validateToken settings code =
+        asyncResult {
+            let! status, body = postForm (tokenForm settings code)
+            let! token = parseTokenResponse status body
+            let! claims = validateToken token
+            return! identityOf settings.LoginClaim claims
+        }
+
+
     /// Returns the text of a warning for an exchange that gave no identity. The text holds no code, token or secret.
     let describe error =
         match error with
@@ -147,3 +209,31 @@ module EntraIdAdapter =
         | EntraIdError.NoIdToken -> "the token endpoint answered without an ID token"
         | EntraIdError.InvalidIdToken reason -> $"the ID token is not valid: %s{reason}"
         | EntraIdError.NoLoginClaim claim -> $"the ID token has no value for the login claim %s{claim}"
+
+
+    /// Returns the identity provider port over Entra ID for the settings. The configuration manager reads the OpenID
+    /// configuration of the tenant at the first exchange, not when the port is made, and refreshes it. An exchange
+    /// that gives no identity is reported through warn and gives None, so the launch is refused.
+    let port warn (http: HttpClient) settings =
+        let configuration =
+            ConfigurationManager<OpenIdConnectConfiguration>(
+                metadataAddress settings,
+                OpenIdConnectConfigurationRetriever(),
+                HttpDocumentRetriever http
+            )
+
+        let parameters = validationParameters settings configuration
+        let handler = JsonWebTokenHandler()
+
+        {
+            authorizeUrl = authorizeUrl settings
+            redeem =
+                fun code ->
+                    async {
+                        match! redeemWith (postToken http settings) (validate handler parameters) settings code with
+                        | Ok identity -> return Some identity
+                        | Error e ->
+                            warn (describe e)
+                            return None
+                    }
+        }

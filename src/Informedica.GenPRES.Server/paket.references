@@ -8,3 +8,4 @@ Serilog
 Serilog.Sinks.Console
 Serilog.Sinks.File
 Serilog.Sinks.Async
+Microsoft.IdentityModel.Protocols.OpenIdConnect
