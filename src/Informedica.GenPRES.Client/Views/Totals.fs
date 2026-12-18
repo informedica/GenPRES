@@ -507,9 +507,11 @@ module Totals =
         """
 
 
+    // a block flex box, so the cell centres the label like the other cells; an inline box would sit on the text
+    // baseline, which the icon or the empty space before the label moves up or down
     let totalLabelSx =
         {|
-            display = "inline-flex"
+            display = "flex"
             alignItems = "center"
             gap = 0.75
         |}
@@ -847,11 +849,13 @@ module Totals =
             // to share the row, so the bar is as wide as the page content above it; on a screen too narrow
             // for the cards the row scrolls. Each card keeps its own height, so a short card does not grow
             // to a longer one. The right padding equals the right padding of the page box in Pages/GenPres.fs, so
-            // the cards end where the page content above them ends
+            // the cards end where the page content above them ends. The scrolling row also cuts off what lies
+            // below it, so the bottom padding leaves room for the shadow of the tallest card
             let sxStack =
                 {|
                     alignItems = "flex-start"
                     paddingRight = 1
+                    paddingBottom = 0.5
                     overflowX = "auto"
                     ``& > *`` = {| flex = "1 0 auto" |}
                 |}
