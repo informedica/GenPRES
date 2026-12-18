@@ -43,8 +43,8 @@ For the exchange of the code and the check of the ID token:
 The decisions are the user's, from the prototype, all on 2026-12-18:
 
 - **A setting names the login claim**, `GENPRES_LOGIN_CLAIM`, with `preferred_username` when it is not set. Of a value
-  with an @, the part before the @ is the login, because the user registry matches a bare login or `DOMAIN\login`. The
-  name of the claim is matched in its exact case.
+  with an @ or a \, `Users.normalizeLogin` of DataServices.Lib gives the login, the part before the @ and after the \,
+  which is the form the user registry looks up. The name of the claim is matched in its exact case.
 - **The hospital sets `GENPRES_LOGIN_CLAIM=samaccountname`.** The hospital IT department set the app registration of
   GenPRES to send the claims `samaccountname`, the Windows account name the hospital user registry holds, and `name`,
   the display name.
@@ -94,24 +94,26 @@ cover.
 
 | Step | Content | Lines |
 | --- | --- | --- |
-| 1 | The pure part of the adapter: settings, errors, urls, the token answer, the identity | 160 |
+| 1 | The pure part of the adapter: settings, errors, urls, the token answer, the identity | 150 |
 | 2 | The code exchange, the ID token check and the port, with the package | 100 |
 | 3 | The settings, the wiring, the development registry, the logs and the docs | 170 |
 
 ### Step 1: the pure part of the adapter
 
-About 160 lines.
+About 150 lines.
 
 - `ServerApi.EntraIdAdapter.fs`, new, after `ServerApi.SourceAdapters.fs` in the project file:
   - `EntraIdSettings`: `TenantId`, `ClientId`, `ClientSecret`, `RedirectUri`, `LoginClaim`.
   - `EntraIdError`: `TokenEndpointUnreachable`, `TokenRefused` (HTTP status and OAuth error code), `NoIdToken`,
     `InvalidIdToken`, `NoLoginClaim`. No case carries the code, a token or the secret.
-  - `EntraIdAdapter`: `instance`, `defaultLoginClaim`, `scope`, `authority`, `metadataAddress`, `tokenEndpoint`,
-    `authorizeUrl`, `tokenForm`, `parseTokenResponse`, `loginOf`, `identityOf` and `describe`.
-- `tests/Informedica.GenPRES.Server.Tests/EntraIdAdapterTests.fs`, new: the authorize url holds the client, the
-  redirect url, the scopes and the escaped state, and never the secret; the token form; a token answer with and without
-  an ID token, a refusal with and without a JSON body; the login and the display name from the claims, the part before
-  the @, a missing, blank or non-text claim; the text of a warning.
+  - `EntraIdAdapter`: `instance`, `scope`, `authority`, `metadataAddress`, `tokenEndpoint`, `authorizeUrl`,
+    `tokenForm`, `parseTokenResponse`, `identityOf` and `describe`. `identityOf` takes the login from the claim with
+    `Users.normalizeLogin`, the function the user registry uses.
+- `tests/Informedica.GenPRES.Server.Tests/EntraIdAdapterTests.fs`, new: the configuration and token addresses of the
+  tenant; the authorize url holds the client, the redirect url, the scopes and the escaped state, and never the secret;
+  the token form; a token answer with and without an ID token, a refusal with and without a JSON body, a status of 300;
+  the login and the display name from the claims, the part before the @, the claim name in its exact case, a missing,
+  blank or non-text claim; the text of the warning for each error.
 
 ### Step 2: the code exchange, the ID token check and the port
 
@@ -133,12 +135,15 @@ About 100 lines.
 
 About 170 lines.
 
+- `ServerApi.EntraIdAdapter.fs`: `defaultLoginClaim`, `preferred_username`, the user principal name, which an ID token
+  carries when the profile scope is asked for.
 - `Server.fs`, module `Config`:
   - `Settings` gets `IdentityProvider`, `EntraTenantId`, `EntraClientId`, `EntraClientSecret`, `EntraRedirectUri` and
     `EntraLoginClaim`; `fromEnv` reads them, blank as unset.
   - `checkRedirectUri`: an absolute url with the path `/callback`, over https, or over http on the loopback address.
-  - `identityProvider`: `None` when `GENPRES_IDENTITY_PROVIDER` is unset; the `EntraIdSettings` for `entra`; an error
-    for another value or a missing setting, which names the setting and never holds the secret.
+  - `identityProvider`: `None` when `GENPRES_IDENTITY_PROVIDER` is unset; the `EntraIdSettings` for `entra`, with
+    `defaultLoginClaim` when `GENPRES_LOGIN_CLAIM` is unset; an error for another value or a missing setting, which
+    names the setting and never holds the secret.
   - `validateStartup` checks `identityProvider` after the user registry; `banner` shows `GENPRES_IDENTITY_PROVIDER`,
     never the secret.
 - `ServerApi.StubAdapters.fs`: module `StubAnyUserRegistry`, after `StubDirectory`, with `standingOf` and `make`, which
