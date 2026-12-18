@@ -292,9 +292,14 @@ module Lanes =
             | Some(ctx, linked) -> lanes |> addToPlan None (OrderPlanChange.Add(ctx, linked)) request
             | None -> lanes, [], []
         // As for the workbench, the plan page opens at once, but only when the plan request was sent.
+        // Only the orders with a solved preparation are prescribed, because the order plan cannot change the
+        // preparation.
         | LanesMsg.PrescribeContexts(contexts, request) ->
-            lanes
-            |> addToPlan None (OrderPlanChange.AddMany(contexts |> Array.map (fun ctx -> ctx, [||]))) request
+            match contexts |> Array.filter preparationSolved with
+            | [||] -> lanes, [], []
+            | solved ->
+                lanes
+                |> addToPlan None (OrderPlanChange.AddMany(solved |> Array.map (fun ctx -> ctx, [||]))) request
         // The slots stay on the nutrition page, so that the next slot can be composed, and the plan page does not
         // open. Each prescribed slot waits for the answer, which empties the slot. The server links each linked
         // order to its main order.

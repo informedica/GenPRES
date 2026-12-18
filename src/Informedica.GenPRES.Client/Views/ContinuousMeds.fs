@@ -275,6 +275,7 @@ module ContinuousMeds =
                 checkboxSelection = true
                 checkboxNameField = Some "medication"
                 selectedRows = selectedRows
+                uncheckableRows = envList.ContinuousListUncheckable |> Array.map string
                 onSelectChange = handleSelectChange
                 showToolbar = true
                 showFooter = true

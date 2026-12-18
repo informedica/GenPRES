@@ -47,6 +47,8 @@ module ResponsiveTable =
                     // the field whose value names the checkbox of a card; the title of the card when none
                     checkboxNameField: string option
                     selectedRows: string[]
+                    // the ids of the rows whose checkbox is disabled
+                    uncheckableRows: string[]
                     onSelectChange: string[] -> unit
                 |})
             =
@@ -75,6 +77,7 @@ module ResponsiveTable =
                     let checkbox =
                         if props.checkboxSelection then
                             let isChecked = props.selectedRows |> Array.contains rowId
+                            let isDisabled = props.uncheckableRows |> Array.contains rowId
 
                             // a tap on the checkbox checks or unchecks the card and does not open it
                             let handleCheckClick (e: Browser.Types.Event) = e.stopPropagation ()
@@ -110,7 +113,7 @@ module ResponsiveTable =
                                 $"""
                             import Checkbox from '@mui/material/Checkbox';
 
-                            <Checkbox size="small" checked={isChecked} onClick={handleCheckClick} onChange={handleCheckChange} sx={checkboxSx} slotProps={checkboxSlotProps} />
+                            <Checkbox size="small" checked={isChecked} disabled={isDisabled} onClick={handleCheckClick} onChange={handleCheckChange} sx={checkboxSx} slotProps={checkboxSlotProps} />
                             """
                             |> toReact
                         else
@@ -428,6 +431,8 @@ module ResponsiveTable =
                 // when none
                 checkboxNameField: string option
                 selectedRows: string[]
+                // the ids of the rows whose checkbox is disabled
+                uncheckableRows: string[]
                 onSelectChange: string[] -> unit
                 showToolbar: bool
                 showFooter: bool
@@ -535,6 +540,9 @@ module ResponsiveTable =
             )
 
         let onRowClick = fun pars -> pars?id |> string |> props.onRowClick
+
+        // A row in uncheckableRows shows a disabled checkbox.
+        let isRowSelectable = fun pars -> props.uncheckableRows |> Array.contains (pars?id |> string) |> not
 
         // Returns an alternating class name from the row index within the current page, with the
         // class marked added for the marked row.
@@ -687,6 +695,8 @@ module ResponsiveTable =
                             r.cells |> Array.tryFind (fun c -> c.field = "id") |> Option.map _.value
                         )
                         |> Array.filter (fun id -> excludeSet |> Set.contains id |> not)
+                        // checking all rows leaves out the rows that cannot be checked
+                        |> Array.filter (fun id -> props.uncheckableRows |> Array.contains id |> not)
                     else
                         ids
 
@@ -715,6 +725,7 @@ module ResponsiveTable =
                 checkboxSelection = props.checkboxSelection
                 checkboxNameField = props.checkboxNameField
                 selectedRows = props.selectedRows
+                uncheckableRows = props.uncheckableRows
                 onSelectChange = props.onSelectChange
             |}
             |> CardTable
@@ -786,6 +797,7 @@ module ResponsiveTable =
                         rowSelectionModel = {selectedRows}
                         onRowSelectionModelChange = {onSelectionChange}
                         getRowClassName={getRowClassName}
+                        isRowSelectable={isRowSelectable}
                         
                         rows={rows}
                         slots={slots}

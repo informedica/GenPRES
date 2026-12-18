@@ -267,6 +267,8 @@ type IEmergencyList =
     abstract OnEmergencyListRowChosen: int -> unit
     /// The numbers of the checked rows, from 1.
     abstract EmergencyListChecked: int[]
+    /// The numbers of the rows that cannot be checked, from 1: a row whose preparation is not solved.
+    abstract EmergencyListUncheckable: int[]
     /// The order contexts of the checked rows; a calculated row has none.
     abstract EmergencyListCheckedContexts: OrderContext[]
     /// Stores the numbers of the checked rows, from 1.
@@ -286,6 +288,8 @@ type IContinuousList =
     abstract OnContinuousListRowChosen: int -> unit
     /// The numbers of the checked rows, from 1.
     abstract ContinuousListChecked: int[]
+    /// The numbers of the rows that cannot be checked, from 1: a row whose preparation is not solved.
+    abstract ContinuousListUncheckable: int[]
     /// The order contexts of the checked rows.
     abstract ContinuousListCheckedContexts: OrderContext[]
     /// Stores the numbers of the checked rows, from 1.

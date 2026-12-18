@@ -911,6 +911,7 @@ module OrderPlan =
                     checkboxSelection = true
                     checkboxNameField = Some "medication"
                     selectedRows = selectedRows
+                    uncheckableRows = [||]
                     onSelectChange = filterOrders
                     showToolbar = true
                     showFooter = true

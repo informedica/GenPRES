@@ -499,6 +499,24 @@ module Client =
         |> Option.bind _.OrderContext
 
 
+    /// Returns the numbers, from 1, of the list rows that cannot be checked: the rows whose order context has a
+    /// preparation that is not solved, because the order plan cannot change the preparation. A row without an order
+    /// context, such as a calculated row, is not among them.
+    let uncheckableRows (rows: Deferred<Intervention[]>) =
+        rows
+        |> Deferred.defaultValue [||]
+        |> Array.indexed
+        |> Array.choose (fun (i, row) ->
+            match row.OrderContext with
+            | Some ctx when not (ctx |> preparationSolved) -> Some(i + 1)
+            | _ -> None
+        )
+
+
+    /// Returns the numbers, from 1, of the emergency list rows that cannot be checked.
+    let emergencyListUncheckable (state: ClientState) = uncheckableRows state.Loader.EmergencyList
+
+
     /// Returns the order context of the emergency list row with this number, from 1. Returns None for a
     /// calculated row or a number without a row.
     let emergencyListRowContext (state: ClientState) number = rowContext state.Loader.EmergencyList number
@@ -516,6 +534,10 @@ module Client =
 
     /// Returns the numbers of the checked rows of the continuous medication list.
     let continuousListChecked (state: ClientState) = state.Loader.ContinuousListChecked
+
+
+    /// Returns the numbers, from 1, of the continuous medication list rows that cannot be checked.
+    let continuousListUncheckable (state: ClientState) = uncheckableRows state.Loader.ContinuousList
 
 
     /// Returns the order context of the continuous medication list row with this number, from 1. Returns None for

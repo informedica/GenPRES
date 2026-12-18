@@ -1878,4 +1878,38 @@ let preparationGateTests =
                     |> Option.isSome
                     |> Expect.equal "whether the order can be prescribed" exp
                 }
+
+            test "prescribing from a list adds only the orders with a solved preparation" {
+                let contexts =
+                    [|
+                        context "c-3" "atropine" |> notSolved
+                        context "c-4" "adrenaline" |> solved
+                    |]
+
+                let _, _, steps =
+                    { Lanes.initial (Some draft) with OrderPlan = shown }
+                    |> Lanes.transition (counter ()) (LanesMsg.PrescribeContexts(contexts, "r-1"))
+
+                steps
+                |> List.choose (
+                    function
+                    | LanesStep.Plan(OrderPlanMsg.Change(OrderPlanChange.AddMany contexts, _), _, _) ->
+                        contexts |> Array.map (fun (ctx, _) -> ctx.Id) |> Some
+                    | _ -> None
+                )
+                |> Expect.equal "c-4 alone" [ [| "c-4" |] ]
+            }
+
+            test "prescribing from a list does nothing without an order with a solved preparation" {
+                let lanes = { Lanes.initial (Some draft) with OrderPlan = shown }
+
+                let after, effects, steps =
+                    lanes
+                    |> Lanes.transition
+                        (counter ())
+                        (LanesMsg.PrescribeContexts([| context "c-3" "atropine" |> notSolved |], "r-1"))
+
+                (effects, steps) |> Expect.equal "nothing is sent and the page stays" ([], [])
+                after |> Expect.equal "the lanes as before" lanes
+            }
         ]
