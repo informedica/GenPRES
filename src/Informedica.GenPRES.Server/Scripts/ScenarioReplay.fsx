@@ -461,8 +461,9 @@ module Markdown =
         s.Replace("|", "\\|").Replace("\n", " ").Trim()
 
 
+    // The numbers are Dutch, as the units of the order are.
     let value (ovar: OrderVariable) =
-        ovar.Variable |> Display.Variable.renderValue 3 |> cell
+        ovar.Variable |> Display.Variable.renderValue Localization.Dutch 3 |> cell
 
 
     let textItem =
