@@ -58,10 +58,15 @@ module ParenteralNutrition =
         |}
 
 
-    /// The inset of the slider in the popup. The labels of the slider marks are centred on the ends of the slider,
-    /// so the slider keeps room on both sides for half a label. The room the slider keeps on its right for the
-    /// severity mark of a field is taken away, as the popup has no fields, so the slider stands in the middle.
-    let sliderInsetSx = createObj [ "paddingX" ==> 2; "& > *" ==> {| paddingRight = 0 |} ]
+    /// The layout of the slider in the popup, which has no fields. The room the slider keeps on its right for the
+    /// severity mark of a field is taken away, so the slider stands in the middle, and the caption starts at the left
+    /// edge of the popup instead of at the label of a field.
+    let popupSliderSx =
+        createObj
+            [
+                "& > *" ==> {| paddingRight = 0 |}
+                "& [data-part=\"caption\"]" ==> {| paddingLeft = 0 |}
+            ]
 
 
     /// Shows a field with a popup that holds a slider. The popup opens when the pointer hovers the field or the
@@ -118,7 +123,7 @@ module ParenteralNutrition =
             JSX.jsx
                 $"""
             import Box from '@mui/material/Box';
-            <Box ref={popup} onPointerDown={handlePointerDown} sx={sliderInsetSx}>
+            <Box ref={popup} onPointerDown={handlePointerDown} sx={popupSliderSx}>
                 {props.slider}
             </Box>
             """
