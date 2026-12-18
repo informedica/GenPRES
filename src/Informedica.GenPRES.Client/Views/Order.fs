@@ -865,6 +865,8 @@ module Order =
         // sends nothing: pressing Ok blurs the field, and a draft sent then would keep the page busy when
         // the click lands. While the page is busy the dialog stays open and Ok is disabled, so a draft is
         // never sent during another request. A close from outside, when the selection is gone, discards it.
+        // While a quantity field counts its step clicks, the frame and Ok wait as well: closing would unmount
+        // the field, and the field drops the clicks it has not sent yet.
         let close () =
             if not props.busy then
                 argue argumentation
@@ -889,7 +891,7 @@ module Order =
                 icon = Some Mui.Icons.RefreshIcon
             |}
 
-        let actionBar =
+        let actionBarFor waits =
             Components.ActionBar.View
                 {|
                     actions =
@@ -900,10 +902,17 @@ module Order =
                                 label = Terms.``Ok `` |> getTerm "Ok"
                                 kind = Components.ActionBar.Kind.Primary
                                 onClick = close
-                                disabled = props.busy
+                                disabled = waits
                                 icon = None
                             |}
                         |]
+                |}
+
+        let actionBar =
+            Components.CountWait.View
+                {|
+                    waits = props.busy
+                    control = actionBarFor
                 |}
 
         let headerSx =
@@ -1604,11 +1613,20 @@ module Order =
             </Card>
             """
 
+        // The frame renders the same card again, so a count that starts or ends renders the frame and not the
+        // content of the dialog.
+        let frame waits =
+            Components.DialogShell.View
+                {|
+                    isOpen = true
+                    onClose = if waits then ignore else close
+                    maxWidth = 500
+                    children = card
+                |}
+
         // The dialog has its own frame and close; the page mounts it while an order is selected.
-        Components.DialogShell.View
+        Components.CountWait.View
             {|
-                isOpen = true
-                onClose = close
-                maxWidth = 500
-                children = card
+                waits = props.busy
+                control = frame
             |}
