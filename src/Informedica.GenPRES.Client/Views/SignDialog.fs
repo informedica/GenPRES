@@ -358,7 +358,7 @@ module SignDialog =
                 </Box>
                 """
 
-        let progress = ViewHelpers.busyProgress busy
+        let progress = Components.Progress.busy busy
 
         let primary =
             match notice with

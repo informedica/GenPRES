@@ -90,7 +90,7 @@ module Parenteralia =
 
         let dispatch msg = msg |> update parenteralia updateParenteralia
 
-        let responsiveFilter = ViewHelpers.responsiveFilter isMobile
+        let responsiveFilter = Components.FilterSelect.responsive isMobile
 
         let stackDirection = if isMobile then "column" else "row"
 

@@ -139,8 +139,8 @@ module Formulary =
 
         let dispatch msg = msg |> update formulary updateFormulary
 
-        let select = ViewHelpers.filterSelect
-        let autoComplete = ViewHelpers.autoComplete
+        let select = Components.FilterSelect.scroll
+        let autoComplete = Components.FilterSelect.typed
 
 
         let stackDirection = if Mui.Hooks.useIsNarrow () then "column" else "row"
