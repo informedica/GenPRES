@@ -16,6 +16,13 @@ module ContinuousMeds =
     open Informedica.GenPRES.Shared.Types
 
 
+    /// Renders the text of a cell with its marked-up parts. It is defined once for the module, so the columns of
+    /// the table stay equal from one render to the next and the grid does not render every cell again.
+    let renderTextBlockCell (pars: obj) =
+        let value: string = pars?value
+        value |> TextBlockParser.fromString |> Mui.TypoGraphy.fromTextBlock
+
+
     [<JSX.Component>]
     let View (props: {| appEnv: obj |}) =
         let envList = AppEnv.asEnv<AppEnv.IContinuousList> props.appEnv
@@ -42,16 +49,6 @@ module ContinuousMeds =
 
         let printLabels = Global.printLabels getTerm
         let weightKg = PatientText.weightOrUnknown lang printLabels.unknown patient
-
-        let renderQuantityCell =
-            fun (pars: obj) ->
-                let value: string = pars?value
-                value |> TextBlockParser.fromString |> Mui.TypoGraphy.fromTextBlock
-
-        let renderSolutionCell =
-            fun (pars: obj) ->
-                let value: string = pars?value
-                value |> TextBlockParser.fromString |> Mui.TypoGraphy.fromTextBlock
 
         let columns =
             [|
@@ -86,7 +83,7 @@ module ContinuousMeds =
                         "width" ==> 140
                         "filterable" ==> false
                         "sortable" ==> false
-                        "renderCell" ==> renderQuantityCell
+                        "renderCell" ==> renderTextBlockCell
                     ]
                 createObj
                     [
@@ -95,7 +92,7 @@ module ContinuousMeds =
                         "width" ==> 140
                         "filterable" ==> false
                         "sortable" ==> false
-                        "renderCell" ==> renderSolutionCell
+                        "renderCell" ==> renderTextBlockCell
                     ]
                 {|
                     field = "dose"
