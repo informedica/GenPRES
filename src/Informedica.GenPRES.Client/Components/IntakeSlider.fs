@@ -51,8 +51,24 @@ module IntakeSlider =
     let private sliderBoxSx = {| paddingRight = $"%i{QuantityField.markWidth}px" |}
 
 
+    // The caption starts where the label of a field with all four buttons starts. A container that
+    // has no fields sets its own start through the data part "caption".
+    let private captionSx = QuantityField.labelSx
+
+
+    // The labels of the marks and the handle are centred on the ends of the track. The track keeps
+    // half the width of the widest label, "100%", on both sides, so they stay within the fields.
+    let private trackInsetSx = {| paddingX = "20px" |}
+
+
+    // The slider is an inline block, which by default sits on the text baseline and leaves the room
+    // under the baseline below it. Aligned to the top it leaves no room, so the space under the mark
+    // labels is the space between the fields.
+    let private sliderSx = {| verticalAlign = "top" |}
+
+
     // hides the handle when the order has no share, because the dose or the total is not one value
-    let private noHandleSx = {| ``& .MuiSlider-thumb`` = {| display = "none" |} |}
+    let private noHandleSx = {| sliderSx with ``& .MuiSlider-thumb`` = {| display = "none" |} |}
 
 
     [<JSX.Component>]
@@ -79,7 +95,7 @@ module IntakeSlider =
         let position = dragged |> Option.map float |> Option.orElse (props.share |> Option.map float)
 
         let value = position |> Option.defaultValue 100.
-        let sliderSx = if position.IsSome then null else box noHandleSx
+        let shownSx = if position.IsSome then box sliderSx else box noHandleSx
         let track: obj = if position.IsSome then box "normal" else box false
 
         let percentText (pct: float) = pct |> decimal |> NumberText.ofDecimal context.Localization 3
@@ -100,23 +116,25 @@ module IntakeSlider =
         import Slider from '@mui/material/Slider';
         import Typography from '@mui/material/Typography';
         <Box sx={sliderBoxSx}>
-            <Typography id={props.labelId} variant="caption" color="text.secondary">
+            <Typography id={props.labelId} variant="caption" color="text.secondary" sx={captionSx} data-part="caption">
                 {props.texts.caption}{shareText}
             </Typography>
-            <Slider
-                aria-labelledby={props.labelId}
-                value={value}
-                onChange={onIntakeChange}
-                onChangeCommitted={onIntakeCommitted}
-                step={10}
-                min={10}
-                max={100}
-                marks={intakeMarks}
-                track={track}
-                sx={sliderSx}
-                valueLabelDisplay="auto"
-                valueLabelFormat={intakeLabel}
-                disabled={props.disabled}
-            />
+            <Box sx={trackInsetSx}>
+                <Slider
+                    aria-labelledby={props.labelId}
+                    value={value}
+                    onChange={onIntakeChange}
+                    onChangeCommitted={onIntakeCommitted}
+                    step={10}
+                    min={10}
+                    max={100}
+                    marks={intakeMarks}
+                    track={track}
+                    sx={shownSx}
+                    valueLabelDisplay="auto"
+                    valueLabelFormat={intakeLabel}
+                    disabled={props.disabled}
+                />
+            </Box>
         </Box>
         """
