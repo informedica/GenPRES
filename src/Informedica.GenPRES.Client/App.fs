@@ -592,8 +592,11 @@ type private Projection(state: State, dispatch: Msg -> unit, latest: unit -> Sta
         member _.BusyLayer page = Client.busyLayerPage page state
 
     interface AppEnv.IOrderContext with
+        // Every member reads only the workbench lane, Prescribable also for its argument, so the lane is the single
+        // dependency.
+        member _.Deps = [| box state.Lanes.OrderContext |]
+
         member _.OrderContext = Client.orderContext state
-        member _.WorkbenchTotals = Client.workbenchTotals state
 
         member _.OrderContextMsg cmd =
             Messages.workbench (OrderContextMsg.Command(cmd, Elmish.newRequest ()))
@@ -619,7 +622,16 @@ type private Projection(state: State, dispatch: Msg -> unit, latest: unit -> Sta
             Messages.workbench (OrderContextMsg.OfferCommand(index, cmd, Elmish.newRequest ()))
             |> dispatch
 
+    interface AppEnv.IWorkbenchTotals with
+        member _.Deps = [| box (Client.workbenchTotals state) |]
+
+        member _.WorkbenchTotals = Client.workbenchTotals state
+
     interface AppEnv.IOrderPlan with
+        // The members read the order plan lane, PlanDifferences also for its argument, so the lane is a dependency;
+        // PlanBehind also reads the patient lane.
+        member _.Deps = [| box (Client.planBehind state); box state.Lanes.OrderPlan |]
+
         member _.OrderPlan = Client.orderPlan state
 
         member _.PlanBehind = Client.planBehind state
@@ -655,6 +667,21 @@ type private Projection(state: State, dispatch: Msg -> unit, latest: unit -> Sta
             |> dispatch
 
     interface AppEnv.INutrition with
+        // RemainingVolume and FeedingPercentage read only the loaded combined totals, and PartTotals the totals of
+        // each part, so those are dependencies.
+        member _.Deps =
+            [|
+                box (Client.slots state)
+                box (Client.nutritionTotals state)
+                box (Client.volumeCorrectionWaits state)
+                box (Client.parenteralNutritionOrders state)
+                box (Client.totalsQuery state)
+                box (Client.completedSlotIds state)
+                box (Client.prescribeCompletedWaits state)
+                box state.Loader.Totals
+                box (NutritionPartPolicy.all |> List.map (fun part -> Client.partTotals part state))
+            |]
+
         member _.Slots = Client.slots state
 
         member _.Totals = Client.nutritionTotals state
@@ -754,6 +781,14 @@ type private Projection(state: State, dispatch: Msg -> unit, latest: unit -> Sta
         member _.Refresh() = Messages.session SessionMsg.RefreshPatient |> dispatch
 
     interface AppEnv.ISigning with
+        member _.Deps =
+            [|
+                box (Client.signing state)
+                box (Client.differences state)
+                box (Client.ehrMovedOn state)
+                box (Client.signedFor state)
+            |]
+
         member _.Signing = Client.signing state
 
         member _.Differences = Client.differences state
