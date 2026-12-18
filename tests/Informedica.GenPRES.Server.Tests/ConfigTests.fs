@@ -4,6 +4,7 @@ open Expecto
 open Expecto.Flip
 open System.IO
 open Server
+open ServerApi
 open Informedica.Utils.Lib
 open Informedica.ZIndex.Lib
 open Informedica.DataServices.Lib
@@ -1247,6 +1248,142 @@ let userRegistryTests =
         ]
 
 
+let identityProviderTests =
+    let entra =
+        Map
+            [
+                "GENPRES_URL_ID", "sheet-id"
+                "GENPRES_IDENTITY_PROVIDER", "entra"
+                "GENPRES_TENANT_ID", "tenant"
+                "GENPRES_CLIENT_ID", "client"
+                "GENPRES_CLIENT_SECRET", "the-client-secret"
+                "GENPRES_REDIRECT_URI", "https://genpres.example/callback"
+                "GENPRES_LOGIN_CLAIM", "samaccountname"
+            ]
+
+    let settings env = Config.fromEnv (fun key -> env |> Map.tryFind key)
+
+    let refused name env =
+        match env |> settings |> Config.validateStartup with
+        | Error msg ->
+            msg |> Expect.stringContains "names the setting" name
+            msg.Contains "the-client-secret" |> Expect.isFalse "never the secret"
+        | Ok _ -> failtest "expected a refused start"
+
+    testList
+        "GENPRES_IDENTITY_PROVIDER"
+        [
+            test "unset uses the stub identity provider" {
+                Map.empty
+                |> settings
+                |> Config.identityProvider
+                |> Expect.equal "the stub" (Ok None)
+            }
+
+            test "entra with every setting gives the app registration and starts" {
+                entra |> settings |> Config.validateStartup |> Expect.isOk "a valid start"
+
+                entra
+                |> settings
+                |> Config.identityProvider
+                |> Expect.equal
+                    "the app registration"
+                    (Ok(
+                        Some
+                            {
+                                TenantId = "tenant"
+                                ClientId = "client"
+                                ClientSecret = "the-client-secret"
+                                RedirectUri = "https://genpres.example/callback"
+                                LoginClaim = "samaccountname"
+                            }
+                    ))
+            }
+
+            test "the value is read in any case and with spaces" {
+                entra
+                |> Map.add "GENPRES_IDENTITY_PROVIDER" " Entra "
+                |> settings
+                |> Config.identityProvider
+                |> Result.map Option.isSome
+                |> Expect.equal "entra" (Ok true)
+            }
+
+            test "spaces around a setting of the app registration are left out" {
+                entra
+                |> Map.add "GENPRES_TENANT_ID" " tenant "
+                |> Map.add "GENPRES_CLIENT_ID" " client "
+                |> Map.add "GENPRES_CLIENT_SECRET" " the-client-secret "
+                |> Map.add "GENPRES_REDIRECT_URI" " https://genpres.example/callback "
+                |> Map.add "GENPRES_LOGIN_CLAIM" " samaccountname "
+                |> settings
+                |> Config.identityProvider
+                |> Expect.equal "the same app registration" (entra |> settings |> Config.identityProvider)
+            }
+
+            test "a missing or blank setting refuses the start, naming it" {
+                for name in
+                    [
+                        "GENPRES_TENANT_ID"
+                        "GENPRES_CLIENT_ID"
+                        "GENPRES_CLIENT_SECRET"
+                        "GENPRES_REDIRECT_URI"
+                    ] do
+                    entra |> Map.remove name |> refused name
+                    entra |> Map.add name " " |> refused name
+            }
+
+            test "without a login claim the claim is preferred_username" {
+                for env in
+                    [
+                        entra |> Map.remove "GENPRES_LOGIN_CLAIM"
+                        entra |> Map.add "GENPRES_LOGIN_CLAIM" " "
+                    ] do
+                    env
+                    |> settings
+                    |> Config.identityProvider
+                    |> Result.map (Option.map _.LoginClaim)
+                    |> Expect.equal "the default claim" (Ok(Some "preferred_username"))
+            }
+
+            test "an unknown identity provider refuses the start" {
+                entra
+                |> Map.add "GENPRES_IDENTITY_PROVIDER" "okta"
+                |> refused "GENPRES_IDENTITY_PROVIDER"
+            }
+
+            test "a redirect url that is not the https callback of this server refuses the start" {
+                for url in
+                    [
+                        "genpres.example/callback"
+                        "/callback"
+                        "https://genpres.example/"
+                        "https://genpres.example/callback/extra"
+                        "https://genpres.example/callback?x=1"
+                        "https://genpres.example/callback#x"
+                        "http://genpres.example/callback"
+                    ] do
+                    entra |> Map.add "GENPRES_REDIRECT_URI" url |> refused "GENPRES_REDIRECT_URI"
+            }
+
+            test "http is accepted on the loopback address" {
+                for url in [ "http://localhost:8085/callback"; "http://127.0.0.1:5173/callback" ] do
+                    url |> Config.checkRedirectUri |> Expect.equal url (Ok url)
+            }
+
+            test "the banner shows the identity provider and never the secret" {
+                let banner = entra |> settings |> Config.banner []
+                banner |> Expect.stringContains "the provider" "entra"
+                banner.Contains "the-client-secret" |> Expect.isFalse "never the secret"
+
+                Map.empty
+                |> settings
+                |> Config.banner []
+                |> Expect.stringContains "the stub" "unset (stub identity provider)"
+            }
+        ]
+
+
 [<Tests>]
 let tests =
     testList
@@ -1268,4 +1405,5 @@ let tests =
             localizationTests
             patientDataTests
             userRegistryTests
+            identityProviderTests
         ]
