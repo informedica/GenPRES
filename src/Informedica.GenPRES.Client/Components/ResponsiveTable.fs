@@ -406,6 +406,91 @@ module ResponsiveTable =
     let private autoRowHeight (_: obj) = "auto"
 
 
+    /// The initial state of the grid, which hides the id column. It is one object for every render, so the grid gets
+    /// equal props while nothing changed.
+    let initialState = {| columns = {| columnVisibilityModel = {| id = false |} |} |}
+
+
+    /// The blue bar on the left of the row under the pointer and of the marked row. It is drawn as an inset shadow,
+    /// because a border takes room and shifts the cells.
+    let rowBar = $"inset 4px 0 0 {Mui.Colors.Blue.``700``}"
+
+
+    /// The style of every grid. Even rows get a grey background, and the row under the pointer and the marked row
+    /// show the row bar. A click acts on the whole row, so the focus outline of the clicked cell is hidden; focus
+    /// from the keyboard keeps an outline. It is one object for every render, so the grid gets equal props.
+    let stripedSx =
+        createObj
+            [
+                "& .MuiDataGrid-row.even"
+                ==> createObj [ "backgroundColor" ==> Mui.Colors.Grey.``100`` ]
+
+                "& .MuiDataGrid-row"
+                ==> createObj [ "cursor" ==> "pointer"; "transition" ==> "box-shadow 0.1s ease" ]
+
+                "& .MuiDataGrid-row.even:hover"
+                ==> createObj [ "backgroundColor" ==> Mui.Colors.Grey.``100``; "boxShadow" ==> rowBar ]
+
+                "& .MuiDataGrid-row.odd:hover"
+                ==> createObj [ "backgroundColor" ==> "white"; "boxShadow" ==> rowBar ]
+
+                "& .MuiDataGrid-row.marked, & .MuiDataGrid-row.marked:hover"
+                ==> createObj [ "backgroundColor" ==> Mui.Colors.Blue.``50``; "boxShadow" ==> rowBar ]
+
+                "& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within"
+                ==> createObj [ "outline" ==> "none" ]
+
+                // a keyboard user still sees which cell has the focus, also when it is the checkbox inside it
+                "& .MuiDataGrid-cell:focus-visible, & .MuiDataGrid-cell:has(:focus-visible)"
+                ==> createObj
+                        [
+                            "outline" ==> $"2px solid {Mui.Colors.Blue.``700``}"
+                            "outlineOffset" ==> "-2px"
+                        ]
+
+                "& .MuiDataGrid-cell"
+                ==> createObj
+                        [
+                            "whiteSpace" ==> "normal"
+                            "wordWrap" ==> "break-word"
+                            "lineHeight" ==> "1.5"
+                            "paddingTop" ==> "8px"
+                            "paddingBottom" ==> "8px"
+                            "display" ==> "flex"
+                            "alignItems" ==> "center"
+                        ]
+            ]
+
+
+    /// The style of the rows that grow with their cells, set on the box around the grid. A growing row is never lower
+    /// than a row of the fixed height. The grid applies the density only to a fixed height, so the minimum follows
+    /// the density with the heights the grid uses: 52, 36 compact, 67 comfortable. The cell padding follows the
+    /// density too, so that a row with the 39 px selection checkbox has that height. In compact the cell has no
+    /// padding and the checkbox a smaller one. The style is on the box, so that every grid has the same sx and
+    /// emotion inserts the large style block of the grid root once. The selectors name the grid root, so that they
+    /// outrank the cell padding of the striped style.
+    let growSx =
+        {|
+            ``& .MuiDataGrid-root .MuiDataGrid-cell`` =
+                {|
+                    minHeight = 52
+                    paddingY = "6px"
+                |}
+            ``& .MuiDataGrid-root.MuiDataGrid-root--densityCompact .MuiDataGrid-cell`` =
+                {|
+                    minHeight = 36
+                    paddingY = 0
+                |}
+            ``& .MuiDataGrid-root.MuiDataGrid-root--densityCompact .MuiDataGrid-cellCheckbox .MuiCheckbox-root`` =
+                {| padding = "4px" |}
+            ``& .MuiDataGrid-root.MuiDataGrid-root--densityComfortable .MuiDataGrid-cell`` =
+                {|
+                    minHeight = 67
+                    paddingY = "8px"
+                |}
+        |}
+
+
     [<JSX.Component>]
     let View
         (props:
@@ -469,16 +554,31 @@ module ResponsiveTable =
 
         let isMobile = Mui.Hooks.useIsMobile ()
 
-        // the text typed into the search, matched against every cell of a row
+        // the text typed into the search, shown in the field at once
+        let typed, setTyped = React.useState ""
+
+        // The text matched against every cell of a row. It is the typed text once no key came for 200 ms, so a word
+        // typed in one go filters the rows once.
         let query, setQuery = React.useState ""
+
+        React.useEffect (
+            (fun () ->
+                let timer = JS.setTimeout (fun () -> setQuery typed) 200
+                fun () -> JS.clearTimeout timer
+            ),
+            [| box typed |]
+        )
 
         // the width the user gave a column by dragging its edge, by the field of the column
         let widths, setWidths = React.useState Map.empty
 
-        let onColumnWidthChange (pars: obj) =
-            widths
-            |> Map.add (pars?colDef?field |> string) (pars?width |> unbox<float>)
-            |> setWidths
+        // One function for the life of the table, because the grid renders every cell again when it gets another.
+        let onColumnWidthChange =
+            Memo.useStableFn (fun (pars: obj) ->
+                widths
+                |> Map.add (pars?colDef?field |> string) (pars?width |> unbox<float>)
+                |> setWidths
+            )
 
         let search =
             if props.searchLabel |> String.length = 0 || props.rows |> Array.isEmpty then
@@ -487,8 +587,8 @@ module ResponsiveTable =
                 SearchField.View
                     {|
                         label = props.searchLabel
-                        value = query
-                        onChange = setQuery
+                        value = typed
+                        onChange = setTyped
                         disabled = false
                     |}
                 |> Some
@@ -539,101 +639,37 @@ module ResponsiveTable =
                     |}
             )
 
-        let onRowClick = fun pars -> pars?id |> string |> props.onRowClick
+        // The grid puts every prop into the context of its root, so one new prop renders every cell. The props
+        // below therefore stay the same objects and functions while their values do not change.
+        let onRowClick = Memo.useStableFn (fun pars -> pars?id |> string |> props.onRowClick)
+
+        let uncheckableRows = Memo.useStable props.uncheckableRows
 
         // A row in uncheckableRows shows a disabled checkbox.
-        let isRowSelectable = fun pars -> props.uncheckableRows |> Array.contains (pars?id |> string) |> not
+        let isRowSelectable =
+            React.useMemo (
+                (fun () -> fun pars -> uncheckableRows |> Array.contains (pars?id |> string) |> not),
+                [| box uncheckableRows |]
+            )
+
+        let markedRow = props.markedRow
 
         // Returns an alternating class name from the row index within the current page, with the
         // class marked added for the marked row.
         let getRowClassName =
-            fun (pars: obj) ->
-                let idx: int = pars?indexRelativeToCurrentPage
-                let stripe = if idx % 2 = 0 then "even" else "odd"
+            React.useMemo (
+                (fun () ->
+                    fun (pars: obj) ->
+                        let idx: int = pars?indexRelativeToCurrentPage
+                        let stripe = if idx % 2 = 0 then "even" else "odd"
 
-                if props.markedRow = Some(pars?id |> string) then
-                    $"%s{stripe} marked"
-                else
-                    stripe
-
-        // Even rows get a grey background. The row under the pointer and the marked row show a blue
-        // bar on the left, drawn as an inset shadow, because a border takes room and shifts the cells.
-        // A click acts on the whole row, so the focus outline of the clicked cell is hidden; focus
-        // from the keyboard keeps an outline.
-        let rowBar = $"inset 4px 0 0 {Mui.Colors.Blue.``700``}"
-
-        let stripedSx: obj =
-            createObj
-                [
-                    "& .MuiDataGrid-row.even"
-                    ==> createObj [ "backgroundColor" ==> Mui.Colors.Grey.``100`` ]
-
-                    "& .MuiDataGrid-row"
-                    ==> createObj [ "cursor" ==> "pointer"; "transition" ==> "box-shadow 0.1s ease" ]
-
-                    "& .MuiDataGrid-row.even:hover"
-                    ==> createObj [ "backgroundColor" ==> Mui.Colors.Grey.``100``; "boxShadow" ==> rowBar ]
-
-                    "& .MuiDataGrid-row.odd:hover"
-                    ==> createObj [ "backgroundColor" ==> "white"; "boxShadow" ==> rowBar ]
-
-                    "& .MuiDataGrid-row.marked, & .MuiDataGrid-row.marked:hover"
-                    ==> createObj [ "backgroundColor" ==> Mui.Colors.Blue.``50``; "boxShadow" ==> rowBar ]
-
-                    "& .MuiDataGrid-cell:focus, & .MuiDataGrid-cell:focus-within"
-                    ==> createObj [ "outline" ==> "none" ]
-
-                    // a keyboard user still sees which cell has the focus, also when it is the checkbox inside it
-                    "& .MuiDataGrid-cell:focus-visible, & .MuiDataGrid-cell:has(:focus-visible)"
-                    ==> createObj
-                            [
-                                "outline" ==> $"2px solid {Mui.Colors.Blue.``700``}"
-                                "outlineOffset" ==> "-2px"
-                            ]
-
-                    "& .MuiDataGrid-cell"
-                    ==> createObj
-                            [
-                                "whiteSpace" ==> "normal"
-                                "wordWrap" ==> "break-word"
-                                "lineHeight" ==> "1.5"
-                                "paddingTop" ==> "8px"
-                                "paddingBottom" ==> "8px"
-                                "display" ==> "flex"
-                                "alignItems" ==> "center"
-                            ]
-                ]
-
-        // A growing row is never lower than a row of the fixed height. The grid applies the density only to a fixed
-        // height, so the minimum follows the density with the heights the grid uses: 52, 36 compact, 67 comfortable.
-        // The cell padding follows the density too, so that a row with the 39 px selection checkbox has that height.
-        // In compact the cell has no padding and the checkbox a smaller one.
-        let growSx =
-            {|
-                ``& .MuiDataGrid-cell`` =
-                    {|
-                        minHeight = 52
-                        paddingY = "6px"
-                    |}
-                ``&.MuiDataGrid-root--densityCompact .MuiDataGrid-cell`` =
-                    {|
-                        minHeight = 36
-                        paddingY = 0
-                    |}
-                ``&.MuiDataGrid-root--densityCompact .MuiDataGrid-cellCheckbox .MuiCheckbox-root`` =
-                    {| padding = "4px" |}
-                ``&.MuiDataGrid-root--densityComfortable .MuiDataGrid-cell`` =
-                    {|
-                        minHeight = 67
-                        paddingY = "8px"
-                    |}
-            |}
-
-        let gridSx =
-            if props.growRows then
-                [| stripedSx; box growSx |] |> box
-            else
-                stripedSx
+                        if markedRow = Some(pars?id |> string) then
+                            $"%s{stripe} marked"
+                        else
+                            stripe
+                ),
+                [| box markedRow |]
+            )
 
         let rowHeight = if props.growRows then box autoRowHeight else null
 
@@ -702,6 +738,63 @@ module ResponsiveTable =
 
                 props.onSelectChange selectedIds
 
+        let onSelectionChange = Memo.useStableFn onSelectionChange
+
+        let gridRows =
+            rows
+            |> Array.map _.cells
+            |> Array.map (Array.map _.value)
+            |> Array.map props.rowCreate
+            |> Memo.useStable
+
+        let selectedIds = Memo.useStable props.selectedRows
+
+        let selectedRows =
+            React.useMemo (
+                (fun () ->
+                    let jsIds: obj = emitJsExpr selectedIds "new Set($0)"
+
+                    {|
+                        ``type`` = "include"
+                        ids = jsIds
+                    |}
+                ),
+                [| box selectedIds |]
+            )
+
+        let columnDefs = Memo.useStable props.columns
+
+        // A column the user resized gets that width without its flex, so it keeps the width.
+        let columns =
+            React.useMemo (
+                (fun () ->
+                    columnDefs
+                    |> Array.map (fun c ->
+                        match c?field |> string with
+                        | "id" -> createObj [ "field" ==> "id"; "hide" ==> true ]
+                        | field ->
+                            match widths |> Map.tryFind field with
+                            | Some width -> emitJsExpr (c, width) "({...$0, width: $1, flex: undefined})"
+                            | None -> c
+                    )
+                ),
+                [| box columnDefs; box widths |]
+            )
+
+        let printRows =
+            Memo.useStableFn (fun () -> props.onPrint |> Option.iter (fun handlePrint -> handlePrint filteredRows))
+
+        let hasPrint = props.onPrint |> Option.isSome
+
+        let slotProps =
+            React.useMemo (
+                (fun () ->
+                    let onPrint = if hasPrint then Some printRows else None
+                    createObj [ "toolbar" ==> {| onPrint = onPrint |} ]
+                ),
+                [| box hasPrint |]
+            )
+
         if isMobile then
             let typedColumns =
                 props.columns
@@ -730,35 +823,20 @@ module ResponsiveTable =
             |}
             |> CardTable
         else
-            let rows =
-                rows
-                |> Array.map _.cells
-                |> Array.map (Array.map _.value)
-                |> Array.map props.rowCreate
-
-            let selectedRows =
-                let jsIds: obj = emitJsExpr props.selectedRows "new Set($0)"
-
-                {|
-                    ``type`` = "include"
-                    ids = jsIds
-                |}
-
             let slots = if props.showToolbar then toolbarSlots else createObj []
 
-            let slotProps =
-                let onPrint =
-                    props.onPrint
-                    |> Option.map (fun handlePrint -> fun () -> handlePrint filteredRows)
-
-                createObj [ "toolbar" ==> {| onPrint = onPrint |} ]
-
-            let containerSx =
+            let boxSx =
                 {|
                     height = props.height
                     display = "flex"
                     flexDirection = "column"
                 |}
+
+            let containerSx =
+                if props.growRows then
+                    [| box boxSx; box growSx |] |> box
+                else
+                    box boxSx
 
             let gridWrapperStyle =
                 {|
@@ -766,19 +844,6 @@ module ResponsiveTable =
                     minHeight = 0
                     width = "100%"
                 |}
-
-            // The grid takes the columns from their definitions again whenever it gets a new array, which happens
-            // on every render. A column the user resized gets that width without its flex, so it keeps the width.
-            let columns =
-                props.columns
-                |> Array.map (fun c ->
-                    match c?field |> string with
-                    | "id" -> createObj [ "field" ==> "id"; "hide" ==> true ]
-                    | field ->
-                        match widths |> Map.tryFind field with
-                        | Some width -> emitJsExpr (c, width) "({...$0, width: $1, flex: undefined})"
-                        | None -> c
-                )
 
             JSX.jsx
                 $"""
@@ -788,7 +853,7 @@ module ResponsiveTable =
                 {controls}
                 <div style={gridWrapperStyle}>
                     <DataGrid
-                        sx={gridSx}
+                        sx={stripedSx}
                         getRowHeight={rowHeight}
                         showToolbar={props.showToolbar}
                         checkboxSelection={props.checkboxSelection}
@@ -799,13 +864,12 @@ module ResponsiveTable =
                         getRowClassName={getRowClassName}
                         isRowSelectable={isRowSelectable}
                         
-                        rows={rows}
+                        rows={gridRows}
                         slots={slots}
                         slotProps={slotProps}
                         onRowClick={onRowClick}
                         hideFooter={not props.showFooter}
-                        initialState =
-                            { {| columns = {| columnVisibilityModel = {| id = false |} |} |} }
+                        initialState={initialState}
                         onColumnWidthChange={onColumnWidthChange}
                         columns={columns}
                     />

@@ -38,7 +38,7 @@ For the selection in a data grid:
 
 The decisions are the user's, from the prototype, all on 2026-12-18:
 
-- **Approach 1, the memo component**, with a member `Deps` on the AppEnv interfaces.
+- **Approach 1, the memo component**, with a member `Deps` on the AppEnv interfaces that a memo reads.
 - **One inert layer** over the shell while any request is under way. Controls no longer turn grey during a request.
 - **The data grid keeps the controlled selection model.**
 - **The workbench totals get an interface of their own**, so the Prescribe page does not render when the totals arrive.
@@ -46,6 +46,11 @@ The decisions are the user's, from the prototype, all on 2026-12-18:
 - **The search of a list waits 200 ms after the last key** before it filters the rows.
 - **One list of every page, `Page.all` in Client.Core**, in the order of the side menu, which `GenPres.fs` uses;
   decided on 2026-12-18, before step 3.
+- **An interface gets its `Deps` when a memo first reads it.** No memo of this plan reads `IStartup`, `IFormulary`,
+  `IParenteralia`, `IInteractions`, `IResources`, `ILogAnalyzer`, `IEmergencyList` or `IContinuousList`, so they get
+  no `Deps` here; decided on 2026-12-18, before step 4.
+- **The names of the components are an issue of their own**, #2623, so that this plan closes #2547 without them;
+  decided on 2026-12-18, before step 4.
 
 Three findings from the prototype, which need no decision but shape the steps:
 
@@ -81,15 +86,6 @@ Measured with a React commit hook and Chrome with the CPU slowed 4 times, patien
 The renders before the prescribe row are from a development build, the INP from production builds. The prescribe INP of
 the prototype is from an unminified production build after steps 4 and 7; the INP of the other steps is from the
 prototype before those steps.
-
-## Open points for the user
-
-1. **Interfaces that no memo reads.** The decision was a `Deps` member on every AppEnv interface. No memo of this plan
-   reads `IStartup`, `IFormulary`, `IParenteralia`, `IInteractions`, `IResources`, `ILogAnalyzer`, `IEmergencyList` or
-   `IContinuousList`. Options: add their `Deps` in step 5 (about 70 lines more), or add a `Deps` when a memo first reads
-   the interface.
-2. **Names for the components.** The issue asks for a name per component instead of 37 named `View`. The prototype does
-   not do this. Options: a last step in this plan, or an issue of its own.
 
 ## Steps
 
@@ -195,16 +191,17 @@ About 135 lines.
   latest function. They come with this step, the first that calls them.
 - `Components/ResponsiveTable.fs`. The DataGrid puts every prop into its root context, so one new prop renders every
   cell. The grid gets the same values while nothing changed:
-  - the rows, the selected ids, the columns and the sx through `Memo.useStable` and `React.useMemo`;
+  - the rows, the selected ids and the columns through `Memo.useStable` and `React.useMemo`;
   - `onColumnWidthChange`, `onRowClick` and the selection change through `Memo.useStableFn`; today
     `onColumnWidthChange` is new on every render and renders every cell on every key of the search;
   - `isRowSelectable` and `getRowClassName` memoized on the rows that cannot be checked and the marked row;
-  - the initial state and the slot props made once.
+  - the initial state, the striped sx and the sx of the growing rows at module level, and the slot props made once.
 - The search: the field shows the typed text at once, and the rows are filtered once no key came for 200 ms.
 - The growing rows are styled from the container box, with selectors that name the grid root, so that they outrank the
   cell padding of the striped style. Every grid then has the same sx, and emotion inserts the style block of the grid
   root, about 150 rules, once instead of once more for the Order Plan table.
-- `Views/EmergencyList.fs`: the two cell renderers move to module level, so the columns stay equal.
+- `Views/EmergencyList.fs` and `Views/ContinuousMeds.fs`: in each, the two cell renderers, which do the same, become
+  one function at module level, so the columns stay equal.
 - Check in the app: 10 keys in the Noodlijst search 11,245 to 3,032 renders; typed "ad" shows 12 rows once the typing
   stops, and clearing shows all 14; checking a row, the column widths, the density menu, print and the row click work.
   On the Order Plan, the rows keep their height in each density: standard 52 px, compact 36 px, comfortable 67 px.

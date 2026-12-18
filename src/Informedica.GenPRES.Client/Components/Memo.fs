@@ -66,3 +66,21 @@ module Memo =
             |}
         )
         |> unbox
+
+
+    /// Returns the value of the previous render when the new value is equal to it by structure, so that the reference
+    /// stays the same while the value does not change.
+    let useStable value =
+        let r = React.useRef value
+
+        if not (deepEqual (box r.current) (box value)) then
+            r.current <- value
+
+        r.current
+
+
+    /// Returns one function for the life of the component, which calls the function f of the latest render.
+    let useStableFn f =
+        let r = React.useRef f
+        r.current <- f
+        React.useMemo ((fun () -> fun a -> r.current a), [||])
