@@ -162,7 +162,7 @@ module Formulary =
 
         let doseCheckAlertSx = {| marginTop = 1 |}
 
-        let textOf = ViewHelpers.textBlockText
+        let textOf = TextBlockDisplay.blockText
 
         let isAllValid (blocks: TextBlock[]) =
             blocks

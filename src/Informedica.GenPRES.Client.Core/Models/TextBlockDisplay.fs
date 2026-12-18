@@ -39,3 +39,16 @@ module TextBlockDisplay =
             |> (blocks |> maxTb)
             |> Array.singleton
             |> Array.singleton
+
+
+    /// Returns the text of an item without the emphasis it is drawn with.
+    let itemText item =
+        match item with
+        | Normal s
+        | Bold s
+        | Italic s -> s
+
+
+    /// Returns the text of a block, its items joined, without their emphasis or the severity of the block.
+    let blockText block =
+        block |> Severity.items |> Array.map itemText |> String.concat ""

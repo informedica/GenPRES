@@ -128,6 +128,24 @@ module IntentPolicy =
         | _ -> None
 
 
+    /// Returns the command that recalculates the variable the target addresses.
+    let reCalcCommand target =
+        match target with
+        | Target.Schedule prop -> OrderViewCommand.ReCalcScheduleProperty prop
+        | Target.Orderable prop -> OrderViewCommand.ReCalcOrderableProperty prop
+        | Target.Component(cmp, prop) -> OrderViewCommand.ReCalcComponentProperty(cmp, prop)
+        | Target.Item(cmp, itm, prop) -> OrderViewCommand.ReCalcItemProperty(cmp, itm, prop)
+
+
+    /// Returns the command that picks the value at index n of the variable the target addresses.
+    let setNthCommand target n =
+        match target with
+        | Target.Schedule prop -> OrderViewCommand.SetNthScheduleProperty(prop, n)
+        | Target.Orderable prop -> OrderViewCommand.SetNthOrderableProperty(prop, n)
+        | Target.Component(cmp, prop) -> OrderViewCommand.SetNthComponentProperty(cmp, prop, n)
+        | Target.Item(cmp, itm, prop) -> OrderViewCommand.SetNthItemProperty(cmp, itm, prop, n)
+
+
     /// Whether the command is a recalculation. Closing its list without a pick restores the previous
     /// state.
     let isReCalc cmd = cmd |> reCalcTarget |> Option.isSome

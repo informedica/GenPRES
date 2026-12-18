@@ -3,8 +3,8 @@ namespace Views
 
 #nowarn "1104"
 
-/// Holds the helpers the views share: filter selects, order fields with their severity marks and step handlers, text
-/// block conversion and progress indicators.
+/// Holds the helpers the views share: filter selects, order fields with their severity marks and step handlers,
+/// progress indicators and the print components.
 module ViewHelpers =
 
     open Informedica.GenPRES.Client.Core.Models
@@ -17,8 +17,6 @@ module ViewHelpers =
     open Informedica.GenPRES.Shared
     open Informedica.GenPRES.Shared.Types
     open Informedica.GenPRES.Shared.Models.Order
-
-    module PatientModel = Informedica.GenPRES.Shared.Models.PatientData
 
 
     /// Shows a clearable filter select with the options xs, disabled when enabled is false.
@@ -311,151 +309,6 @@ module ViewHelpers =
         |> stepsMode mode
 
 
-    let ovarLabel (name: string) (ovar: OrderVariable) =
-        ovar.Variable.Vals
-        |> Option.map (fun v -> $"{name} ({v.Unit})")
-        |> Option.defaultValue name
-
-
-    /// Formats a number in the language lang with all its decimals, for a value that must not be rounded.
-    let exactNumber lang = NumberText.ofDecimal lang -1
-
-
-    let ovarVals (format: decimal -> string) (ovar: OrderVariable) =
-        ovar.Variable.Vals
-        |> Option.map (fun v -> v.Value |> Array.map (fun (s, d) -> s, $"{d |> format} {v.Unit}"))
-        |> Option.defaultValue [||]
-
-
-    /// The value of the first (key, value) pair of a ValueUnit, or None when it is empty.
-    let firstSnd (vu: Types.ValueUnit) = vu.Value |> Array.tryHead |> Option.map snd
-
-
-    /// The defined (small-step) increment: the defined constraint's increment, else the
-    /// solved variable's own increment.
-    let definedIncrement (ovar: OrderVariable) : decimal option =
-        [ ovar.DefinedConstraints.Incr; ovar.Variable.Incr ]
-        |> List.tryPick (Option.bind firstSnd)
-
-
-    /// The large step of a value as its buttons show it, with all decimals: the server's large
-    /// increment, or the defined increment when the server sends none.
-    let largeStepText lang (ovar: OrderVariable) =
-        ovar.LargeIncr
-        |> Option.bind firstSnd
-        |> Option.orElse (definedIncrement ovar)
-        |> Option.map (exactNumber lang)
-
-
-    /// Whether the large step of a value differs from its small one: the server's large
-    /// increment, when it sends one, against the defined increment.
-    let hasLargeStep (ovar: OrderVariable) =
-        match ovar.LargeIncr |> Option.bind firstSnd, definedIncrement ovar with
-        | Some large, Some small -> large <> small
-        | Some _, None -> true
-        | None, _ -> false
-
-
-    /// Builds the step function of a solved order variable. It takes the net clicks of the small step (the
-    /// defined increment) and of the large step (LargeIncr), and returns the key and label of the predicted
-    /// value. Like the server step, the prediction is not bounded by the defined range, which would make it
-    /// lower than the server answer. Only the ceiling, which the solver enforces, and a floor of one
-    /// increment apply. A large step moves to the next multiple of the large increment, as the server step
-    /// does. Returns None without a current value or a positive defined increment.
-    let ovarStepTo
-        (ceiling: decimal option)
-        (format: decimal -> string)
-        (ovar: OrderVariable)
-        : (int * int -> string * string) option
-        =
-        let definedIncr = definedIncrement ovar
-
-        match ovar.Variable.Vals, definedIncr with
-        | Some vals, Some smallIncr when smallIncr > 0M ->
-            match firstSnd vals with
-            | Some cur ->
-                let unit = vals.Unit
-
-                // The large step uses LargeIncr, or the defined increment when the server sends none.
-                let largeIncr = ovar.LargeIncr |> Option.bind firstSnd |> Option.defaultValue smallIncr
-
-                // The server step has no upper bound, so only the ceiling and a floor of one increment
-                // apply. The server enforces both; the floor keeps the value above zero.
-                let applyBounds v =
-                    let v = ceiling |> Option.map (min v) |> Option.defaultValue v
-                    max v smallIncr
-
-                // Like the server step, a large step moves to the next multiple of the large increment in its
-                // direction, so that a value off those multiples, such as the floor, comes back onto them.
-                let snap largeDelta =
-                    let r = Math.Round(cur / largeIncr, 10)
-                    let k = if largeDelta > 0 then Math.Floor r else Math.Ceiling r
-                    (k + decimal largeDelta) * largeIncr
-
-                (fun (smallDelta, largeDelta) ->
-                    let start = if largeDelta = 0 then cur else snap largeDelta
-
-                    // The server sends each value as a decimal converted from a float, so the value has about
-                    // 15 significant digits. Adding the increments to the current value can then give noise,
-                    // such as 0.2499999999999998 for 0.25. Rounding to 10 decimals removes the noise.
-                    let next =
-                        start + decimal smallDelta * smallIncr
-                        |> applyBounds
-                        |> fun v -> Math.Round(v, 10)
-
-                    string next, $"{format next} {unit}"
-                )
-                |> Some
-            | None -> None
-        | _ -> None
-
-
-    /// <summary>Like <see cref="ovarStepTo"/> without a ceiling.</summary>
-    let ovarStep (format: decimal -> string) (ovar: OrderVariable) : (int * int -> string * string) option =
-        ovarStepTo None format ovar
-
-
-    /// The ceiling of the orderable dose quantity: the largest prepared orderable quantity when the
-    /// orderable has more than one component, because the components cannot grow with the dose. Returns
-    /// None for a single component, whose orderable quantity follows the dose, or without a quantity.
-    let orderableDoseQuantityCeiling (ord: Types.Order) : decimal option =
-        if ord.Orderable.Components |> Array.length > 1 then
-            ord.Orderable.OrderableQuantity.Variable.Vals
-            |> Option.bind (fun vu ->
-                if vu.Value |> Array.isEmpty then
-                    None
-                else
-                    vu.Value |> Array.map snd |> Array.max |> Some
-            )
-        else
-            None
-
-
-    /// Counts the defined-increment steps that fit below the ceiling. An increase capped at this count
-    /// does not pass the ceiling, which the solver would reject by reverting the value. Returns 0 at the
-    /// maximum, and None without a ceiling or a positive increment.
-    let incrementStepsToCeiling (ceiling: decimal option) (ovar: OrderVariable) : int option =
-        match ceiling, ovar.Variable.Vals |> Option.bind firstSnd, definedIncrement ovar with
-        | Some ceil, Some cur, Some i when i > 0M -> Math.Floor((ceil - cur) / i) |> int |> max 0 |> Some
-        | _ -> None
-
-
-    /// Counts the large steps that fit below the ceiling, of LargeIncr or of the defined increment when the
-    /// server sends none. A large step moves to the next multiple of the large increment, so the count is
-    /// the number of multiples above the current value and at or below the ceiling, at least 0. Returns
-    /// None without a ceiling, a current value or a positive increment.
-    let largeIncrementStepsToCeiling (ceiling: decimal option) (ovar: OrderVariable) : int option =
-        let largeIncr = ovar.LargeIncr |> Option.bind firstSnd |> Option.orElse (definedIncrement ovar)
-
-        // Rounding to 10 decimals removes the float noise of the server value, as in ovarStepTo. The types are
-        // given because Fable cannot infer that the division is on decimals.
-        let multiples (v: decimal) (i: decimal) = Math.Floor(Math.Round(v / i, 10))
-
-        match ceiling, ovar.Variable.Vals |> Option.bind firstSnd, largeIncr with
-        | Some ceil, Some cur, Some i when i > 0M -> multiples ceil i - multiples cur i |> int |> max 0 |> Some
-        | _ -> None
-
-
     /// The steps of a frequency field: one increment per click, so no large step and no step
     /// text. The five messages come from the caller, as for createStepper.
     let frequencyStepper dispatch mode setMin (decr: 'Msg) setMed (incr: 'Msg) setMax =
@@ -468,14 +321,14 @@ module ViewHelpers =
         createStepper
             dispatch
             mode
-            (rate |> hasLargeStep)
+            (rate |> StepPolicy.hasLargeStep)
             setMin
             decr
             setMed
             incr
             setMax
-            (rate |> ovarStep (exactNumber lang))
-            (rate |> largeStepText lang)
+            (rate |> StepPolicy.step (NumberText.exact lang))
+            (rate |> StepPolicy.largeStepText lang)
 
 
     /// Returns the mode of a value that follows from the orderable dose, given the mode of that orderable dose. The
@@ -541,18 +394,18 @@ module ViewHelpers =
 
             // A multi-component orderable has the prepared orderable quantity as ceiling; a single
             // component has none. An increase past the ceiling would be reverted by the solver.
-            let doseQtyCeiling = ord |> orderableDoseQuantityCeiling
+            let doseQtyCeiling = ord |> StepPolicy.doseQuantityCeiling
 
             let saturateInc n =
                 ord.Orderable.Dose.Quantity
-                |> incrementStepsToCeiling doseQtyCeiling
+                |> StepPolicy.stepsToCeiling doseQtyCeiling
                 |> Option.map (min n)
                 |> Option.defaultValue n
 
             // Caps the large steps sent at the ceiling, like saturateInc.
             let saturateLarge n =
                 ord.Orderable.Dose.Quantity
-                |> largeIncrementStepsToCeiling doseQtyCeiling
+                |> StepPolicy.largeStepsToCeiling doseQtyCeiling
                 |> Option.map (min n)
                 |> Option.defaultValue n
 
@@ -565,7 +418,7 @@ module ViewHelpers =
                 | None -> true
                 | Some _ ->
                     ord.Orderable.Dose.Quantity
-                    |> incrementStepsToCeiling doseQtyCeiling
+                    |> StepPolicy.stepsToCeiling doseQtyCeiling
                     |> Option.exists (fun steps -> steps > 0)
 
             // Like canStepUp, for the large increment.
@@ -574,13 +427,15 @@ module ViewHelpers =
                 | None -> true
                 | Some _ ->
                     ord.Orderable.Dose.Quantity
-                    |> largeIncrementStepsToCeiling doseQtyCeiling
+                    |> StepPolicy.largeStepsToCeiling doseQtyCeiling
                     |> Option.exists (fun steps -> steps > 0)
 
             {|
-                step = ord.Orderable.Dose.Quantity |> ovarStepTo doseQtyCeiling (exactNumber lang)
-                large = ord.Orderable.Dose.Quantity |> largeStepText lang
-                hasLarge = ord.Orderable.Dose.Quantity |> hasLargeStep
+                step =
+                    ord.Orderable.Dose.Quantity
+                    |> StepPolicy.stepTo doseQtyCeiling (NumberText.exact lang)
+                large = ord.Orderable.Dose.Quantity |> StepPolicy.largeStepText lang
+                hasLarge = ord.Orderable.Dose.Quantity |> StepPolicy.hasLargeStep
                 first =
                     if navigable then
                         (fun (_: int) -> setMin |> dispatch) |> Some
@@ -619,7 +474,7 @@ module ViewHelpers =
     /// significant digits. The caller passes orderFixed as display.
     let ovarDisplay lang display (name: string) minWidth (ovar: OrderVariable) =
         let mark = ovar |> markOf lang
-        let label = ovar |> ovarLabel name
+        let label = ovar |> OrderDisplay.OrderVariable.label name
         let vals = ovar |> OrderDisplay.OrderVariable.valueTexts lang 3
         display false label None ignore noSteps mark minWidth vals
 
@@ -655,37 +510,6 @@ module ViewHelpers =
 
     /// A filter that can always be used, scrolled on a small screen and typed into on a large one.
     let responsiveFilter isMobile lbl selected dispatch xs = responsiveFilterWhen true isMobile lbl selected dispatch xs
-
-
-    /// The text of an item, without the emphasis it is drawn with.
-    let textItemText item =
-        match item with
-        | Normal s
-        | Bold s
-        | Italic s -> s
-
-
-    /// The text of a block, its items joined, without their emphasis or the block's severity.
-    let textBlockText block =
-        block |> Severity.items |> Array.map textItemText |> String.concat ""
-
-
-    /// The command that picks the nth value of the variable the target addresses.
-    let setNthCommand target n =
-        match target with
-        | Models.OrderContext.Target.Schedule prop -> Api.OrderViewCommand.SetNthScheduleProperty(prop, n)
-        | Models.OrderContext.Target.Orderable prop -> Api.OrderViewCommand.SetNthOrderableProperty(prop, n)
-        | Models.OrderContext.Target.Component(cmp, prop) -> Api.OrderViewCommand.SetNthComponentProperty(cmp, prop, n)
-        | Models.OrderContext.Target.Item(cmp, itm, prop) -> Api.OrderViewCommand.SetNthItemProperty(cmp, itm, prop, n)
-
-
-    /// The command that recalculates the variable the target addresses.
-    let reCalcCommand target =
-        match target with
-        | Models.OrderContext.Target.Schedule prop -> Api.OrderViewCommand.ReCalcScheduleProperty prop
-        | Models.OrderContext.Target.Orderable prop -> Api.OrderViewCommand.ReCalcOrderableProperty prop
-        | Models.OrderContext.Target.Component(cmp, prop) -> Api.OrderViewCommand.ReCalcComponentProperty(cmp, prop)
-        | Models.OrderContext.Target.Item(cmp, itm, prop) -> Api.OrderViewCommand.ReCalcItemProperty(cmp, itm, prop)
 
 
     /// A small spinner below a form's button while its request is under way.
@@ -788,14 +612,6 @@ module ViewHelpers =
                 paddingY = "2px"
                 width = "25%"
             |}
-
-
-        /// The weight of the patient for the print in the language lang, or the text unknown when there is no weight.
-        let patientWeight lang (unknown: string) (patient: PatientData option) =
-            patient
-            |> Option.bind PatientModel.getWeight
-            |> Option.map (PatientText.weightText lang)
-            |> Option.defaultValue unknown
 
 
         /// The heading of a section on paper: bold on a light band.

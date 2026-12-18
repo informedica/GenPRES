@@ -810,7 +810,7 @@ module NutritionSlot =
                 | items ->
                     Components.ValueChip.View
                         {|
-                            value = items |> Array.map ViewHelpers.textItemText |> String.concat " "
+                            value = items |> Array.map TextBlockDisplay.itemText |> String.concat " "
                             // A norm applies to the totals of all the orders, not to the totals of a part.
                             severity = Severity.Normal
                             label =
@@ -989,7 +989,7 @@ module NutritionSlot =
             match located, s with
             | Some(t, ovar), Some key ->
                 match OrderContext.values ovar |> Array.tryFindIndex ((=) key) with
-                | Some n -> evaluate (ViewHelpers.setNthCommand t n)
+                | Some n -> evaluate (IntentPolicy.setNthCommand t n)
                 | None -> Logging.warning "a value the field does not offer is not sent" key
             | _ -> Logging.warning "a change no field holds is not sent" s
 
@@ -1124,7 +1124,7 @@ module NutritionSlot =
         let reCalcOf target : ViewHelpers.ReCalc =
             {|
                 allowed = shownOrder |> Option.exists (IntentPolicy.isReCalcAllowed target)
-                reCalc = fun () -> evaluate (ViewHelpers.reCalcCommand target)
+                reCalc = fun () -> evaluate (IntentPolicy.reCalcCommand target)
                 restore = props.planRestore
                 busy = fieldsWait
             |}
@@ -1206,20 +1206,20 @@ module NutritionSlot =
                         ViewHelpers.createStepper
                             dispatch
                             mode
-                            (cmp.OrderableQuantity |> ViewHelpers.hasLargeStep)
+                            (cmp.OrderableQuantity |> StepPolicy.hasLargeStep)
                             (SetMinComponentQuantityProperty cmpName)
                             (fun (n, uc) -> DecreaseComponentQuantityProperty(cmpName, n, uc))
                             (SetMedianComponentQuantityProperty cmpName)
                             (fun (n, uc) -> IncreaseComponentQuantityProperty(cmpName, n, uc))
                             (SetMaxComponentQuantityProperty cmpName)
-                            (cmp.OrderableQuantity |> ViewHelpers.ovarStep (ViewHelpers.exactNumber lang))
-                            (cmp.OrderableQuantity |> ViewHelpers.largeStepText lang)
+                            (cmp.OrderableQuantity |> StepPolicy.step (NumberText.exact lang))
+                            (cmp.OrderableQuantity |> StepPolicy.largeStepText lang)
 
                     let qtyWarning = cmp.OrderableQuantity |> markOf
 
                     // The label is hidden from sight but stays in the page, because the field uses it
                     // as the id of its select.
-                    let qtyLabel = cmp.OrderableQuantity |> ViewHelpers.ovarLabel cmp.Name
+                    let qtyLabel = cmp.OrderableQuantity |> OrderDisplay.OrderVariable.label cmp.Name
 
                     let qtyControl =
                         componentSelect
@@ -1305,7 +1305,7 @@ module NutritionSlot =
 
                 let label =
                     ord.Orderable.Dose.Quantity
-                    |> ViewHelpers.ovarLabel (Terms.``Order Dose Quantity`` |> getTerm "dose quantity")
+                    |> OrderDisplay.OrderVariable.label (Terms.``Order Dose Quantity`` |> getTerm "dose quantity")
 
                 let vals =
                     ord.Orderable.Dose.Quantity
@@ -1345,7 +1345,7 @@ module NutritionSlot =
             match displayOrder with
             | Some ord when ord.Schedule.IsDiscontinuous || ord.Schedule.IsTimed ->
                 let severity = ord.Schedule.Frequency |> markOf
-                let label = ord.Schedule.Frequency |> ViewHelpers.ovarLabel "frequentie"
+                let label = ord.Schedule.Frequency |> OrderDisplay.OrderVariable.label "frequentie"
                 let freqVals = ord.Schedule.Frequency |> OrderDisplay.OrderVariable.valueTextsByIncrement lang
 
                 let freqNav =
@@ -1404,7 +1404,7 @@ module NutritionSlot =
                         SetMaxDoseRateProperty
 
                 let severity = ord.Orderable.Dose.Rate |> markOf
-                let label = ord.Orderable.Dose.Rate |> ViewHelpers.ovarLabel "infuussnelheid"
+                let label = ord.Orderable.Dose.Rate |> OrderDisplay.OrderVariable.label "infuussnelheid"
 
                 match ord |> FieldOpenPolicy.rateField lang with
                 | FieldOpenPolicy.RateField.Choosable xs ->

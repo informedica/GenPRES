@@ -43,7 +43,7 @@ module EmergencyList =
         let adviceLabel = Terms.``Emergency List Advice`` |> getTerm "Advised"
 
         let printLabels = Global.printLabels getTerm
-        let weightKg = ViewHelpers.PrintView.patientWeight lang printLabels.unknown patient
+        let weightKg = PatientText.weightOrUnknown lang printLabels.unknown patient
 
         let renderCalculatedCell =
             fun (pars: obj) ->

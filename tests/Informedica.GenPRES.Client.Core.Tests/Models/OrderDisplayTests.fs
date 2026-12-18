@@ -444,3 +444,38 @@ let fixedTextsTests =
                 |> Expect.equal "should be the range" [| "range", "1 - 3 mL/uur" |]
             }
         ]
+
+
+[<Tests>]
+let labelAndValueTextsTests =
+    testList
+        "OrderDisplay.OrderVariable label and valueTextsWith"
+        [
+            test "the label has the unit of the values" {
+                valVar "mL" 5m
+                |> orderVar
+                |> OrderDisplay.OrderVariable.label "dose"
+                |> Expect.equal "the name with the unit" "dose (mL)"
+            }
+
+            test "without values the label is the name" {
+                emptyVar
+                |> orderVar
+                |> OrderDisplay.OrderVariable.label "dose"
+                |> Expect.equal "the name alone" "dose"
+            }
+
+            test "the values are written by the format, with the unit" {
+                valsVar "mL" [| 0.5m; 10m |]
+                |> orderVar
+                |> OrderDisplay.OrderVariable.valueTextsWith (NumberText.exact Dutch)
+                |> Expect.equal "keys and texts" [| "0.5", "0,5 mL"; "10", "10 mL" |]
+            }
+
+            test "a range has no value texts" {
+                rangeVar "mL" 1m 10m
+                |> orderVar
+                |> OrderDisplay.OrderVariable.valueTextsWith (NumberText.exact Dutch)
+                |> Expect.isEmpty "no values"
+            }
+        ]

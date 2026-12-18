@@ -502,7 +502,7 @@ module Order =
                 match located, s with
                 | Some(t, ovar), Some key ->
                     match Models.OrderContext.values ovar |> Array.tryFindIndex ((=) key) with
-                    | Some n -> props.command (ViewHelpers.setNthCommand t n)
+                    | Some n -> props.command (IntentPolicy.setNthCommand t n)
                     | None -> Logging.warning "a value the field does not offer is not sent" key
                 | _ -> Logging.warning "a change no field holds is not sent" s
             | _ -> ()
@@ -734,7 +734,7 @@ module Order =
                 reCalc =
                     fun () ->
                         setChanging (Some(field, true))
-                        props.command (ViewHelpers.reCalcCommand target)
+                        props.command (IntentPolicy.reCalcCommand target)
                 restore = props.restoreOrderScenario
                 busy = isOrderLoading
             |}
@@ -1096,7 +1096,7 @@ module Order =
                             itms[i].Dose.Rate
 
                     ovar
-                    |> ViewHelpers.ovarVals itemNumber
+                    |> OrderDisplay.OrderVariable.valueTextsWith itemNumber
                     |> selectOrStep
                         (ovar |> DerivedStepPolicy.ofItemDose ord)
                         "substRate"
@@ -1138,14 +1138,14 @@ module Order =
 
                             createStepper
                                 mode
-                                (cmp.OrderableQuantity |> ViewHelpers.hasLargeStep)
+                                (cmp.OrderableQuantity |> StepPolicy.hasLargeStep)
                                 SetMinComponentQuantityProperty
                                 DecreaseComponentQuantityProperty
                                 SetMedianComponentQuantityProperty
                                 IncreaseComponentQuantityProperty
                                 SetMaxComponentQuantityProperty
-                                (cmp.OrderableQuantity |> ViewHelpers.ovarStep (ViewHelpers.exactNumber lang))
-                                (cmp.OrderableQuantity |> ViewHelpers.largeStepText lang)
+                                (cmp.OrderableQuantity |> StepPolicy.step (NumberText.exact lang))
+                                (cmp.OrderableQuantity |> StepPolicy.largeStepText lang)
 
                     let severity =
                         cmp
@@ -1187,7 +1187,7 @@ module Order =
                             |> Option.defaultValue false
                         then
                             itm.ComponentConcentration
-                            |> ViewHelpers.ovarVals (ViewHelpers.exactNumber lang)
+                            |> OrderDisplay.OrderVariable.valueTextsWith (NumberText.exact lang)
                             |> selectFor
                                 "substCompConc"
                                 (Models.OrderContext.Target.Item(cname, iname, ItemProperty.ComponentConcentration))
@@ -1217,7 +1217,7 @@ module Order =
                                     |> Option.defaultValue false
                                 then
                                     itm.ComponentConcentration
-                                    |> ViewHelpers.ovarVals (ViewHelpers.exactNumber lang)
+                                    |> OrderDisplay.OrderVariable.valueTextsWith (NumberText.exact lang)
                                     |> selectFor
                                         "substCompConc"
                                         (Models.OrderContext.Target.Item(
@@ -1248,7 +1248,7 @@ module Order =
                     let severity = itms[i].OrderableQuantity |> markOf
 
                     itms[i].OrderableQuantity
-                    |> ViewHelpers.ovarVals itemNumber
+                    |> OrderDisplay.OrderVariable.valueTextsWith itemNumber
                     |> selectFor
                         "substOrdQty"
                         (itemTarget i ItemProperty.OrderableQuantity)
@@ -1270,7 +1270,7 @@ module Order =
                     let severity = itms[i].OrderableConcentration |> markOf
 
                     itms[i].OrderableConcentration
-                    |> ViewHelpers.ovarVals itemNumber
+                    |> OrderDisplay.OrderVariable.valueTextsWith itemNumber
                     |> selectFor
                         "substOrdConc"
                         (itemTarget i ItemProperty.OrderableConcentration)
@@ -1288,7 +1288,7 @@ module Order =
                     let severity = ord.Orderable.OrderableQuantity |> markOf
 
                     ord.Orderable.OrderableQuantity
-                    |> ViewHelpers.ovarVals (ViewHelpers.exactNumber lang)
+                    |> OrderDisplay.OrderVariable.valueTextsWith (NumberText.exact lang)
                     |> selectFor
                         "ordQty"
                         (Models.OrderContext.Target.Orderable OrderableProperty.Quantity)

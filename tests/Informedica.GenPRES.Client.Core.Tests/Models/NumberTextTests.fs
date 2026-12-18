@@ -43,4 +43,8 @@ let tests =
             }
 
             test "a whole number has no decimals" { 3m |> NumberText.ofDecimal English 3 |> Expect.equal "3" "3" }
+
+            test "exact keeps every decimal in the language" {
+                1.23456789m |> NumberText.exact Dutch |> Expect.equal "1,23456789" "1,23456789"
+            }
         ]

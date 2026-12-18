@@ -72,8 +72,7 @@ module ParenteralPrint =
         let dosePerKgLabel = Terms.``Print Dose Per Kg`` |> getTerm "Dose/kg"
         let totalVolumeLabel = Terms.``Print Total Volume`` |> getTerm "Total volume"
         let totalsLabel = Terms.``Print Totals`` |> getTerm "Totals"
-        let weightKg =
-            ViewHelpers.PrintView.patientWeight lang printLabels.unknown (props.plan.PatientData |> Some)
+        let weightKg = PatientText.weightOrUnknown lang printLabels.unknown (props.plan.PatientData |> Some)
 
         let tableSx =
             {|
@@ -233,7 +232,8 @@ module ParenteralPrint =
                     let key = item |> TotalsDisplay.key
                     let label = item |> TotalsDisplay.itemLabel intake
                     let unit = item |> TotalsDisplay.itemUnit intake
-                    let text items = items |> Array.map ViewHelpers.textItemText |> String.concat " "
+                    let text items =
+                        items |> Array.map TextBlockDisplay.itemText |> String.concat " "
 
                     let value = TotalsDisplay.itemValue intake item |> text
 
