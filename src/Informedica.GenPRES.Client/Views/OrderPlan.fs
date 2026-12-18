@@ -933,7 +933,7 @@ module OrderPlan =
                     command = orderContextMsg
                     restoreOrderScenario = envOrderPlan.RestoreField
                     closeOrder = handleModalClose
-                    busy = (AppEnv.asEnv<AppEnv.IBusy> props.appEnv).Page Global.Pages.OrderPlan
+                    busy = (AppEnv.asEnv<AppEnv.IPageBusy> props.appEnv).Page Global.Pages.OrderPlan
                     localizationTerms = localizationTerms
                 |}
 

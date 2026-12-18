@@ -41,26 +41,11 @@ module GenPres =
             | ToggleMenu
 
 
-        let pages =
-            [
-                Global.Pages.LifeSupport
-                Global.Pages.ContinuousMeds
-                Global.Pages.Prescribe
-                Global.Pages.Nutrition
-                Global.Pages.OrderPlan
-                Global.Pages.Interactions
-                Global.Pages.Formulary
-                Global.Pages.Parenteralia
-                Global.Pages.Settings
-                Global.Pages.Help
-            ]
-
-
         let init lang terms isMobile : State * Cmd<Msg> =
             let state =
                 {
                     SideMenuItems =
-                        pages
+                        Page.all
                         |> List.toArray
                         |> Array.map (fun p ->
                             match p |> pageToString terms lang with
@@ -89,7 +74,7 @@ module GenPres =
             | ToggleMenu -> { state with SideMenuIsOpen = not state.SideMenuIsOpen }, Cmd.none
 
             | SideMenuClick s ->
-                pages
+                Page.all
                 |> List.map (fun p -> p |> pageToString terms lang, p)
                 |> List.tryFind (fst >> ((=) s))
                 |> Option.map snd
@@ -130,8 +115,16 @@ module GenPres =
         let planEnv = AppEnv.asEnv<AppEnv.IOrderPlan> props.appEnv
         let orderPlan = planEnv.OrderPlan
         let auth = AppEnv.asEnv<AppEnv.IAuthentication> props.appEnv
-        let busy = AppEnv.asEnv<AppEnv.IBusy> props.appEnv
         let session = AppEnv.asEnv<AppEnv.ISession> props.appEnv
+
+        // Every request reads the hospital, the language, the session and the patient, so while any request runs the
+        // title bar, the side menu and the patient panel take no click, key or focus. One inert layer does this in
+        // place of a disabled flag on every control, so these views do not render again when a request starts or ends.
+        let shellBusy = (AppEnv.asEnv<AppEnv.IBusy> props.appEnv).Any
+
+        // The drawer of the side menu on a phone lies outside the inert layer, so its click checks the busy state.
+        let shellBusyRef = React.useRef shellBusy
+        shellBusyRef.current <- shellBusy
 
         let updatePageRef = React.useRef props.updatePage
         updatePageRef.current <- props.updatePage
@@ -173,7 +166,7 @@ module GenPres =
             | Global.Pages.Settings
             | Global.Pages.Help -> Unchecked.defaultof<JSX.Element>
             | _ ->
-                // The patient panel reads IPatient, ILocalization, ISettings, ISession and IBusy.
+                // The patient panel reads IPatient, ILocalization, ISettings and ISession.
                 let patView =
                     Components.Memo.View
                         [
@@ -181,7 +174,6 @@ module GenPres =
                             localization.Deps
                             (AppEnv.asEnv<AppEnv.ISettings> props.appEnv).Deps
                             session.Deps
-                            busy.Deps
                         ]
                         (fun () -> Views.Patient.View appEnvProps)
 
@@ -190,7 +182,7 @@ module GenPres =
                 JSX.jsx
                     $"""
                 import Box from '@mui/material/Box';
-                <Box sx={sxPatientBox} >
+                <Box sx={sxPatientBox} inert={shellBusy}>
                     {patView}
                 </Box>
                 """
@@ -209,7 +201,7 @@ module GenPres =
             if props.isDemo then $"%s{s} - %s{demoText}" else s
 
 
-        // The title bar reads ISession, ILocalization and IBusy; the props add the login, the title, the hospitals and
+        // The title bar reads ISession and ILocalization; the props add the login, the title, the hospitals and
         // the dispatch of the side menu. The other props only dispatch or read a reference.
         let titleBar =
             Components.Memo.View
@@ -217,7 +209,6 @@ module GenPres =
                     session.Deps
                     localization.Deps
                     auth.Deps
-                    busy.Deps
                     [| box title; box props.hospitals; box dispatch |]
                 ]
                 (fun () ->
@@ -254,25 +245,25 @@ module GenPres =
             | Refreshing form -> form.DoseCheck |> Severity.ofTextBlocks |> Mui.Styles.severityBg
             | _ -> None
 
-        let interactionsIndex = pages |> List.tryFindIndex ((=) Global.Pages.Interactions)
-        let formularyIndex = pages |> List.tryFindIndex ((=) Global.Pages.Formulary)
-        let settingsIndex = pages |> List.tryFindIndex ((=) Global.Pages.Settings)
+        let interactionsIndex = Page.all |> List.tryFindIndex ((=) Global.Pages.Interactions)
+        let formularyIndex = Page.all |> List.tryFindIndex ((=) Global.Pages.Formulary)
+        let settingsIndex = Page.all |> List.tryFindIndex ((=) Global.Pages.Settings)
 
-        // No page switch while any request is pending.
+        // No page switch while any request is pending: the side menu lies under the inert layer.
         let menuItems =
             state.SideMenuItems
             |> Array.mapi (fun idx (icon, text) ->
                 // the item of the page shown is selected, also after a page change that did not come from the menu
-                let sel = pages |> List.tryItem idx = Some props.page
+                let sel = Page.all |> List.tryItem idx = Some props.page
 
                 if Some idx = interactionsIndex && hasInteractions then
-                    icon, text, sel, Some Mui.Styles.warningBg, busy.Any
+                    icon, text, sel, Some Mui.Styles.warningBg, false
                 elif Some idx = formularyIndex && formularyBg |> Option.isSome then
-                    icon, text, sel, formularyBg, busy.Any
+                    icon, text, sel, formularyBg, false
                 elif Some idx = settingsIndex && not auth.IsAuthenticated then
                     icon, text, false, None, true
                 else
-                    icon, text, sel, None, busy.Any
+                    icon, text, sel, None, false
             )
 
         let sideMenu =
@@ -285,7 +276,10 @@ module GenPres =
                             isOpen = state.SideMenuIsOpen
                             isMobile = isMobile
                             toggle = fun _ -> ToggleMenu |> dispatch
-                            menuClick = SideMenuClick >> dispatch
+                            menuClick =
+                                fun item ->
+                                    if not shellBusyRef.current then
+                                        SideMenuClick item |> dispatch
                             items = menuItems
                         |}
                 )
@@ -304,14 +298,15 @@ module GenPres =
             | Global.Pages.Help -> Views.Help.View appEnvProps
 
         // The whole page is disabled while a pending request can change it.
-        let pageDisabled = busy.Page props.page
+        let pageBusy = AppEnv.asEnv<AppEnv.IPageBusy> props.appEnv
+        let pageDisabled = pageBusy.Page props.page
 
         // The page box scrolls, so the disabled overlay wraps the box and its spinner stays in view.
         let disabledPage =
             Components.Disabled.View
                 {|
                     isDisabled = pageDisabled
-                    showBusy = busy.BusyLayer props.page
+                    showBusy = pageBusy.BusyLayer props.page
                     children =
                         JSX.jsx
                             $"""
@@ -493,6 +488,9 @@ module GenPres =
                 flexGrow = 0
             |}
 
+        // The box of the side menu takes no place in the layout; it only carries the inert layer.
+        let sxContents = {| display = "contents" |}
+
         let sxSidebarMargin =
             {|
                 marginLeft =
@@ -566,10 +564,12 @@ module GenPres =
         import Typography from '@mui/material/Typography';
 
         <Box sx={sxRoot}>
-            <Box sx={sxTitleBarBox}>
+            <Box sx={sxTitleBarBox} inert={shellBusy}>
                 {titleBar}
             </Box>
-            {sideMenu}
+            <Box sx={sxContents} inert={shellBusy}>
+                {sideMenu}
+            </Box>
             <Box sx={sxMarginBox}>
                 <Container id="page-container" sx={sxContainer} >
                     <Stack sx={sxStack}>

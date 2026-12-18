@@ -583,10 +583,11 @@ type private Projection(state: State, dispatch: Msg -> unit, latest: unit -> Sta
         member _.Startup = Client.startup state
 
     interface AppEnv.IBusy with
-        // the requests in progress, which every member reads
-        member _.Deps = [| box (Client.busy state) |]
+        member _.Deps = [| box (Client.busyAny state) |]
 
         member _.Any = Client.busyAny state
+
+    interface AppEnv.IPageBusy with
         member _.Page page = Client.busyPage page state
         member _.BusyLayer page = Client.busyLayerPage page state
 

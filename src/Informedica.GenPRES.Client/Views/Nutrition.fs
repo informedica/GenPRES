@@ -181,7 +181,7 @@ module Nutrition =
         // that counts its step clicks does not disable the page, because the field is on the page; the
         // controls that send a request wait for the count. A prescribe under way does not disable the
         // page: only the slot being prescribed waits, and the other slots can still be composed.
-        let busy = (AppEnv.asEnv<AppEnv.IBusy> props.appEnv).Page Global.Pages.Nutrition
+        let busy = (AppEnv.asEnv<AppEnv.IPageBusy> props.appEnv).Page Global.Pages.Nutrition
 
         // At most one section panel is open, so the page stays short; the page opens with the enteral panel.
         let openPart, setOpenPart = React.useState (Some NutritionPartPolicy.NutritionPart.Enteral)

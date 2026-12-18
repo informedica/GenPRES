@@ -45,10 +45,6 @@ module TitleBar =
         let terms = (AppEnv.asEnv<AppEnv.ILocalization> props.appEnv).LocalizationTerms
         let getTerm = Global.getLocalizedTerm terms context.Localization
 
-        // the hospital, the language, the login and the session change what every request reads,
-        // so these controls are disabled while any request runs
-        let busy = (AppEnv.asEnv<AppEnv.IBusy> props.appEnv).Any
-
         let anchorElSession, setAnchorElSession = React.useState None
 
         let handleOpenSessionMenu = fun ev -> ev?currentTarget |> setAnchorElSession
@@ -66,12 +62,8 @@ module TitleBar =
 
         let anchorElLang, setAnchorElLang = React.useState None
 
-        // the language label beside the icon button also opens the menu, even while the icon button
-        // is disabled, so the handler checks busy as well
-        let handleOpenLangMenu =
-            fun ev ->
-                if not busy then
-                    ev?currentTarget |> setAnchorElLang
+        // the language label beside the icon button also opens the menu
+        let handleOpenLangMenu = fun ev -> ev?currentTarget |> setAnchorElLang
         let handleCloseLangMenu = fun _ -> setAnchorElLang None
 
         // Login dialog state
@@ -348,7 +340,6 @@ module TitleBar =
                             color="inherit"
                             startIcon={Mui.Icons.Person}
                             onClick={handleOpenSessionMenu}
-                            disabled={busy}
                             aria-haspopup="menu"
                             aria-expanded={anchorElSession.IsSome}
                             title={label}
@@ -364,7 +355,7 @@ module TitleBar =
                             open={anchorElSession.IsSome}
                             onClose={handleCloseSessionMenu}
                         >
-                            <MenuItem onClick={handleCloseSession} disabled={busy}>
+                            <MenuItem onClick={handleCloseSession}>
                                 <Typography>{tr Terms.``Session Close``}</Typography>
                             </MenuItem>
                         </Menu>
@@ -415,7 +406,7 @@ module TitleBar =
                     </Box>
                     <Box sx={sxRightBox}>
                         <Box sx={ {| paddingLeft = 1 |} }>
-                            <IconButton color="inherit" onClick={handleOpenHospMenu} disabled={busy}>
+                            <IconButton color="inherit" onClick={handleOpenHospMenu}>
                                 {Mui.Icons.LocalHospital}
                             </IconButton>
                             <Menu
@@ -436,7 +427,7 @@ module TitleBar =
                         {sessionView}
     
                         <Box sx={sxLangBox}>
-                            <IconButton color="inherit" onClick={handleOpenLangMenu} disabled={busy}>
+                            <IconButton color="inherit" onClick={handleOpenLangMenu}>
                                 {Mui.Icons.Language}
                             </IconButton>
                             <Typography variant="body1" component="div" sx={sxLangLabel} onClick={handleOpenLangMenu}>
@@ -457,7 +448,6 @@ module TitleBar =
                         <IconButton
                             color="inherit"
                             onClick={handleHelpClick}
-                            disabled={busy}
                             aria-label={helpText}
                             title={helpText}
                             sx={helpButtonSx}>
@@ -467,8 +457,7 @@ module TitleBar =
                             color="inherit"
                             onClick={handleLoginClick}
                             startIcon={loginButtonIcon}
-                            sx={loginButtonSx}
-                            disabled={busy}>
+                            sx={loginButtonSx}>
                             {loginButtonText}
                         </Button>
                     </Box>
