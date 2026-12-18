@@ -21,8 +21,8 @@ module GenPres =
     open OrderPlanMachine
 
 
-    /// Holds the state, the messages and the update function of the side menu: the page items, the selected page and
-    /// whether the menu is open.
+    /// Holds the state, the messages and the update function of the side menu: the page items and whether the menu is
+    /// open. The view selects the item of the page it shows.
     module private Elmish =
 
 
@@ -31,7 +31,7 @@ module GenPres =
 
         type State =
             {
-                SideMenuItems: (JSX.Element option * string * bool * string option * bool)[]
+                SideMenuItems: (JSX.Element option * string)[]
                 SideMenuIsOpen: bool
             }
 
@@ -56,28 +56,25 @@ module GenPres =
             ]
 
 
-        let init lang terms page isMobile : State * Cmd<Msg> =
+        let init lang terms isMobile : State * Cmd<Msg> =
             let state =
                 {
                     SideMenuItems =
                         pages
                         |> List.toArray
                         |> Array.map (fun p ->
-                            let b = p = page
-
                             match p |> pageToString terms lang with
-                            | s when p = Global.Pages.LifeSupport ->
-                                Mui.Icons.FireExtinguisher |> Some, s, b, None, false
-                            | s when p = Global.Pages.ContinuousMeds -> Mui.Icons.Vaccines |> Some, s, b, None, false
-                            | s when p = Global.Pages.Prescribe -> Mui.Icons.Message |> Some, s, b, None, false
-                            | s when p = Global.Pages.Nutrition -> Mui.Icons.LocalDiningIcon |> Some, s, b, None, false
-                            | s when p = Global.Pages.OrderPlan -> Mui.Icons.SummarizeIcon |> Some, s, b, None, false
-                            | s when p = Global.Pages.Interactions -> Mui.Icons.WarningAmber |> Some, s, b, None, false
-                            | s when p = Global.Pages.Formulary -> Mui.Icons.LocalPharmacy |> Some, s, b, None, false
-                            | s when p = Global.Pages.Parenteralia -> Mui.Icons.Bloodtype |> Some, s, b, None, false
-                            | s when p = Global.Pages.Settings -> Mui.Icons.Settings |> Some, s, b, None, false
-                            | s when p = Global.Pages.Help -> Mui.Icons.HelpOutline |> Some, s, b, None, false
-                            | s -> None, s, b, None, false
+                            | s when p = Global.Pages.LifeSupport -> Mui.Icons.FireExtinguisher |> Some, s
+                            | s when p = Global.Pages.ContinuousMeds -> Mui.Icons.Vaccines |> Some, s
+                            | s when p = Global.Pages.Prescribe -> Mui.Icons.Message |> Some, s
+                            | s when p = Global.Pages.Nutrition -> Mui.Icons.LocalDiningIcon |> Some, s
+                            | s when p = Global.Pages.OrderPlan -> Mui.Icons.SummarizeIcon |> Some, s
+                            | s when p = Global.Pages.Interactions -> Mui.Icons.WarningAmber |> Some, s
+                            | s when p = Global.Pages.Formulary -> Mui.Icons.LocalPharmacy |> Some, s
+                            | s when p = Global.Pages.Parenteralia -> Mui.Icons.Bloodtype |> Some, s
+                            | s when p = Global.Pages.Settings -> Mui.Icons.Settings |> Some, s
+                            | s when p = Global.Pages.Help -> Mui.Icons.HelpOutline |> Some, s
+                            | s -> None, s
                         )
 
                     SideMenuIsOpen = not isMobile
@@ -99,17 +96,7 @@ module GenPres =
                 |> Option.defaultValue Global.Pages.LifeSupport
                 |> updatePage
 
-                { state with
-                    SideMenuItems =
-                        state.SideMenuItems
-                        |> Array.map (fun (icon, item, _, bg, dis) ->
-                            if item = s then
-                                icon, item, true, bg, dis
-                            else
-                                icon, item, false, bg, dis
-                        )
-                },
-                Cmd.none
+                state, Cmd.none
 
 
     open Elmish
@@ -139,7 +126,6 @@ module GenPres =
         let localizationTerms = (AppEnv.asEnv<AppEnv.ILocalization> props.appEnv).LocalizationTerms
         let getTerm = Global.getLocalizedTerm localizationTerms lang
 
-        let orderContext = (AppEnv.asEnv<AppEnv.IOrderContext> props.appEnv).OrderContext
         let planEnv = AppEnv.asEnv<AppEnv.IOrderPlan> props.appEnv
         let orderPlan = planEnv.OrderPlan
         let auth = AppEnv.asEnv<AppEnv.IAuthentication> props.appEnv
@@ -151,7 +137,9 @@ module GenPres =
         let isAuthRef = React.useRef auth.IsAuthenticated
         isAuthRef.current <- auth.IsAuthenticated
 
-        let deps = [| box props.page; box lang; box localizationTerms; box orderContext |]
+        // The side menu program starts again only for another language or other terms, which init reads. A new page
+        // or order context leaves it running, so the menu stays open or closed as the user left it.
+        let deps = [| box lang; box localizationTerms |]
 
         let guardedUpdatePage page =
             if page = Global.Pages.Settings && not isAuthRef.current then
@@ -161,7 +149,7 @@ module GenPres =
 
         let state, dispatch =
             React.useElmish (
-                init lang localizationTerms props.page isMobile,
+                init lang localizationTerms isMobile,
                 (fun msg state -> update lang localizationTerms guardedUpdatePage msg state),
                 deps
             )
@@ -249,7 +237,10 @@ module GenPres =
         // No page switch while any request is pending.
         let menuItems =
             state.SideMenuItems
-            |> Array.mapi (fun idx (icon, text, sel, _, _) ->
+            |> Array.mapi (fun idx (icon, text) ->
+                // the item of the page shown is selected, also after a page change that did not come from the menu
+                let sel = pages |> List.tryItem idx = Some props.page
+
                 if Some idx = interactionsIndex && hasInteractions then
                     icon, text, sel, Some Mui.Styles.warningBg, busy.Any
                 elif Some idx = formularyIndex && formularyBg |> Option.isSome then
