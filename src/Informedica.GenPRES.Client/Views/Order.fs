@@ -85,20 +85,21 @@ module Order =
             | SetMedianComponentQuantityProperty
 
 
-        /// Starts with the component and the item of the single scenario of the context shown: those of the
-        /// last render when it showed the same order, else the ones DialogTabPolicy.tab chooses.
-        let init (kept: DialogTabPolicy.Tab option) (ctx: OrderContextView) =
-            let tab =
+        /// Starts with the component and the item of the single scenario of the context shown: those of tab when
+        /// tab is for the same order and that order still has the component, else the ones DialogTabPolicy.tab
+        /// chooses.
+        let init (tab: DialogTabPolicy.Tab option) (ctx: OrderContextView) =
+            let shown =
                 match ctx with
                 | OrderContextView.Settled ctx
                 | OrderContextView.Refused(ctx, _)
                 | OrderContextView.Changing ctx ->
-                    ctx.Scenarios |> Array.tryExactlyOne |> Option.map (DialogTabPolicy.tab kept)
+                    ctx.Scenarios |> Array.tryExactlyOne |> Option.map (DialogTabPolicy.tab tab)
                 | OrderContextView.NoPatientData -> None
 
             {
-                SelectedComponent = tab |> Option.bind _.Component
-                SelectedItem = tab |> Option.bind _.Item
+                SelectedComponent = shown |> Option.bind _.Component
+                SelectedItem = shown |> Option.bind _.Item
             },
             Cmd.none
 
@@ -562,8 +563,27 @@ module Order =
                 setComponentQtyMax = createWithCmp Api.OrderViewCommand.SetMaxComponentOrderableQuantityProperty
             |}
 
-        let updateTraced msg state =
-            let next, cmd = update updateOrderScenario resetOrderScenario stepper shownOrder msg state
+        let shownOrderId = shownOrder |> Option.map _.Id |> Option.defaultValue ""
+
+        // The component and the item the dialog shows for a state: those of the state while the order shown still
+        // has that component, else the ones DialogTabPolicy.tab chooses.
+        let asShown st =
+            let tab =
+                shownOrder
+                |> Option.map (fun ord ->
+                    {
+                        OrderId = ord.Id
+                        Component = st.SelectedComponent
+                        Item = st.SelectedItem
+                    }
+                    : DialogTabPolicy.Tab
+                )
+
+            init tab props.orderContext |> fst
+
+        // The update from the order and the context of this render.
+        let updateShown msg st =
+            let next, cmd = update updateOrderScenario resetOrderScenario stepper shownOrder msg (asShown st)
 
             StepTrail.record (fun no at ->
                 Trail.step "Order" describeMsg id describeState no at msg (next, effectsOf shownOrder next msg)
@@ -571,36 +591,33 @@ module Order =
 
             next, cmd
 
-        // The component and the item of the last render, so an answer for the same order keeps them.
-        let kept = React.useRef<DialogTabPolicy.Tab option> None
+        // The update of the latest render. The program lives as long as the order shown, so through this reference
+        // a pick or a step is sent from the order and the context the dialog shows now.
+        let latestUpdate = React.useRef updateShown
+        latestUpdate.current <- updateShown
 
+        let updateTraced msg st = latestUpdate.current msg st
+
+        // The program starts again only for another order, not for every answer to a change in the dialog.
         let state, dispatch =
-            React.useElmish (init kept.current props.orderContext, updateTraced, [| box props.orderContext |])
+            React.useElmish (init None props.orderContext, updateTraced, [| box shownOrderId |])
 
-        kept.current <-
-            shownOrder
-            |> Option.map (fun ord ->
-                {
-                    OrderId = ord.Id
-                    Component = state.SelectedComponent
-                    Item = state.SelectedItem
-                }
-                : DialogTabPolicy.Tab
-            )
+        let state = asShown state
 
         // the field whose change went out, and whether it shows that it is loading
         let changing, setChanging = React.useState<(string * bool) option> None
 
-        // Clear the field changing when parent finishes recalculating
-        React.useEffect (
-            (fun () ->
-                match props.orderContext with
-                | OrderContextView.Settled _
-                | OrderContextView.Refused _ -> setChanging None
-                | _ -> ()
-            ),
-            [| box props.orderContext |]
-        )
+        // Clears the field changing when the parent finishes recalculating. This happens in the render that sees the
+        // new context, not in an effect after the commit, so an answer takes one commit of the dialog and not two.
+        let seenContext, setSeenContext = React.useState props.orderContext
+
+        if not (LanguagePrimitives.PhysicalEquality seenContext props.orderContext) then
+            setSeenContext props.orderContext
+
+            match props.orderContext with
+            | OrderContextView.Settled _
+            | OrderContextView.Refused _ -> setChanging None
+            | _ -> ()
 
         let isOrderLoading =
             match props.orderContext with
@@ -698,7 +715,6 @@ module Order =
             shownOrder
             |> Option.exists (SectionFoldPolicy.preparationOpens useAdjust state.SelectedComponent state.SelectedItem)
 
-        let shownOrderId = shownOrder |> Option.map _.Id |> Option.defaultValue ""
         let fold, setFold = React.useState (SectionFoldPolicy.initial preparationOpens)
         let foldOrderIdRef = React.useRef shownOrderId
 
