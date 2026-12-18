@@ -143,7 +143,12 @@ module Formulary =
         let autoComplete = Components.FilterSelect.typed
 
 
-        let stackDirection = if Mui.Hooks.useIsNarrow () then "column" else "row"
+        let isNarrow = Mui.Hooks.useIsNarrow ()
+
+        let stackDirection = if isNarrow then "column" else "row"
+
+        // In a row, typed and scroll filters differ in height, so their input lines meet only at the bottom.
+        let stackSx = {| alignItems = if isNarrow then "stretch" else "flex-end" |}
 
         let markdownBoxSx = {| color = Mui.Colors.Indigo.``900`` |}
 
@@ -295,7 +300,7 @@ module Formulary =
                              items |> autoComplete lbl sel (IndicationChange >> dispatch)
 
                 }
-                    <Stack direction={stackDirection} spacing={3} >
+                    <Stack direction={stackDirection} sx={stackSx} spacing={3} >
                         {match formulary with
                          | Resolved form
                          | Refreshing form -> form.Generic, form.Generics

@@ -680,6 +680,9 @@ module Prescribe =
 
         let stackDirection = if isMobile then "column" else "row"
 
+        // In a row, typed and scroll filters differ in height, so their input lines meet only at the bottom.
+        let stackSx = {| alignItems = if isMobile then "stretch" else "flex-end" |}
+
         // The orders the link rules offer with the order of the workbench, each with its switch.
         let offers =
             let formLabel = Terms.Form |> getTerm "Form"
@@ -740,7 +743,7 @@ module Prescribe =
                          let lbl = Terms.``Prescribe Indications`` |> getTerm "Indications"
 
                          items |> responsiveFilter lbl sel indicationChange}
-                    <Stack direction={stackDirection} spacing={if isMobile then 1 else 3} >
+                    <Stack direction={stackDirection} sx={stackSx} spacing={if isMobile then 1 else 3} >
                         {match orderContext with
                          | OrderContextView.Settled pr
                          | OrderContextView.Refused(pr, _)
