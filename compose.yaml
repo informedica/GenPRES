@@ -34,6 +34,17 @@ services:
       GENPRES_DB_CONNECTION: ${GENPRES_DB_CONNECTION:-}
       # The engine of GENPRES_DB_CONNECTION: sqlite or postgres; empty = sqlite.
       GENPRES_DB_ENGINE: ${GENPRES_DB_ENGINE:-}
+      # The identity provider the user logs in with at a launch: entra for Entra ID; empty = the
+      # stub identity provider. With entra the four keys after it are required, and the server
+      # refuses to start when one is missing. .env.example describes each key.
+      GENPRES_IDENTITY_PROVIDER: ${GENPRES_IDENTITY_PROVIDER:-}
+      GENPRES_TENANT_ID: ${GENPRES_TENANT_ID:-}
+      GENPRES_CLIENT_ID: ${GENPRES_CLIENT_ID:-}
+      # A secret: set it in .env only, never here.
+      GENPRES_CLIENT_SECRET: ${GENPRES_CLIENT_SECRET:-}
+      GENPRES_REDIRECT_URI: ${GENPRES_REDIRECT_URI:-}
+      # The ID token claim that holds the login; empty = preferred_username.
+      GENPRES_LOGIN_CLAIM: ${GENPRES_LOGIN_CLAIM:-}
     volumes:
       # Production reads *.cache, which the image does not ship. The host data/cache also
       # holds the *.demo files, so the mount is harmless in demo mode.
