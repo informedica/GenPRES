@@ -211,12 +211,8 @@ module PreparationFixtures =
     let additional conc = { item conc with IsAdditional = true }
 
 
-    /// The item with the dose rate rate and the adjusted dose rate adjust.
-    let withItemRate rate adjust (itm: Item) =
-        { itm with
-            Item.Dose.Rate = rate
-            Item.Dose.RateAdjust = adjust
-        }
+    /// The item with the dose rate rate.
+    let withItemRate rate (itm: Item) = { itm with Item.Dose.Rate = rate }
 
 
     /// The empty order variable of an item without a dose rate.
@@ -248,3 +244,7 @@ module PreparationFixtures =
 
     /// The order as a continuous order.
     let continuous (ord: Order) = { ord with Order.Schedule.IsContinuous = true }
+
+
+    /// The order as a timed order.
+    let timed (ord: Order) = { ord with Order.Schedule.IsTimed = true }

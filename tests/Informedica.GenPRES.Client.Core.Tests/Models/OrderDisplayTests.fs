@@ -396,16 +396,16 @@ let itemDoseRateTests =
         [
             for name, ord, exp in
                 [
-                    "items without a dose rate", order [ (solved, [ item solved ]) ], false
-                    "a single dose rate and adjusted dose rate",
-                    order [ (solved, [ item solved |> withItemRate solved solved ]) ],
+                    "items without a dose rate", order [ (solved, [ item solved ]) ] |> continuous, false
+                    "a single dose rate",
+                    order [ (solved, [ item solved |> withItemRate solved ]) ] |> continuous,
                     false
-                    "an adjusted dose rate with several values",
-                    order [ (solved, [ item solved |> withItemRate noRate several ]) ],
+                    "a dose rate that is a range",
+                    order [ (solved, [ item solved |> withItemRate withMaximum ]) ] |> continuous,
                     true
-                    "a dose rate that is a range of a second item",
-                    order [ (solved, [ item solved; item solved |> withItemRate withMaximum noRate ]) ],
-                    true
+                    "a dose rate that is a range in a timed order",
+                    order [ (solved, [ item solved |> withItemRate withMaximum ]) ] |> timed,
+                    false
                 ] do
                 test $"%s{name}: %b{exp}" {
                     ord

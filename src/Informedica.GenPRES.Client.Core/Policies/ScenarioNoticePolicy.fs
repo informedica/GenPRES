@@ -46,9 +46,9 @@ module ScenarioNoticePolicy =
 
 
     /// Returns the term of the notice that asks to choose the preparation, when the dose quantity of the order has a
-    /// single value, no item has a dose rate that still has to be chosen and the preparation is not solved, else None.
-    /// While the dose quantity or the dose rate of an item still has to be chosen, the dose is chosen first, and
-    /// choosing it can solve the preparation.
+    /// single value, no item of a continuous order has a dose rate that still has to be chosen and the preparation is
+    /// not solved, else None. While the dose quantity or the dose rate of an item still has to be chosen, the dose is
+    /// chosen first, and choosing it can solve the preparation.
     let preparationNotice (ord: Order) =
         if
             ord.Orderable.Dose.Quantity |> OrderDisplay.OrderVariable.isSolved

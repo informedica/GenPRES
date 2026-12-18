@@ -217,14 +217,14 @@ module OrderDisplay =
         ord.Orderable.Components |> Array.forall isSolvedComponent
 
 
-    /// Whether the dose rate of an item of the order, per time or per time and kg or m2, still has to be chosen.
+    /// Whether the order is continuous and the dose rate of an item still has to be chosen. Only a continuous order
+    /// lets the user choose the dose rate of an item. The adjusted dose rate is chosen together with the dose rate,
+    /// because the patient has a single weight and body surface area.
     let hasItemDoseRateToChoose (ord: Order) =
-        ord.Orderable.Components
-        |> Array.collect _.Items
-        |> Array.exists (fun itm ->
-            itm.Dose.Rate |> OrderVariable.hasToBeChosen
-            || itm.Dose.RateAdjust |> OrderVariable.hasToBeChosen
-        )
+        ord.Schedule.IsContinuous
+        && ord.Orderable.Components
+           |> Array.collect _.Items
+           |> Array.exists (fun itm -> itm.Dose.Rate |> OrderVariable.hasToBeChosen)
 
 
     /// Turns a single value per hour into the value per day: 24 times the value, with uur or hour in the unit
