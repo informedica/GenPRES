@@ -103,7 +103,10 @@ module Server =
     let api =
         lazy
             (let env =
-                Adapters.makeAppEnvWith
+                Adapters.makeAppEnvWithSources
+                    // the stub EHR patients and the stub registry
+                    None
+                    None
                     false
                     None
                     None

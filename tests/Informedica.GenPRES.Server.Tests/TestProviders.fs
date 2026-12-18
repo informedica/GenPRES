@@ -94,7 +94,10 @@ module Adapters =
             |> Option.map (fun v -> v <> "1")
             |> Option.defaultValue true
 
-        Adapters.makeAppEnvWith
+        Adapters.makeAppEnvWithSources
+            // the stub EHR patients and the stub registry
+            None
+            None
             demo
             // no default location
             None

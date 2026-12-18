@@ -187,12 +187,14 @@ module OrderPlanMachine =
 
         /// The state with no patient data and the signed version of the session, its patient data, contexts
         /// and norms, waiting for the first patient data.
+        /// Only the tests call it: the state record is private, so the tests cannot build this state themselves.
         let withSignedVersion signedOn contexts norms =
             { noPatientData with Cart = OrderPlanCart.NoPatientData(Some(signedOn, contexts, norms)) }
 
 
         /// The state while a version opens: the empty plan is shown and the contexts and norms are in the
         /// request.
+        /// Only the tests call it: the state record is private, so the tests cannot build this state themselves.
         let opening pat contexts norms request =
             { noPatientData with
                 Cart = OrderPlanCart.Opened(pat, OrderPlan.create pat [||])
@@ -201,6 +203,7 @@ module OrderPlanMachine =
 
 
         /// The state with the plan of an opened version and no request.
+        /// Only the tests call it: the state record is private, so the tests cannot build this state themselves.
         let settled pat tp selected =
             { noPatientData with
                 Cart = OrderPlanCart.Opened(pat, tp)
@@ -211,10 +214,12 @@ module OrderPlanMachine =
 
         /// The state with a change in progress on the plan of an opened version; a failure returns to that
         /// plan.
+        /// Only the tests call it: the state record is private, so the tests cannot build this state themselves.
         let changing pat tp selected sent request = { settled pat tp selected with InFlight = Some(sent, request) }
 
 
         /// Sets whether the plan changed since the version last opened or signed.
+        /// Only the tests call it: the state record is private, so the tests cannot set the field themselves.
         let withWork work (state: OrderPlanState) = { state with Work = work }
 
 
@@ -223,6 +228,7 @@ module OrderPlanMachine =
 
 
         /// Sets the contexts of the version last opened or signed.
+        /// Only the tests call it: the state record is private, so the tests cannot set the field themselves.
         let withOpened opened (state: OrderPlanState) = { state with Opened = opened }
 
 

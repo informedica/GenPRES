@@ -455,6 +455,7 @@ module SessionMachine =
 
 
         /// Whether a launch, a resume, a PIN or a close is under way.
+        /// Only the tests call it: the state record is private, so the tests cannot read the field themselves.
         let inFlight (state: SessionState) = state.InFlight.IsSome
 
 
