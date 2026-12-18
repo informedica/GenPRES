@@ -21,6 +21,7 @@
     <Compile Include="Helpers/CommandPreviewTests.fs" />
     <Compile Include="Helpers/AlertTests.fs" />
     <Compile Include="Helpers/TextFormatTests.fs" />
+    <Compile Include="Helpers/PageTests.fs" />
 
     <!-- the code from Shared -->
     <Compile Include="Models/NumberTextTests.fs" />

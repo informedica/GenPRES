@@ -39,18 +39,24 @@ type IStartup =
     abstract Startup: StartupPolicy.Startup
 
 
-/// Which pending requests disable parts of the screen.
+/// Whether any request is pending.
 /// Mangled because one object implements this and the other interfaces with a member Deps.
 [<Interface; Mangle>]
 type IBusy =
     /// Whether a pending request disables the menu, the title bar and the patient panel.
     abstract Any: bool
+    /// The values the other members read; a memo renders a view again only when one of them changed.
+    abstract Deps: obj[]
+
+
+/// Which pending requests disable a page, apart from IBusy, so a view that reads only IBusy does not render again
+/// when a page is disabled or enabled.
+[<Interface>]
+type IPageBusy =
     /// Whether a pending request can change the page.
     abstract Page: Page.Page -> bool
     /// Whether the page shows the busy layer for a pending request.
     abstract BusyLayer: Page.Page -> bool
-    /// The values the other members read; a memo renders a view again only when one of them changed.
-    abstract Deps: obj[]
 
 
 /// The workbench order context and its commands.

@@ -17,3 +17,19 @@ module Page =
         | Interactions
         | Settings
         | Help
+
+
+    /// Every page, in the order of the side menu.
+    let all =
+        [
+            Page.LifeSupport
+            Page.ContinuousMeds
+            Page.Prescribe
+            Page.Nutrition
+            Page.OrderPlan
+            Page.Interactions
+            Page.Formulary
+            Page.Parenteralia
+            Page.Settings
+            Page.Help
+        ]

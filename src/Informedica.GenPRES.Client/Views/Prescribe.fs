@@ -318,7 +318,7 @@ module Prescribe =
         let noticeTr term = term |> getTerm (ScenarioNoticePolicy.english term)
 
         // True while a request that changes the page is out; the dialog and the offers wait for it.
-        let busy = (AppEnv.asEnv<AppEnv.IBusy> props.appEnv).Page Global.Pages.Prescribe
+        let busy = (AppEnv.asEnv<AppEnv.IPageBusy> props.appEnv).Page Global.Pages.Prescribe
 
         // Sends a pick as its position in the options of the field, and an emptied field as a clear. A value
         // the field does not offer is a bug: it is logged and not sent.

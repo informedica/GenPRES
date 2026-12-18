@@ -44,6 +44,8 @@ The decisions are the user's, from the prototype, all on 2026-12-18:
 - **The workbench totals get an interface of their own**, so the Prescribe page does not render when the totals arrive.
 - **A page memo depends on the busy value of its own page only**, not on the busy values of every page.
 - **The search of a list waits 200 ms after the last key** before it filters the rows.
+- **One list of every page, `Page.all` in Client.Core**, in the order of the side menu, which `GenPres.fs` uses;
+  decided on 2026-12-18, before step 3.
 
 Three findings from the prototype, which need no decision but shape the steps:
 
@@ -82,14 +84,11 @@ prototype before those steps.
 
 ## Open points for the user
 
-1. **The list of every page.** `GenPres.fs` has one; step 3 needs one in `App.fs` for the busy values of every page.
-   Options: a second list in `App.fs`, as in the prototype, or one list `Page.all` in Client.Core, written and tested in
-   a script first, which `GenPres.fs` and `App.fs` both use.
-2. **Interfaces that no memo reads.** The decision was a `Deps` member on every AppEnv interface. No memo of this plan
+1. **Interfaces that no memo reads.** The decision was a `Deps` member on every AppEnv interface. No memo of this plan
    reads `IStartup`, `IFormulary`, `IParenteralia`, `IInteractions`, `IResources`, `ILogAnalyzer`, `IEmergencyList` or
    `IContinuousList`. Options: add their `Deps` in step 5 (about 70 lines more), or add a `Deps` when a memo first reads
    the interface.
-3. **Names for the components.** The issue asks for a name per component instead of 37 named `View`. The prototype does
+2. **Names for the components.** The issue asks for a name per component instead of 37 named `View`. The prototype does
    not do this. Options: a last step in this plan, or an issue of its own.
 
 ## Steps
@@ -97,7 +96,7 @@ prototype before those steps.
 Each step is one pull request, and a step starts after the pull request of the step before it is merged. The line counts
 are the added and changed lines of shipped code under `src/`, estimated from the prototype without its diagnostics.
 The code is ported by hand, edit by edit. All the code is in `src/Informedica.GenPRES.Client`, which is Fable code that
-cannot run in FSI and has no test project; Client.Core does not change, unless open point 1 chooses `Page.all`. Every
+cannot run in FSI and has no test project; in Client.Core only step 3 adds `Page.all`, through a script first. Every
 step runs `dotnet run servertests` in full, and is checked in the app with a production build, by the render counts of
 a React commit hook and the INP of real clicks, with the steps of the table above. The numbers in the steps are those
 the prototype measured; the prototype built the parts in another order, so the counts after a step can differ.
@@ -163,10 +162,12 @@ About 170 lines.
 
 About 60 lines.
 
-- `AppEnv.fs`: `IBusy` keeps `Any`; `Page` and `BusyLayer` move to a new interface `IPageBusy`, with its own `Deps`.
-  With one interface, the busy state of any page changed the dependencies of every view that reads `Any`.
-- `App.fs`: the `Deps` of `IPageBusy` are the values of `Page` and `BusyLayer` for every page, not the requests, so
-  they change only when a page is disabled or enabled. This needs the list of every page, see open point 1.
+- `AppEnv.fs`: `IBusy` keeps `Any`; `Page` and `BusyLayer` move to a new interface `IPageBusy`, without `Deps`: a page
+  memo depends on the busy value of its own page only, so no view reads the busy values of every page.
+- `App.fs`: the `Deps` of `IBusy` become `Any`, not the requests, so they change only when the first request starts
+  and when the last one ends.
+- `Helpers/Page.fs` in Client.Core: `Page.all`, every page in the order of the side menu, with a test in
+  `Client.Core.Tests` that the list holds every case of `Page` exactly once. `GenPres.fs` drops its own list of pages.
 - `Pages/GenPres.fs`:
   - The boxes around the title bar, the side menu and the patient panel get `inert` while `IBusy.Any`. The side menu
     sits in a box with `display: contents`, so the layout does not change.

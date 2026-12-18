@@ -82,10 +82,6 @@ module Patient =
         let envSession = AppEnv.asEnv<AppEnv.ISession> props.appEnv
         let session = envSession.Session
 
-        // Every request reads the patient. While a request is under way the panel is disabled, so the
-        // patient cannot change during the request and the next edit starts from the answer.
-        let busy = (AppEnv.asEnv<AppEnv.IBusy> props.appEnv).Any
-
         let context: Global.Context = React.useContext Global.context
         let lang = context.Localization
 
@@ -252,7 +248,7 @@ module Patient =
                     // No department is one of the options, so the field needs no clear button.
                     clearable = false
                     isLoading = settings |> Deferred.toOption |> Option.isNone
-                    enabled = not busy && not launched
+                    enabled = not launched
                     shape = Components.PickField.Shape.Scroll
                 |}
 
@@ -279,7 +275,7 @@ module Patient =
                 |}
 
         // The action bar is narrow and on the left, so a button is not as wide as the panel. Only an
-        // anonymous patient has a reset. The buttons are disabled while a request is under way.
+        // anonymous patient has a reset.
         let resetBar =
             let actions =
                 [|
@@ -288,7 +284,7 @@ module Patient =
                             label = Terms.Reset |> getTerm "Reset"
                             kind = Components.ActionBar.Kind.Secondary
                             onClick = onReset
-                            disabled = busy
+                            disabled = false
                             icon = Some Mui.Icons.Delete
                         |}
                     if SessionPatientPolicy.canRefresh session then
@@ -296,7 +292,7 @@ module Patient =
                             label = Terms.``Patient Refresh`` |> getTerm "Refresh from the EHR"
                             kind = Components.ActionBar.Kind.Secondary
                             onClick = fun () -> envSession.Refresh()
-                            disabled = busy
+                            disabled = false
                             icon = Some Mui.Icons.RefreshIcon
                         |}
                 |]
@@ -318,7 +314,7 @@ module Patient =
                     values = vs
                     updateSelected = changeValue
                     isLoading = false
-                    disabled = busy
+                    disabled = false
                     readOnly = readOnly
                     hasClear = clearable && not readOnly
                     canStep = false
@@ -438,7 +434,6 @@ module Patient =
             <Checkbox
                 id={name}
                 name={name}
-                disabled={busy}
                 checked={patient
                          |> Option.map (fun p -> p.Access |> List.exists ((=) item))
                          |> Option.defaultValue false}
@@ -498,9 +493,9 @@ module Patient =
                     value={value}
                     onChange={changeGender}
                 >
-                    <FormControlLabel value="male" control={radio} label={maleLabel} disabled={busy} />
-                    <FormControlLabel value="female" control={radio} label={femaleLabel} disabled={busy} />
-                    <FormControlLabel value="other" control={radio} label={unknownLabel} disabled={busy} />
+                    <FormControlLabel value="male" control={radio} label={maleLabel} />
+                    <FormControlLabel value="female" control={radio} label={femaleLabel} />
+                    <FormControlLabel value="other" control={radio} label={unknownLabel} />
                 </RadioGroup>
             </FormControl>
             """
@@ -524,14 +519,13 @@ module Patient =
                     ev?target?``checked`` |> unbox<bool> |> Msg.UpdateMarkedAdult |> dispatch
 
             let adultLabel = Terms.``Patient Adult`` |> getTerm "Adult"
-            let disabled = busy || adultDisabled
 
             let switch =
                 JSX.jsx
                     $"""
                 import Switch from '@mui/material/Switch';
 
-                <Switch id="patient-adult" checked={adultChecked} disabled={disabled} onChange={changeMarkedAdult} />
+                <Switch id="patient-adult" checked={adultChecked} disabled={adultDisabled} onChange={changeMarkedAdult} />
                 """
 
             JSX.jsx
