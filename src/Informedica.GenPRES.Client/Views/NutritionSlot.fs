@@ -1133,8 +1133,8 @@ module NutritionSlot =
         // The filters of a locked order show the selection and take no input. A selection is sent at
         // once, so the filters also wait during a request and while a field counts its step clicks,
         // because a request under way drops the command that follows it.
-        let filterSelect = ViewHelpers.filterSelectWhen (not held)
-        let responsiveFilter = ViewHelpers.responsiveFilterWhen (not held) isMobile
+        let filterSelect = Components.FilterSelect.scrollWhen (not held)
+        let responsiveFilter = Components.FilterSelect.responsiveWhen (not held) isMobile
 
         let displayOrder = shownOrder
 

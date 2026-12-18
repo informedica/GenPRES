@@ -196,7 +196,7 @@ module SessionGate =
                 </Button>
                 """
 
-        let progress = ViewHelpers.busyProgress gate.Busy
+        let progress = Components.Progress.busy gate.Busy
 
         let actions =
             gate.Actions

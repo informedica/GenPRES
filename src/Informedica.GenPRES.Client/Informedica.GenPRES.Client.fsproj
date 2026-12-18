@@ -32,11 +32,13 @@
     <Compile Include="./Components/AddButton.fs" />
     <Compile Include="./Components/RemoveIconButton.fs" />
     <Compile Include="./Components/LoadingOverlay.fs" />
+    <Compile Include="./Components/Progress.fs" />
     <Compile Include="./Components/Disabled.fs" />
     <Compile Include="./Components/DialogShell.fs" />
     <Compile Include="./Components/ConfirmDialog.fs" />
     <Compile Include="./Components/SimpleSelect.fs" />
     <Compile Include="./Components/PickField.fs" />
+    <Compile Include="./Components/FilterSelect.fs" />
     <Compile Include="./Components/MultiPickField.fs" />
     <Compile Include="./Components/QuantityField.fs" />
     <Compile Include="./Components/IntakeSlider.fs" />
@@ -49,6 +51,7 @@
     <Compile Include="./Components/StickyHeading.fs" />
     <Compile Include="./Components/ListToolbar.fs" />
     <Compile Include="./Components/PrintTable.fs" />
+    <Compile Include="./Components/PrintView.fs" />
     <Compile Include="./Components/ResponsiveTable.fs" />
     <Compile Include="./Hooks/LeaveGuard.fs" />
     <Compile Include="./Views/AlertText.fs" />

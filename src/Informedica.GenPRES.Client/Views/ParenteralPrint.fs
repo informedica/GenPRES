@@ -91,7 +91,7 @@ module ParenteralPrint =
                     let mb2Sx = {| marginBottom = 2 |}
 
                     let header =
-                        ViewHelpers.PrintView.SectionHeader
+                        Components.PrintView.SectionHeader
                             {|
                                 label = label
                                 marginBottom = 0
@@ -183,7 +183,7 @@ module ParenteralPrint =
                             null
 
                     let header =
-                        ViewHelpers.PrintView.SectionHeader
+                        Components.PrintView.SectionHeader
                             {|
                                 label = $"%s{label} - %s{orderableName}"
                                 marginBottom = 1
@@ -284,7 +284,7 @@ module ParenteralPrint =
                 null
             else
                 let header =
-                    ViewHelpers.PrintView.SectionHeader
+                    Components.PrintView.SectionHeader
                         {|
                             label = totalsLabel
                             marginBottom = 1
@@ -309,7 +309,7 @@ module ParenteralPrint =
 
         let printContent =
             let header =
-                ViewHelpers.PrintView.SectionHeader
+                Components.PrintView.SectionHeader
                     {|
                         label = props.header
                         marginBottom = 2
@@ -321,19 +321,19 @@ module ParenteralPrint =
 
             <React.Fragment>
                 {header}
-                {ViewHelpers.PrintView.PatientHeader
+                {Components.PrintView.PatientHeader
                      {|
                          weightKg = weightKg
                          labels = printLabels
                      |}}
                 {contextSections |> unbox<seq<ReactElement>> |> React.Fragment}
                 {totalsSection}
-                {ViewHelpers.PrintView.PatientSignature {| label = printLabels.signature |}}
+                {Components.PrintView.PatientSignature {| label = printLabels.signature |}}
             </React.Fragment>
             """
             |> toReact
 
-        ViewHelpers.PrintView.PrintDialog
+        Components.PrintView.PrintDialog
             {|
                 isOpen = true
                 onClose = props.onClose

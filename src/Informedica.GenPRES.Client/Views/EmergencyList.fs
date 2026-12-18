@@ -251,13 +251,13 @@ module EmergencyList =
         let printData, setPrintData = React.useState [||]
 
         let patientHeader =
-            ViewHelpers.PrintView.PatientHeader
+            Components.PrintView.PatientHeader
                 {|
                     weightKg = weightKg
                     labels = printLabels
                 |}
 
-        let patientSignature = ViewHelpers.PrintView.PatientSignature {| label = printLabels.signature |}
+        let patientSignature = Components.PrintView.PatientSignature {| label = printLabels.signature |}
 
         let printColumns =
             [|
@@ -370,6 +370,6 @@ module EmergencyList =
             <Box sx={tableSx}>
                 {Components.ResponsiveTable.View tableProps}
             </Box>
-            {ViewHelpers.PrintView.PrintDialog printDialogProps}
+            {Components.PrintView.PrintDialog printDialogProps}
         </Box>
         """

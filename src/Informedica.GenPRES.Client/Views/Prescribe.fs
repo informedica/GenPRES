@@ -265,7 +265,7 @@ module Prescribe =
             then
                 ctx.Filter.Forms
                 |> Array.map (fun f -> f, f)
-                |> ViewHelpers.filterSelectWhen (not props.busy) props.formLabel ctx.Filter.Form formChange
+                |> Components.FilterSelect.scrollWhen (not props.busy) props.formLabel ctx.Filter.Form formChange
             else
                 null
 
@@ -386,7 +386,7 @@ module Prescribe =
 
 
         // The whole page is disabled while the workbench changes, so the selects do not disable themselves.
-        let select = ViewHelpers.filterSelect
+        let select = Components.FilterSelect.scroll
 
         let multiSelect lbl selected dispatch xs =
             Components.MultiPickField.View
@@ -399,7 +399,7 @@ module Prescribe =
                     enabled = true
                 |}
 
-        let responsiveFilter = ViewHelpers.responsiveFilter isMobile
+        let responsiveFilter = Components.FilterSelect.responsive isMobile
 
         // Says above the selects what the patient data lacks for the dose rules: no patient yet, no measured
         // or estimated weight or height, or no age, without which no dose rule with an age bound applies.

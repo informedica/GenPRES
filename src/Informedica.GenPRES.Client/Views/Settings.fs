@@ -80,7 +80,7 @@ module Settings =
         )
 
         let backdrop =
-            ViewHelpers.backdropProgress
+            Components.Progress.backdrop
                 isLoading
                 (Terms.``Settings Reloading Resources`` |> getTerm "Reloading resources...")
 
@@ -98,7 +98,7 @@ module Settings =
             | InProgress -> true
             | _ -> false
 
-        let analysisBackdrop = ViewHelpers.backdropProgress isAnalyzing analyzingText
+        let analysisBackdrop = Components.Progress.backdrop isAnalyzing analyzingText
 
         let centeringSx =
             {|
@@ -110,7 +110,7 @@ module Settings =
         // While the files are listed again, the table stays and a progress indicator shows above it.
         let refreshing =
             match logAnalyzer.LogFiles with
-            | Refreshing _ -> ViewHelpers.circularProgress
+            | Refreshing _ -> Components.Progress.circular
             | _ -> null
 
         // Log file table content
