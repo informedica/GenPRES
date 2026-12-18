@@ -58,6 +58,11 @@ module EntraIdAdapter =
     let scope = "openid profile"
 
 
+    /// The login claim when the settings name none: the user principal name, which an ID token carries when the
+    /// profile scope is asked for.
+    let defaultLoginClaim = "preferred_username"
+
+
     /// Returns the authority of the tenant.
     let authority settings = $"%s{instance}/%s{settings.TenantId}"
 

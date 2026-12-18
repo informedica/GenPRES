@@ -6159,6 +6159,55 @@ let ingressTests =
         ]
 
 
+let anyUserRegistryTests =
+    let identity =
+        {
+            Login = "jjansen"
+            DisplayName = "Jan Jansen"
+        }
+
+    let prescriber activePatientId =
+        Some
+            {
+                User =
+                    {
+                        UserId = "jjansen"
+                        DisplayName = "Jan Jansen"
+                        Role = UserRole.Prescriber
+                    }
+                ActivePatientId = activePatientId
+                MailAddress = "jjansen@stub.example"
+            }
+
+    testList
+        "StubAnyUserRegistry"
+        [
+            testAsync "before a launch a login is a prescriber without an active patient" {
+                let r = StubAnyUserRegistry.make ()
+
+                let! standing = r.registry.standing identity
+                standing |> Expect.equal "a prescriber, no patient" (prescriber None)
+            }
+
+            testAsync "after a launch a login is a prescriber with the patient of the launch" {
+                let r = StubAnyUserRegistry.make ()
+                r.launched "pid-1"
+
+                let! standing = r.registry.standing identity
+                standing |> Expect.equal "the patient of the launch" (prescriber (Some "pid-1"))
+            }
+
+            testAsync "the active patient is the patient of the latest launch" {
+                let r = StubAnyUserRegistry.make ()
+                r.launched "pid-1"
+                r.launched "pid-2"
+
+                let! standing = r.registry.standing identity
+                standing |> Expect.equal "the latest patient" (prescriber (Some "pid-2"))
+            }
+        ]
+
+
 [<Tests>]
 let tests =
     testList
@@ -6172,4 +6221,5 @@ let tests =
             AdminTests.tests
             BoundTests.tests
             PlanTests.tests
+            anyUserRegistryTests
         ]

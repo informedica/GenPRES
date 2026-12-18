@@ -151,6 +151,45 @@ module StubDirectory =
         }
 
 
+/// Provides a stand-in user registry that knows every login, for a development server that logs in through a real
+/// identity provider without a user registry. Every login is a prescriber whose active patient is the patient of the
+/// latest stub launch, as if the user had that patient open in the EHR.
+module StubAnyUserRegistry =
+
+    /// The registry and launched, which the stub launch page calls with the patient id of each launch.
+    type AnyUserRegistry =
+        {
+            registry: UserRegistryPort
+            launched: string -> unit
+        }
+
+
+    /// Returns the standing of a login as a prescriber with the active patient; the mail address is the login at
+    /// stub.example, so the confirmation codes reach the stub mail outbox.
+    let standingOf activePatientId (identity: BrowserIdentity) =
+        {
+            User =
+                {
+                    UserId = identity.Login
+                    DisplayName = identity.DisplayName
+                    Role = UserRole.Prescriber
+                }
+            ActivePatientId = activePatientId
+            MailAddress = StubDirectory.mailAddressOf identity
+        }
+
+
+    /// Makes the registry. Before the first stub launch no login has an active patient, so a launch is refused as a
+    /// launch for the wrong patient.
+    let make () =
+        let latest = ref None
+
+        {
+            registry = { standing = fun identity -> standingOf latest.Value identity |> Some |> async.Return }
+            launched = fun pid -> latest.Value <- Some pid
+        }
+
+
 /// Provides a stub EHR port that returns the test patients by patient id and one fixed patient for any other patient
 /// id. The patient id no-data has no record.
 module StubEhrPatient =

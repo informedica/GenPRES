@@ -654,6 +654,12 @@ GENPRES_PATIENT_DATA=mv6       # Source of the hospital patient data: mv6 or dat
 GENPRES_PATIENT_DATA_CONNECTION=<conn> # Connection string of the patient data source, for mv6 the production database
 GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION=<conn> # Connection string of the mv6 archive database; mv6 only
 GENPRES_USER_REGISTRY=mv6      # Source of the users: mv6 or dataplatform, with the patient data connection strings; unset = stub registry, any other value refuses the start
+GENPRES_IDENTITY_PROVIDER=entra # Identity provider of a launch: entra for Entra ID; unset = stub identity provider, any other value refuses the start
+GENPRES_TENANT_ID=<id>         # Directory (tenant) id of the hospital; required with entra
+GENPRES_CLIENT_ID=<id>         # Application (client) id of the app registration of GenPRES; required with entra
+GENPRES_CLIENT_SECRET=<secret> # Client secret of the app registration; required with entra, never shown or logged
+GENPRES_REDIRECT_URI=<url>     # Callback url of the app registration, path /callback, no query or fragment, https or http on localhost; required with entra
+GENPRES_LOGIN_CLAIM=<claim>    # ID token claim that holds the login; unset = preferred_username
 GENPRES_SHARE=<path>           # Share with cache/, rules/rules.xlsx, config/help.json, config/patient-data.json and config/patient-data.sql; ignores GENPRES_URL_ID; unset = data/ and GENPRES_URL_ID
 GENPRES_TRUSTED_PROXIES=<ips>  # Comma-separated IPs whose X-Forwarded-For is believed; unset = loopback only
 SERVER_PORT=8085               # Kestrel's listen port (no GENPRES_ prefix); the Vite dev proxy targets it
@@ -722,6 +728,32 @@ The active patient is the patient file the user has open in the source, the one 
 are open, opened within the last 24 hours in the local time of `GENPRES_TIME_ZONE`. An unknown login,
 or a source that cannot be read, refuses the launch with a warning that does not hold the login. A
 user without a mail address gets a warning, as a prescriber needs one for a confirmation code.
+
+#### Logging in through Entra ID
+
+`GENPRES_IDENTITY_PROVIDER=entra` makes the user of a launch log in through Entra ID in place of the
+stub identity provider. The server redeems the code of the callback at the token endpoint of the
+tenant with the client secret, and checks the signature, the issuer, the audience and the lifetime of
+the ID token with the signing keys of the tenant.
+
+- The app registration of GenPRES has a redirect url of the platform Web: the value of
+  `GENPRES_REDIRECT_URI`, an absolute url with the path `/callback` and without a query or a
+  fragment. Entra ID accepts http only on localhost, for example `http://localhost:8085/callback`.
+- The client secret of the app registration goes in `GENPRES_CLIENT_SECRET`. The server never shows
+  or logs it; the banner shows only `GENPRES_IDENTITY_PROVIDER`.
+- `GENPRES_LOGIN_CLAIM` names the claim of the ID token that holds the login the user registry
+  knows; unset means `preferred_username`. The name is written in the same upper and lower case as
+  in the token. Of a value `DOMAIN\login` or `login@domain`, the login is used. Another claim, such
+  as `samaccountname`, must be added to the token by the app registration.
+- Without `GENPRES_USER_REGISTRY` a development registry knows every login as a prescriber, with the
+  patient of the latest launch on the stub launch page as the active patient and a mail address at
+  `stub.example`, so the confirmation code is in the stub mail outbox.
+
+A missing setting or a redirect url that is not valid refuses the start. An exchange that gives no
+identity, such as a wrong client secret or a token without the claim, refuses the launch with a
+warning that names the cause. The request log of ASP.NET is raised to warnings, so the console does
+not show the url of the callback with its code; with `GENPRES_LOG` set the request log of the server
+still writes the method and the path of every request.
 
 #### Help page
 

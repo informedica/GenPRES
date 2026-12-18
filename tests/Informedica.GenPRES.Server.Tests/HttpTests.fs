@@ -4,6 +4,7 @@ open System
 open Expecto
 open Expecto.Flip
 open Microsoft.AspNetCore.Http
+open Microsoft.Extensions.Logging
 
 
 let immutable = "public, max-age=31536000, immutable"
@@ -227,6 +228,61 @@ let enrolmentCookieTests =
         ]
 
 
+let identityProviderLogTests =
+    let hostingLog = "Microsoft.AspNetCore.Hosting.Diagnostics"
+
+    // The console provider at the Information level, as ASP.NET adds it by default.
+    let factory () =
+        LoggerFactory.Create(fun logging ->
+            logging.SetMinimumLevel(LogLevel.Information).AddConsole()
+            |> Server.Http.hideRequestUrls
+            |> ignore
+        )
+
+    testList
+        "identity provider and request logs"
+        [
+            test "the warning of a callback error holds the error and its description" {
+                let text = Server.Http.identityProviderErrorText "access_denied" (Some "AADSTS50105: not assigned")
+
+                text |> Expect.stringContains "the error" "access_denied"
+                text |> Expect.stringContains "the description" "AADSTS50105: not assigned"
+            }
+
+            test "without a description the warning ends with the error" {
+                Server.Http.identityProviderErrorText "access_denied" None
+                |> Expect.equal "the error only" "identity provider: the callback has the error access_denied"
+            }
+
+            test "a line break in a value becomes a space" {
+                let text = Server.Http.identityProviderErrorText "access\r\ndenied" (Some "not\nassigned")
+                text |> Expect.stringContains "the error" "access  denied"
+                text |> Expect.stringContains "the description" "not assigned"
+                text.Contains '\n' |> Expect.isFalse "no line break"
+            }
+
+            test "a value is cut to 500 characters" {
+                let text = Server.Http.identityProviderErrorText (String.replicate 600 "e") None
+                text |> Expect.stringContains "500 characters" (String.replicate 500 "e")
+                text.Contains(String.replicate 501 "e") |> Expect.isFalse "not more"
+            }
+
+            test "the request log of ASP.NET writes warnings only" {
+                use factory = factory ()
+                let logger = factory.CreateLogger hostingLog
+                logger.IsEnabled LogLevel.Information |> Expect.isFalse "no request urls"
+                logger.IsEnabled LogLevel.Warning |> Expect.isTrue "warnings"
+            }
+
+            test "other logs keep the Information level" {
+                use factory = factory ()
+
+                (factory.CreateLogger "Microsoft.AspNetCore.Routing").IsEnabled LogLevel.Information
+                |> Expect.isTrue "information"
+            }
+        ]
+
+
 [<Tests>]
 let tests =
     testList
@@ -236,4 +292,5 @@ let tests =
             sessionCookieTests
             launchStateCookieTests
             enrolmentCookieTests
+            identityProviderLogTests
         ]

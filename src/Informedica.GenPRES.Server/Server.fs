@@ -82,6 +82,22 @@ module Config =
             /// GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION, the connection string of the mv6 archive database; None when
             /// unset or blank. A secret, never shown.
             PatientDataArchiveConnection: string option
+            /// GENPRES_IDENTITY_PROVIDER, raw: entra, the identity provider the user logs in with; None when unset or
+            /// blank, which uses the stub identity provider. Parsed by identityProvider.
+            IdentityProvider: string option
+            /// GENPRES_TENANT_ID, the directory (tenant) id of the hospital; None when unset or blank.
+            EntraTenantId: string option
+            /// GENPRES_CLIENT_ID, the application (client) id of the app registration; None when unset or blank.
+            EntraClientId: string option
+            /// GENPRES_CLIENT_SECRET, the client secret of the app registration; None when unset or blank. A
+            /// secret, never shown.
+            EntraClientSecret: string option
+            /// GENPRES_REDIRECT_URI, the absolute url of the callback of this server as registered in the app
+            /// registration; None when unset or blank.
+            EntraRedirectUri: string option
+            /// GENPRES_LOGIN_CLAIM, the name of the ID token claim that holds the login the user registry knows; None
+            /// when unset or blank, which uses preferred_username.
+            EntraLoginClaim: string option
             /// GENPRES_SHARE, the directory of the share; None when unset or blank. When set, the cache files, the
             /// rules workbook, the help settings and the patient data mapping are read from it, and GENPRES_URL_ID is
             /// ignored.
@@ -477,10 +493,59 @@ module Config =
         withMapping "GENPRES_USER_REGISTRY" source settings
 
 
+    /// Checks GENPRES_REDIRECT_URI: an absolute url with the path /callback and without a query or a fragment, over
+    /// https, or over http on the loopback address, the only http url Entra ID accepts.
+    let checkRedirectUri (raw: string) =
+        let variable = "GENPRES_REDIRECT_URI"
+
+        match Uri.TryCreate(raw, UriKind.Absolute) with
+        | true, uri when uri.AbsolutePath <> "/callback" ->
+            Error $"%s{variable} is '%s{raw}', which is not the callback of this server; its path must be /callback."
+        | true, uri when uri.Query <> "" || uri.Fragment <> "" ->
+            Error $"%s{variable} is '%s{raw}'; leave out the query and the fragment."
+        | true, uri when uri.Scheme = Uri.UriSchemeHttps -> Ok raw
+        | true, uri when uri.Scheme = Uri.UriSchemeHttp && uri.IsLoopback -> Ok raw
+        | true, _ -> Error $"%s{variable} is '%s{raw}'; use https, or http only on localhost."
+        | _ -> Error $"%s{variable} is '%s{raw}', not an absolute url."
+
+
+    /// Returns the settings of the Entra ID app registration when GENPRES_IDENTITY_PROVIDER is entra, and None when it
+    /// is unset, which uses the stub identity provider. An error for another value, or for entra with a missing Entra
+    /// ID setting or a redirect url that is not valid. The error names the setting and never holds the client secret.
+    let identityProvider settings =
+        let required name value =
+            value
+            |> Result.requireSome $"GENPRES_IDENTITY_PROVIDER is entra but %s{name} is not set."
+
+        match settings.IdentityProvider |> Option.map _.Trim().ToLowerInvariant() with
+        | None -> Ok None
+        | Some "entra" ->
+            result {
+                let! tenant = settings.EntraTenantId |> required "GENPRES_TENANT_ID"
+                let! client = settings.EntraClientId |> required "GENPRES_CLIENT_ID"
+                let! secret = settings.EntraClientSecret |> required "GENPRES_CLIENT_SECRET"
+                let! redirect = settings.EntraRedirectUri |> required "GENPRES_REDIRECT_URI"
+                let! redirect = redirect.Trim() |> checkRedirectUri
+
+                let claim = settings.EntraLoginClaim |> Option.defaultValue EntraIdAdapter.defaultLoginClaim
+
+                return
+                    Some
+                        {
+                            TenantId = tenant.Trim()
+                            ClientId = client.Trim()
+                            ClientSecret = secret.Trim()
+                            RedirectUri = redirect
+                            LoginClaim = claim.Trim()
+                        }
+            }
+        | Some other -> Error $"GENPRES_IDENTITY_PROVIDER is '%s{other}'; use entra, or leave it unset for the stub."
+
+
     /// Runs the start-up checks in order: session store, production debugging, idle lifetime, time zone, patient data
-    /// source, user registry source, password, language, then the rules workbook: the file on the share, else the
-    /// spreadsheet of GENPRES_URL_ID. Returns the source of the rules workbook and the warnings to print, or the
-    /// message the server exits with.
+    /// source, user registry source, identity provider, password, language, then the rules workbook: the file on the
+    /// share, else the spreadsheet of GENPRES_URL_ID. Returns the source of the rules workbook and the warnings to
+    /// print, or the message the server exits with.
     let validateStartup (settings: Settings) : Result<Startup, string> =
         store settings
         |> Result.bind (validateStore settings.IsProd)
@@ -489,6 +554,7 @@ module Config =
         |> Result.bind (fun _ -> parseTimeZone settings.TimeZone)
         |> Result.bind (fun _ -> patientData settings)
         |> Result.bind (fun _ -> userRegistry settings)
+        |> Result.bind (fun _ -> identityProvider settings)
         |> Result.bind (fun _ -> validateProductionPassword settings.IsProd settings.Password)
         |> Result.bind (fun warning ->
             language settings
@@ -552,6 +618,12 @@ module Config =
             UserRegistry = getEnv "GENPRES_USER_REGISTRY" |> nonBlank
             PatientDataConnection = getEnv "GENPRES_PATIENT_DATA_CONNECTION" |> nonBlank
             PatientDataArchiveConnection = getEnv "GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION" |> nonBlank
+            IdentityProvider = getEnv "GENPRES_IDENTITY_PROVIDER" |> nonBlank
+            EntraTenantId = getEnv "GENPRES_TENANT_ID" |> nonBlank
+            EntraClientId = getEnv "GENPRES_CLIENT_ID" |> nonBlank
+            EntraClientSecret = getEnv "GENPRES_CLIENT_SECRET" |> nonBlank
+            EntraRedirectUri = getEnv "GENPRES_REDIRECT_URI" |> nonBlank
+            EntraLoginClaim = getEnv "GENPRES_LOGIN_CLAIM" |> nonBlank
             Share = getEnv FilePath.GENPRES_SHARE |> Option.map _.Trim() |> nonBlank
             Help = Map.empty
             PatientDataMapping = None
@@ -661,6 +733,9 @@ module Config =
                  | Error _ -> "NOT A KNOWN GENPRES_DB_ENGINE")
                 "GENPRES_PATIENT_DATA", settings.PatientData |> Option.defaultValue "unset (stub EHR patients)"
                 "GENPRES_USER_REGISTRY", settings.UserRegistry |> Option.defaultValue "unset (stub user registry)"
+                "GENPRES_IDENTITY_PROVIDER",
+                settings.IdentityProvider
+                |> Option.defaultValue "unset (stub identity provider)"
                 "GENPRES_SESSION_IDLE_MINUTES", settings.SessionIdle |> Option.defaultValue "unset (an hour)"
                 "GENPRES_TIME_ZONE", settings.TimeZone |> Option.defaultValue $"unset (%s{LocalDate.defaultZoneId})"
                 "GENPRES_LOCATION",
@@ -692,6 +767,9 @@ module Config =
 /// Holds the HTTP handlers, the cookie readers and writers, the security header and rate limiting middleware and the
 /// logger shutdown service.
 module Http =
+
+    open System
+    open Microsoft.Extensions.Logging
 
     /// Returns the IP address of the peer, or "unknown". Behind a trusted proxy, UseForwardedHeaders has
     /// replaced it with the client IP, so a client cannot pick its own rate-limiter partition by sending
@@ -728,6 +806,32 @@ module Http =
             Path = "/callback",
             MaxAge = StubLaunch.lifetime
         )
+
+
+    /// The most characters of an error or of its description that the warning of a callback error shows.
+    let callbackErrorLength = 500
+
+
+    /// Returns the text of the warning for a callback on which the identity provider returns an error instead of a
+    /// code, with the description when there is one. Any caller can send these values in the query string, so each
+    /// is cut to callbackErrorLength characters, and a control character, such as a line break, becomes a space.
+    let identityProviderErrorText error description =
+        let clean value =
+            value
+            |> Seq.truncate callbackErrorLength
+            |> Seq.map (fun c -> if Char.IsControl c then ' ' else c)
+            |> Seq.toArray
+            |> String
+
+        match description with
+        | Some description -> $"identity provider: the callback has the error %s{clean error} %s{clean description}"
+        | None -> $"identity provider: the callback has the error %s{clean error}"
+
+
+    /// Raises the request log of ASP.NET to Warning, so it no longer writes the url of a request with its query,
+    /// which at the callback holds the one-time code of the identity provider.
+    let hideRequestUrls (logging: ILoggingBuilder) =
+        logging.AddFilter("Microsoft.AspNetCore.Hosting.Diagnostics", LogLevel.Warning)
 
 
     /// Returns the options of the cookie that carries the identity chosen on the stub launch page to the
@@ -944,6 +1048,9 @@ module Http =
 /// Wires the settings, the resource provider and the HTTP handlers into a Saturn application.
 module Host =
 
+    open System
+    open System.Net.Http
+
     /// The cached GenFORM resource provider for the source of the rules workbook, with the
     /// resources logger attached when GENPRES_LOG is set. Logs a warning for
     /// each category in the RuleSets sheet that is not a rule set category.
@@ -960,9 +1067,28 @@ module Host =
         // token from an earlier run.
         let launchKey = LaunchSeal.newKey System.Security.Cryptography.RandomNumberGenerator.GetBytes
 
+        // The registry that knows every login; the stub launch page tells it the patient of each launch.
+        let anyUser = StubAnyUserRegistry.make ()
+
         // The stub identity provider and user registry: /authorize issues one-time codes for an identity
-        // and patient, and the callback redeems them.
-        let directory = StubDirectory.make (fun () -> System.DateTime.UtcNow) PublicKey.randomId
+        // and patient, and the callback redeems them. With GENPRES_IDENTITY_PROVIDER=entra the user logs in
+        // through Entra ID instead, and the registry that knows every login gives the standing. A configured
+        // GENPRES_USER_REGISTRY replaces either registry.
+        let directory =
+            let stub = StubDirectory.make (fun () -> System.DateTime.UtcNow) PublicKey.randomId
+
+            // validated at the start, so the error cannot happen
+            match Config.identityProvider settings |> Result.defaultWith invalidOp with
+            | Some entra ->
+                let warn msg = writeWarningMessage $"identity provider: %s{msg}"
+
+                let http = new HttpClient(Timeout = TimeSpan.FromSeconds 10.)
+
+                { stub with
+                    idp = EntraIdAdapter.port warn http entra
+                    registry = anyUser.registry
+                }
+            | None -> stub
 
         // The stub mail service: an outbox shown on the stub mail page, where a tester reads the
         // confirmation code.
@@ -1045,6 +1171,7 @@ module Host =
                                 | _ -> "prescriber"
 
                             let launch = StubLaunch.mint System.DateTime.UtcNow PublicKey.randomId launchKey pid
+                            anyUser.launched pid
 
                             // Stores the chosen identity and patient for the stub /authorize.
                             ctx.Response.Cookies.Append(
@@ -1096,6 +1223,15 @@ module Host =
                             Error = query "error"
                         }
 
+                    // The identity provider came back with an error instead of a code. The error and its
+                    // description are the text the caller sends, written before the state is checked.
+                    match cb.Error with
+                    | Some error ->
+                        query "error_description"
+                        |> Http.identityProviderErrorText error
+                        |> writeWarningMessage
+                    | None -> ()
+
                     let! redirect =
                         LaunchCommand.processCallback
                             env
@@ -1126,6 +1262,10 @@ module Host =
 
             service_config (fun services ->
                 services.AddHostedService<Http.LoggerShutdown>() |> ignore
+
+                // The request logger of the server writes the path of a request, without its query.
+                services.AddLogging(fun logging -> Http.hideRequestUrls logging |> ignore)
+                |> ignore
 
                 // Trusts forwarded headers only from the trusted proxies. X-Forwarded-Proto sets
                 // Request.IsHttps, which makes the session cookie Secure behind a TLS-terminating proxy;
