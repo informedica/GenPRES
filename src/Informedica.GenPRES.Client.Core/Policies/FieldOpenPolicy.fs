@@ -5,6 +5,9 @@ namespace Informedica.GenPRES.Client.Core.Policies
 /// allowed.
 module FieldOpenPolicy =
 
+    open Informedica.GenPRES.Client.Core.Models
+
+    open Informedica.GenPRES.Shared.Types
     open Informedica.GenPRES.Shared.Models
 
 
@@ -46,6 +49,26 @@ module FieldOpenPolicy =
         match values with
         | 0 -> AfterReCalc.NoList
         | _ -> AfterReCalc.ShowList
+
+
+    /// What the dose rate field of an order shows.
+    [<RequireQualifiedAccess>]
+    type RateField =
+        /// The value texts of the rate, to choose from.
+        | Choosable of (string * string)[]
+        /// The value texts of the rate, only shown, because the rate cannot be chosen yet.
+        | ReadOnly of (string * string)[]
+
+
+    /// Returns the dose rate field of an order, with the numbers in the language lang. The rate is read-only while
+    /// the preparation of the order is not solved.
+    let rateField lang (ord: Order) =
+        let texts = ord.Orderable.Dose.Rate |> OrderDisplay.OrderVariable.valueTextsByIncrement lang
+
+        if ord |> QuantityModePolicy.canChoose QuantityModePolicy.Field.DoseRate then
+            RateField.Choosable texts
+        else
+            texts |> OrderDisplay.fixedTexts None |> RateField.ReadOnly
 
 
     /// Whether a filter field of a linked offer can be picked or cleared: only the form can. The link rule

@@ -1406,17 +1406,20 @@ module NutritionSlot =
                 let severity = ord.Orderable.Dose.Rate |> markOf
                 let label = ord.Orderable.Dose.Rate |> ViewHelpers.ovarLabel "infuussnelheid"
 
-                ord.Orderable.Dose.Rate
-                |> OrderDisplay.OrderVariable.valueTextsByIncrement lang
-                |> select
-                    false
-                    label
-                    None
-                    (ChangeOrderableDoseRate >> dispatch)
-                    nav
-                    severity
-                    (reCalcOf (OrderContext.Target.Orderable OrderableProperty.DoseRate))
-                    minWidth
+                match ord |> FieldOpenPolicy.rateField lang with
+                | FieldOpenPolicy.RateField.Choosable xs ->
+                    xs
+                    |> select
+                        false
+                        label
+                        None
+                        (ChangeOrderableDoseRate >> dispatch)
+                        nav
+                        severity
+                        (reCalcOf (OrderContext.Target.Orderable OrderableProperty.DoseRate))
+                        minWidth
+                | FieldOpenPolicy.RateField.ReadOnly xs ->
+                    xs |> display false label None ignore QuantityField.Fixed severity minWidth
             | _ -> null
 
         // The run time of the order, read-only, for a timed or continuous order.

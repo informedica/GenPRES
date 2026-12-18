@@ -367,3 +367,34 @@ let preparationTests =
                     |> Expect.equal "whether the preparation is solved" exp
                 }
         ]
+
+
+[<Tests>]
+let fixedTextsTests =
+    testList
+        "fixedTexts"
+        [
+            test "several values with none selected show as one range from the first to the last" {
+                [| "1", "1 mL/uur"; "2", "2 mL/uur"; "3", "3 mL/uur" |]
+                |> OrderDisplay.fixedTexts None
+                |> Expect.equal "should be one range" [| "fixed", "1 mL/uur – 3 mL/uur" |]
+            }
+
+            test "several values with one selected stay the values" {
+                [| "1", "1 mL/uur"; "2", "2 mL/uur" |]
+                |> OrderDisplay.fixedTexts (Some "2")
+                |> Expect.equal "should be the values" [| "1", "1 mL/uur"; "2", "2 mL/uur" |]
+            }
+
+            test "values with the same text show once" {
+                [| "1", "1 mL/uur"; "1.0", "1 mL/uur" |]
+                |> OrderDisplay.fixedTexts None
+                |> Expect.equal "should be one value" [| "1", "1 mL/uur" |]
+            }
+
+            test "a range stays the range" {
+                [| "range", "1 - 3 mL/uur" |]
+                |> OrderDisplay.fixedTexts None
+                |> Expect.equal "should be the range" [| "range", "1 - 3 mL/uur" |]
+            }
+        ]

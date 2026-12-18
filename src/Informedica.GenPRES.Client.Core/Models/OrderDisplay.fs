@@ -156,6 +156,18 @@ module OrderDisplay =
             |> Option.defaultValue ""
 
 
+    /// Returns the value texts xs as a field shows them when it cannot open, with selected the key of the
+    /// selected value. A text that occurs more than once is shown once. Several values with none selected are
+    /// shown as one range from the first text to the last, because a field that cannot open would show them blank.
+    let fixedTexts selected (xs: (string * string)[]) =
+        let xs = xs |> Array.distinctBy snd
+
+        if xs |> Array.length > 1 && selected |> Option.isNone then
+            [| "fixed", $"%s{xs |> Array.head |> snd} – %s{xs |> Array.last |> snd}" |]
+        else
+            xs
+
+
     /// Tells whether an order is solved: each quantity, the rate and the frequency the order has holds a single
     /// value. A continuous order needs its rate solved. Its quantities are rate times run time, and a quantity
     /// whose run time is not set has no values and no maximum; such a quantity also counts as solved.

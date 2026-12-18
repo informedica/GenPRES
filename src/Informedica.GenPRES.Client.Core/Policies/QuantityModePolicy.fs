@@ -81,9 +81,21 @@ module QuantityModePolicy =
                 Mode.Selectable
 
 
-    /// Returns the mode of a field of an order. The dose rate is Fixed while the preparation of the order is not
-    /// solved, because a rate chosen before the preparation can belong to no complete order.
-    let decideFor (field: Field) (ord: Order) (ovar: OrderVariable) =
+    /// Whether the user can choose a value of a field of an order, from a list, by a recalculation or by a step.
+    /// The dose rate cannot be chosen while the preparation of the order is not solved, because a rate chosen before
+    /// the preparation can belong to no complete order.
+    let canChoose (field: Field) (ord: Order) =
         match field with
-        | Field.DoseRate when not (ord |> OrderDisplay.isPreparationSolved) -> Mode.Fixed
-        | _ -> ovar |> decide (ord |> canStep field) (ord |> OrderDisplay.isSolved)
+        | Field.DoseRate -> ord |> OrderDisplay.isPreparationSolved
+        | Field.ComponentQuantity
+        | Field.DoseQuantity
+        | Field.Frequency
+        | Field.Other -> true
+
+
+    /// Returns the mode of a field of an order. A field that cannot be chosen is Fixed.
+    let decideFor (field: Field) (ord: Order) (ovar: OrderVariable) =
+        if ord |> canChoose field then
+            ovar |> decide (ord |> canStep field) (ord |> OrderDisplay.isSolved)
+        else
+            Mode.Fixed

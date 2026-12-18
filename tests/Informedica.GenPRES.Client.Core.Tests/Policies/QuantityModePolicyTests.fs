@@ -319,6 +319,24 @@ module QuantityModePolicyTests =
                             |> Expect.equal "should be Navigable" QuantityModePolicy.Mode.Navigable
                         }
 
+                        test "the rate cannot be chosen while the component quantity has several values" {
+                            continuousOrder unsolvedVar unsolvedVar
+                            |> QuantityModePolicy.canChoose QuantityModePolicy.Field.DoseRate
+                            |> Expect.isFalse "should not be choosable"
+                        }
+
+                        test "the rate can be chosen once the preparation is solved" {
+                            continuousOrder unsolvedVar openVar
+                            |> QuantityModePolicy.canChoose QuantityModePolicy.Field.DoseRate
+                            |> Expect.isTrue "should be choosable"
+                        }
+
+                        test "the component quantity can be chosen while the preparation is not solved" {
+                            continuousOrder unsolvedVar unsolvedVar
+                            |> QuantityModePolicy.canChoose QuantityModePolicy.Field.ComponentQuantity
+                            |> Expect.isTrue "should be choosable"
+                        }
+
                         test "a single rate with an increment is Stepable when the quantities are open" {
                             let ord = continuousOrder solvedVar openVar
 
