@@ -6403,29 +6403,19 @@ module RateAfterQuantityTests =
                     |> Expect.equal "60 to 480 by 30" [| 60N .. 30N .. 480N |]
                 }
 
-                test "the rate stepper sets a rate that is a range to its minimum, its median and its maximum" {
+                test "the rate stepper keeps a rate that is a range while the dose quantity is a list" {
                     let ord = Scenarios.tpn |> processedWithLists
-                    let range = ord |> rate |> OrderVariable.getVar |> Variable.getValueRange
 
-                    let bound get toVu =
-                        range
-                        |> get
-                        |> Option.map (toVu >> ValueUnit.getValue)
-                        |> Option.defaultValue [||]
+                    ord |> rate |> isRange |> Expect.isTrue "the rate a range"
 
-                    let lo = bound Variable.ValueRange.getMin Variable.ValueRange.Minimum.toValueUnit
-                    let hi = bound Variable.ValueRange.getMax Variable.ValueRange.Maximum.toValueUnit
+                    ord
+                    |> doseQuantity
+                    |> OrderVariable.isSolved
+                    |> Expect.isFalse "more than one dose quantity"
 
-                    let stepped cmd =
-                        ord |> solve (fun ord -> ChangeProperty(ord, cmd)) |> rate |> valuesOf
-
-                    SetMinOrderableDoseRate |> stepped |> Expect.equal "the minimum" lo
-                    SetMaxOrderableDoseRate |> stepped |> Expect.equal "the maximum" hi
-
-                    SetMedianOrderableDoseRate
-                    |> stepped
-                    |> Array.forall (fun v -> v > lo[0] && v < hi[0])
-                    |> Expect.isTrue "the median between them"
+                    [ SetMinOrderableDoseRate; SetMaxOrderableDoseRate; SetMedianOrderableDoseRate ]
+                    |> List.map (fun cmd -> ord |> solve (fun ord -> ChangeProperty(ord, cmd)) |> rate)
+                    |> Expect.equal "the rate kept" (List.replicate 3 (ord |> rate))
                 }
             ]
 

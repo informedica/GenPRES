@@ -1592,6 +1592,16 @@ module OrderProcessor =
                 ]
 
             match action with
+            // A min, max or median of the dose rate changes nothing on an order whose rate waits for the dose
+            // quantity while that dose quantity has more than one value, as the median preset does. The rate
+            // range is then the hull of the rates of every dose quantity, so its min, max or median can belong
+            // to no complete order.
+            | OrderAction.Set(OrderVariableReference.OrderableDose DoseProperty.Rate,
+                              (Choice.Min | Choice.Max | Choice.Median)) when
+                ord |> rateWaits
+                && ord |> OrderCondition.holds OrderCondition.DoseQuantityNotSolved
+                ->
+                Ok []
             | OrderAction.Set(ovarRef, choice) ->
                 // An nth is solved with values, as a selection from a list is. On an order without lists, a
                 // solve for min and max first carries the value through, because the lists are made with a cap
