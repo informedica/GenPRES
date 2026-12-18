@@ -180,30 +180,33 @@ module ParenteralNutrition =
         let context: Global.Context = React.useContext Global.context
         let getTerm = Global.getLocalizedTerm props.localizationTerms context.Localization
 
-        // The controls that send a request also wait while a field counts its step clicks. The page
-        // itself stays enabled then, because the counting field is on the page.
-        let counting = React.useContext Global.counting
-        let held = props.busy || counting.Counting
-
         let genericFilter = slot.GenericFilter
         let doseTypeFilter = slot.DoseTypeFilter
 
         // For a TPN, the dose quantity opens a popup with the intake slider, which sets the dose as a share of
-        // the total once the TPN is composed and its dose count has a single value.
+        // the total once the TPN is composed and its dose count has a single value. The slider sends a request, so
+        // it also waits while a field counts its step clicks; the page stays enabled then, because the counting field
+        // is on the page.
         let doseQuantity =
             if props.nutritionContext |> isOneOf [ NutritionCategory.TPN ] then
                 SliderPopup
                     {|
                         field = slot.DoseQuantityControl
                         slider =
-                            Components.IntakeSlider.View
+                            Components.CountWait.View
                                 {|
-                                    labelId = $"intake-label-%s{props.nutritionContext.Id}"
-                                    share = slot.DoseQuantityShare
-                                    disabled = not slot.CanSetDoseShare || held
-                                    onCommit = slot.SetDoseQuantityPerc
-                                    order = box slot.Order
-                                    texts = ViewHelpers.intakeSliderTexts getTerm
+                                    waits = props.busy
+                                    control =
+                                        fun waiting ->
+                                            Components.IntakeSlider.View
+                                                {|
+                                                    labelId = $"intake-label-%s{props.nutritionContext.Id}"
+                                                    share = slot.DoseQuantityShare
+                                                    disabled = not slot.CanSetDoseShare || waiting
+                                                    onCommit = slot.SetDoseQuantityPerc
+                                                    order = box slot.Order
+                                                    texts = ViewHelpers.intakeSliderTexts getTerm
+                                                |}
                                 |}
                     |}
             else
@@ -237,6 +240,7 @@ module ParenteralNutrition =
                 {slot.ComponentHeader}
                 {slot.ComponentRows |> unbox<seq<ReactElement>> |> React.Fragment}
                 {slot.CompositionNotice}
+                {slot.IntakeStart}
             </>
             """
 
@@ -291,17 +295,7 @@ module ParenteralNutrition =
                 marginLeft = "auto"
             |}
 
-        let removeButton =
-            match props.onRemove with
-            | Some onRemove ->
-                // The remove button waits during a request, because the plan takes one change at a time.
-                Components.RemoveIconButton.View
-                    {|
-                        label = Terms.``Delete`` |> getTerm "Delete"
-                        onRemove = onRemove
-                        busy = held
-                    |}
-            | None -> null
+        let removeButton = removeButton getTerm props.busy props.onRemove
 
         let actions = rowActions slot.ResetButton removeButton
 
@@ -369,11 +363,6 @@ module ParenteralNutrition =
 
         let expanded, toggle = props.category |> NutritionPartPolicy.ofCategory |> usePanelOpen
 
-        // The controls that send a request also wait while a field counts its step clicks. The page
-        // itself stays enabled then, because the counting field is on the page.
-        let counting = React.useContext Global.counting
-        let held = props.busy || counting.Counting
-
         let slotsShown =
             props.slots
             |> List.choose (fun slot -> contextOf slot |> Option.map (fun ctx -> slot, ctx))
@@ -395,12 +384,19 @@ module ParenteralNutrition =
 
         let slots = slotsShown |> List.map slotOf |> List.toArray
 
+        // The add button sends a request, so it also waits while a field counts its step clicks.
         let addButton =
-            Components.AddButton.View
+            Components.CountWait.View
                 {|
-                    label = props.label
-                    onClick = fun () -> props.nutrition.StartSlot props.category
-                    disabled = held
+                    waits = props.busy
+                    control =
+                        fun waiting ->
+                            Components.AddButton.View
+                                {|
+                                    label = props.label
+                                    onClick = fun () -> props.nutrition.StartSlot props.category
+                                    disabled = waiting
+                                |}
                 |}
 
         let summary =
