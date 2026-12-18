@@ -777,6 +777,7 @@ type private Projection(state: State, dispatch: Msg -> unit) =
             |> Option.iter (Msg.EmergencyListRowChosen >> dispatch)
 
         member _.EmergencyListChecked = Client.emergencyListChecked state
+        member _.EmergencyListUncheckable = Client.emergencyListUncheckable state
         member _.EmergencyListCheckedContexts = Client.emergencyListCheckedContexts state
 
         member _.OnEmergencyListRowsChecked numbers =
@@ -797,6 +798,7 @@ type private Projection(state: State, dispatch: Msg -> unit) =
             |> Option.iter (Msg.ContinuousListRowChosen >> dispatch)
 
         member _.ContinuousListChecked = Client.continuousListChecked state
+        member _.ContinuousListUncheckable = Client.continuousListUncheckable state
         member _.ContinuousListCheckedContexts = Client.continuousListCheckedContexts state
 
         member _.OnContinuousListRowsChecked numbers =

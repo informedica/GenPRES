@@ -335,6 +335,7 @@ module EmergencyList =
                 checkboxSelection = true
                 checkboxNameField = Some "intervention"
                 selectedRows = selectedRows
+                uncheckableRows = envList.EmergencyListUncheckable |> Array.map string
                 onSelectChange = handleSelectChange
                 showToolbar = true
                 showFooter = true

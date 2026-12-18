@@ -28,6 +28,7 @@ open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 module Lanes = Informedica.GenPRES.Client.Core.Lanes
 module Client = Informedica.GenPRES.Client.Core.Client
 module CompletedOrderPolicyTests = Informedica.GenPRES.Client.Core.Tests.Policies.CompletedOrderPolicyTests
+module PreparationGate = Informedica.GenPRES.Client.Core.Tests.LanesTests.PreparationGateFixtures
 
 
 /// Messages played one after another over the state, with fresh request ids; the state, the effects
@@ -1142,6 +1143,51 @@ let emergencyListCheckedTests =
             test "give no contexts without rows" {
                 withChecked HasNotStartedYet [| 2 |]
                 |> emergencyListCheckedContexts
+                |> Expect.isEmpty "none"
+            }
+        ]
+
+
+[<Tests>]
+let listUncheckableTests =
+    let solved = context "c-1" "adrenaline" |> PreparationGate.solved
+    let notSolved = context "c-2" "atropine" |> PreparationGate.notSolved
+
+    // A calculated row without an order context, a row with a solved preparation, and a row without.
+    let rows =
+        [|
+            Intervention.emptyIntervention
+            { Intervention.emptyIntervention with OrderContext = Some solved }
+            { Intervention.emptyIntervention with OrderContext = Some notSolved }
+        |]
+
+    let withRows rows =
+        { initial Url.none with
+            Loader =
+                { LoaderState.initial with
+                    EmergencyList = rows
+                    ContinuousList = rows
+                }
+        }
+
+    testList
+        "the list rows that cannot be checked"
+        [
+            test "the emergency list row whose preparation is not solved" {
+                withRows (Resolved rows)
+                |> Client.emergencyListUncheckable
+                |> Expect.equal "row 3" [| 3 |]
+            }
+
+            test "the continuous list row whose preparation is not solved" {
+                withRows (Resolved rows)
+                |> Client.continuousListUncheckable
+                |> Expect.equal "row 3" [| 3 |]
+            }
+
+            test "none without rows" {
+                withRows HasNotStartedYet
+                |> Client.emergencyListUncheckable
                 |> Expect.isEmpty "none"
             }
         ]
