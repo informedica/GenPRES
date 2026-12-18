@@ -553,19 +553,8 @@ module OrderPlan =
 
         let textCell (_: string) (value: string) = Html.text value |> toJsx
 
-        let routeSx = {| fontSize = "0.85em" |}
-
-        // The route is in a smaller font than the other cells.
-        let routeCell (_: string) (value: string) =
-            JSX.jsx
-                $"""
-                import Box from '@mui/material/Box';
-
-                <Box sx={routeSx}>{value}</Box>
-                """
-
         let renderMedicationCell = rendered medicationCell
-        let renderRouteCell = rendered routeCell
+        let renderRouteCell = Components.RouteCell.render
 
         let renderMarked column cell = cell |> marked column |> rendered
 

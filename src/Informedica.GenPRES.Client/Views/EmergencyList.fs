@@ -93,6 +93,8 @@ module EmergencyList =
                         "flex" ==> 0.5
                         "filterable" ==> true
                         "sortable" ==> true
+                        "renderCell" ==> Components.RouteCell.render
+                        "renderCard" ==> Components.RouteCell.render
                     ]
                 createObj
                     [
