@@ -232,24 +232,33 @@ module Client =
         | _ -> None
 
 
-    /// The patient data the emergency list is queried for: the patient from the last server answer, while the
-    /// emergency list page is shown and the patient data are enough for the server to calculate with: an adult
-    /// mark, an age, or a measured weight with a measured height. None otherwise, which clears the rows.
-    let emergencyListQuery (state: ClientState) =
-        match state.Shell.Page, state.Loader.Patient with
-        | Page.LifeSupport, Some pat when pat |> Models.PatientData.validate |> Result.isOk -> Some pat
-        | _ -> None
+    /// The patient data the emergency list is calculated for: the patient from the last server answer, when the
+    /// patient data are enough for the server to calculate with: an adult mark, an age, or a measured weight with
+    /// a measured height. None otherwise.
+    let emergencyListPatient (state: ClientState) =
+        state.Loader.Patient
+        |> Option.filter (Models.PatientData.validate >> Result.isOk)
 
 
-    /// The patient data the continuous medication list is queried for: the patient from the last server answer,
-    /// while the continuous medication list page is shown, the patient has a Location and the patient data are
-    /// enough for the server to calculate with: an adult mark, an age, or a measured weight with a measured height.
-    /// None otherwise, which clears the rows.
-    let continuousListQuery (state: ClientState) =
-        match state.Shell.Page, state.Loader.Patient with
-        | Page.ContinuousMeds, Some pat when pat.Location.IsSome && pat |> Models.PatientData.validate |> Result.isOk ->
-            Some pat
-        | _ -> None
+    /// The patient data the continuous medication list is calculated for: the patient from the last server answer,
+    /// when the patient has a Location and the patient data are enough for the server to calculate with: an adult
+    /// mark, an age, or a measured weight with a measured height. None otherwise.
+    let continuousListPatient (state: ClientState) =
+        state.Loader.Patient
+        |> Option.filter (fun pat -> pat.Location.IsSome && pat |> Models.PatientData.validate |> Result.isOk)
+
+
+    /// Whether the emergency list page is shown.
+    let emergencyListShown (state: ClientState) = state.Shell.Page.IsLifeSupport
+
+
+    /// Whether the continuous medication list page is shown.
+    let continuousListShown (state: ClientState) = state.Shell.Page.IsContinuousMeds
+
+
+    /// The patient data a list is queried for: the patient data of the list while its page is shown; None on
+    /// another page, which empties the list.
+    let listQuery patientOf shown state = if shown state then patientOf state else None
 
 
     /// Whether a launched Session is open or closing.
@@ -705,26 +714,47 @@ module Client =
         | None -> [ ClientMsg.Shell(ShellMsg.AlertRaised Alert.Alert.NoPatientForMedication) ]
 
 
-    /// Returns the message that queries the emergency list when the query of the state after a step differs from
-    /// the query of the state before it; otherwise no message.
+    /// Returns the message that queries or empties a list after a step. When the patient data of the list changed,
+    /// the list is queried for the new patient data while its page is shown and emptied on another page. When the
+    /// page of the list was opened and the list is empty, the list is queried for the patient data. Otherwise no
+    /// message, so leaving the page keeps the rows.
+    let listFollow patientOf shown rowsOf query before after =
+        let pat = patientOf after
+
+        if pat <> patientOf before then
+            [ after |> listQuery patientOf shown |> query ]
+        elif
+            shown after
+            && not (shown before)
+            && rowsOf after = HasNotStartedYet
+            && pat.IsSome
+        then
+            [ query pat ]
+        else
+            []
+
+
+    /// Returns the message that queries or empties the emergency list after a step; otherwise no message.
     let emergencyListFollow before after =
-        let query = emergencyListQuery after
+        listFollow
+            emergencyListPatient
+            emergencyListShown
+            _.Loader.EmergencyList
+            (LoaderMsg.QueryEmergencyList >> ClientMsg.Loader)
+            before
+            after
 
-        [
-            if query <> emergencyListQuery before then
-                ClientMsg.Loader(LoaderMsg.QueryEmergencyList query)
-        ]
 
-
-    /// Returns the message that queries the continuous medication list when the query of the state after a step
-    /// differs from the query of the state before it; otherwise no message.
+    /// Returns the message that queries or empties the continuous medication list after a step; otherwise no
+    /// message.
     let continuousListFollow before after =
-        let query = continuousListQuery after
-
-        [
-            if query <> continuousListQuery before then
-                ClientMsg.Loader(LoaderMsg.QueryContinuousList query)
-        ]
+        listFollow
+            continuousListPatient
+            continuousListShown
+            _.Loader.ContinuousList
+            (LoaderMsg.QueryContinuousList >> ClientMsg.Loader)
+            before
+            after
 
 
     /// Returns the message that queries the workbench totals when the query of the state after a step differs
@@ -752,6 +782,18 @@ module Client =
         )
 
 
+    /// Returns the messages that clear the checked rows of both lists when a lanes step sent order contexts from a
+    /// list to the order plan, so that the same rows are not prescribed twice; otherwise no message.
+    let prescribedRowsFollow msg effects =
+        match msg with
+        | LanesMsg.PrescribeContexts _ when effects |> List.contains LanesEffect.GoToPlanPage ->
+            [
+                ClientMsg.Loader(LoaderMsg.CheckEmergencyListRows [||])
+                ClientMsg.Loader(LoaderMsg.CheckContinuousListRows [||])
+            ]
+        | _ -> []
+
+
     /// Runs one message: a step of a part, or follow-up messages for the parts. A client message without
     /// follow-up messages is recorded as dropped.
     let step newId msg (state: ClientState) =
@@ -777,7 +819,7 @@ module Client =
 
         match msg with
         // Queries the totals again when a lanes step changed the totals query, the totals query of a part or the
-        // workbench totals query.
+        // workbench totals query, and clears the checked rows of the lists after a prescribe from a list.
         | ClientMsg.Lanes m ->
             let lanes, effects, taken = Lanes.transition newId m state.Lanes
             let next = { state with Lanes = lanes }
@@ -794,9 +836,10 @@ module Client =
 
                         yield! partTotalsFollow state next
                         yield! workbenchTotalsFollow state next
+                        yield! prescribedRowsFollow m effects
                     ]
             }
-        // Queries a list again when a loader step changed the patient of its query.
+        // Queries or empties a list when a loader step changed the patient data of the list.
         | ClientMsg.Loader m ->
             let loader, effects = LoaderMachine.transition m state.Loader
             let next = { state with Loader = loader }
@@ -810,7 +853,8 @@ module Client =
                 { state with Admin = admin }
                 (effects |> List.map ClientEffect.Admin)
                 [ ClientStep.Admin(m, admin, effects) ]
-        // Queries a list or the workbench totals again when a shell step changed the page.
+        // Queries a list when a shell step opened its page with the list empty, and the workbench totals again when
+        // the step changed the page.
         | ClientMsg.Shell m ->
             let shell, effects = ShellMachine.transition m state.Shell
             let next = { state with Shell = shell }
@@ -937,8 +981,19 @@ module Client =
         | ClientEffect.Loader(LoaderEffect.NoticeReceived(from, notice)) ->
             [ ClientMsg.Lanes(LanesMsg.Session(SessionMsg.NoticeReceived(from, notice))) ]
 
-        // Admin effects: the reload goes to the loader, the logout and alerts to the shell.
-        | ClientEffect.Admin AdminEffect.ReloadDone -> [ ClientMsg.Loader LoaderMsg.ResourcesReloaded ]
+        // Admin effects: the reload goes to the loader and the lists, the logout and alerts to the shell.
+        // After a reload both lists are queried again while their page is shown, because the rules may have
+        // changed, and emptied on another page.
+        | ClientEffect.Admin AdminEffect.ReloadDone ->
+            [
+                ClientMsg.Loader LoaderMsg.ResourcesReloaded
+                ClientMsg.Loader(
+                    LoaderMsg.QueryEmergencyList(state |> listQuery emergencyListPatient emergencyListShown)
+                )
+                ClientMsg.Loader(
+                    LoaderMsg.QueryContinuousList(state |> listQuery continuousListPatient continuousListShown)
+                )
+            ]
         | ClientEffect.Admin AdminEffect.LoggedOut -> [ ClientMsg.Shell ShellMsg.LoggedOut ]
         | ClientEffect.Admin(AdminEffect.Alert a) -> alert a
         | ClientEffect.Admin(AdminEffect.RequestFailed(source, errs)) -> failed source errs

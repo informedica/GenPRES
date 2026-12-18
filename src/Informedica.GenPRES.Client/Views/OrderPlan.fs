@@ -410,7 +410,7 @@ module OrderPlan =
 
         // The text of a cell with a quantity field in a popper. The key tells which cell is open.
         let poppingCell (column: PlanCellPolicy.Column) (id: string) (value: string) field =
-            let key = $"%s{id}/%A{column}"
+            let key = $"%s{id}/%s{string column}"
 
             PlanCell
                 {|

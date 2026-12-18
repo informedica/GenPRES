@@ -54,8 +54,6 @@ module LoaderMachine =
             PartTotalsQueryNumbers: Map<NutritionPart, int>
             /// The rows of the emergency list for the patient data of the latest emergency list query.
             EmergencyList: Deferred<Intervention[]>
-            /// The patient data of the latest emergency list query; None when the rows are not asked for.
-            EmergencyListQuery: PatientData option
             /// The number of the latest emergency list query. An answer to an earlier query is ignored.
             EmergencyListQueryNumber: int
             /// The numbers of the checked rows of the emergency list, from 1. Every query clears them, because a
@@ -63,8 +61,6 @@ module LoaderMachine =
             EmergencyListChecked: int[]
             /// The rows of the continuous medication list for the patient data of the latest continuous list query.
             ContinuousList: Deferred<Intervention[]>
-            /// The patient data of the latest continuous list query; None when the rows are not asked for.
-            ContinuousListQuery: PatientData option
             /// The number of the latest continuous list query. An answer to an earlier query is ignored.
             ContinuousListQueryNumber: int
             /// The numbers of the checked rows of the continuous medication list, from 1. Every query clears them,
@@ -223,11 +219,9 @@ module LoaderMachine =
                 PartTotals = Map.empty
                 PartTotalsQueryNumbers = Map.empty
                 EmergencyList = HasNotStartedYet
-                EmergencyListQuery = None
                 EmergencyListQueryNumber = 0
                 EmergencyListChecked = [||]
                 ContinuousList = HasNotStartedYet
-                ContinuousListQuery = None
                 ContinuousListQueryNumber = 0
                 ContinuousListChecked = [||]
                 Formulary = HasNotStartedYet
@@ -397,9 +391,8 @@ module LoaderMachine =
         | None -> state, effects
 
 
-    /// Queries the rows of the emergency list for the patient data and stores the query. Every query gets a new
-    /// number, so an earlier answer is ignored. No query clears the rows; otherwise the rows shown stay until the
-    /// answer.
+    /// Queries the rows of the emergency list for the patient data. Every query gets a new number, so an earlier
+    /// answer is ignored. No query clears the rows; otherwise the rows shown stay until the answer.
     let queryEmergencyList query (state: LoaderState) =
         let number = state.EmergencyListQueryNumber + 1
 
@@ -407,7 +400,6 @@ module LoaderMachine =
         | None ->
             { state with
                 EmergencyList = HasNotStartedYet
-                EmergencyListQuery = None
                 EmergencyListQueryNumber = number
                 EmergencyListChecked = [||]
             },
@@ -415,16 +407,14 @@ module LoaderMachine =
         | Some pat ->
             { state with
                 EmergencyList = state.EmergencyList |> Deferred.refresh
-                EmergencyListQuery = query
                 EmergencyListQueryNumber = number
                 EmergencyListChecked = [||]
             },
             [ LoaderEffect.FetchEmergencyList(number, pat) ]
 
 
-    /// Queries the rows of the continuous medication list for the patient data and stores the query. Every query
-    /// gets a new number, so an earlier answer is ignored. No query clears the rows; otherwise the rows shown stay
-    /// until the answer.
+    /// Queries the rows of the continuous medication list for the patient data. Every query gets a new number, so
+    /// an earlier answer is ignored. No query clears the rows; otherwise the rows shown stay until the answer.
     let queryContinuousList query (state: LoaderState) =
         let number = state.ContinuousListQueryNumber + 1
 
@@ -432,7 +422,6 @@ module LoaderMachine =
         | None ->
             { state with
                 ContinuousList = HasNotStartedYet
-                ContinuousListQuery = None
                 ContinuousListQueryNumber = number
                 ContinuousListChecked = [||]
             },
@@ -440,7 +429,6 @@ module LoaderMachine =
         | Some pat ->
             { state with
                 ContinuousList = state.ContinuousList |> Deferred.refresh
-                ContinuousListQuery = query
                 ContinuousListQueryNumber = number
                 ContinuousListChecked = [||]
             },
@@ -756,18 +744,13 @@ module LoaderMachine =
             let state, parenteralia = state |> startParenteralia
             state, formulary @ seeded @ parenteralia
         // With a patient, an empty reload seed evaluates the workbench again, which also updates both pages.
-        // Without a patient, only the pages are requested again. Both lists are queried again, because the rules
-        // may have changed.
+        // Without a patient, only the pages are requested again. The client queries the lists again, because only
+        // the client knows whether the page of a list is shown.
         | LoaderMsg.ResourcesReloaded ->
-            let state, emergencyList = state |> queryEmergencyList state.EmergencyListQuery
-            let state, continuousList = state |> queryContinuousList state.ContinuousListQuery
-
             match state.Patient with
             | Some _ ->
                 state,
                 [
-                    yield! emergencyList
-                    yield! continuousList
                     LoaderEffect.SeedWorkbench
                         {
                             Source = SeedSource.Reload
@@ -778,9 +761,7 @@ module LoaderMachine =
                             DoseType = None
                         }
                 ]
-            | None ->
-                let state, pages = state |> startPages
-                state, emergencyList @ continuousList @ pages
+            | None -> state |> startPages
         // Every check gets a new number, so earlier answers are ignored. Fewer than two medications clears
         // the interactions; otherwise the rows shown stay until the answer.
         | LoaderMsg.CheckInteractions drugs ->
