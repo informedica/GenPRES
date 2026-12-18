@@ -1,5 +1,5 @@
 ---
-last_commit_released: 0f926a8cfde38b0a52bc6674b20371809c64a3be
+last_commit_released: 925e929ac5d2a3852d41d5591686e4c552e8baf3
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,78 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.79 - 2026-12-18
+
+### 🚀 Features
+
+* *(client)* Show the remaining client texts through Terms ([bc85c03f](https://github.com/informedica/GenPRES/commit/bc85c03f4e095b560dde453817f0538bf681067d))
+* *(client)* Print the totals by item ([7e8ee8ec](https://github.com/informedica/GenPRES/commit/7e8ee8ec22903b605db2f932234fc505430419fc))
+* *(client)* Show the totals view by item ([ce80e6b8](https://github.com/informedica/GenPRES/commit/ce80e6b8823a36311cc35c2faabfda84af6acad9))
+* *(client)* Decide the order plan cell values in Client.Core ([55dea829](https://github.com/informedica/GenPRES/commit/55dea8290982c33b6a520a72a64ae2b3c71bd747))
+* *(client)* Mark order plan values outside the rules ([fde39195](https://github.com/informedica/GenPRES/commit/fde3919544e66cbbb2e0e711d84b8a54862df9d4))
+* *(client)* Mark the preparation in the order plan ([e8d93de5](https://github.com/informedica/GenPRES/commit/e8d93de511babdee0bd4b53ce1769fe7c6d38f23))
+* *(client)* Step an item dose and the time in the order view ([6398db19](https://github.com/informedica/GenPRES/commit/6398db1951a6ddbc9774b81006cee3c39eab19c1))
+* *(client)* Step the dose in the order plan table ([5e359772](https://github.com/informedica/GenPRES/commit/5e359772d6fa83930c3b89aec77b67cebd38b603))
+* *(dataservices)* Add the contracts of the source queries ([31a94b99](https://github.com/informedica/GenPRES/commit/31a94b99706530991f0b58543e2da223ae2e0d9b))
+* *(dataservices)* Read the source queries from a file ([12429598](https://github.com/informedica/GenPRES/commit/12429598b06291bb27537ead5bce835f60a214fc))
+* *(dataservices)* Run the source queries of the file ([60b3af78](https://github.com/informedica/GenPRES/commit/60b3af7851d4159f4690e56da60bc9024424d6aa))
+* *(docker)* Forward the Entra ID keys ([2e317754](https://github.com/informedica/GenPRES/commit/2e317754567e60e7528c329e906a32bb538e81f9))
+* *(genform)* Add a nutrition totals script ([71d48d83](https://github.com/informedica/GenPRES/commit/71d48d832e06738b9a8951bd2d2bbab7df0f0a60))
+* *(genform)* Read the Item and Label of the Totals rules ([c221e0c9](https://github.com/informedica/GenPRES/commit/c221e0c9640672a4585407a895fda3ea4c4203ca))
+* *(genorder)* Calculate the totals of every applying rule ([9d5731f3](https://github.com/informedica/GenPRES/commit/9d5731f38ef570303a18f278dc6be0a6e6c41b6b))
+* *(genorder)* Keep the totals as a list of totals ([6d0ce1b1](https://github.com/informedica/GenPRES/commit/6d0ce1b1da022a52e663a53d044fa6f3e8d79170))
+* *(server)* Add the pure Entra ID adapter part ([0e9e536d](https://github.com/informedica/GenPRES/commit/0e9e536db03ea221e57dfdea68f471e929745a88))
+* *(server)* Add the Entra ID identity port ([900b5cd8](https://github.com/informedica/GenPRES/commit/900b5cd87ccc5acafa4dd8896f4b61d0bea40e02))
+* *(server)* Log in through Entra ID at a launch ([24902334](https://github.com/informedica/GenPRES/commit/24902334763c3b3776bfece6a45e230c63a0f012))
+* *(ui)* Share the order plan table width and grow its rows ([4a1278d4](https://github.com/informedica/GenPRES/commit/4a1278d44c10bd1a6d0a7896031f70d9e5c24446))
+* *(ui)* Show the medication totals on the nutrition page ([a9d63b0a](https://github.com/informedica/GenPRES/commit/a9d63b0a14e659b60f70fd670d4229977b2e7a41))
+* *(ui)* Show the route on the emergency list smaller ([27ea654e](https://github.com/informedica/GenPRES/commit/27ea654e264cefcc885a656b77b076648565f044))
+
+### 🐞 Bug Fixes
+
+* Leave out code blocks in the trace matrix ([aecf5ed3](https://github.com/informedica/GenPRES/commit/aecf5ed3d90d8dd953b1a948573350d58869929d))
+* *(client)* Show the unit of the rule of a total ([11ff2927](https://github.com/informedica/GenPRES/commit/11ff2927adbbc21e38e37e406d2e63dc14211011))
+* *(client)* Format numbers in the language of the user ([8debb705](https://github.com/informedica/GenPRES/commit/8debb705906cde438fc41edd50333300505edbde))
+* *(client)* Mark an item dose rate in the order plan ([9bd59cdd](https://github.com/informedica/GenPRES/commit/9bd59cdd3102b1bfbc752410df6bc898fec76ba4))
+* *(client)* Show an order value on its increment in full ([2bb25429](https://github.com/informedica/GenPRES/commit/2bb25429320bec9d991633efe588a33a8accddd6))
+* *(client)* Choose a typed list option with Enter ([514d9a57](https://github.com/informedica/GenPRES/commit/514d9a571cf88311fc1ea12cec4bda66ec40c7a5))
+* *(client)* Choose the preparation before the rate ([1235ad0e](https://github.com/informedica/GenPRES/commit/1235ad0ed3dc2512ea4613ed0ff8c949f80a4b8b))
+* *(client)* Close the rate list while the preparation is open ([d7f9e489](https://github.com/informedica/GenPRES/commit/d7f9e48943f9c5d57a0137ec2537f2aca518f01c))
+* *(client)* Keep open preparations off the order plan ([0d129a4b](https://github.com/informedica/GenPRES/commit/0d129a4b262561ee2abc4d78425fd60f1b0e443b))
+* *(client)* Hide preparation notice while dose rate open ([a70bd324](https://github.com/informedica/GenPRES/commit/a70bd32468a0736f1c57c02d28e851c065ce85df))
+* *(client)* Check item dose rate only when continuous ([2f311d1c](https://github.com/informedica/GenPRES/commit/2f311d1cea3118b351b7454dd726a8e99eaa7e0f))
+* *(dataservices)* Skip strings and comments in the query check ([29289c61](https://github.com/informedica/GenPRES/commit/29289c6100edec99b63670ae87c4ddb8fa2a3ebf))
+* *(dataservices)* Keep the text of a query as written ([493f3459](https://github.com/informedica/GenPRES/commit/493f34599344f0d3f6631b4b539b7f56ff680ceb))
+* *(genorder)* Preset orders with two components ([4d84eafb](https://github.com/informedica/GenPRES/commit/4d84eafb3a9698ca64acf2c5f116841b82f99f3b))
+* *(genorder)* Keep the rate while the dose is a list ([b779c3b0](https://github.com/informedica/GenPRES/commit/b779c3b022854b200bb24934096508e4771e5b63))
+* *(server)* Pass the language in the replay script ([5194e579](https://github.com/informedica/GenPRES/commit/5194e579a91ed02b6d511f496c344b8014be4dc0))
+* *(ui)* Let a long order plan value wrap in its column ([fc3a5b20](https://github.com/informedica/GenPRES/commit/fc3a5b20643e62997a0e415975150b380c3960ef))
+* *(ui)* Let the density set the order plan row height ([a7d14249](https://github.com/informedica/GenPRES/commit/a7d14249ef1e1efbba86cc5b924b5e36c61c9691))
+* *(ui)* Keep numbers whole in a narrow order plan column ([760c0b80](https://github.com/informedica/GenPRES/commit/760c0b80064c79c0a1b659a293a75ff282cc543e))
+* *(ui)* Name a card checkbox after one field ([6bc4c9fe](https://github.com/informedica/GenPRES/commit/6bc4c9fe4be5d6bea7e6d68989a630d4468fba2b))
+* *(ui)* Keep the width of a resized grid column ([fb65fd47](https://github.com/informedica/GenPRES/commit/fb65fd47fe59ae1eae21fece8be9aa3deae1d4a3))
+* *(ui)* Open the step popper of a card above the cell ([4f797353](https://github.com/informedica/GenPRES/commit/4f7973537c574529ee94690be50676036f4c8949))
+* *(ui)* Line up the intake slider with the fields ([974c82a3](https://github.com/informedica/GenPRES/commit/974c82a321218a95e70ee48cde8c9d88b4b9382d))
+* *(ui)* Line up the rows of the totals cards ([50884032](https://github.com/informedica/GenPRES/commit/50884032b8d2f6d68bff220cdf3d491bce5c4725))
+* *(ui)* Line up filter row fields at the bottom ([b25e91a8](https://github.com/informedica/GenPRES/commit/b25e91a887fec87d26c004fb5061e78ed11476e8))
+
+### ⚡ Performance Improvements
+
+* *(client)* Load the lists once per patient data ([93efb177](https://github.com/informedica/GenPRES/commit/93efb177412a80a795e2a8a8cddf32e526df2765))
+* *(client)* Restart side menu on language only ([c7c5f28b](https://github.com/informedica/GenPRES/commit/c7c5f28b88d542f15531ea14f1c0e0088b2f5529))
+* *(client)* Memoize the shell views ([35605890](https://github.com/informedica/GenPRES/commit/356058907ccfaa034ad0ad8fde452b7f1953eee7))
+* *(client)* One inert layer over the busy shell ([59914652](https://github.com/informedica/GenPRES/commit/59914652f1166bea942ee4db83f191cfbe94e424))
+* *(client)* Give the data grid equal props ([5e93a579](https://github.com/informedica/GenPRES/commit/5e93a579e397d9aad57e8e8c731eb558197cbdf8))
+* *(client)* Memoize the prescribe and plan pages ([f87f8400](https://github.com/informedica/GenPRES/commit/f87f840049d713fbdc203956e9f94ec186f03e42))
+* *(client)* Restart order dialog only per order ([a159d1da](https://github.com/informedica/GenPRES/commit/a159d1da93b87c70821ff85fc91ebe30afa9aa85))
+* *(client)* Switch pages in a transition ([4874df50](https://github.com/informedica/GenPRES/commit/4874df50ab2af64bce943dd682f82619a9faaf5d))
+* *(client)* Disable only the Order Plan page on a count ([85af4e6d](https://github.com/informedica/GenPRES/commit/85af4e6d70f48458369a4b717aee6f778b506694))
+* *(client)* Let nutrition controls wait for a count ([0382f315](https://github.com/informedica/GenPRES/commit/0382f3158ebf2828609e5e763f7815a95a2458f2))
+* *(client)* Memoize the nutrition page ([769ab52c](https://github.com/informedica/GenPRES/commit/769ab52c8ba55fafb0f09a5196a0013c8ffbe19d))
+* *(client)* Render only the order dialog on a step ([30cc9b9c](https://github.com/informedica/GenPRES/commit/30cc9b9ca935ed111f0c5e418c4e664a89985488))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/0f926a8cfde38b0a52bc6674b20371809c64a3be..925e929ac5d2a3852d41d5591686e4c552e8baf3)</small></strong>
 
 ## 0.1.2-alpha.78 - 2026-12-15
 
