@@ -47,14 +47,16 @@ What exists today:
    language and one test framework, as in every other test project. PuppeteerSharp starts a real
    Chrome and talks to it over the DevTools protocol, with no Node process in between. With request
    interception on (`page.SetRequestInterceptionAsync` and the `page.Request` event) it can hold,
-   delay, fail or count any request to the server. It reads the page's trail through
-   `page.EvaluateExpressionAsync` and handles Back, reloads, several browser contexts (two Sessions)
-   and native dialogs. Puppeteer is also what has already been used to write browser tests
-   alongside this work, and it was found sufficient.
-2. **Playwright for .NET** in the same Expecto project. It can do everything the checks need, and
-   it adds locators that wait by themselves and a route API that is easier to use than
-   interception. It drives the browser through a bundled Node driver, though, and it would be a
-   second browser tool next to the Puppeteer tests that already exist.
+   delay, fail or count any request to the server. Interception is switched on for a whole page,
+   so every request, the many module requests of the Vite development server included, passes
+   through the test's handler, and the browser cache is bypassed.
+2. **Playwright for .NET** in the same Expecto project. It can do everything the checks need. Its
+   route API (`RouteAsync`) takes a url pattern, so a test holds or fails the requests of one api
+   method and every other request goes on untouched. Its locators wait by themselves, it opens the
+   tab of a stub launch with `RunAndWaitForPopupAsync`, and each package version installs the one
+   Chromium build it was tested with. It drives the browser through a Node driver that comes with
+   the package; no npm package is added to the repository. The same engine runs the Playwright MCP
+   server, which an agent uses for browser checks by hand.
 3. **Playwright Test or Puppeteer in TypeScript.** The same browsers, but a second language, a
    second test runner and npm test packages beside the F# ones, outside `dotnet test`.
 4. **Fable.Mocha component tests** in a browser or a simulated DOM. They test one component at a
@@ -67,23 +69,40 @@ What exists today:
 
 ## Chosen approach
 
-Approach 1: **PuppeteerSharp in an Expecto project**, `tests/Informedica.GenPRES.Browser.Tests`,
-run by its own FAKE target against the development server.
+Approach 2: **Playwright for .NET in an Expecto project**, `tests/Informedica.GenPRES.Browser.Tests`,
+run by its own FAKE target against the development server. Approach 1 was the first choice of this
+implementation plan; a prototype of step 1 with Playwright showed the route API holds one api
+method without touching the other requests, so Playwright replaces PuppeteerSharp. The package
+version is pinned, since it also fixes the Chromium build.
 
 - **The real client and the real server.** The target starts the server (`GENPRES_PROD=0`,
   `GENPRES_LOG=d`, the demo data) and the Vite development server, waits until both answer, runs
   the tests and stops both. The trail exists only in the development build, so the tests run
-  against Vite, not against a bundle.
+  against Vite, not against a bundle. Fable compiles in Release when it is not watching, which
+  drops the trail and breaks Vite's React refresh, so the target runs Fable with
+  `--configuration Debug`.
+- **Rules from a local share.** The server reads its rules from `GENPRES_SHARE` when it is set. The
+  target builds a share directory for the run: a rules workbook kept in the test project, and links
+  to the cache, localization and config directories under `data`. A test run therefore never reads
+  the live demo spreadsheet. A utility script in the test project's `Scripts` folder builds the
+  rules workbook from the demo spreadsheet: it keeps the rows of the generics listed in the script,
+  with the rules those rows link to, leaves out the sheets the server does not read, and writes
+  cell values only. A test that needs another medication adds its generic to the list and runs the
+  script again.
 - **Holding a request instead of waiting.** A check like "the page is disabled while the filter
   request is out" holds that one request at the browser's network layer, asserts what the page
-  shows, releases the request and asserts again. Interception is on for every page. One handler
-  per page lets every request through at once, except one the test has asked to hold for
-  `/api/<type>/processOrderContext`. That request waits on a task the test completes, and then
-  goes on with `ContinueAsync`. No test sleeps: where Playwright would wait by itself, a helper
-  waits explicitly, with `WaitForSelectorAsync` or `WaitForFunctionAsync`. The same mechanism fails a request (a transport failure, or a
-  server error answer), counts requests (a dose step fetches neither page; two page loads never
-  run at once), and holds one request while the test does something else (a url change, a second
-  pick, a superseding launch).
+  shows, releases the request and asserts again. A test routes only the api method it holds,
+  `**/api/*/processOrderContext`; that request waits on a task the test completes, and then goes
+  on with `ContinueAsync`. Every other request is not routed. No test sleeps: a helper waits with a
+  locator, `WaitForFunctionAsync` or a task with a timeout. The same mechanism fails a request (a
+  server error answer for the first n requests, or for all), and the page's `Request` event counts
+  requests (a dose step fetches neither page; two page loads never run at once). A held request
+  lets the test do something else meanwhile (a url change, a second pick, a superseding launch).
+- **Each test its own browser context.** One browser serves the whole run, and each test opens a
+  context of its own that is closed after it, so the tests run in parallel. The server limits the
+  requests per client address, and every test comes from the same machine. Each context therefore
+  sends an address of its own in `X-Forwarded-For`, which the server reads from a proxy on the
+  local machine, so each test has the request budget of one user. The server does not change.
 - **Two oracles.**
   - The page: the `inert` marker of the page box, whether the menu, the title bar and the panel
     are enabled, what a field or the snackbar shows.
@@ -98,27 +117,30 @@ run by its own FAKE target against the development server.
   "the Session ended by the server", made on demand. A data notice comes from editing the panel
   over the stub's reading before the sign, as the manual workflow does.
 - **Not part of `ServerTests`.** The project builds with the solution, so formatting and the
-  compiler check it on every run. Its tests run only from the new target, since they need a
-  running server, Vite and an installed browser.
+  compiler check it on every run. It sets `IsTestProject` to false, so `dotnet test` skips it, and
+  its tests run only from the new target, since they need a running server, Vite and an installed
+  browser. The test program installs Chromium before the tests when it is missing.
+- **In CI on every pull request.** A separate job, in parallel with the build matrix, on Ubuntu
+  with Chromium, runs the target when a pull request changes the client, `Client.Core`, `Shared`,
+  the server or the browser tests.
 - **Fable.Mocha goes.** It is unused, and this plan does not use it. `TestHeadless` stays as it
   is: it no longer refers to a browser.
 
 ## Confidence
 
-Medium. The interception approach and the oracles are sound; four things are unknown until
-step 1 has run:
+High for the harness, medium for the later steps. A prototype of step 1 with Playwright settled
+three of the four unknowns this implementation plan started with:
 
-- **Where the rules come from in a test run.** The demo medication files are in the repository,
-  but the rule sheets are read from the demo Google Sheet. Tests must not depend on a live sheet,
-  since that makes CI flaky. Step 1 establishes whether the server can run from a local copy of
-  the demo sheet, and adds one if it cannot.
-- **Start-up time of Vite and the server** on a CI runner, which decides whether a CI job is
-  practical.
-- **How many selectors are missing**, which decides the size of the client changes per step.
-- **The cost of interception under Vite.** With interception on, every request goes through the
-  handler, including the many module requests of the development server, and the browser cache is
-  bypassed. Step 1 measures the page load with interception on and off. If the difference matters,
-  interception is switched on only around the requests a test holds or fails.
+- **Where the rules come from in a test run.** The server runs from a local share with a rules
+  workbook in the test project, as the chosen approach describes.
+- **Start-up time of Vite and the server.** Locally, both answer 15 to 27 seconds after the start,
+  and the whole target takes under a minute. The build workflow takes 7 to 10 minutes, so a job in
+  parallel with it does not make a pull request wait longer.
+- **The cost of interception under Vite.** A route on every request adds about 25 ms to a page
+  load; a route on one api method adds nothing to the other requests.
+
+One stays open: **how many selectors are missing**, which decides the size of the client changes
+per step. The prototype needed `data-testid` on the title bar, the side menu and the patient panel.
 
 ## Coverage
 
@@ -271,27 +293,38 @@ Every step is one pull request. Tests, scripts and docs do not count toward the 
 the client and server changes in each step are small. Each step runs the new target locally and
 lists its result in the pull request.
 
-0. **This plan.**
+0. **This implementation plan**, and its amendment that chooses Playwright over PuppeteerSharp.
 1. **The harness.**
-   - Rules: establish where the rules come from in a test run (see Confidence) and add a local
-     copy of the demo sheet if the server cannot run without the live one.
-   - Project: `tests/Informedica.GenPRES.Browser.Tests` (Expecto, `PuppeteerSharp`), in the
-     solution and in the dependency rule's ring map, with `scripts/ProjectGraph.fsx --write`.
-   - Target: `dotnet run BrowserTests`. It starts the server and Vite with the test settings and
-     waits until both answer. It downloads Chrome with PuppeteerSharp's `BrowserFetcher` when it is
-     missing (Chrome only), runs the tests, and stops both whatever the outcome. `ServerTests`
-     filters the project out.
+   - Project: `tests/Informedica.GenPRES.Browser.Tests` (Expecto, `Microsoft.Playwright` pinned in
+     the Test group), in the solution, with `IsTestProject` false. The dependency rule and the
+     project graph cover only the projects under `src/`, so neither needs an entry. The test program
+     installs Chromium when it is missing, then runs the tests.
+   - Rules: the rules workbook in the test project, and the utility script that builds it from the
+     demo spreadsheet, with a `None Include` in the project file.
+   - Target: `dotnet run BrowserTests`. It fails when the client or server port is already in use.
+     It builds the share directory, starts the server and Vite with the test settings and the share,
+     each with its output in a log file, and waits until both answer. It runs the tests, and stops
+     both, with every process they started, whatever the outcome. `DebugTests` leaves the project
+     out.
+   - Client: `data-testid` on the title bar, the side menu and the patient panel, which have no
+     stable id.
    - Helpers:
-     - open the client at a url, in English, and wait for the start-up gate to go;
+     - a browser context per test, with its own `X-Forwarded-For` address, that is closed after
+       the test; console and page errors go to the test output;
+     - open the client at a url, in English, and wait until the page box shows, the start-up gate
+       has gone and no part is disabled; a timeout says which of these failed;
      - read the trail;
-     - whether the page, the menu, the title bar and the panel are disabled;
-     - hold, release, fail and count a request by its api method;
-     - launch through the stub form in a browser context.
-   - One smoke test: a page load ends with the gate gone and trail lines present.
-2. **Test hooks in the client.** `data-testid` on the controls that have no stable id: the menu
-   button, the title bar, the patient panel and its fields, the Prescribe filter fields, the plan
-   table and its cells, the order dialog's Ok, the sign button and the close item. Client UI code
-   only; no behaviour changes. Later steps add a hook where they find one missing.
+     - whether the page, the side menu, the title bar and the patient panel are disabled;
+     - hold and release, fail and count the requests of an api method;
+     - launch through the stub form in a browser context, and return the tab the launch opens.
+   - Tests: a smoke test (a page load ends with the gate gone and trail lines present), and one
+     test per helper: every part disabled while a request is held and none after its release; each
+     start-up load asked once; a failed load shown in the trail and cleared by the next one; a
+     launch that opens the session route with every request for the patient carrying the token.
+2. **Test hooks in the client.** `data-testid` on the controls that have no stable id: the
+   patient panel's fields, the Prescribe filter fields, the plan table and its cells,
+   the order dialog's Ok, the sign button and the close item. Client UI code only; no behaviour
+   changes. Later steps add a hook where they find one missing.
 3. **Start-up and the busy wiring, workbench pages.** The start-up suite (4c, 13); the busy suite
    for the Prescribe, emergency, continuous, formulary and parenteralia pages and the patient
    edit.
@@ -313,10 +346,11 @@ lists its result in the pull request.
     - `DEVELOPMENT.md`: how to run the target and add a test.
     - `docs/user-guide/testing-workflows.md`: which manual workflows are now automated.
     - The two #1224 plans' "Verification, per step" point to the suites.
-11. **A CI job, after agreement.** A separate job, on Ubuntu only, Chrome only, running
-    `dotnet run BrowserTests` and uploading the trail and a screenshot of a failing test. Changes
-    to the workflows are agreed first, and the job follows the general approach #598 settles.
-    Until then the target runs locally, before a pull request that touches the client.
+11. **A CI job.** A separate job in the build workflow, in parallel with the build matrix, on
+    Ubuntu with Chromium, running `dotnet run BrowserTests` on every pull request that changes the
+    client, `Client.Core`, `Shared`, the server or the browser tests, and uploading the logs, the
+    trail and a screenshot of a failing test. Until then the target runs locally, before a pull
+    request that touches the client.
 
 ## Verification, per step
 
@@ -335,4 +369,6 @@ lists its result in the pull request.
 - Tests of the production bundle: the trail exists only in the development build.
 - Unit tests of single React components; the client's rules stay tested in `Client.Core`.
 - Live patient systems and the production medication data.
-- New issues: the work hangs under #598.
+- New issues: the work hangs under #598. The one exception is the Playwright MCP server in the
+  shared `.mcp.json`, beside chrome-devtools, which gets an issue and a pull request of its own
+  after this implementation plan has merged.
