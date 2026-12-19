@@ -836,8 +836,10 @@ module Order =
             | _ -> selectFor field target lbl selected updateSelected mode mark minWidth xs
 
 
-        // The values of the items are calculated and show two significant digits, as in the order plan.
-        let itemNumber = NumberText.ofDecimal lang 2
+        // The doses and the quantity of an item show three significant digits, as in the order plan and in the
+        // prescription text. The concentration of an item shows two.
+        let itemNumber = NumberText.ofDecimal lang 3
+        let itemConcentrationNumber = NumberText.ofDecimal lang 2
 
         // The argumentation text of the context. It is edited here and sent as one command when the dialog
         // closes. The draft is reset when the text of the context changes.
@@ -1295,7 +1297,7 @@ module Order =
                     let severity = itms[i].OrderableConcentration |> markOf
 
                     itms[i].OrderableConcentration
-                    |> OrderDisplay.OrderVariable.valueTextsWith itemNumber
+                    |> OrderDisplay.OrderVariable.valueTextsWith itemConcentrationNumber
                     |> selectFor
                         "substOrdConc"
                         (itemTarget i ItemProperty.OrderableConcentration)
