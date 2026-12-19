@@ -47,7 +47,7 @@ RUN dotnet run bundle
 # amd64 or the arm64 image, and the tag stays for the reader. tini below is installed at build time and its version is
 # not pinned, but the image SBOM made in tag-release.yml records the version that ships. Dependabot proposes a new
 # digest when the tag moves.
-FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:e4f02c02f087efd118ac2d279306df7ef2c686945dd9e42e53a5666564830cd7
+FROM mcr.microsoft.com/dotnet/aspnet:10.0@sha256:48d998547a4ababd526e52f9d11420393ca8671648025978813ec7f46feae8b4
 
 # Curated single version number for the whole app (server, client, libraries).
 # Sourced from the root Directory.Build.props by the caller (see the
