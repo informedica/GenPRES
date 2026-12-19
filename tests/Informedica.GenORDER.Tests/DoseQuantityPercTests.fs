@@ -720,10 +720,12 @@ let rateRuleTests =
                 lazy
                     (Scenarios.amfoWithNaClTwoStrengthsTimed
                      |> Tests.TestOrder.toOrder
-                     |> OrderProcessor.OrderAction.run
-                         Order.ValueCaps.defaults
-                         OrderLogging.noOp
-                         OrderProcessor.OrderAction.calcMinMax
+                     |> fun ord ->
+                         ord
+                         |> OrderProcessor.OrderAction.run
+                             Order.ValueCaps.defaults
+                             OrderLogging.noOp
+                             (ord |> OrderProcessor.OrderAction.calcMinMax)
                      |> Result.bind (
                          OrderProcessor.OrderAction.run
                              Order.ValueCaps.defaults

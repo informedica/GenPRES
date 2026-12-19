@@ -6454,7 +6454,7 @@ module MedianPresetTests =
     let private rate (ord: Order) = ord.Orderable.Dose.Rate |> Rate.toOrdVar
 
 
-    let private presetEffects med = med |> toOrder |> OrderProcessor.OrderAction.presetEffects
+    let private presetActions med = med |> toOrder |> OrderProcessor.OrderAction.presetActions
 
 
     /// The component quantities, the dose quantity and the rate of an order.
@@ -6555,36 +6555,64 @@ module MedianPresetTests =
                         ord |> preset |> Expect.equal "the median preset" (cmpQtys, doseQty, rte)
                     }
 
-                test "morfContNormRate: the preset comes before the norm dose, so the order is solved at 100 mL" {
+                test
+                    "morfContNormRate: a continuous order with a norm rate gets no preset and leaves every volume to choose" {
                     let ord = Scenarios.morfContNormRate |> calculated
 
-                    ord |> Order.isSolved |> Expect.isTrue "solved"
-                    ord |> rate |> valuesOf |> Expect.equal "0,6 mL/uur" [| 3N / 5N |]
+                    ord |> OrderProcessor.OrderAction.gotPreset |> Expect.isFalse "no median preset"
+                    ord |> Order.isSolved |> Expect.isFalse "not solved"
 
                     ord.Orderable.OrderableQuantity
                     |> Quantity.toOrdVar
                     |> valuesOf
-                    |> Expect.equal "100 mL" [| 100N |]
+                    |> Expect.equal "every volume is left" [| 20N; 50N; 100N |]
+
+                    ord
+                    |> item "morfin"
+                    |> _.OrderableConcentration
+                    |> Concentration.toOrdVar
+                    |> OrderVariable.isSolved
+                    |> Expect.isFalse "the morfine concentration is left to choose"
                 }
 
                 test "amfo: the preset of an order whose rate does not wait sets no rate" {
                     Scenarios.amfo
-                    |> presetEffects
-                    |> List.length
-                    |> Expect.equal "only the component quantities" 1
+                    |> presetActions
+                    |> Expect.equal "only the component quantities" [ OrderAction.PresetMedianComponentQuantities ]
                 }
 
-                test "morfContVolumes: a continuous order gets the preset of its component quantities and no rate" {
+                test "morfContVolumes: a continuous order gets no preset of its component quantities and no rate" {
                     let ord = Scenarios.morfContVolumes |> calculated
 
-                    ord |> OrderProcessor.OrderAction.gotPreset |> Expect.isTrue "the median preset"
+                    ord |> OrderProcessor.OrderAction.gotPreset |> Expect.isFalse "no median preset"
 
                     ord
                     |> componentQuantities
-                    |> List.map Array.length
-                    |> Expect.equal "one quantity per component" [ 1; 1 ]
+                    |> List.forall (Array.length >> (<>) 1)
+                    |> Expect.isTrue "no component quantity is set to a single value"
 
                     ord |> rate |> valuesOf |> Expect.isEmpty "no rate is set"
+                }
+
+                test
+                    "morfContFixedRate: a continuous order with a fixed rate leaves the concentration and the item rate" {
+                    let ord = Scenarios.morfContFixedRate |> calculated
+                    let morfin = ord |> item "morfin"
+
+                    ord
+                    |> rate
+                    |> OrderVariable.isSolved
+                    |> Expect.isTrue "the rate is fixed at 1 mL/uur"
+
+                    morfin.OrderableConcentration
+                    |> Concentration.toOrdVar
+                    |> OrderVariable.isSolved
+                    |> Expect.isFalse "the morfine concentration is left to choose"
+
+                    morfin.Dose.Rate
+                    |> Rate.toOrdVar
+                    |> OrderVariable.isSolved
+                    |> Expect.isFalse "the morfine dose rate is left to choose"
                 }
 
                 test
@@ -6628,8 +6656,17 @@ module MedianPresetTests =
                 }
 
                 test "calcMinMax runs the constraints, then the median preset, then the norm dose" {
-                    match OrderProcessor.OrderAction.calcMinMax with
-                    | [ OrderAction.CalcConstraints; OrderAction.PresetMedian; OrderAction.SetNormDose ] -> ()
+                    match Scenarios.tpn |> toOrder |> OrderProcessor.OrderAction.calcMinMax with
+                    | [ OrderAction.CalcConstraints
+                        OrderAction.PresetMedianComponentQuantities
+                        OrderAction.PresetMedianRate
+                        OrderAction.SetNormDose ] -> ()
+                    | actions -> failtest $"not the actions in order: %A{actions}"
+                }
+
+                test "calcMinMax of a continuous order runs no preset actions" {
+                    match Scenarios.morfContVolumes |> toOrder |> OrderProcessor.OrderAction.calcMinMax with
+                    | [ OrderAction.CalcConstraints; OrderAction.SetNormDose ] -> ()
                     | actions -> failtest $"not the actions in order: %A{actions}"
                 }
 
@@ -6650,7 +6687,7 @@ module MedianPresetTests =
                     |> List.length
                     |> Expect.equal "one component" 1
 
-                    med |> presetEffects |> Expect.isEmpty "no effects"
+                    med |> presetActions |> Expect.isEmpty "no preset actions"
                 }
 
                 for name, med in
@@ -6660,7 +6697,7 @@ module MedianPresetTests =
                         "amfoTwoStrengths", Scenarios.amfoTwoStrengths
                     ] do
                     test $"%s{name}: an order with a component in more than one concentration is not preset" {
-                        med |> presetEffects |> Expect.isEmpty "no effects"
+                        med |> presetActions |> Expect.isEmpty "no preset actions"
                         med |> calculated |> Order.isSolved |> Expect.isFalse "not solved"
                     }
 
@@ -6676,7 +6713,7 @@ module MedianPresetTests =
                         |> List.length
                         |> Expect.equal "three components" 3
 
-                        med |> presetEffects |> Expect.isEmpty "no effects"
+                        med |> presetActions |> Expect.isEmpty "no preset actions"
                         med |> calculated |> Order.isSolved |> Expect.isFalse "not solved"
                     }
 

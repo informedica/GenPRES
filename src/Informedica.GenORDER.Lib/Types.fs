@@ -492,10 +492,12 @@ module Types =
         /// Calculates the constraints of an order made from its medication: applies the defined constraints,
         /// solves for min and max, coarsens the increments and stores the result as the calculated constraints.
         | CalcConstraints
-        /// Presets an order with two or more components, each with one concentration, to the median of each
-        /// component quantity, and of the rate when the rate waits for the dose quantity. Changes nothing on any
-        /// other order.
-        | PresetMedian
+        /// Sets each component orderable quantity to its median, one component after the other. When a component
+        /// quantity cannot be set to a median, the order stays as it was.
+        | PresetMedianComponentQuantities
+        /// Sets the dose rate to its median, unless the dose quantity is not a single value. When the median cannot
+        /// be set, the order stays as it was.
+        | PresetMedianRate
         /// Sets the norm dose of an order with a norm dose and at most two components. Changes nothing on any
         /// other order.
         | SetNormDose

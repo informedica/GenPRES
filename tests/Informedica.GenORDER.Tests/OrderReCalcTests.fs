@@ -353,10 +353,10 @@ let tests =
                 }
 
             test
-                "continuous morfine with the median preset: the item rate recalculated offers the rate list without a selected rate" {
-                let ord = Scenarios.morfContVolumes |> processed
+                "continuous morfine without the median preset: the item rate recalculated offers the rate list without a selected rate" {
+                let ord = Scenarios.morfContVolumesTenMg |> processed
 
-                ord |> OrderProcessor.OrderAction.gotPreset |> Expect.isTrue "the median preset"
+                ord |> OrderProcessor.OrderAction.gotPreset |> Expect.isFalse "no median preset"
 
                 match ord |> reCalc (ord |> itemRate) with
                 | Error(_, msgs) -> failtest $"the recalculation: %A{msgs}"
@@ -364,8 +364,9 @@ let tests =
                     reCalced
                     |> rate
                     |> Tests.TestOrder.valuesOf
-                    |> Array.length
-                    |> Expect.equal "the eight rates of 0,3 to 1 mL/uur" 8
+                    |> Expect.equal
+                        "the 54 rates of 0,3 to 5,6 mL/uur, none selected"
+                        [| for n in 3N .. 56N -> n / 10N |]
             }
 
             test
