@@ -304,7 +304,7 @@ let tests engine =
                     refused
                         "a credential with a salt and no hash"
                         "insert into credential_event (user_id, event, pin_salt, wrong_count, at) values ('u', 'pin-set', @salt, 0, 0)"
-                        [ "@salt", box [| 0uy |] ]
+                        [ ("@salt", box [| 0uy |]) ]
 
                     run
                         db

@@ -258,11 +258,11 @@ module SeverityReasonPolicyTests =
                                 Severity.Warning,
                                 Some "b: max 15 mg"
                                 "a name stands alone without a known bound",
-                                [ Some "a", unexplained IsWarning ],
+                                [ (Some "a", unexplained IsWarning) ],
                                 Severity.Warning,
                                 Some "a"
                                 "a severity without a name and a known bound has no reason",
-                                [ None, unexplained IsWarning ],
+                                [ (None, unexplained IsWarning) ],
                                 Severity.Warning,
                                 None
                                 "the same reason is given once",

@@ -1297,7 +1297,9 @@ let slotLaneTests =
                 |> after (LanesMsg.StartSlot("s-1", NutritionCategory.TPN, "r-1"))
                 |> snd
                 |> slotCalls "s-1"
-                |> Expect.equal "one clear, a TPN context" [ OrderViewCommand.ClearAllFilterProperty, tpn, pat, "r-1" ]
+                |> Expect.equal
+                    "one clear, a TPN context"
+                    [ (OrderViewCommand.ClearAllFilterProperty, tpn, pat, "r-1") ]
             }
 
             test "no slot starts while the workbench has no patient" {
@@ -1353,7 +1355,7 @@ let slotLaneTests =
                 |> slotCalls "s-1"
                 |> Expect.equal
                     "the data update restarts the slot"
-                    [ OrderViewCommand.ClearAllFilterProperty, tpn, updated, "r-4" ]
+                    [ (OrderViewCommand.ClearAllFilterProperty, tpn, updated, "r-4") ]
             }
 
             test "an answer lands on its own slot, not on the workbench" {
@@ -1523,7 +1525,7 @@ module SlotPrescribeFixtures =
         { Lanes.initial (Some draft) with
             OrderPlan = shown
             OrderContext = OrderContextState.evaluated patient (twoOrders "paracetamol")
-            Slots = [ "s-1", OrderContextState.evaluated patient (twoOrders "TPN") ]
+            Slots = [ ("s-1", OrderContextState.evaluated patient (twoOrders "TPN")) ]
         }
 
 
@@ -1549,7 +1551,7 @@ let slotPrescribeTests =
             test "the workbench is prescribed with an empty id, and the plan page opens" {
                 let _, effects, steps = prescribing |> Lanes.transition (counter ()) (LanesMsg.Prescribe("o-2", "r-1"))
 
-                steps |> added |> Expect.equal "the paracetamol order o-2" [ "", [| "o-2" |] ]
+                steps |> added |> Expect.equal "the paracetamol order o-2" [ ("", [| "o-2" |]) ]
                 effects
                 |> List.last
                 |> Expect.equal "the plan page opened" LanesEffect.GoToPlanPage
@@ -1782,7 +1784,7 @@ let prescribeLinkedTests =
                 let lanes =
                     { Lanes.initial (Some draft) with
                         OrderPlan = shown
-                        Slots = [ "s-1", atalurenOffered ]
+                        Slots = [ ("s-1", atalurenOffered) ]
                     }
 
                 let lanes, _, _ =

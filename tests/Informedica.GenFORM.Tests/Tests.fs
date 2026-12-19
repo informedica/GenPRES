@@ -2867,7 +2867,7 @@ module ProductNameTests =
 
 
     /// The Formulary row of the KCl fixture with the route INTRA-ARTERIEEL added.
-    let kclArterialRow = kclRow "" @ [ "Routes", "INTRA-ARTERIEEL" ]
+    let kclArterialRow = kclRow "" @ [ ("Routes", "INTRA-ARTERIEEL") ]
 
 
     /// A form route that requires reconstitution of the form of the KCl fixture on the route INTRA-ARTERIEEL only.
@@ -2938,12 +2938,12 @@ module ProductNameTests =
                         }
 
                         test "a route of a medication row that the G-Standaard has already is listed once" {
-                            (build [ kclRow "" @ [ "Routes", "INTRAVENEUS" ] ] [| kcl |] |> single).Routes
+                            (build [ kclRow "" @ [ ("Routes", "INTRAVENEUS") ] ] [| kcl |] |> single).Routes
                             |> Expect.equal "the route once" [| "INTRAVENEUS" |]
                         }
 
                         test "a route of a medication row that the route mapping does not know is left out" {
-                            (build [ kclRow "" @ [ "Routes", "ONBEKEND" ] ] [| kcl |] |> single).Routes
+                            (build [ kclRow "" @ [ ("Routes", "ONBEKEND") ] ] [| kcl |] |> single).Routes
                             |> Expect.equal "the G-Standaard route" [| "INTRAVENEUS" |]
                         }
 
@@ -9680,7 +9680,7 @@ module Tests =
                 [
                     test "typed round-trip: Resolve returns the registered value at 'T" {
                         let k = ResourceKey.create<string[]> "rt"
-                        let reg = Map [ k.Name, ofResult (fun () -> Ok [| "a"; "b" |]) ]
+                        let reg = Map [ (k.Name, ofResult (fun () -> Ok [| "a"; "b" |])) ]
                         let v: string[] = LoadEngine(reg).Resolve k
                         v |> Expect.equal "round-trips" [| "a"; "b" |]
                     }
@@ -9730,11 +9730,11 @@ module Tests =
                         let reg =
                             Map
                                 [
-                                    k.Name,
-                                    (fun _ ->
-                                        Error
-                                            [ ErrorMsg(MessageContent.create MessageKind.LoadFailed [] "boom", None) ]
-                                    )
+                                    (k.Name,
+                                     (fun _ ->
+                                         Error
+                                             [ ErrorMsg(MessageContent.create MessageKind.LoadFailed [] "boom", None) ]
+                                     ))
                                 ]
 
                         let threw =
@@ -9755,7 +9755,7 @@ module Tests =
                                 called <- true
                                 []
 
-                        let reg = Map [ Keys.gStandProvider.Name, derive (fun _ -> fake) ]
+                        let reg = Map [ (Keys.gStandProvider.Name, derive (fun _ -> fake)) ]
                         let gstand: Check.GStandProvider = LoadEngine(reg).Resolve Keys.gStandProvider
                         let out = gstand TestPatient.unknown "paracetamol" "tablet" "iv"
 
@@ -9765,7 +9765,7 @@ module Tests =
 
                     test "ofResultOrDefault: Ok passes the value through without warnings" {
                         let k = kInt "opt-ok"
-                        let reg = Map [ k.Name, ofResultOrDefault "note" -1 (fun () -> Ok 42) ]
+                        let reg = Map [ (k.Name, ofResultOrDefault "note" -1 (fun () -> Ok 42)) ]
                         let eng = LoadEngine reg
 
                         eng.Resolve k |> Expect.equal "value" 42
@@ -9778,25 +9778,25 @@ module Tests =
                         let reg =
                             Map
                                 [
-                                    k.Name,
-                                    ofResultOrDefault
-                                        "not loaded"
-                                        -1
-                                        (fun () ->
-                                            Error
-                                                [
-                                                    ErrorMsg(
-                                                        MessageContent.create MessageKind.LoadFailed [] "boom",
-                                                        None
-                                                    )
-                                                    Warning(
-                                                        MessageContent.create
-                                                            MessageKind.DataNotRead
-                                                            [ "Formulary" ]
-                                                            "meh"
-                                                    )
-                                                ]
-                                        )
+                                    (k.Name,
+                                     ofResultOrDefault
+                                         "not loaded"
+                                         -1
+                                         (fun () ->
+                                             Error
+                                                 [
+                                                     ErrorMsg(
+                                                         MessageContent.create MessageKind.LoadFailed [] "boom",
+                                                         None
+                                                     )
+                                                     Warning(
+                                                         MessageContent.create
+                                                             MessageKind.DataNotRead
+                                                             [ "Formulary" ]
+                                                             "meh"
+                                                     )
+                                                 ]
+                                         ))
                                 ]
 
                         let eng = LoadEngine reg
@@ -10642,19 +10642,19 @@ module Tests =
                         let reg =
                             Map
                                 [
-                                    Keys.renalRuleData.Name,
-                                    renalRuleDataLoader (fun () ->
-                                        Error
-                                            [
-                                                ErrorMsg(
-                                                    MessageContent.create
-                                                        MessageKind.LoadFailed
-                                                        []
-                                                        "the renal sheet is offline",
-                                                    None
-                                                )
-                                            ]
-                                    )
+                                    (Keys.renalRuleData.Name,
+                                     renalRuleDataLoader (fun () ->
+                                         Error
+                                             [
+                                                 ErrorMsg(
+                                                     MessageContent.create
+                                                         MessageKind.LoadFailed
+                                                         []
+                                                         "the renal sheet is offline",
+                                                     None
+                                                 )
+                                             ]
+                                     ))
                                 ]
 
                         (fun () -> LoadEngine(reg).ForceAll()) |> Expect.throws "the load fails"
@@ -18118,13 +18118,13 @@ module Tests =
                             }
 
                             test "reads the cell of the column GPKs" {
-                                parse [ "GPKs", "12345; 67890" ]
+                                parse [ ("GPKs", "12345; 67890") ]
                                 |> Result.map (Array.map _.GPKs)
                                 |> Expect.equal "the GPKs of the row" (Ok [| [| "12345"; "67890" |] |])
                             }
 
                             test "reads the cell of the column Id as a cleaned hash" {
-                                parse [ "Id", " '0687555379E8 " ]
+                                parse [ ("Id", " '0687555379E8 ") ]
                                 |> Result.map (Array.map (_.Id >> HashId.toString))
                                 |> Expect.equal "the id of the row" (Ok [| "0687555379e8" |])
                             }
@@ -18972,7 +18972,7 @@ module Tests =
                                     }
                                 |]
                                 |> productsOf morfineProducts
-                                |> Expect.equal "the product with GPK 2" [ [ "2", [ "21"; "22" ] ] ]
+                                |> Expect.equal "the product with GPK 2" [ [ ("2", [ "21"; "22" ]) ] ]
                             }
 
                             test "the HPKs keep the trade products with one of the HPKs" {
@@ -18984,7 +18984,7 @@ module Tests =
                                     }
                                 |]
                                 |> productsOf morfineProducts
-                                |> Expect.equal "the product with GPK 2 and HPK 22" [ [ "2", [ "22" ] ] ]
+                                |> Expect.equal "the product with GPK 2 and HPK 22" [ [ ("2", [ "22" ]) ] ]
                             }
 
                             test "a component other than the generic keeps every product" {
@@ -18997,7 +18997,7 @@ module Tests =
                                     }
                                 |]
                                 |> productsOf (Array.append morfineProducts [| product "glucose" "9" [ "91" ] |])
-                                |> Expect.equal "the glucose product" [ [ "9", [ "91" ] ] ]
+                                |> Expect.equal "the glucose product" [ [ ("9", [ "91" ]) ] ]
                             }
                         ]
 

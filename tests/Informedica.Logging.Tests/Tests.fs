@@ -276,7 +276,7 @@ module Tests =
                     }
 
                     test "createWithFallback should use fallback for unknown types" {
-                        let formatters = [ typeof<TestMessage>, (fun (msg: IMessage) -> (msg :?> TestMessage).Text) ]
+                        let formatters = [ (typeof<TestMessage>, (fun (msg: IMessage) -> (msg :?> TestMessage).Text)) ]
 
                         let fallback = fun msg -> $"Fallback: {msg.GetType().Name}"
                         let formatter = MessageFormatter.createWithFallback formatters fallback
@@ -350,13 +350,13 @@ module Tests =
                     test "should format discriminated union with simple cases" {
                         let formatters =
                             [
-                                typeof<LogEventMessage>,
-                                (fun (msg: IMessage) ->
-                                    match msg :?> LogEventMessage with
-                                    | InfoEvent message -> $"INFO: {message}"
-                                    | WarnEvent(message, code) -> $"WARN[{code}]: {message}"
-                                    | ErrorEvent(message, code, details) -> $"ERROR[{code}]: {message} - {details}"
-                                )
+                                (typeof<LogEventMessage>,
+                                 (fun (msg: IMessage) ->
+                                     match msg :?> LogEventMessage with
+                                     | InfoEvent message -> $"INFO: {message}"
+                                     | WarnEvent(message, code) -> $"WARN[{code}]: {message}"
+                                     | ErrorEvent(message, code, details) -> $"ERROR[{code}]: {message} - {details}"
+                                 ))
                             ]
 
                         let formatter = MessageFormatter.create formatters
@@ -384,13 +384,13 @@ module Tests =
 
                         let formatters =
                             [
-                                typeof<SystemMessage>,
-                                (fun (msg: IMessage) ->
-                                    match msg :?> SystemMessage with
-                                    | StartupMessage version -> $"STARTUP: Version {version}"
-                                    | ShutdownMessage reason -> $"SHUTDOWN: {reason}"
-                                    | ConfigMessage logEvent -> $"CONFIG: {formatLogEvent logEvent}"
-                                )
+                                (typeof<SystemMessage>,
+                                 (fun (msg: IMessage) ->
+                                     match msg :?> SystemMessage with
+                                     | StartupMessage version -> $"STARTUP: Version {version}"
+                                     | ShutdownMessage reason -> $"SHUTDOWN: {reason}"
+                                     | ConfigMessage logEvent -> $"CONFIG: {formatLogEvent logEvent}"
+                                 ))
                             ]
 
                         let formatter = MessageFormatter.create formatters
@@ -425,15 +425,15 @@ module Tests =
 
                         let formatters =
                             [
-                                typeof<ComplexMessage>,
-                                (fun (msg: IMessage) ->
-                                    match msg :?> ComplexMessage with
-                                    | Simple text -> $"SIMPLE: {text}"
-                                    | WithLogEvent logEvent -> $"LOG: {formatLogEvent logEvent}"
-                                    | WithSystem sysMsg -> $"SYS: {formatSystemMessage sysMsg}"
-                                    | Compound(logEvent, sysMsg) ->
-                                        $"COMPOUND: {formatLogEvent logEvent} | {formatSystemMessage sysMsg}"
-                                )
+                                (typeof<ComplexMessage>,
+                                 (fun (msg: IMessage) ->
+                                     match msg :?> ComplexMessage with
+                                     | Simple text -> $"SIMPLE: {text}"
+                                     | WithLogEvent logEvent -> $"LOG: {formatLogEvent logEvent}"
+                                     | WithSystem sysMsg -> $"SYS: {formatSystemMessage sysMsg}"
+                                     | Compound(logEvent, sysMsg) ->
+                                         $"COMPOUND: {formatLogEvent logEvent} | {formatSystemMessage sysMsg}"
+                                 ))
                             ]
 
                         let formatter = MessageFormatter.create formatters
@@ -456,11 +456,11 @@ module Tests =
                     test "should handle inheritance-like behavior with interfaces" {
                         let formatters =
                             [
-                                typeof<BaseMessage>,
-                                (fun (msg: IMessage) ->
-                                    let baseMsg = msg :?> BaseMessage
-                                    $"BASE: {baseMsg.GetDescription()}"
-                                )
+                                (typeof<BaseMessage>,
+                                 (fun (msg: IMessage) ->
+                                     let baseMsg = msg :?> BaseMessage
+                                     $"BASE: {baseMsg.GetDescription()}"
+                                 ))
                             ]
 
                         let formatter = MessageFormatter.create formatters
@@ -544,13 +544,13 @@ module Tests =
                     test "should handle multiple formatters for same discriminated union type" {
                         let formatters =
                             [
-                                typeof<LogEventMessage>,
-                                (fun (msg: IMessage) ->
-                                    match msg :?> LogEventMessage with
-                                    | InfoEvent message -> $"📝 {message}"
-                                    | WarnEvent(message, code) -> $"⚠️ [{code}] {message}"
-                                    | ErrorEvent(message, code, details) -> $"❌ [{code}] {message}: {details}"
-                                )
+                                (typeof<LogEventMessage>,
+                                 (fun (msg: IMessage) ->
+                                     match msg :?> LogEventMessage with
+                                     | InfoEvent message -> $"📝 {message}"
+                                     | WarnEvent(message, code) -> $"⚠️ [{code}] {message}"
+                                     | ErrorEvent(message, code, details) -> $"❌ [{code}] {message}: {details}"
+                                 ))
                             ]
 
                         let formatter = MessageFormatter.create formatters
@@ -573,12 +573,12 @@ module Tests =
                     test "should handle fallback for unregistered discriminated union types" {
                         let formatters =
                             [
-                                typeof<LogEventMessage>,
-                                (fun (msg: IMessage) ->
-                                    match msg :?> LogEventMessage with
-                                    | InfoEvent message -> $"LOG: {message}"
-                                    | _ -> "LOG: Other event"
-                                )
+                                (typeof<LogEventMessage>,
+                                 (fun (msg: IMessage) ->
+                                     match msg :?> LogEventMessage with
+                                     | InfoEvent message -> $"LOG: {message}"
+                                     | _ -> "LOG: Other event"
+                                 ))
                             ]
 
                         let fallback = fun (msg: IMessage) -> $"UNKNOWN: {msg.GetType().Name}"
@@ -610,15 +610,15 @@ module Tests =
                     test "should handle null or exception cases in discriminated union formatters" {
                         let formatters =
                             [
-                                typeof<LogEventMessage>,
-                                (fun (msg: IMessage) ->
-                                    match msg :?> LogEventMessage with
-                                    | InfoEvent message when String.IsNullOrEmpty(message) -> "EMPTY INFO"
-                                    | InfoEvent message -> $"INFO: {message}"
-                                    | WarnEvent(_, code) when code < 0 -> "INVALID WARN CODE"
-                                    | WarnEvent(message, code) -> $"WARN[{code}]: {message}"
-                                    | ErrorEvent(message, code, details) -> $"ERROR[{code}]: {message} - {details}"
-                                )
+                                (typeof<LogEventMessage>,
+                                 (fun (msg: IMessage) ->
+                                     match msg :?> LogEventMessage with
+                                     | InfoEvent message when String.IsNullOrEmpty(message) -> "EMPTY INFO"
+                                     | InfoEvent message -> $"INFO: {message}"
+                                     | WarnEvent(_, code) when code < 0 -> "INVALID WARN CODE"
+                                     | WarnEvent(message, code) -> $"WARN[{code}]: {message}"
+                                     | ErrorEvent(message, code, details) -> $"ERROR[{code}]: {message} - {details}"
+                                 ))
                             ]
 
                         let formatter = MessageFormatter.create formatters

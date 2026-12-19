@@ -330,12 +330,12 @@ let sessionTests engine =
                         insertRow
                             db
                             "insert into session_seen (session_id, at) values ('s-1', @at)"
-                            [ "@at", box (SqlSessions.ms later) ]
+                            [ ("@at", box (SqlSessions.ms later)) ]
 
                         insertRow
                             db
                             "insert into session_seen (session_id, at) values ('s-1', @at)"
-                            [ "@at", box (SqlSessions.ms (t0.AddMinutes 1.0)) ]
+                            [ ("@at", box (SqlSessions.ms (t0.AddMinutes 1.0))) ]
 
                         match loadedSession db "s-1" with
                         | Some(Choice1Of2(Ok session)) ->
@@ -364,7 +364,7 @@ let sessionTests engine =
                         insertRow
                             db
                             "insert into session_ending (session_id, ending, at) values ('s-2', 'closed', @at)"
-                            [ "@at", box (SqlSessions.ms t0) ]
+                            [ ("@at", box (SqlSessions.ms t0)) ]
 
                         match loadedSession db "s-1" with
                         | Some(Choice2Of2(Some(SessionEnding.SupersededByLaunch, _))) -> ()
@@ -402,7 +402,7 @@ let sessionTests engine =
                         insertRow
                             db
                             "insert into session_acknowledged (session_id, at) values ('s-3', @at)"
-                            [ "@at", box (SqlSessions.ms t0) ]
+                            [ ("@at", box (SqlSessions.ms t0)) ]
 
                         match loadedSession db "s-1" with
                         | Some(Choice2Of2(Some(SessionEnding.WrongPinLimit, _))) -> ()
@@ -438,7 +438,7 @@ let sessionTests engine =
                         insertRow
                             db
                             "insert into session_ending (session_id, ending, at) values ('s-1', 'wrong-pin-limit', @at)"
-                            [ "@at", box (SqlSessions.ms t0) ]
+                            [ ("@at", box (SqlSessions.ms t0)) ]
 
                         match loadedSession db "s-1" with
                         | Some(Choice2Of2(Some(SessionEnding.WrongPinLimit, _))) -> ()
@@ -448,7 +448,7 @@ let sessionTests engine =
                         insertRow
                             db
                             "insert into session_acknowledged (session_id, at) values ('s-1', @at)"
-                            [ "@at", box (SqlSessions.ms t0) ]
+                            [ ("@at", box (SqlSessions.ms t0)) ]
 
                         match loadedSession db "s-1" with
                         | Some(Choice2Of2 None) -> ()
@@ -466,7 +466,7 @@ let sessionTests engine =
                         insertRow
                             db
                             "insert into session_ending (session_id, ending, at) values ('s-1', 'left-the-building', @at)"
-                            [ "@at", box (SqlSessions.ms t0) ]
+                            [ ("@at", box (SqlSessions.ms t0)) ]
 
                         match loadedSession db "s-1" with
                         | Some(Choice2Of2(Some(SessionEnding.Unreadable, at))) -> at |> Expect.equal "when it ended" t0
@@ -936,8 +936,8 @@ let writerTests engine =
 
                         for columns, values, parameters in
                             [
-                                ("ehr_data", "@ehr", [ "@ehr", box ehr ])
-                                ("ehr_json_version", "@v", [ "@v", box SqlEhrPatient.ehrPatientJsonVersion ])
+                                ("ehr_data", "@ehr", [ ("@ehr", box ehr) ])
+                                ("ehr_json_version", "@v", [ ("@v", box SqlEhrPatient.ehrPatientJsonVersion) ])
                             ] do
                             refused
                                 $"insert into session_opened_with (session_id, act, opened_token, %s{columns}, at) values ('s-1', 'opened', 't', %s{values}, @at)"
@@ -1657,7 +1657,7 @@ let credentialLoadTests engine =
 
                         // and a server that still held it does not continue it either: an attempt
                         // another server dropped is gone, whatever this one has in memory
-                        let held = { emptyState with Enrolments = Map.ofList [ "a-1", enrolmentOf "a-1" "no-pin" ] }
+                        let held = { emptyState with Enrolments = Map.ofList [ ("a-1", enrolmentOf "a-1" "no-pin") ] }
 
                         SqlSessions.withEnrolment conn t0 "a-1" held
                         |> fun s ->
@@ -2216,7 +2216,7 @@ let auditTests engine =
                 |> List.map (fun e -> e.Action, e.SessionId, e.Actor)
                 |> Expect.equal
                     "the open alone, by whom and to which Session"
-                    [ "session-opened", Some "s-1", Some "user-1" ]
+                    [ ("session-opened", Some "s-1", Some "user-1") ]
             }
 
             test "a launch is timed by the request, not by the Launch's expiry" {
@@ -2224,7 +2224,7 @@ let auditTests engine =
 
                 SqlSessions.auditOf t0 [ Session.RecordLaunch launch ]
                 |> List.map (fun e -> e.Action, e.At)
-                |> Expect.equal "the time the launch was made" [ "launched", t0 ]
+                |> Expect.equal "the time the launch was made" [ ("launched", t0) ]
 
                 launch.Expiry |> Expect.notEqual "which is not when it runs out" t0
             }
@@ -2238,10 +2238,10 @@ let auditTests engine =
                 |> List.map (fun e -> e.Action, e.Outcome, e.Detail)
                 |> Expect.equal
                     "the refusal, by the word the store holds it under"
-                    [ "launch", "refused", Some """{"refusal":"wrong-patient"}""" ]
+                    [ ("launch", "refused", Some """{"refusal":"wrong-patient"}""") ]
 
                 audited [ Session.RecordLaunchOutcome("n-1", LaunchResult.Enrolling "a-1", t0) ]
-                |> Expect.equal "the launch suspended into enrolment" [ "enrolling", "ok" ]
+                |> Expect.equal "the launch suspended into enrolment" [ ("enrolling", "ok") ]
             }
 
             test "a signature is audited by the version it wrote, in the Session that made it" {
@@ -2264,7 +2264,7 @@ let auditTests engine =
                 |> List.map (fun e -> e.Action, e.SessionId, e.Actor)
                 |> Expect.equal
                     "the signature, once, naming the Session the rest of the request named"
-                    [ "signed", Some "s-1", Some Store.prescriber.UserId ]
+                    [ ("signed", Some "s-1", Some Store.prescriber.UserId) ]
             }
 
             test "a refused signature is audited by itself, by the word of the refusal" {
@@ -2274,7 +2274,7 @@ let auditTests engine =
                         Session.RememberAnswer("s-1", "k-1", SigningOutcome.Refused SigningRefusal.PinLimit, t0)
                     ]
                 |> List.map (fun e -> e.Action, e.Outcome, e.Detail)
-                |> Expect.equal "the refusal" [ "sign", "refused", Some """{"refusal":"pin-limit"}""" ]
+                |> Expect.equal "the refusal" [ ("sign", "refused", Some """{"refusal":"pin-limit"}""") ]
             }
 
             test "a PIN set, a code mailed and a code entered wrongly each say who" {
@@ -2305,7 +2305,7 @@ let auditTests engine =
                 |> List.map (fun e -> e.Action, e.SessionId, e.Detail)
                 |> Expect.equal
                     "the ending, once"
-                    [ "session-ended", Some "s-1", Some """{"ending":"wrong-pin-limit"}""" ]
+                    [ ("session-ended", Some "s-1", Some """{"ending":"wrong-pin-limit"}""") ]
             }
 
             test "a challenge issued and a notice told are acts of their own" {
@@ -2314,14 +2314,14 @@ let auditTests engine =
                         Session.RecordSeen("s-1", t0)
                         Session.WriteChallenge("s-1", challengeOf "c-1", t0)
                     ]
-                |> Expect.equal "the challenge" [ "challenge-issued", "ok" ]
+                |> Expect.equal "the challenge" [ ("challenge-issued", "ok") ]
 
                 audited
                     [
                         Session.RecordSeen("s-1", t0)
                         Session.WriteNotice("s-1", noticeOf "c-1" None, t0)
                     ]
-                |> Expect.equal "the notice" [ "notice-told", "ok" ]
+                |> Expect.equal "the notice" [ ("notice-told", "ok") ]
             }
 
             test "a version opened is audited, though no write of it is its own" {
@@ -2335,7 +2335,7 @@ let auditTests engine =
                         Session.RecordOpenedWith("s-1", withAct SessionAct.VersionOpened, t0)
                     ]
                 |> List.map (fun e -> e.Action, e.SessionId, e.Actor)
-                |> Expect.equal "the version opened" [ "version-opened", Some "s-1", Some "user-1" ]
+                |> Expect.equal "the version opened" [ ("version-opened", Some "s-1", Some "user-1") ]
             }
 
             test "a refresh is told as a refresh, not as a version opened" {

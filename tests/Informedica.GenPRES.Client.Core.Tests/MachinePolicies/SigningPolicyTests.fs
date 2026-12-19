@@ -144,7 +144,7 @@ let tests =
                                     }
                             |]
 
-                plan [ "paracetamol", false ]
+                plan [ ("paracetamol", false) ]
                 |> SigningPolicy.notRecalculatedSentence named
                 |> Expect.isNone "every order calculated"
 
@@ -344,7 +344,7 @@ let tests =
 
                         noticeRows Localization.Dutch named estimated (notice (Some(weighed 28000<gram>)))
                         |> List.map (fun r -> r.Plan, r.Ehr)
-                        |> Expect.equal "estimated beside measured" [ "28 kg (<Patient Estimated>)", "28 kg" ]
+                        |> Expect.equal "estimated beside measured" [ ("28 kg (<Patient Estimated>)", "28 kg") ]
                     }
 
                     test "the gestational age is in words, as in the patient line" {

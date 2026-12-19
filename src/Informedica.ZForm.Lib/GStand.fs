@@ -153,7 +153,7 @@ module GStand =
     let mapFreqToValueUnit (freq: ZIndexTypes.RuleFrequency) =
         let map vu =
             match
-                [ 2N, ValueUnit.freqUnitPerNday 3N, ValueUnit.freqUnitPerNHour 36N ]
+                [ (2N, ValueUnit.freqUnitPerNday 3N, ValueUnit.freqUnitPerNHour 36N) ]
                 |> List.tryFind (fun (f, u, _) -> f |> ValueUnit.createSingle u = vu)
             with
             | Some(_, _, u) -> vu |> ValueUnit.convertTo u

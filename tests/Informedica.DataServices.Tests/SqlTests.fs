@@ -127,7 +127,7 @@ let tests =
             }
 
             testTask "a query without a column of its contract fails, also without rows" {
-                use reader = reader [ "Login", typeof<string> ] []
+                use reader = reader [ ("Login", typeof<string>) ] []
 
                 let! result =
                     Sql.run (TimeSpan.FromSeconds 5.) (Sql.readRows Queries.activePatient Sql.activePatientRow reader)
@@ -238,8 +238,8 @@ let userTests =
                 [
                     [ "jan", Some " 1234567 "; "jan", Some "7654321" ]
                     [ "jan", None; "jan", Some "7654321" ]
-                    [ "jan", Some " " ]
-                    [ "jan", None ]
+                    [ ("jan", Some " ") ]
+                    [ ("jan", None) ]
                     []
                 ]
                 |> List.map UserRegistry.firstPatient

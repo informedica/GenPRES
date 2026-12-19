@@ -118,7 +118,7 @@ let challengeOver (read: Informedica.GenCore.Lib.Patients.Patient option) : Sess
 let signedIn zone at (record: string * Session.SessionRecord) (challenge: Session.Challenge) =
     let sid, _ = record
 
-    let state = { Store.stateOf [ record ] [] with Challenges = Map.ofList [ sid, challenge ] }
+    let state = { Store.stateOf [ record ] [] with Challenges = Map.ofList [ (sid, challenge) ] }
 
     let state, answer, _ =
         Session.Ports.commit
@@ -257,7 +257,7 @@ let localDateTests =
                                 OpenedAt = lateEvening
                                 Seen = lateEvening
                             }
-                        let state = Store.stateOf [ sid, record ] []
+                        let state = Store.stateOf [ (sid, record) ] []
 
                         let _, outcome, _ =
                             Session.Ports.challenge
