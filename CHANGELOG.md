@@ -1,5 +1,5 @@
 ---
-last_commit_released: 925e929ac5d2a3852d41d5591686e4c552e8baf3
+last_commit_released: 6f9bf35fc489afbf2567fd9c97cd399af2bce075
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,15 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.80 - 2026-12-19
+
+### 🐞 Bug Fixes
+
+* *(client)* Write item doses with three digits ([538f6b42](https://github.com/informedica/GenPRES/commit/538f6b4238934a61bc9be4c8c0c1c15ed36387ba))
+* *(genorder)* Give continuous orders no median preset ([75202d04](https://github.com/informedica/GenPRES/commit/75202d04f20d07272aef3978b355a9067311c04e))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/925e929ac5d2a3852d41d5591686e4c552e8baf3..6f9bf35fc489afbf2567fd9c97cd399af2bce075)</small></strong>
 
 ## 0.1.2-alpha.79 - 2026-12-18
 
