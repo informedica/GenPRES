@@ -2001,7 +2001,7 @@ let morfContWithNaClOneStrength =
 
 
 /// The morfCont in 20, 50 or 100 mL, with the morfine in one strength, 10 mg/mL, and no exact morfine quantity. Each
-/// component has one concentration, so the continuous order gets the median preset of its component quantities.
+/// component has one concentration. The order is continuous, so it gets no median preset.
 let morfContVolumes =
     { morfCont with Quantities = [| 20N; 50N; 100N |] |> ValueUnit.withUnit Units.Volume.milliLiter |> Some }
     |> mapSubstances
@@ -2013,6 +2013,24 @@ let morfContVolumes =
                     |> ValueUnit.withUnit (Units.Mass.milliGram |> ValueUnit.per Units.Volume.milliLiter)
                     |> Some
                 Dilution = sub.Dilution |> Option.map (fun d -> { d with Quantity = MinMax.empty })
+            }
+        )
+
+
+/// morfContVolumes with 10 mg morfine, so the concentration follows from the volume: 0,5, 0,2 or 0,1 mg/mL.
+let morfContVolumesTenMg =
+    morfContVolumes
+    |> mapSubstances
+        "morfine"
+        (fun sub ->
+            { sub with
+                Dilution =
+                    sub.Dilution
+                    |> Option.map (fun d ->
+                        { d with
+                            Quantity = 10N |> ValueUnit.singleWithUnit Units.Mass.milliGram |> MinMax.createExact
+                        }
+                    )
             }
         )
 
@@ -2038,8 +2056,24 @@ let morfContWithNormRate normRate =
         )
 
 
-/// morfContWithNormRate at 20 microg/kg/uur: an order that gets both the median preset and the norm dose.
+/// morfContWithNormRate at 20 microg/kg/uur: a continuous order with a norm rate, which gets no median preset.
 let morfContNormRate = morfContWithNormRate 20N
+
+
+/// morfContVolumes with the orderable dose rate fixed at 1 mL/uur, as the standard infusions of a neonatal patient
+/// set it. The morfine concentration and the morfine dose rate are left to choose.
+let morfContFixedRate =
+    { morfContVolumes with
+        Dose =
+            { DoseLimit.limit with
+                DoseLimitTarget = OrderableLimitTarget
+                Rate =
+                    1N
+                    |> ValueUnit.singleWithUnit (Units.Volume.milliLiter |> ValueUnit.per Units.Time.hour)
+                    |> MinMax.createExact
+            }
+            |> Some
+    }
 
 
 /// The amfo with NaCl 0,9%, the amfotericine b liposomaal in two strengths, 2 and 4 mg/mL, as a timed
