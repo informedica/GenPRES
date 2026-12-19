@@ -20,6 +20,20 @@ a deliberate, reviewed edit to `global.json`.
 1. Fork this repository
 2. Clone your fork locally
 3. Configure the environment as described in [Environment Configuration](#environment-configuration)
+4. Run `dotnet tool restore` to install the local tools of `.config/dotnet-tools.json`
+
+#### The F# language MCP server
+
+The shared `.mcp.json` starts the MCP server fslangmcp, a local tool, on `GenPRES.sln` for an AI coding agent
+such as Claude Code. The server needs FsAutoComplete as a global tool. Read the
+[runtime dependency notes](https://github.com/Neftedollar/FsLangMCP#dependency-security-and-updates) first:
+the bootstrap installs or downgrades the global FsAutoComplete, ProjInfo and Fantomas tools to the versions that
+fslangmcp pins.
+
+```bash
+dotnet tool restore
+dotnet fslangmcp --bootstrap-tools
+```
 
 ### Start the application
 

@@ -42,6 +42,9 @@
 !.fantomasignore
 !.markdownlint-cli2.jsonc
 
+# Add the MCP servers for AI coding agents
+!.mcp.json
+
 # Add env example for onboarding
 !.env.example
 
