@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "fslangmcp": {
+      "type": "stdio",
+      "command": "dotnet",
+      "args": ["fslangmcp", "--project", "GenPRES.sln"]
+    },
+    "chrome-devtools": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@latest"]
+    },
+    "genpres": {
+      "type": "stdio",
+      "command": "dotnet",
+      "args": [
+        "run",
+        "--project",
+        "src/Informedica.MCP.Server/Informedica.MCP.Server.fsproj",
+        "--no-build"
+      ]
+    }
+  }
+}
