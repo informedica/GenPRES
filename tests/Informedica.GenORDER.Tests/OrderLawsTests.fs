@@ -116,7 +116,7 @@ let fixtures =
 
                 let created =
                     ord
-                    |> run OrderProcessor.OrderAction.calcMinMax
+                    |> run (ord |> OrderProcessor.OrderAction.calcMinMax)
                     |> Result.defaultWith (fun e -> failtest $"%s{name} not created: %s{e}")
 
                 let valued =
@@ -144,7 +144,7 @@ let tests =
                     for name, ord, created, valued, solved in fixtures.Value do
                         for cmd, action, before in
                             [
-                                CalcMinMax, OrderProcessor.OrderAction.calcMinMax, ord
+                                CalcMinMax, ord |> OrderProcessor.OrderAction.calcMinMax, ord
                                 CalcValues, [ OrderAction.CalcValues ], created
                                 ReCalcValues, [ OrderAction.Reset ], solved
                             ] do
@@ -314,10 +314,11 @@ let tests =
 /// than one value: created, every variable set back to its calculated constraints, and the values
 /// made.
 let hydrocortisonBeforeNormDose (med: Medication) =
+    let ord = med |> Tests.TestOrder.toOrder
+
     let created =
-        med
-        |> Tests.TestOrder.toOrder
-        |> run OrderProcessor.OrderAction.calcMinMax
+        ord
+        |> run (ord |> OrderProcessor.OrderAction.calcMinMax)
         |> Result.defaultWith (fun e -> failtest $"not created: %s{e}")
         |> OrderProcessor.OrderEffect.run
             caps
