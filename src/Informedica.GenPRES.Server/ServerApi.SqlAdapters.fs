@@ -666,7 +666,7 @@ module SqlSessions =
             from launch_record l left join launch_outcome o on o.nonce = l.nonce
             where {column} = @value
             """
-            [ "@value", box value ]
+            [ ("@value", box value) ]
             (fun r ->
                 {|
                     Nonce = r.GetString 0
@@ -739,7 +739,7 @@ module SqlSessions =
             select version_id, head_id, opened_token, act, ehr_json_version, ehr_data
             from session_opened_with where session_id = @sid order by id desc limit 1
             """
-            [ "@sid", box sid ]
+            [ ("@sid", box sid) ]
             (fun r ->
                 {|
                     VersionId = textOrNull r 0
@@ -756,7 +756,7 @@ module SqlSessions =
         rows
             conn
             "select at from session_seen where session_id = @sid order by id desc limit 1"
-            [ "@sid", box sid ]
+            [ ("@sid", box sid) ]
             (fun r -> at (r.GetInt64 0))
         |> List.tryHead
 
@@ -766,7 +766,7 @@ module SqlSessions =
     /// acknowledged Session is gone and has no ending.
     let loadEnding (conn: DbConnection) (sid: string) (login: string option) (id: int64) =
         let acknowledged =
-            rows conn "select 1 from session_acknowledged where session_id = @sid" [ "@sid", box sid ] ignore
+            rows conn "select 1 from session_acknowledged where session_id = @sid" [ ("@sid", box sid) ] ignore
             |> List.isEmpty
             |> not
 
@@ -774,7 +774,7 @@ module SqlSessions =
             rows
                 conn
                 "select ending, at from session_ending where session_id = @sid"
-                [ "@sid", box sid ]
+                [ ("@sid", box sid) ]
                 (fun r -> r.GetString 0, at (r.GetInt64 1))
             |> List.tryHead
 
@@ -835,7 +835,7 @@ module SqlSessions =
             select id, login, user_id, user_display, user_role, patient_id, key_thumbprint, opened_at
             from session where session_id = @sid
             """
-            [ "@sid", box sid ]
+            [ ("@sid", box sid) ]
             (fun r ->
                 {|
                     Id = r.GetInt64 0
@@ -1545,11 +1545,11 @@ module SqlSessions =
                 Enrolments = attempts |> List.map (fun a -> a.Attempt, a) |> Map.ofList
                 Codes =
                     loadCode conn now e.UserId
-                    |> Option.map (fun code -> Map.ofList [ e.UserId, code ])
+                    |> Option.map (fun code -> Map.ofList [ (e.UserId, code) ])
                     |> Option.defaultValue Map.empty
                 Credentials =
                     loadCredential conn e.UserId
-                    |> Option.map (fun c -> Map.ofList [ e.UserId, c ])
+                    |> Option.map (fun c -> Map.ofList [ (e.UserId, c) ])
                     |> Option.defaultValue Map.empty
             }
 

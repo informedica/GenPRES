@@ -815,7 +815,7 @@ module Tests =
 
                         (pat.Weight.Actual |> List.map (fun w -> w.Date, Some w.Weight),
                          pat.Height.Actual |> List.map (fun h -> h.Date, Some h.Height))
-                        |> Expect.equal "12.34 kg and 87.5 cm" ([ None, kg 12.34m ], [ None, cm 87.5m ])
+                        |> Expect.equal "12.34 kg and 87.5 cm" ([ (None, kg 12.34m) ], [ (None, cm 87.5m) ])
                     }
 
                     test "the answer gives the weight GenCORE uses, rounded or estimated" {
@@ -1159,13 +1159,13 @@ module Tests =
                     }
 
                     testTask "get_order_context_filter_options with only an age binds and answers" {
-                        let! r = callTool "get_order_context_filter_options" [ "ageYears", box 6 ]
+                        let! r = callTool "get_order_context_filter_options" [ ("ageYears", box 6) ]
 
                         r |> answerText |> Expect.stringContains "the options are serialized" "Generics"
                     }
 
                     testTask "create_order_context without its optional arguments binds" {
-                        let! r = callTool "create_order_context" [ "ageYears", box 6 ]
+                        let! r = callTool "create_order_context" [ ("ageYears", box 6) ]
 
                         // the empty rules give a summary with no scenarios, not the SDK's invocation failure
                         r

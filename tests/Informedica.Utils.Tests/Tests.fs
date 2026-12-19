@@ -2902,7 +2902,7 @@ module Tests =
                 let items = shared |> List.map (fun s -> $"<si><t>%s{s}</t></si>") |> String.concat ""
 
                 [
-                    "_rels/.rels", relationshipsXml [ "rId1", "officeDocument", $"%s{folder}/workbook.xml" ]
+                    "_rels/.rels", relationshipsXml [ ("rId1", "officeDocument", $"%s{folder}/workbook.xml") ]
                     $"%s{folder}/workbook.xml",
                     $"""<?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets>%s{sheetEntries}</sheets></workbook>"""
                     $"%s{folder}/_rels/workbook.xml.rels",
@@ -3077,7 +3077,7 @@ module Tests =
                                     """<row r="1"><c r="A1" t="s"><v>0</v></c><c r="B1"><v>2.0</v></c></row>"""
 
                             test "the workbook is found through _rels/.rels in another folder" {
-                                Fixture.parts "book" [ "First", sheet ] [ "GPKODE" ]
+                                Fixture.parts "book" [ ("First", sheet) ] [ "GPKODE" ]
                                 |> Fixture.package
                                 |> Xlsx.read
                                 |> Result.map (Map.find "First" >> _.Rows)
@@ -3085,7 +3085,7 @@ module Tests =
                             }
 
                             test "a package without _rels/.rels gives an error" {
-                                Fixture.parts "xl" [ "First", sheet ] [ "GPKODE" ]
+                                Fixture.parts "xl" [ ("First", sheet) ] [ "GPKODE" ]
                                 |> List.filter (fst >> (<>) "_rels/.rels")
                                 |> Fixture.package
                                 |> Xlsx.read
@@ -3093,7 +3093,7 @@ module Tests =
                             }
 
                             test "a package without the office document gives an error" {
-                                Fixture.parts "xl" [ "First", sheet ] [ "GPKODE" ]
+                                Fixture.parts "xl" [ ("First", sheet) ] [ "GPKODE" ]
                                 |> List.filter (fst >> (<>) "xl/workbook.xml")
                                 |> Fixture.package
                                 |> Xlsx.read
@@ -3141,7 +3141,7 @@ module Tests =
                             }
 
                             test "a hidden row with text is counted, an empty hidden row is not" {
-                                Fixture.workbook [ "Formulary", Fixture.formulary ] Fixture.shared
+                                Fixture.workbook [ ("Formulary", Fixture.formulary) ] Fixture.shared
                                 |> Xlsx.read
                                 |> Result.map (Map.find "Formulary" >> _.HiddenRows)
                                 |> Expect.equal "one hidden row" (Ok 1)
@@ -3150,9 +3150,9 @@ module Tests =
                             test "an empty formatted cell beyond the data does not widen the rows" {
                                 Fixture.workbook
                                     [
-                                        "Wide",
-                                        Fixture.sheetXml
-                                            """<row r="1"><c r="A1"><v>1</v></c><c r="XFD1" s="1"/></row><row r="2"><c r="B2"><v>2</v></c><c r="C2" s="1"/></row>"""
+                                        ("Wide",
+                                         Fixture.sheetXml
+                                             """<row r="1"><c r="A1"><v>1</v></c><c r="XFD1" s="1"/></row><row r="2"><c r="B2"><v>2</v></c><c r="C2" s="1"/></row>""")
                                     ]
                                     []
                                 |> Xlsx.read
@@ -3253,9 +3253,9 @@ module Tests =
                                 try
                                     XlsxTests.Fixture.workbook
                                         [
-                                            "Units",
-                                            XlsxTests.Fixture.sheetXml
-                                                """<row r="1"><c r="A1" t="s"><v>0</v></c></row>"""
+                                            ("Units",
+                                             XlsxTests.Fixture.sheetXml
+                                                 """<row r="1"><c r="A1" t="s"><v>0</v></c></row>""")
                                         ]
                                         [ "Unit" ]
                                     |> fun bytes -> IO.File.WriteAllBytes(path, bytes)

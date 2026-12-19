@@ -1793,7 +1793,7 @@ module MedicationTextYamlTests =
         }
 
 
-    let all = records @ [ "losslessMedication", losslessMedication ]
+    let all = records @ [ ("losslessMedication", losslessMedication) ]
 
 
     /// The medication with every limit targeted as its place gives it: the orderable at

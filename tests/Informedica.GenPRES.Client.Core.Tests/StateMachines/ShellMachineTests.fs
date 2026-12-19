@@ -239,10 +239,10 @@ let tests =
                         |> Expect.equal
                             "seeded"
                             [
-                                Informedica.GenPRES.Shared.Types.SeedSource.Url,
-                                Some "pijn",
-                                Some "paracetamol",
-                                Some "or"
+                                (Informedica.GenPRES.Shared.Types.SeedSource.Url,
+                                 Some "pijn",
+                                 Some "paracetamol",
+                                 Some "or")
                             ]
                     }
                 ]

@@ -28,8 +28,8 @@ let tests =
                 |> Expect.equal "pairs" [ "a", "1"; "b", "x y"; "c", "p q"; "d", ""; "e", "" ]
 
                 query "?md=a%3Db"
-                |> Expect.equal "an escaped = stays in the value" [ "md", "a=b" ]
-                query "?md=%E0" |> Expect.equal "a malformed escape is kept" [ "md", "%E0" ]
+                |> Expect.equal "an escaped = stays in the value" [ ("md", "a=b") ]
+                query "?md=%E0" |> Expect.equal "a malformed escape is kept" [ ("md", "%E0") ]
                 query "?" |> Expect.isEmpty "nothing"
             }
 

@@ -16,7 +16,7 @@ module FieldOpenPolicyTests =
 
     /// A continuous order with the rate 5 or 10 mL, and the component quantity cmpQty.
     let rateOrder cmpQty =
-        let ord = order [ cmpQty, [ item solved ] ] |> continuous
+        let ord = order [ (cmpQty, [ item solved ]) ] |> continuous
         { ord with Order.Orderable.Dose.Rate = several }
 
 

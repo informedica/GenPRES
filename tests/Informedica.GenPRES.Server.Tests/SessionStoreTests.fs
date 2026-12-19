@@ -339,7 +339,7 @@ let tests =
                 let readable = StoredVersion.Readable(versionOf 1 prescriber (t0 - minutes 5.0) domainPlan.Value, None)
 
                 let newest = unreadable 2 other (t0 - minutes 1.0)
-                let records = [ "stub-patient", [ newest; readable ] ]
+                let records = [ ("stub-patient", [ newest; readable ]) ]
 
                 Session.headOf "stub-patient" (stateOf [] records)
                 |> Expect.equal "the newest, unreadable" (Some newest)
@@ -383,7 +383,7 @@ let tests =
                 let s = session "s-1" prescriber None
 
                 let st =
-                    { stateOf [ s ] [ "stub-patient", [ StoredVersion.Readable(written, None) ] ] with
+                    { stateOf [ s ] [ ("stub-patient", [ StoredVersion.Readable(written, None) ]) ] with
                         Challenges = Map.ofList [ challenged "s-1" t0 domainPlan.Value ]
                     }
 

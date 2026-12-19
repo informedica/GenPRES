@@ -272,7 +272,7 @@ module Lanes =
 
             step
                 (LanesMsg.Slot(id, OrderContextMsg.PatientDataChanged(pat, request)))
-                { lanes with Slots = lanes.Slots @ [ id, OrderContextState.slot category ] }
+                { lanes with Slots = lanes.Slots @ [ (id, OrderContextState.slot category) ] }
         | LanesMsg.RemoveSlot id -> lanes |> withoutSlot id, [], [ LanesStep.SlotRemoved id ]
         // the answer first, then the notice: the Session decides whether the notice still counts
         | LanesMsg.Answer(answer, from, notice) ->

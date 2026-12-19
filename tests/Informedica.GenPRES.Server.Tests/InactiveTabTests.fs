@@ -20,7 +20,7 @@ let oldTab = Some(OpenedToken "opened-OLD-TAB")
 let ended =
     { AR.state with
         Sessions = Map.empty
-        Endings = Map.ofList [ AR.identified, (SessionEnding.SupersededByLaunch, AR.today) ]
+        Endings = Map.ofList [ (AR.identified, (SessionEnding.SupersededByLaunch, AR.today)) ]
     }
 
 let seen opened = Session.seen AR.today AR.identified opened AR.state

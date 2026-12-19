@@ -99,7 +99,7 @@ let validateStartupTests =
         "validateStartup"
         [
             test "demo with a url id starts without warnings" {
-                Map [ "GENPRES_URL_ID", "sheet-id" ]
+                Map [ ("GENPRES_URL_ID", "sheet-id") ]
                 |> settings
                 |> Config.validateStartup
                 |> Expect.equal "Ok with the url id" (Ok(startup "sheet-id"))
@@ -127,7 +127,7 @@ let validateStartupTests =
             }
 
             test "the password warning does not mask a missing url id" {
-                match Map [ "GENPRES_PROD", "1" ] |> settings |> Config.validateStartup with
+                match Map [ ("GENPRES_PROD", "1") ] |> settings |> Config.validateStartup with
                 | Error msg -> msg |> Expect.stringContains "names the setting" "GENPRES_URL_ID"
                 | Ok _ -> failtest "expected Error"
             }
@@ -220,13 +220,13 @@ let validateStartupTests =
             }
 
             test "the store is the engine and the connection string, SQLite when the engine is unset" {
-                Map [ "GENPRES_DB_CONNECTION", "Data Source=x.db" ]
+                Map [ ("GENPRES_DB_CONNECTION", "Data Source=x.db") ]
                 |> settings
                 |> Config.store
                 |> Result.map (Option.map _.Engine)
                 |> Expect.equal "SQLite" (Ok(Some Engine.Sqlite))
 
-                Map [ "GENPRES_DB_ENGINE", "postgres" ]
+                Map [ ("GENPRES_DB_ENGINE", "postgres") ]
                 |> settings
                 |> Config.store
                 |> Expect.equal "no connection string, no store" (Ok None)
@@ -329,20 +329,20 @@ let fromEnvTests =
             }
 
             test "a blank session store is unset" {
-                let s = Config.fromEnv (getEnv (Map [ "GENPRES_DB_CONNECTION", " " ]))
+                let s = Config.fromEnv (getEnv (Map [ ("GENPRES_DB_CONNECTION", " ") ]))
                 s.DbConnection |> Expect.isNone "blank connection string"
             }
 
             test "the session store engine is read, blank as unset" {
-                (Config.fromEnv (getEnv (Map [ "GENPRES_DB_ENGINE", "postgres" ]))).DbEngine
+                (Config.fromEnv (getEnv (Map [ ("GENPRES_DB_ENGINE", "postgres") ]))).DbEngine
                 |> Expect.equal "read" (Some "postgres")
 
-                (Config.fromEnv (getEnv (Map [ "GENPRES_DB_ENGINE", " " ]))).DbEngine
+                (Config.fromEnv (getEnv (Map [ ("GENPRES_DB_ENGINE", " ") ]))).DbEngine
                 |> Expect.isNone "blank engine"
             }
 
             test "a blank language is unset" {
-                let s = Config.fromEnv (getEnv (Map [ "GENPRES_LANG", "  " ]))
+                let s = Config.fromEnv (getEnv (Map [ ("GENPRES_LANG", "  ") ]))
                 s.Lang |> Expect.isNone "blank language"
             }
         ]
@@ -374,7 +374,7 @@ let languageTests =
                             "it", Informedica.GenPRES.Shared.Localization.Italian
                         ] do
                         test $"'{raw}'" {
-                            Map [ "GENPRES_LANG", raw ]
+                            Map [ ("GENPRES_LANG", raw) ]
                             |> settings
                             |> Config.language
                             |> Expect.equal raw (Ok lang)
@@ -412,7 +412,7 @@ let languageTests =
                 | Error msg -> msg |> Expect.stringContains "language after the warning" "GENPRES_LANG"
                 | Ok _ -> failtest "expected Error"
 
-                match Map [ "GENPRES_LANG", "klingon" ] |> settings |> Config.validateStartup with
+                match Map [ ("GENPRES_LANG", "klingon") ] |> settings |> Config.validateStartup with
                 | Error msg -> msg |> Expect.stringContains "language before the url id" "GENPRES_LANG"
                 | Ok _ -> failtest "expected Error"
             }
@@ -425,7 +425,7 @@ let languageTests =
             }
 
             test "toServerSettings carries the language, the demo flag, the departments and the locations" {
-                Config.toServerSettings (Map [ "GENPRES_LANG", "en" ] |> settings) [||] [| "AMC"; "UMCU" |]
+                Config.toServerSettings (Map [ ("GENPRES_LANG", "en") ] |> settings) [||] [| "AMC"; "UMCU" |]
                 |> Expect.equal
                     "demo, English"
                     {
@@ -438,7 +438,7 @@ let languageTests =
                         Help = Map.empty
                     }
 
-                Config.toServerSettings (Map [ "GENPRES_PROD", "1" ] |> settings) [||] [||]
+                Config.toServerSettings (Map [ ("GENPRES_PROD", "1") ] |> settings) [||] [||]
                 |> Expect.equal
                     "production, Dutch"
                     {
@@ -466,12 +466,12 @@ let languageTests =
             }
 
             test "the banner shows the derived language, or flags the raw value" {
-                Map [ "GENPRES_LANG", "EN" ]
+                Map [ ("GENPRES_LANG", "EN") ]
                 |> settings
                 |> Config.displayLanguage
                 |> Expect.equal "derived" "en (English)"
 
-                Map [ "GENPRES_LANG", "klingon" ]
+                Map [ ("GENPRES_LANG", "klingon") ]
                 |> settings
                 |> Config.displayLanguage
                 |> Expect.equal "flagged" "klingon (NOT A LANGUAGE)"
@@ -505,10 +505,10 @@ let sessionIdleTests =
                 }
 
             test "fromEnv reads it, blank as unset" {
-                (Map [ "GENPRES_SESSION_IDLE_MINUTES", "45" ] |> settings).SessionIdle
+                (Map [ ("GENPRES_SESSION_IDLE_MINUTES", "45") ] |> settings).SessionIdle
                 |> Expect.equal "raw" (Some "45")
 
-                (Map [ "GENPRES_SESSION_IDLE_MINUTES", " " ] |> settings).SessionIdle
+                (Map [ ("GENPRES_SESSION_IDLE_MINUTES", " ") ] |> settings).SessionIdle
                 |> Expect.isNone "blank"
             }
 
@@ -546,10 +546,11 @@ let timeZoneTests =
             }
 
             test "fromEnv reads it, blank as unset" {
-                (Map [ "GENPRES_TIME_ZONE", "Europe/London" ] |> settings).TimeZone
+                (Map [ ("GENPRES_TIME_ZONE", "Europe/London") ] |> settings).TimeZone
                 |> Expect.equal "raw" (Some "Europe/London")
 
-                (Map [ "GENPRES_TIME_ZONE", " " ] |> settings).TimeZone |> Expect.isNone "blank"
+                (Map [ ("GENPRES_TIME_ZONE", " ") ] |> settings).TimeZone
+                |> Expect.isNone "blank"
             }
 
             test "a zone the system does not know refuses the start, naming the setting and the value" {
@@ -573,10 +574,11 @@ let locationTests =
         "GENPRES_LOCATION"
         [
             test "fromEnv reads it, blank as unset" {
-                (Map [ "GENPRES_LOCATION", "AMC" ] |> settings).Location
+                (Map [ ("GENPRES_LOCATION", "AMC") ] |> settings).Location
                 |> Expect.equal "raw" (Some "AMC")
 
-                (Map [ "GENPRES_LOCATION", " " ] |> settings).Location |> Expect.isNone "blank"
+                (Map [ ("GENPRES_LOCATION", " ") ] |> settings).Location
+                |> Expect.isNone "blank"
             }
 
             test "the setting is the default location, in production and outside it" {
@@ -585,14 +587,14 @@ let locationTests =
                 |> Config.defaultLocation
                 |> Expect.equal "production" (Some "AMC")
 
-                Map [ "GENPRES_LOCATION", "AMC" ]
+                Map [ ("GENPRES_LOCATION", "AMC") ]
                 |> settings
                 |> Config.defaultLocation
                 |> Expect.equal "demo" (Some "AMC")
             }
 
             test "without the setting, production has no default location" {
-                Map [ "GENPRES_PROD", "1" ]
+                Map [ ("GENPRES_PROD", "1") ]
                 |> settings
                 |> Config.defaultLocation
                 |> Expect.isNone "none"
@@ -827,7 +829,7 @@ let shareTests =
 
     let share = Path.Combine("mnt", "share")
 
-    let demoShare = Map [ FilePath.GENPRES_SHARE, share ] |> settings
+    let demoShare = Map [ (FilePath.GENPRES_SHARE, share) ] |> settings
 
     let required = Config.requiredShareFiles false share |> Set.ofList
 
@@ -843,7 +845,7 @@ let shareTests =
             test "fromEnv reads GENPRES_SHARE and treats a blank value as unset" {
                 demoShare.Share |> Expect.equal "the share" (Some share)
 
-                (Map [ FilePath.GENPRES_SHARE, "  " ] |> settings).Share
+                (Map [ (FilePath.GENPRES_SHARE, "  ") ] |> settings).Share
                 |> Expect.isNone "blank is unset"
             }
 
@@ -1041,7 +1043,7 @@ let patientDataTests =
                 |> Config.patientDataSource
                 |> Expect.equal "the data platform" (Ok(Some(PatientDataSource.DataPlatform "conn")))
 
-                Map [ "GENPRES_PATIENT_DATA", "dataplatform" ]
+                Map [ ("GENPRES_PATIENT_DATA", "dataplatform") ]
                 |> settings
                 |> withMapping
                 |> refusedNaming "GENPRES_PATIENT_DATA_CONNECTION"
@@ -1189,10 +1191,10 @@ let userRegistryTests =
             }
 
             test "fromEnv reads the key, blank as unset" {
-                (Map [ "GENPRES_USER_REGISTRY", "mv6" ] |> settings).UserRegistry
+                (Map [ ("GENPRES_USER_REGISTRY", "mv6") ] |> settings).UserRegistry
                 |> Expect.equal "the source" (Some "mv6")
 
-                (Map [ "GENPRES_USER_REGISTRY", " " ] |> settings).UserRegistry
+                (Map [ ("GENPRES_USER_REGISTRY", " ") ] |> settings).UserRegistry
                 |> Expect.isNone "blank source"
             }
 
@@ -1240,7 +1242,7 @@ let userRegistryTests =
             }
 
             test "the banner shows the source" {
-                Map [ "GENPRES_USER_REGISTRY", "mv6" ]
+                Map [ ("GENPRES_USER_REGISTRY", "mv6") ]
                 |> settings
                 |> Config.banner []
                 |> Expect.stringContains "the source" "mv6"

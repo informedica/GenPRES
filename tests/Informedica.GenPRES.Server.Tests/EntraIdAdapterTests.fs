@@ -226,14 +226,14 @@ let identityTests =
             }
 
             test "a user principal name in the login claim gives the part before the @" {
-                claims [ "preferred_username", box "jjansen@umcutrecht.nl" ]
+                claims [ ("preferred_username", box "jjansen@umcutrecht.nl") ]
                 |> EntraIdAdapter.identityOf "preferred_username"
                 |> Result.map _.Login
                 |> Expect.equal "the login" (Ok "jjansen")
             }
 
             test "without a name claim the display name is the login" {
-                claims [ "samaccountname", box "jjansen" ]
+                claims [ ("samaccountname", box "jjansen") ]
                 |> EntraIdAdapter.identityOf "samaccountname"
                 |> Result.map _.DisplayName
                 |> Expect.equal "the login" (Ok "jjansen")
@@ -247,7 +247,7 @@ let identityTests =
             }
 
             test "the name of the login claim is matched in its exact case" {
-                claims [ "samAccountName", box "jjansen" ]
+                claims [ ("samAccountName", box "jjansen") ]
                 |> EntraIdAdapter.identityOf "samaccountname"
                 |> Expect.equal "no login" (Error(EntraIdError.NoLoginClaim "samaccountname"))
             }
@@ -255,9 +255,9 @@ let identityTests =
             test "a missing, blank or non-text login claim gives no identity" {
                 for pairs in
                     [
-                        [ "name", box "Jan Jansen" ]
-                        [ "samaccountname", box "  " ]
-                        [ "samaccountname", box 42 ]
+                        [ ("name", box "Jan Jansen") ]
+                        [ ("samaccountname", box "  ") ]
+                        [ ("samaccountname", box 42) ]
                     ] do
                     claims pairs
                     |> EntraIdAdapter.identityOf "samaccountname"
@@ -298,7 +298,7 @@ let validateTests =
         "validate"
         [
             test "a token of the tenant for the client gives its claims" {
-                validToken [ "samaccountname", box "jjansen" ]
+                validToken [ ("samaccountname", box "jjansen") ]
                 |> validate
                 |> Result.map (fun claims -> claims["samaccountname"])
                 |> Expect.equal "the claim" (Ok(box "jjansen"))
@@ -391,7 +391,7 @@ let redeemTests =
                         issuer
                         "other-client"
                         (DateTime.UtcNow.AddHours 1.)
-                        [ "samaccountname", box "jjansen" ]
+                        [ ("samaccountname", box "jjansen") ]
 
                 match redeem (postAnswer (tokenAnswer token)) with
                 | Error(EntraIdError.InvalidIdToken _) -> ()
@@ -399,7 +399,7 @@ let redeemTests =
             }
 
             test "an ID token without the login claim gives no identity" {
-                let token = validToken [ "name", box "Jan Jansen" ]
+                let token = validToken [ ("name", box "Jan Jansen") ]
 
                 redeem (postAnswer (tokenAnswer token))
                 |> Expect.equal "no login" (Error(EntraIdError.NoLoginClaim "samaccountname"))

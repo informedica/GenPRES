@@ -365,11 +365,13 @@ let preparationTests =
             for name, ord, exp in
                 [
                     "a single component quantity and a single item concentration",
-                    order [ solved, [ item solved ] ],
+                    order [ (solved, [ item solved ]) ],
                     true
-                    "a second item with several concentrations", order [ solved, [ item solved; item several ] ], false
+                    "a second item with several concentrations",
+                    order [ (solved, [ item solved; item several ]) ],
+                    false
                     "an additional item with several concentrations",
-                    order [ solved, [ item solved; additional several ] ],
+                    order [ (solved, [ item solved; additional several ]) ],
                     true
                     "a second component quantity with several values",
                     order [ solved, [ item solved ]; several, [ item solved ] ],
@@ -378,7 +380,7 @@ let preparationTests =
                     order [ (withoutMaximum, [ item solved ]) ] |> continuous,
                     true
                     "a component quantity without values and with a maximum",
-                    order [ withMaximum, [ item solved ] ],
+                    order [ (withMaximum, [ item solved ]) ],
                     false
                 ] do
                 test $"%s{name}: %b{exp}" {

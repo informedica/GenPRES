@@ -288,25 +288,25 @@ module IntakePolicyTests =
                         }
 
                         test "a volume below its norm raises the order of a slot" {
-                            [ "slot-2", half ]
+                            [ ("slot-2", half) ]
                             |> IntakePolicy.volumeCorrection below remaining
                             |> Expect.equal "raise" (Some(IntakePolicy.VolumeCorrection.Raise, "slot-2", half))
                         }
 
                         test "a dose of the whole orderable quantity is not raised" {
-                            [ "slot-2", started ]
+                            [ ("slot-2", started) ]
                             |> IntakePolicy.volumeCorrection below remaining
                             |> Expect.isNone "no room to raise"
                         }
 
                         test "a dose at the lowest share is not lowered" {
-                            [ "slot-2", tenth ]
+                            [ ("slot-2", tenth) ]
                             |> IntakePolicy.volumeCorrection above None
                             |> Expect.isNone "no room to lower"
                         }
 
                         test "a volume within its norm needs no correction" {
-                            [ "slot-2", half ]
+                            [ ("slot-2", half) ]
                             |> IntakePolicy.volumeCorrection empty None
                             |> Expect.isNone "no correction"
                         }

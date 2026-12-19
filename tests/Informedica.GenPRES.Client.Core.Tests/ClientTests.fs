@@ -846,7 +846,7 @@ module TotalsQueryFixtures =
             Lanes =
                 { Lanes.initial (Some draft) with
                     OrderPlan = OrderPlanState.settled patient one None
-                    Slots = [ "s-1", slot ]
+                    Slots = [ ("s-1", slot) ]
                 }
         }
 
@@ -1624,10 +1624,10 @@ let slotViewTests =
         "the slots as the nutrition page shows them"
         [
             test "a feeding narrowed to one order shows its offer, with BMF turned off" {
-                withSlots [ "s-1", narrowed feeding [| bmf |] ]
+                withSlots [ ("s-1", narrowed feeding [| bmf |]) ]
                 |> Client.slots
                 |> List.map (fun s -> s.Id, s.Offers.Length, s.Prescribing)
-                |> Expect.equal "the feeding, one offer" [ "s-1", 1, false ]
+                |> Expect.equal "the feeding, one offer" [ ("s-1", 1, false) ]
             }
 
             test "the completed slot waits for the add, the slot not completed does not" {
@@ -1650,7 +1650,7 @@ let slotViewTests =
             }
 
             test "a request out for a slot still holds the nutrition page" {
-                withSlots [ "s-1", narrowed feeding [||] ]
+                withSlots [ ("s-1", narrowed feeding [||]) ]
                 |> after (
                     ClientMsg.Lanes(
                         LanesMsg.Slot("s-1", OrderContextMsg.Command(OrderViewCommand.ClearAllFilterProperty, "r-1"))
@@ -1661,22 +1661,22 @@ let slotViewTests =
             }
 
             test "a slot without a request out is not loading" {
-                withSlots [ "s-1", eveningSlot ]
+                withSlots [ ("s-1", eveningSlot) ]
                 |> Client.slots
                 |> List.map (fun s -> s.Id, s.Loading)
-                |> Expect.equal "s-1 is not loading" [ "s-1", false ]
+                |> Expect.equal "s-1 is not loading" [ ("s-1", false) ]
             }
 
             test "a slot with a request for its context out is loading" {
-                withSlots [ "s-1", eveningSlot ]
+                withSlots [ ("s-1", eveningSlot) ]
                 |> after (slotCommand "s-1")
                 |> Client.slots
                 |> List.map (fun s -> s.Id, s.Loading)
-                |> Expect.equal "s-1 is loading" [ "s-1", true ]
+                |> Expect.equal "s-1 is loading" [ ("s-1", true) ]
             }
 
             test "a slot with a request for an offer out is loading, and the Nutrition page shows no busy layer" {
-                let state = withSlots [ "s-1", eveningOfferOut ]
+                let state = withSlots [ ("s-1", eveningOfferOut) ]
 
                 // the view does not show the offer request as a change of the context
                 match eveningOfferOut |> OrderContextState.view with
@@ -1686,7 +1686,7 @@ let slotViewTests =
                 state
                 |> Client.slots
                 |> List.map (fun s -> s.Id, s.Loading)
-                |> Expect.equal "s-1 is loading" [ "s-1", true ]
+                |> Expect.equal "s-1 is loading" [ ("s-1", true) ]
 
                 state
                 |> Client.busyPage Page.Page.Nutrition
@@ -1698,7 +1698,7 @@ let slotViewTests =
             }
 
             test "the totals query sends the plan, the feeding and BMF turned on" {
-                withSlots [ "s-1", narrowed feeding [| bmf |] ]
+                withSlots [ ("s-1", narrowed feeding [| bmf |]) ]
                 |> after (ClientMsg.Lanes(LanesMsg.Slot("s-1", OrderContextMsg.TurnOfferOn 0)))
                 |> Client.totalsQuery
                 |> Option.map (fun q -> q.OrderContexts |> Array.map _.Scenarios[0].Order.Id)
@@ -1706,7 +1706,7 @@ let slotViewTests =
             }
 
             test "the totals query gives a slot its slot id and links its offers turned on to the slot" {
-                withSlots [ "s-1", narrowed feeding [| bmf |] ]
+                withSlots [ ("s-1", narrowed feeding [| bmf |]) ]
                 |> after (ClientMsg.Lanes(LanesMsg.Slot("s-1", OrderContextMsg.TurnOfferOn 0)))
                 |> Client.totalsQuery
                 // the first context is the paracetamol of the order plan, which keeps its own id and link
@@ -1737,7 +1737,7 @@ let slotViewTests =
                             }
                         Notice = None
                     }
-                let slots = withSlots [ "s-1", narrowed feeding [| bmf |] ]
+                let slots = withSlots [ ("s-1", narrowed feeding [| bmf |]) ]
 
                 slots
                 |> Client.nutritionFeedingPercentage "o-bmf"
@@ -1762,7 +1762,11 @@ let slotViewTests =
             }
 
             test "without a narrowed slot the nutrition page shows the plan's own totals" {
-                let state = withSlots [ "s-1", answeredWith OrderViewCommand.ClearAllFilterProperty twoFeedings [||] ]
+                let state =
+                    withSlots
+                        [
+                            ("s-1", answeredWith OrderViewCommand.ClearAllFilterProperty twoFeedings [||])
+                        ]
 
                 state
                 |> Client.nutritionTotals
@@ -1795,7 +1799,7 @@ let slotViewTests =
                             }
                         Notice = None
                     }
-                let slots = withSlots [ "s-1", narrowed feeding [||] ]
+                let slots = withSlots [ ("s-1", narrowed feeding [||]) ]
 
                 slots
                 |> Client.nutritionRemainingVolume
@@ -1825,7 +1829,7 @@ let slotViewTests =
             }
 
             test "the totals are pending while they are asked, the first time and again" {
-                let slots = withSlots [ "s-1", narrowed feeding [||] ]
+                let slots = withSlots [ ("s-1", narrowed feeding [||]) ]
 
                 let reply: Reply<TotalsAnswer> =
                     {
@@ -2319,7 +2323,7 @@ module PartTotalsFixtures =
         }
 
     /// The feeding narrowed in slot s-1, with BMF offered and off.
-    let withFeeding = withTpnPlan [ "s-1", narrowed feeding [| bmf |] ]
+    let withFeeding = withTpnPlan [ ("s-1", narrowed feeding [| bmf |]) ]
 
     let ids (query: TotalsQuery option) =
         query
@@ -2399,7 +2403,7 @@ let partTotalsTests =
             test "turning BMF on queries the enteral part only, with BMF" {
                 withFeeding
                 |> partQueries (ClientMsg.Lanes(LanesMsg.Slot("s-1", OrderContextMsg.TurnOfferOn 0)))
-                |> Expect.equal "the enteral part" [ NutritionPart.Enteral, Some [| "o-feeding"; "o-bmf" |] ]
+                |> Expect.equal "the enteral part" [ (NutritionPart.Enteral, Some [| "o-feeding"; "o-bmf" |]) ]
             }
 
             test "a step that changes no order of a part queries no part" {

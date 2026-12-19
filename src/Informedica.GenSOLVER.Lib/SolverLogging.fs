@@ -185,7 +185,7 @@ module SolverLogging =
 
     /// Backward compatibility - create a logger that matches the old interface
     let create (f: string -> unit) =
-        let formatter = MessageFormatter.create [ typeof<SolverMessage>, formatSolverMessage ]
+        let formatter = MessageFormatter.create [ (typeof<SolverMessage>, formatSolverMessage) ]
 
         {
             Log =

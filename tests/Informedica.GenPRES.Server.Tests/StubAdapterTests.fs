@@ -1005,7 +1005,7 @@ module SessionStubTests =
                                 }
 
                         let record =
-                            { seeded with Records = Map.ofList [ "patient-1", unreadable :: storedOf [ readable ] ] }
+                            { seeded with Records = Map.ofList [ ("patient-1", unreadable :: storedOf [ readable ]) ] }
 
                         let state, cb = hop ids d record launch1 keyA "prescriber"
                         let state, result = run ids d state cb
@@ -1048,7 +1048,7 @@ module SessionStubTests =
                                 entered
                                 false
 
-                        let record = { seeded with Records = recordsOf [ "no-data", [ signed ] ] }
+                        let record = { seeded with Records = recordsOf [ ("no-data", [ signed ]) ] }
 
                         let launch = mintFor "n-nd" "no-data"
                         let state, cb = hop ids d record launch keyA "prescriber"
@@ -1088,7 +1088,7 @@ module SessionStubTests =
                                 entered
                                 true
 
-                        let record = { seeded with Records = recordsOf [ "patient-1", [ signed ] ] }
+                        let record = { seeded with Records = recordsOf [ ("patient-1", [ signed ]) ] }
 
                         let state, cb = hop ids d record launch1 keyA "prescriber"
                         let state, result = run ids d state cb
@@ -2750,7 +2750,7 @@ module SessionStubTests =
             let movedOn =
                 { Session.emptyState with
                     Sessions = Map.ofList [ ("s-1", session (Some prescriber) (Some "pat-1") "s-1" (Some "plan-1")) ]
-                    Records = recordsOf [ "pat-1", [ signedBy other 2; signedBy prescriber 1 ] ]
+                    Records = recordsOf [ ("pat-1", [ signedBy other 2; signedBy prescriber 1 ]) ]
                     Challenges = Map.ofList [ ("s-1", challenged "s-1") ]
                     Notices = Map.ofList [ ("s-1", noticeOf "n" None (t0.AddMinutes 2.0)) ]
                 }
@@ -2843,7 +2843,9 @@ module SessionStubTests =
                             { movedOn with
                                 Records =
                                     recordsOf
-                                        [ "pat-1", [ signedBy prescriber 3; signedBy other 2; signedBy prescriber 1 ] ]
+                                        [
+                                            ("pat-1", [ signedBy prescriber 3; signedBy other 2; signedBy prescriber 1 ])
+                                        ]
                             }
 
                         let state, answer = three |> openAt "s-1" "plan-2"
@@ -3015,7 +3017,7 @@ module SessionStubTests =
                                 StubEhrPatient.port
                                 sid
                                 (parsed plan, token "s-1", None)
-                                (stateOf [ sid, record ] [])
+                                (stateOf [ (sid, record) ] [])
 
                         answer
                         |> Expect.equal "issued, not a notice" (SigningOutcome.ChallengeIssued("n-1", false))
@@ -3069,7 +3071,7 @@ module SessionStubTests =
 
                         stateOf
                             [ session "s-1" (Some prescriber) (Some("no-data", stubPatient)) None ]
-                            [ "no-data", [ signedBy other 1 t0 ] ]
+                            [ ("no-data", [ signedBy other 1 t0 ]) ]
                         |> ask t0 (counter "n")
                         <| "s-1"
                         <| (plan, token "s-1")
@@ -3237,7 +3239,7 @@ module SessionStubTests =
                     test "refuses when the record moved on (Rule 20): whose version, and when" {
                         let byOther = signedBy other 1 (t0 - minutes 5.0)
 
-                        stateOf [ opened ] [ "stub-patient", [ byOther ] ] |> ask t0 (counter "n")
+                        stateOf [ opened ] [ ("stub-patient", [ byOther ]) ] |> ask t0 (counter "n")
                         <| "s-1"
                         <| (plan, token "s-1")
                         |> snd
@@ -3251,7 +3253,7 @@ module SessionStubTests =
                             [
                                 session "s-1" (Some prescriber) (Some("stub-patient", stubPatient)) (Some "plan-1")
                             ]
-                            [ "stub-patient", [ v2; signedBy prescriber 1 (t0 - minutes 5.0) ] ]
+                            [ ("stub-patient", [ v2; signedBy prescriber 1 (t0 - minutes 5.0) ]) ]
                         |> ask t0 (counter "n")
                         <| "s-1"
                         <| (plan, token "s-1")
@@ -3262,7 +3264,7 @@ module SessionStubTests =
                             [
                                 session "s-1" (Some prescriber) (Some("stub-patient", stubPatient)) (Some "plan-1")
                             ]
-                            [ "stub-patient", [ signedBy other 1 (t0 - minutes 5.0) ] ]
+                            [ ("stub-patient", [ signedBy other 1 (t0 - minutes 5.0) ]) ]
                         |> ask t0 (counter "n")
                         <| "s-1"
                         <| (plan, token "s-1")
@@ -3542,7 +3544,7 @@ module SessionStubTests =
 
                         let byOther = signedBy other 1 t0
 
-                        let moved = stateOf [ opened ] [ "stub-patient", [ byOther ] ] [ challenged "s-1" t0 ]
+                        let moved = stateOf [ opened ] [ ("stub-patient", [ byOther ]) ] [ challenged "s-1" t0 ]
 
                         submit moved "s-1" { submission "s-1" "1234" "k" with Opened = OpenedToken "old" }
                         |> snd
@@ -3572,7 +3574,7 @@ module SessionStubTests =
 
                         let state, answer =
                             submit
-                                (stateOf [ opened ] [] [ "s-1", planted ])
+                                (stateOf [ opened ] [] [ ("s-1", planted) ])
                                 "s-1"
                                 { submission "s-1" "0000" "k" with Plan = parsed (planOf stubPatient twice) }
 
@@ -3601,7 +3603,7 @@ module SessionStubTests =
 
                         match
                             submit
-                                (stateOf [ opened ] [] [ "s-1", planted ])
+                                (stateOf [ opened ] [] [ ("s-1", planted) ])
                                 "s-1"
                                 { submission "s-1" "1234" "k" with Plan = parsed plan }
                             |> snd
@@ -3636,7 +3638,7 @@ module SessionStubTests =
 
                         let state, answer =
                             submit
-                                (stateOf [ opened ] [] [ "s-1", planted ])
+                                (stateOf [ opened ] [] [ ("s-1", planted) ])
                                 "s-1"
                                 { submission "s-1" "1234" "k" with Plan = parsed plan }
 
@@ -3656,11 +3658,11 @@ module SessionStubTests =
                                 [ session "s-1" prescriber "no-data" None ]
                                 []
                                 [
-                                    sid,
-                                    { unverified with
-                                        Digest = StubDatabase.digest (parsed (OrderPlan.create otherData [||]))
-                                        EhrPatient = None
-                                    }
+                                    (sid,
+                                     { unverified with
+                                         Digest = StubDatabase.digest (parsed (OrderPlan.create otherData [||]))
+                                         EhrPatient = None
+                                     })
                                 ]
 
                         let state, answer =
@@ -3692,11 +3694,11 @@ module SessionStubTests =
                                 [ opened ]
                                 []
                                 [
-                                    sid,
-                                    { over with
-                                        Digest = StubDatabase.digest (parsed (OrderPlan.create otherData [||]))
-                                        EhrPatient = Some(ehrOf "stub-patient" otherData)
-                                    }
+                                    (sid,
+                                     { over with
+                                         Digest = StubDatabase.digest (parsed (OrderPlan.create otherData [||]))
+                                         EhrPatient = Some(ehrOf "stub-patient" otherData)
+                                     })
                                 ]
 
                         let state, answer =
