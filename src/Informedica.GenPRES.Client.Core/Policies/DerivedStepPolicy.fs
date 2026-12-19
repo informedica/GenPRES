@@ -32,11 +32,13 @@ module DerivedStepPolicy =
             Unit: string
             /// How the value follows.
             Relation: Relation
+            /// The number of significant digits the value that follows is written with.
+            Precision: int
         }
 
 
     /// Returns the step when the orderable dose can be stepped and both values are a single value above zero.
-    let create ord field stepped relation (derived: OrderVariable) =
+    let create ord field stepped relation precision (derived: OrderVariable) =
         let positive ovar =
             ovar |> IntakePolicy.singleValue |> Option.filter (fun v -> v > 0m)
 
@@ -51,12 +53,14 @@ module DerivedStepPolicy =
                     Derived = d
                     Unit = vu.Unit
                     Relation = relation
+                    Precision = precision
                 }
         | _ -> None
 
 
     /// Returns the step of a dose of an item: through the dose rate for a continuous order, otherwise through the
-    /// orderable dose quantity. None when the order cannot be stepped.
+    /// orderable dose quantity. The dose is written with three significant digits. None when the order cannot be
+    /// stepped.
     let ofItemDose (ord: Order) dose =
         let field, stepped =
             if ord.Schedule.IsContinuous then
@@ -64,15 +68,15 @@ module DerivedStepPolicy =
             else
                 QuantityModePolicy.Field.DoseQuantity, ord.Orderable.Dose.Quantity
 
-        dose |> create ord field stepped Relation.Proportional
+        dose |> create ord field stepped Relation.Proportional 3
 
 
-    /// Returns the step of the administration time, through the dose rate. None when the schedule has no
-    /// administration time or the order cannot be stepped.
+    /// Returns the step of the administration time, through the dose rate. The time is written with two significant
+    /// digits. None when the schedule has no administration time or the order cannot be stepped.
     let ofTime (ord: Order) =
         if ord.Schedule.IsTimed || ord.Schedule.IsOnceTimed then
             ord.Schedule.Time
-            |> create ord QuantityModePolicy.Field.DoseRate ord.Orderable.Dose.Rate Relation.Inverse
+            |> create ord QuantityModePolicy.Field.DoseRate ord.Orderable.Dose.Rate Relation.Inverse 2
         else
             None
 
@@ -85,9 +89,9 @@ module DerivedStepPolicy =
 
 
     /// Returns the text of the derived value when the stepped orderable dose gets the value next: the number with
-    /// two significant digits in the language lang, followed by the unit.
+    /// the precision of the step in the language lang, followed by the unit.
     let textAt lang next step =
-        $"%s{step |> valueAt next |> NumberText.ofDecimal lang 2} %s{step.Unit}"
+        $"%s{step |> valueAt next |> NumberText.ofDecimal lang step.Precision} %s{step.Unit}"
 
 
     /// Returns the step function of the buttons of the derived value, from the step function stepDose of the orderable

@@ -446,10 +446,10 @@ module ViewHelpers =
             |> stepsMode mode
 
 
-    /// Shows an order variable that cannot be changed, or its range when it has no value, with three
-    /// significant digits. The caller passes orderFixed as display.
+    /// Shows an order variable that cannot be changed, or its range when it has no value, with two
+    /// significant digits, as in the prescription text. The caller passes orderFixed as display.
     let ovarDisplay lang display (name: string) minWidth (ovar: OrderVariable) =
         let mark = ovar |> markOf lang
         let label = ovar |> OrderDisplay.OrderVariable.label name
-        let vals = ovar |> OrderDisplay.OrderVariable.valueTexts lang 3
+        let vals = ovar |> OrderDisplay.OrderVariable.valueTexts lang 2
         display false label None ignore noSteps mark minWidth vals

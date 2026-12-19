@@ -133,6 +133,33 @@ module DerivedStepPolicyTests =
                     |> Expect.equal "2 at a rate of 5 is 3,3 at a rate of 3" (Some "3,3 mg")
                 }
 
+                test "the text of an item dose has three significant digits" {
+                    solvedAt 25.55m
+                    |> DerivedStepPolicy.ofItemDose discontinuous
+                    |> Option.map (DerivedStepPolicy.textAt Dutch 10m)
+                    |> Expect.equal "25.55 is written as 25,6" (Some "25,6 mg")
+                }
+
+                // A step function of the orderable dose with a small step: the key is 10 plus 0.1 per small click.
+                let stepTenth (small: int, _: int) = string (10m + 0.1m * decimal small), "orderable dose"
+
+                for dose, exp in
+                    [
+                        10m, [ "10 mg"; "10,1 mg"; "10,2 mg"; "10,3 mg" ]
+                        26m, [ "26 mg"; "26,3 mg"; "26,5 mg"; "26,8 mg" ]
+                        2.4m, [ "2,4 mg"; "2,42 mg"; "2,45 mg"; "2,47 mg" ]
+                    ] do
+                    test $"each of three small steps changes the text of an item dose of %M{dose}" {
+                        let step = solvedAt dose |> DerivedStepPolicy.ofItemDose discontinuous
+
+                        [ 0; 1; 2; 3 ]
+                        |> List.choose (fun n ->
+                            step
+                            |> Option.map (fun s -> (n, 0) |> DerivedStepPolicy.stepOf Dutch s stepTenth |> snd)
+                        )
+                        |> Expect.equal "the texts after 0, 1, 2 and 3 steps" exp
+                    }
+
                 // The step function of the orderable dose: the key is 10 plus 1 per small click and 5 per large click.
                 let stepDose (small: int, large: int) =
                     string (10m + decimal small + 5m * decimal large), "orderable dose"

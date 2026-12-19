@@ -398,7 +398,7 @@ module OrderPlan =
             |> quantityField (cellMode ctx ord field) (ovar |> OrderDisplay.OrderVariable.valueTextsByIncrement lang)
 
         // The quantity field of the dose cell: the dose of the only dosed item, stepped through the orderable dose.
-        // The dose has two significant digits, as in the order view.
+        // The dose is written with the precision of the step.
         let doseField ctx ord (step: DerivedStepPolicy.Step) dose =
             let mode, _ = cellMode ctx ord step.Field
             let label = Terms.``Continuous Medication Dose`` |> getTerm "Dose"
@@ -406,7 +406,7 @@ module OrderPlan =
             dose
             |> quantityField
                 (mode |> ViewHelpers.derivedMode lang step, label)
-                (dose |> OrderDisplay.OrderVariable.valueTexts lang 2)
+                (dose |> OrderDisplay.OrderVariable.valueTexts lang step.Precision)
 
         // The text of a cell with a quantity field in a popper. The key tells which cell is open.
         let poppingCell (column: PlanCellPolicy.Column) (id: string) (value: string) field =

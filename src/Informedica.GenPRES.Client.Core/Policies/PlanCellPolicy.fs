@@ -89,16 +89,16 @@ module PlanCellPolicy =
 
 
     /// Returns the text of the values a column shows, with the numbers in the language lang: a single value or range
-    /// as it is, and the values of several items grouped by unit. The values of the items have two significant digits,
-    /// as in the order view. The frequency and the solution column show one order variable with the precision of that
-    /// order variable. Empty without values.
+    /// as it is, and the values of several items grouped by unit. The values of the items have three significant
+    /// digits, as in the order view. The frequency and the solution column show one order variable with the
+    /// precision of that order variable. Empty without values.
     let textOf lang (column: Column) (ord: Order) =
         let ovars = ord |> shownIn column
 
         let prec =
             match column with
             | Column.Quantity
-            | Column.Dose -> 2
+            | Column.Dose -> 3
             | Column.Medication
             | Column.Route
             | Column.Frequency

@@ -503,7 +503,7 @@ module PlanCellPolicyTests =
                             let dose =
                                 { a.Dose with
                                     Quantity = solvedAt 54.54m
-                                    PerTimeAdjust = solvedAt 65.65m
+                                    PerTimeAdjust = solvedAt 65.67m
                                     RateAdjust = solvedAt 76.76m
                                 }
 
@@ -530,13 +530,13 @@ module PlanCellPolicyTests =
 
                         for name, ord, column, exp in
                             [
-                                "discontinuous", discontinuous, Column.Quantity, "55 mg"
-                                "discontinuous", discontinuous, Column.Dose, "66 mg"
-                                "continuous", continuous, Column.Quantity, "88 mg"
-                                "continuous", continuous, Column.Dose, "77 mg"
+                                "discontinuous", discontinuous, Column.Quantity, "54,5 mg"
+                                "discontinuous", discontinuous, Column.Dose, "65,7 mg"
+                                "continuous", continuous, Column.Quantity, "87,9 mg"
+                                "continuous", continuous, Column.Dose, "76,8 mg"
                             ] do
                             test
-                                $"the item value in the %A{column} column of a %s{name} order has two significant digits" {
+                                $"the item value in the %A{column} column of a %s{name} order has three significant digits" {
                                 ord
                                 |> precise solvedAt
                                 |> textOf Dutch column
