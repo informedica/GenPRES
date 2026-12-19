@@ -50,6 +50,13 @@
         "fsdocs"
       ],
       "rollForward": false
+    },
+    "fslangmcp": {
+      "version": "1.0.2",
+      "commands": [
+        "fslangmcp"
+      ],
+      "rollForward": false
     }
   }
 }

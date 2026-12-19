@@ -151,6 +151,10 @@ A prototype script can therefore add functions to several libraries at once; a c
 - The tests move to the matching test project and pass there (`dotnet run servertests`)
 - The prototype script stays out of the pull request; delete it from `Scratch/` once the migration is merged
 
+### Using the F# Language MCP Server
+
+The shared `.mcp.json` starts [fslangmcp](https://github.com/Neftedollar/FsLangMCP) on `GenPRES.sln`. It gives the F# compiler services of the solution: type checking, symbol search, references, completion and diagnostics. Use it to check a source file or find the uses of a function, instead of building the solution. It needs the tools of the local tool manifest and the global FsAutoComplete tool, as DEVELOPMENT.md describes.
+
 ### Using the FSI MCP Server
 
 The [fsi-mcp-server](https://github.com/halcwb/fsi-mcp-server) keeps one FSI session alive across queries. Prefer it over `dotnet fsi` when it runs: `mcp__fsi-mcp__get_fsi_status` (is it running), `mcp__fsi-mcp__send_fsharp_code` (execute F#, end statements with `;;`), `mcp__fsi-mcp__load_f_sharp_script` (load an `.fsx` file), `mcp__fsi-mcp__get_recent_fsi_events` (recent output and errors).
