@@ -125,7 +125,7 @@ A prototype script can therefore add functions to several libraries at once; a c
 ### Workflow
 
 1. Name the issue, or the implementation plan and step, in the script's opening comment
-2. Start with `#I __SOURCE_DIRECTORY__` and `Environment.CurrentDirectory <- __SOURCE_DIRECTORY__`, so relative paths resolve under `dotnet fsi` and through the FSI MCP server
+2. Start with `#I __SOURCE_DIRECTORY__` and `Environment.CurrentDirectory <- __SOURCE_DIRECTORY__`, so relative paths resolve under `dotnet fsi`
 3. `#load "../Scripts/load.fsx"` for the library context; `#r "nuget: Expecto"` for packages
 4. Copy only the functions you plan to change, not whole modules
 5. Write the Expecto tests for the change in the same script, before the change, and run them with `runTestsWithCLIArgs [] [||] tests`; load an existing suite with `#load "../../../tests/Informedica.GenSOLVER.Tests/Tests.fs"`
@@ -155,20 +155,9 @@ A prototype script can therefore add functions to several libraries at once; a c
 
 The shared `.mcp.json` starts [fslangmcp](https://github.com/Neftedollar/FsLangMCP) on `GenPRES.sln`. It gives the F# compiler services of the solution: type checking, symbol search, references, completion and diagnostics. Use it to check a source file or find the uses of a function, instead of building the solution. It needs the tools of the local tool manifest and the global FsAutoComplete tool, as DEVELOPMENT.md describes.
 
-### Using the FSI MCP Server
+### Running a Script
 
-The [fsi-mcp-server](https://github.com/halcwb/fsi-mcp-server) keeps one FSI session alive across queries. Prefer it over `dotnet fsi` when it runs: `mcp__fsi-mcp__get_fsi_status` (is it running), `mcp__fsi-mcp__send_fsharp_code` (execute F#, end statements with `;;`), `mcp__fsi-mcp__load_f_sharp_script` (load an `.fsx` file), `mcp__fsi-mcp__get_recent_fsi_events` (recent output and errors).
-
-FSI resolves `#load` from its include path, not from the current directory, and `SetCurrentDirectory` does not change that. Add the script's directory first, also before `load_f_sharp_script`, which sends the statements one by one:
-
-```fsharp
-#I "/absolute/path/to/script/directory";;
-#load "load.fsx";;
-```
-
-The session is persistent: load each dependency once, since a type loaded twice conflicts (`FSI_0005.Types.gram` vs `FSI_0010.Types.gram`) and the server must be restarted. A DLL loaded with `#r` cannot be unloaded, so after a build that changes a referenced DLL, ask the user to restart the server; files loaded with `#load` are recompiled and need no restart. Send part of a script to check a small function without reloading everything, and keep the session's state rather than restarting.
-
-Without the server, run a script from its own directory: `cd src/Informedica.GenORDER.Lib/Scripts && dotnet fsi MedicationYaml.fsx --check`.
+Run a script from its own directory: `cd src/Informedica.GenORDER.Lib/Scripts && dotnet fsi MedicationYaml.fsx --check`.
 
 ## Data Dependencies
 
@@ -193,7 +182,6 @@ A change that affects dosing, rules, parsing or resource mapping comes with unit
 
 ## Session Rules
 
-- **At the start of a session**, check whether the FSI MCP server runs (`mcp__fsi-mcp__get_fsi_status`). If it does, use its tools for all F# interactive work instead of `dotnet fsi`
 - **One pull request at a time.** While a pull request is open, do not open, push, stack or prepare a second one, also not for a fix the user asks for; say that the open pull request blocks the work and wait. A second pull request is allowed only when the user says so explicitly
 - **An issue title is a commit heading.** File an issue on the upstream repository with a title in the form `type(scope): description`, with the types and scopes of the commit message instructions; the UX / Design template is no exception for an agent
 - **Never commit before review.** Changes stay uncommitted (`git add -N` for new files) until the user has reviewed them and says to commit. A clean merge of upstream master is the exception. Push only when the user asks, as a separate step
