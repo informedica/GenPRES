@@ -35,6 +35,15 @@ dotnet tool restore
 dotnet fslangmcp --bootstrap-tools
 ```
 
+Two servers of `.mcp.json` take longer to start than the 30 seconds Claude Code waits by default. fslangmcp loads
+the solution before it answers, which took 75 seconds, and the genpres MCP host loads all resources first, which
+took 34 seconds. Without a longer wait, Claude Code reports that the server failed to connect. Set the wait, in
+milliseconds, in the shell profile before Claude Code starts:
+
+```bash
+export MCP_TIMEOUT=120000
+```
+
 ### Start the application
 
 ```bash
