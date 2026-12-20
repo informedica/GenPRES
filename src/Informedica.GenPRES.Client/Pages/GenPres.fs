@@ -131,10 +131,6 @@ module GenPres =
         // place of a disabled flag on every control, so these views do not render again when a request starts or ends.
         let shellBusy = (AppEnv.asEnv<AppEnv.IBusy> props.appEnv).Any
 
-        // The drawer of the side menu on a phone lies outside the inert layer, so its click checks the busy state.
-        let shellBusyRef = React.useRef shellBusy
-        shellBusyRef.current <- shellBusy
-
         let updatePageRef = React.useRef props.updatePage
         updatePageRef.current <- props.updatePage
 
@@ -285,10 +281,7 @@ module GenPres =
                             isOpen = state.SideMenuIsOpen
                             isMobile = isMobile
                             toggle = fun _ -> ToggleMenu |> dispatch
-                            menuClick =
-                                fun item ->
-                                    if not shellBusyRef.current then
-                                        SideMenuClick item |> dispatch
+                            menuClick = fun item -> SideMenuClick item |> dispatch
                             items = menuItems
                         |}
                 )

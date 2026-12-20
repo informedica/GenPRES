@@ -866,6 +866,9 @@ module Client =
                     @ continuousListFollow state next
                     @ workbenchTotalsFollow state next
             }
+        // No page switch while a request is pending: every request reads the hospital, the language, the session
+        // and the patient, and the page shown decides which answers apply.
+        | ClientMsg.PageChosen _ when busyAny state -> becomes []
         | ClientMsg.PageChosen page ->
             becomes [ ClientMsg.Shell(ShellMsg.PageChosen(page, state.Admin.IsAuthenticated)) ]
         | ClientMsg.PanelCleared request ->
