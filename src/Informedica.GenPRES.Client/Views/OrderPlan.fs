@@ -41,8 +41,6 @@ module OrderPlan =
                 text: string
                 field: JSX.Element
                 closeLabel: string
-                // names the cell for the browser tests
-                testId: string
                 isOpen: bool
                 // True when the cell cannot be opened now: it is grey, and only an open popper can be closed.
                 disabled: bool
@@ -179,7 +177,6 @@ module OrderPlan =
         <Box
             sx={cellSx}
             role="button"
-            data-testid={props.testId}
             aria-expanded={isOpen}
             aria-disabled={props.disabled}
             tabIndex={tabIndex}
@@ -411,18 +408,15 @@ module OrderPlan =
                 (mode |> ViewHelpers.derivedMode lang step, label)
                 (dose |> OrderDisplay.OrderVariable.valueTexts lang step.Precision)
 
-        // The text of a cell with a quantity field in a popper. The key tells which cell is open. The test id names
-        // the column, so a browser test finds the cell within its row.
+        // The text of a cell with a quantity field in a popper. The key tells which cell is open.
         let poppingCell (column: PlanCellPolicy.Column) (id: string) (value: string) field =
             let key = $"%s{id}/%s{string column}"
-            let testId = $"plan-cell-%s{(string column).ToLowerInvariant()}"
 
             PlanCell
                 {|
                     text = value
                     field = field
                     closeLabel = "sluiten"
-                    testId = testId
                     isOpen = openCell = Some key
                     disabled = cellsRest
                     onOpen = fun () -> setOpenCell (Some key)
@@ -548,13 +542,17 @@ module OrderPlan =
                 | Some color -> Mui.Styles.mergeSx valueSx {| color = color |}
                 | None -> box valueSx
 
+            // The test id names the column, so a browser test finds the cell within its row, whether the cell shows
+            // plain text or a quantity field in a popper.
+            let testId = $"plan-cell-%s{(string column).ToLowerInvariant()}"
+
             // The box is there with and without a mark: a cell that changes its structure is mounted anew, which
             // closes its popper during a step.
             JSX.jsx
                 $"""
                 import Box from '@mui/material/Box';
 
-                <Box sx={sx}>{content}{Components.SeverityMark.View mark}</Box>
+                <Box sx={sx} data-testid={testId}>{content}{Components.SeverityMark.View mark}</Box>
                 """
 
         let textCell (_: string) (value: string) = Html.text value |> toJsx
