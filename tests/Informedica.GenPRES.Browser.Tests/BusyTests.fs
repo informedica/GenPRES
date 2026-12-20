@@ -156,8 +156,7 @@ module BusyTests =
                     fun page ->
                         task {
                             do! page |> Prescribe.prescribeParacetamol
-                            do! page |> OrderPlan.firstMedicationCell |> click
-                            do! page |> Browser.waitUntilReady
+                            do! page |> OrderPlan.openFirstOrder
                         }
                 ApiMethod = "processOrderPlan"
                 Act = fun page -> page |> Prescribe.firstStepUp |> click
@@ -167,9 +166,9 @@ module BusyTests =
                 Name = "a slot start on the Nutrition page"
                 Route = Browser.patientRoute "nu"
                 // The first button folds out the TPN Protein section, the last starts its slot.
-                Setup = fun page -> (page |> Ui.pageButton "TPN Protein").First |> click
+                Setup = fun page -> (page |> Ui.pageButton Nutrition.tpnProtein).First |> click
                 ApiMethod = "processOrderContext"
-                Act = fun page -> (page |> Ui.pageButton "TPN Protein").Last |> click
+                Act = fun page -> (page |> Ui.pageButton Nutrition.tpnProtein).Last |> click
                 Disabled = Part.all
             }
             {
@@ -205,10 +204,7 @@ module BusyTests =
     /// a chosen dose holds one value, so opening its list recalculates the dose.
     let openChosenDose (page: IPage) =
         task {
-            do! page |> Browser.openClient Prescribe.paracetamolRoute
-            do! page |> Prescribe.narrowParacetamol
-            do! page |> Prescribe.edit
-            do! page |> Prescribe.chooseDose
+            do! page |> Prescribe.openParacetamolDialog
             return page |> Prescribe.dialogField "dose (mg)"
         }
 
