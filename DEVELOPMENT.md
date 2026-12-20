@@ -51,6 +51,23 @@ milliseconds, in the `env` block of the user settings `~/.claude/settings.json`:
 An `export MCP_TIMEOUT=120000` in the shell profile works only when Claude Code is started from a terminal; the
 Claude desktop app does not read the shell profile.
 
+#### The browser MCP servers
+
+The shared `.mcp.json` starts two MCP servers that let an agent work in a browser: chrome-devtools
+(`chrome-devtools-mcp`) and Playwright (`@playwright/mcp`). Use the Playwright server to try a locator, or a route
+on an api request, in the browser before it goes into a browser test in `tests/Informedica.GenPRES.Browser.Tests`,
+which uses Playwright for .NET. Both servers start with `npx`, at the version that `.mcp.json` pins.
+
+The Playwright server runs with `--isolated`, so the browser profile is kept in memory and not saved to disk, and
+with `--browser chromium`, the browser the browser tests use. It needs its own build of Chromium, which the browser
+tests do not install. Install it once, and again after a change of the version in `.mcp.json`:
+
+```bash
+npx @playwright/mcp@0.0.88 install-browser chrome-for-testing
+```
+
+The server writes its page snapshots to `.playwright-mcp/` in the working directory, which git ignores.
+
 ### Start the application
 
 ```bash
