@@ -27,22 +27,13 @@ module SigningTests =
         }
 
 
-    /// Clicks Refresh from the EHR in the patient panel, which reads the EHR again.
-    let refresh (page: IPage) =
-        task {
-            let panel = page.Locator(Part.selector Part.PatientPanel)
-
-            do! panel.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "Refresh from the EHR")).ClickAsync()
-        }
-
-
     let cases =
         [
             {
                 Name = "a patient refresh"
                 Setup = Ui.openPatientPanel
                 ApiMethod = "processSession"
-                Act = refresh
+                Act = Ui.refreshFromEhr
             }
             {
                 Name = "a signature"
