@@ -46,6 +46,11 @@ let loaded url = initial url |> pageLoad (LanesTests.counter ()) [ "p" ] url
 let stateOf (state, _, _) = state
 
 
+/// The state after the Formulary page was chosen: the formulary load is pending.
+let formularyLoading () =
+    initial Url.none |> play [ ClientMsg.PageChosen Page.Page.Formulary ] |> stateOf
+
+
 let answered reply =
     Ok
         {
@@ -330,6 +335,45 @@ let tests =
                             ]
                         |> seededFrom SeedSource.Reload
                         |> Expect.isTrue "seeded again"
+                    }
+                ]
+
+            testList
+                "a page switch"
+                [
+                    test "is made when no request is pending" {
+                        let state = initial Url.none
+
+                        state |> busyAny |> Expect.isFalse "no request is pending"
+
+                        (state |> play [ ClientMsg.PageChosen Page.Page.Formulary ] |> stateOf).Shell.Page
+                        |> Expect.equal "shown" Page.Page.Formulary
+                    }
+
+                    test "starts a request for the Formulary page" {
+                        formularyLoading () |> busyAny |> Expect.isTrue "pending"
+                    }
+
+                    test "is refused while a request is pending" {
+                        (formularyLoading () |> play [ ClientMsg.PageChosen Page.Page.Help ] |> stateOf).Shell.Page
+                        |> Expect.equal "not switched" Page.Page.Formulary
+                    }
+
+                    test "that is refused is recorded as dropped" {
+                        let chosen = ClientMsg.PageChosen Page.Page.Help
+                        let _, _, steps = formularyLoading () |> play [ chosen ]
+
+                        steps |> Expect.equal "dropped" [ ClientStep.Dropped chosen ]
+                    }
+
+                    test "that does not come from the menu is made while a request is pending" {
+                        let state = formularyLoading ()
+                        let moved = ClientMsg.Shell(ShellMsg.MovedToPage Page.Page.OrderPlan)
+
+                        state |> busyAny |> Expect.isTrue "a request is pending"
+
+                        (state |> play [ moved ] |> stateOf).Shell.Page
+                        |> Expect.equal "moved" Page.Page.OrderPlan
                     }
                 ]
 
