@@ -41,6 +41,8 @@ module OrderPlan =
                 text: string
                 field: JSX.Element
                 closeLabel: string
+                // names the cell for the browser tests
+                testId: string
                 isOpen: bool
                 // True when the cell cannot be opened now: it is grey, and only an open popper can be closed.
                 disabled: bool
@@ -177,6 +179,7 @@ module OrderPlan =
         <Box
             sx={cellSx}
             role="button"
+            data-testid={props.testId}
             aria-expanded={isOpen}
             aria-disabled={props.disabled}
             tabIndex={tabIndex}
@@ -408,15 +411,18 @@ module OrderPlan =
                 (mode |> ViewHelpers.derivedMode lang step, label)
                 (dose |> OrderDisplay.OrderVariable.valueTexts lang step.Precision)
 
-        // The text of a cell with a quantity field in a popper. The key tells which cell is open.
+        // The text of a cell with a quantity field in a popper. The key tells which cell is open. The test id names
+        // the column, so a browser test finds the cell within its row.
         let poppingCell (column: PlanCellPolicy.Column) (id: string) (value: string) field =
             let key = $"%s{id}/%s{string column}"
+            let testId = $"plan-cell-%s{(string column).ToLowerInvariant()}"
 
             PlanCell
                 {|
                     text = value
                     field = field
                     closeLabel = "sluiten"
+                    testId = testId
                     isOpen = openCell = Some key
                     disabled = cellsRest
                     onOpen = fun () -> setOpenCell (Some key)
@@ -785,6 +791,7 @@ module OrderPlan =
                 onClick = onDelete
                 disabled = nothingSelected
                 icon = Some Mui.Icons.Delete
+                testId = None
             |}
 
         // Signs the plan as shown; does nothing while the plan is changing.
@@ -803,6 +810,7 @@ module OrderPlan =
                 onClick = fun () -> onSign ()
                 disabled = false
                 icon = Some Mui.Icons.Assignment
+                testId = Some "order-plan-sign"
             |}
 
         // Opens the last signed order plan again. Shown only when the session has a signed plan.
@@ -815,6 +823,7 @@ module OrderPlan =
                     onClick = fun () -> session.OpenSignedPlan signed.Head.Id
                     disabled = false
                     icon = Some Mui.Icons.Restore
+                    testId = None
                 |}
             )
 
@@ -962,7 +971,7 @@ module OrderPlan =
                 {newerPlanBar}
                 {actionBar}
             </Box>
-            <Box sx={sxTable}>
+            <Box sx={sxTable} data-testid="order-plan-table">
                 {responsiveTable}
             </Box>
             {orderDialog}

@@ -384,6 +384,7 @@ module Prescribe =
                                 onClick = clear
                                 disabled = false
                                 icon = Some Mui.Icons.RefreshIcon
+                                testId = None
                             |}
                         |]
                 |}
@@ -404,6 +405,18 @@ module Prescribe =
                 |}
 
         let responsiveFilter = Components.FilterSelect.responsive isMobile
+
+        // A filter in a box with a test id that names the filter for the browser tests, since the filter has no id
+        // that stays the same in every language. The box takes no space of its own, so the filter keeps its place
+        // in the row. The row spaces the filters with a flex gap, because the box has no margin to space them with.
+        let hookSx = {| display = "contents" |}
+
+        let testHook testId filter =
+            JSX.jsx
+                $"""
+            import Box from '@mui/material/Box';
+            <Box sx={hookSx} data-testid={testId}>{filter}</Box>
+            """
 
         // Says above the selects what the patient data lacks for the dose rules: no patient yet, no measured
         // or estimated weight or height, or no age, without which no dose rule with an age bound applies.
@@ -644,6 +657,7 @@ module Prescribe =
                                         onClick = handleEditClick
                                         disabled = false
                                         icon = Some Mui.Icons.CalculateIcon
+                                        testId = None
                                     |}
                                     Components.ActionBar.prescribe getTerm prescribe prescribeDisabled
                                 |]
@@ -742,8 +756,10 @@ module Prescribe =
                      |> fun (sel, items) ->
                          let lbl = Terms.``Prescribe Indications`` |> getTerm "Indications"
 
-                         items |> responsiveFilter lbl sel indicationChange}
-                    <Stack direction={stackDirection} sx={stackSx} spacing={if isMobile then 1 else 3} >
+                         items
+                         |> responsiveFilter lbl sel indicationChange
+                         |> testHook "prescribe-indication"}
+                    <Stack direction={stackDirection} sx={stackSx} spacing={if isMobile then 1 else 3} useFlexGap >
                         {match orderContext with
                          | OrderContextView.Settled pr
                          | OrderContextView.Refused(pr, _)
@@ -752,7 +768,9 @@ module Prescribe =
                          |> fun (sel, items) ->
                              let lbl = Terms.``Prescribe Medications`` |> getTerm "Medications"
 
-                             items |> responsiveFilter lbl sel medicationChange
+                             items
+                             |> responsiveFilter lbl sel medicationChange
+                             |> testHook "prescribe-medication"
 
                 }
                         {match orderContext with
@@ -763,7 +781,7 @@ module Prescribe =
                          |> fun (sel, items) ->
                              let lbl = Terms.``Prescribe Routes`` |> getTerm "Routes"
 
-                             items |> responsiveFilter lbl sel routeChange
+                             items |> responsiveFilter lbl sel routeChange |> testHook "prescribe-route"
 
                 }
                         {match orderContext with
@@ -780,10 +798,11 @@ module Prescribe =
 
                              if items |> Array.isEmpty then
                                  null
-                             else if isMobile then
-                                 items |> Array.map (fun s -> s, s) |> select lbl sel formChange
                              else
-                                 items |> Array.map (fun s -> s, s) |> select lbl sel formChange}
+                                 items
+                                 |> Array.map (fun s -> s, s)
+                                 |> select lbl sel formChange
+                                 |> testHook "prescribe-form"}
                         {match orderContext with
                          | OrderContextView.Settled pr
                          | OrderContextView.Refused(pr, _)
@@ -799,7 +818,10 @@ module Prescribe =
                              let items = pr.Filter.Diluents
                              let lbl = Terms.Diluent |> getTerm "Diluent"
 
-                             items |> Array.map (fun s -> s, s) |> select lbl sel diluentChange
+                             items
+                             |> Array.map (fun s -> s, s)
+                             |> select lbl sel diluentChange
+                             |> testHook "prescribe-diluent"
 
                          | _ -> null}
                         {match orderContext with
@@ -822,7 +844,10 @@ module Prescribe =
                                  | ComponentSelection.AllComponents -> items
                                  | ComponentSelection.Selected cs -> cs |> List.toArray
 
-                             items |> Array.map (fun s -> s, s) |> multiSelect lbl sel componentsChange
+                             items
+                             |> Array.map (fun s -> s, s)
+                             |> multiSelect lbl sel componentsChange
+                             |> testHook "prescribe-components"
 
                          | _ -> null}
                         {match orderContext with
@@ -840,6 +865,7 @@ module Prescribe =
                              items
                              |> Array.map (fun s -> s |> DoseTypeText.doseTypeToString, s |> DoseTypeText.doseTypeToDescription)
                              |> select lbl sel doseTypeChange
+                             |> testHook "prescribe-dose-type"
 
                          | _ -> null}
                     </Stack>

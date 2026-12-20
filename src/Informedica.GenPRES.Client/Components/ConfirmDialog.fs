@@ -37,6 +37,7 @@ module ConfirmDialog =
                                 onClick = props.onCancel
                                 disabled = false
                                 icon = None
+                                testId = None
                             |}
                             {|
                                 label = props.confirmLabel
@@ -44,6 +45,7 @@ module ConfirmDialog =
                                 onClick = props.onConfirm
                                 disabled = false
                                 icon = None
+                                testId = None
                             |}
                         |]
                 |}

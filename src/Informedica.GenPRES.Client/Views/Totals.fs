@@ -312,6 +312,7 @@ module Totals =
                 onClick = onClick
                 disabled = disabled
                 icon = None
+                testId = None
             |}
 
         let actions =

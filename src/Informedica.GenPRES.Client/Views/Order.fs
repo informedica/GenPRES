@@ -891,6 +891,7 @@ module Order =
                 onClick = reset
                 disabled = isOrderLoading
                 icon = Some Mui.Icons.RefreshIcon
+                testId = None
             |}
 
         let actionBarFor waits =
@@ -906,6 +907,7 @@ module Order =
                                 onClick = close
                                 disabled = waits
                                 icon = None
+                                testId = Some "order-dialog-ok"
                             |}
                         |]
                 |}

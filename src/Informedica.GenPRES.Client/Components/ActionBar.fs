@@ -23,7 +23,8 @@ module ActionBar =
         | Destructive
 
 
-    /// One action: what it says, what it does, and whether it can be done now.
+    /// One action: what it says, what it does, and whether it can be done now. The test id names the button for
+    /// the browser tests; None leaves the button without one.
     type Action =
         {|
             label: string
@@ -31,6 +32,7 @@ module ActionBar =
             onClick: unit -> unit
             disabled: bool
             icon: JSX.Element option
+            testId: string option
         |}
 
 
@@ -42,6 +44,7 @@ module ActionBar =
             onClick = onClick
             disabled = disabled
             icon = Some Mui.Icons.Add
+            testId = None
         |}
 
 
@@ -66,6 +69,7 @@ module ActionBar =
         let onClick = fun _ -> props.onClick ()
         let keepFocus = fun (e: Browser.Types.MouseEvent) -> e.preventDefault ()
         let startIcon = props.icon |> Option.defaultValue null
+        let testId = props.testId |> Option.defaultValue null
 
         JSX.jsx
             $"""
@@ -78,6 +82,7 @@ module ActionBar =
             onMouseDown={keepFocus}
             onClick={onClick}
             startIcon={startIcon}
+            data-testid={testId}
         >
             {props.label}
         </Button>
