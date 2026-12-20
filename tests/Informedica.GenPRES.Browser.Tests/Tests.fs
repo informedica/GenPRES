@@ -77,13 +77,6 @@ module Tests =
             ]
 
 
-    /// Returns the step number of a trail line, which starts with # and the number, or 0 for a line without one.
-    let stepNo (line: string) =
-        match Int32.TryParse(line.TrimStart('#').Split(' ')[0]) with
-        | true, n -> n
-        | false, _ -> 0
-
-
     let failAndCount =
         testList
             "Fail and count"
@@ -117,16 +110,9 @@ module Tests =
                         Browser.withPage (fun page ->
                             task {
                                 do! page |> Browser.openClient "/patient?yrs=5&wgt=20000&pag=fm"
-                                let! before = page |> Browser.trail
-
-                                let before =
-                                    before
-                                    |> Expect.wantSome
-                                        "the client records a trail: start the server with GENPRES_LOG set"
-
                                 // The trail keeps only its newest lines, so the lines after the url change are found by
                                 // their step number and not by their place.
-                                let last = before.Split '\n' |> Array.last |> stepNo
+                                let! last = page |> Browser.lastStep
                                 let formulary = page |> Api.count "processFormulary"
                                 do! page |> Api.fail 1 "processFormulary"
 
@@ -146,13 +132,11 @@ module Tests =
                                     let! _ = page.WaitForFunctionAsync script
                                     ()
                                 with :? TimeoutException ->
-                                    let! t = page |> Browser.trail
+                                    let! lines = page |> Browser.trailLines
 
                                     let lines =
-                                        t
-                                        |> Option.defaultValue ""
-                                        |> fun t -> t.Split '\n'
-                                        |> Array.filter (fun l -> stepNo l > last && l.Contains "Formulary")
+                                        lines
+                                        |> Array.filter (fun l -> Browser.stepNo l > last && l.Contains "Formulary")
                                         |> String.concat "\n"
 
                                     failtest
@@ -193,8 +177,8 @@ module Tests =
         testList
             "Launch"
             [
-
-                testTask "a launch as prescriber opens the client in a session" {
+                testSequencedGroup Launch.prescriberGroup
+                <| testTask "a launch as prescriber opens the client in a session" {
                     do!
                         Browser.withContext (fun ctx ->
                             task {
