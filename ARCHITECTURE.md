@@ -208,7 +208,9 @@ namespaces, never the root namespace, and reaches a root file through a module a
   browser, with the development trail of `StepTrail` and `Trail` (see
   [DEVELOPMENT.md](DEVELOPMENT.md)), and tested in a browser with Playwright in
   `tests/Informedica.GenPRES.Browser.Tests`. The target `dotnet run BrowserTests` starts the server
-  and the client and runs these tests.
+  and the client and runs these tests. The client listens on `GENPRES_TEST_CLIENT_PORT` (default
+  5173) and the server on `GENPRES_TEST_SERVER_PORT` (default 8085), so that two worktrees can run
+  the browser tests at the same time on different ports.
 
 ## Database Schema
 
