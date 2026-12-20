@@ -481,8 +481,26 @@ let browserRulesFixture = Path.combine browserTestsProj "Share/rules.xlsx" |> Pa
 // The administration password of the test server, which the tests use to log in. It guards nothing: the test server
 // runs on the local machine for the length of the test run.
 let browserTestPassword = "browser-tests"
-let clientPort = 5173
-let serverPort = 8085
+
+
+/// Reads a port number from the environment variable name, or returns the port fallback when the variable is not
+/// set. Raises an exception when the value is not a port number.
+let portFromEnv name fallback =
+    match Environment.GetEnvironmentVariable name with
+    | v when String.IsNullOrWhiteSpace v -> fallback
+    | v ->
+        match Int32.TryParse v with
+        | true, port when port > 0 && port < 65536 -> port
+        | _ -> invalidOp $"%s{name} is '%s{v}'; set it to a port number."
+
+
+/// The port of the Vite client in a browser test run, from GENPRES_TEST_CLIENT_PORT, default 5173. Another port lets
+/// a second worktree run its browser tests at the same time.
+let clientPort () = portFromEnv "GENPRES_TEST_CLIENT_PORT" 5173
+
+
+/// The port of the server in a browser test run, from GENPRES_TEST_SERVER_PORT, default 8085.
+let serverPort () = portFromEnv "GENPRES_TEST_SERVER_PORT" 8085
 
 
 /// Builds the share the server reads in a browser test run: the rules workbook of the test project, so that a run
@@ -558,9 +576,9 @@ let stopTree (proc: Process, writer: StreamWriter) =
     writer.Dispose()
 
 
-/// Waits until the client answers on its port and the server listens on its port. Raises an exception when one of
-/// the processes stops first or when the timeout passes. The first Fable compile takes most of that time.
-let waitForServerAndClient (timeout: TimeSpan) (procs: (Process * StreamWriter) list) =
+/// Waits until the client answers on the client port and the server listens on the server port. Raises an exception
+/// when one of the processes stops first or when the timeout passes. The first Fable compile takes most of that time.
+let waitForServerAndClient clientPort serverPort (timeout: TimeSpan) (procs: (Process * StreamWriter) list) =
     use http = new HttpClient()
     let sw = Stopwatch.StartNew()
 
@@ -590,14 +608,19 @@ let waitForServerAndClient (timeout: TimeSpan) (procs: (Process * StreamWriter) 
 // server with the rules of the test project and the administration password the tests log in with. It waits until
 // both answer, runs the tests and stops both, whatever the outcome. Fable runs in Debug, since without watch it
 // compiles in Release, which drops the trail. The server runs without a launch profile, since a local
-// launchSettings.json would move it off its port. Not part of ServerTests, since the tests need both servers and a
-// browser.
+// launchSettings.json would move it off its port. GENPRES_TEST_CLIENT_PORT and GENPRES_TEST_SERVER_PORT move the client
+// and the server to other ports, so that another worktree can run its browser tests at the same time. Not part of
+// ServerTests, since the tests need both servers and a browser.
 Target.create
     "BrowserTests"
     (fun _ ->
+        let clientPort = clientPort ()
+        let serverPort = serverPort ()
+
         for port in [ clientPort; serverPort ] do
             if portInUse port then
-                invalidOp $"Port %i{port} is in use; stop the running app before the browser tests start their own."
+                let move = "move the browser tests with GENPRES_TEST_CLIENT_PORT and GENPRES_TEST_SERVER_PORT"
+                invalidOp $"Port %i{port} is in use; stop the running app, or %s{move}."
 
         ensureEnvFile ()
         Directory.ensure browserLogPath
@@ -625,6 +648,7 @@ Target.create
                 serverPath
                 (("GENPRES_SHARE", browserSharePath)
                  :: ("GENPRES_PASSWORD", browserTestPassword)
+                 :: ("SERVER_PORT", string serverPort)
                  :: isolated)
 
         try
@@ -644,13 +668,16 @@ Target.create
                         "--run"
                         "npx"
                         "vite"
+                        "--port"
+                        string clientPort
                         "--strictPort"
                     ]
                     clientPath
-                    []
+                    [ ("SERVER_PROXY_PORT", string serverPort) ]
 
             try
-                [ server; client ] |> waitForServerAndClient (TimeSpan.FromMinutes 5.)
+                [ server; client ]
+                |> waitForServerAndClient clientPort serverPort (TimeSpan.FromMinutes 5.)
 
                 CreateProcess.fromRawCommand
                     "dotnet"
