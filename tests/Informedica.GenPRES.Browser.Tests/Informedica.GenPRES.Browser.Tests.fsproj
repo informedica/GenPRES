@@ -19,6 +19,7 @@
     <Compile Include="BusyTests.fs" />
     <Compile Include="PagesFollowTests.fs" />
     <Compile Include="PlanTests.fs" />
+    <Compile Include="SigningTests.fs" />
     <Compile Include="Main.fs" />
     <None Include="Scripts/RulesFixture.fsx" />
   </ItemGroup>

@@ -6,7 +6,6 @@ namespace Informedica.GenPRES.Browser.Tests
 module BusyTests =
 
 
-    open System
     open System.Threading.Tasks
     open Expecto
     open Expecto.Flip
@@ -65,7 +64,7 @@ module BusyTests =
                 Route = Browser.patientRoute "pr"
                 Setup = Ui.openPatientPanel
                 ApiMethod = "processOrderContext"
-                Act = fun page -> page |> Ui.pick (page |> Ui.patientField "patient-weight" |> Ui.field) "23"
+                Act = Ui.pickWeight "23"
                 Disabled = Part.all
             }
             {
@@ -342,8 +341,7 @@ module BusyTests =
                                 let! h = page |> Api.hold "processInteraction"
                                 do! page |> Api.fail 1 "processInteraction"
                                 let! _ = page.GotoAsync(Browser.clientUrl (Browser.patientRoute "ia"))
-                                do! h.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
-                                do! pending |> Api.waitUntilOnly "processInteraction"
+                                do! pending |> Api.waitUntilHeld "processInteraction" h
                                 let! held = page |> Browser.disabledParts
                                 h.Release()
                                 do! page |> Browser.waitUntilReady

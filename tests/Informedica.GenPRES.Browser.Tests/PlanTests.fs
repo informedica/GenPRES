@@ -5,7 +5,6 @@ namespace Informedica.GenPRES.Browser.Tests
 module PlanTests =
 
 
-    open System
     open System.Threading.Tasks
     open Expecto
     open Expecto.Flip
@@ -94,8 +93,7 @@ module PlanTests =
                                 // Prescribe waits until the title bar names the Order Plan page, which the client
                                 // shows before the answer.
                                 do! page |> Prescribe.prescribe
-                                do! h.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
-                                do! pending |> Api.waitUntilOnly "processOrderPlan"
+                                do! pending |> Api.waitUntilHeld "processOrderPlan" h
                                 let! held = page |> Browser.disabledParts
                                 let! resetsHeld = page |> Browser.linesWith workbenchReset step
                                 h.Release()

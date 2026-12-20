@@ -72,8 +72,7 @@ module StartupTests =
                                     let pending = page |> Api.pending
                                     let! h = page |> Api.hold apiMethod
                                     let! _ = page.GotoAsync(Browser.clientUrl noPatient)
-                                    do! h.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
-                                    do! pending |> Api.waitUntilOnly apiMethod
+                                    do! pending |> Api.waitUntilHeld apiMethod h
                                     let! whileHeld = page |> gateWhileLoadHeld load
                                     h.Release()
                                     do! page |> Browser.waitUntilReady
@@ -126,8 +125,7 @@ module StartupTests =
         task {
             let! h = page |> Api.hold "processOrderPlan"
             let! _ = load ()
-            do! h.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
-            do! pending |> Api.waitUntilOnly "processOrderPlan"
+            do! pending |> Api.waitUntilHeld "processOrderPlan" h
             do! page |> Browser.waitUntilLoaded startupLoads
             let! gate = page |> Browser.gateText
             h.Release()
@@ -163,14 +161,7 @@ module StartupTests =
                             task {
                                 let! app = ctx |> Launch.launch "prescriber"
                                 let pending = app |> Api.pending
-                                do! app |> Launch.showPage "pr"
-                                do! app |> Prescribe.pickFilter "prescribe-medication" "paracetamol"
-                                do! app |> Prescribe.narrowParacetamol
-                                do! app |> Prescribe.edit
-                                do! app |> Prescribe.chooseDose
-                                do! app |> Prescribe.ok
-                                do! app |> Ui.clickPageButton "prescribe"
-                                do! app |> Browser.waitUntilReady
+                                do! app |> Prescribe.prescribeParacetamolInLaunch
                                 let load () = app.ReloadAsync()
 
                                 let! gate = app |> gateWhilePlanHeld load pending
