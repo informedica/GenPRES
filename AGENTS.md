@@ -38,7 +38,7 @@ dotnet test GenPRES.sln   # plain dotnet test, when a target does not fit
 dotnet test tests/Informedica.GenORDER.Tests/   # one test project
 ```
 
-Toolchain, the full targets table, Docker, release automation and the environment keys: [DEVELOPMENT.md](DEVELOPMENT.md). Run the tests of a fresh checkout or worktree with `CI=true` when the G-Standaard files under `data/zindex` are absent.
+Toolchain, the full targets table, Docker, release automation and the environment keys: [DEVELOPMENT.md](DEVELOPMENT.md). Run the tests of a fresh checkout or worktree with `GENPRES_PROD=0` when the G-Standaard files under `data/zindex` are absent: the tests then read the demo cache files. `CI=true` does not choose the files; it gives the timing tests of GenORDER three times as long.
 
 ## Key Code Locations
 
