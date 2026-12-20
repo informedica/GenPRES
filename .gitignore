@@ -354,6 +354,12 @@
 # Add Informedica.GenPRES.Shared
 !/tests/Informedica.GenPRES.Shared.Tests
 !/tests/Informedica.GenPRES.Shared.Tests/Scripts/
+# Informedica.GenPRES.Browser.Tests
+!/tests/Informedica.GenPRES.Browser.Tests/
+!/tests/Informedica.GenPRES.Browser.Tests/Share/
+!/tests/Informedica.GenPRES.Browser.Tests/Share/rules.xlsx
+!/tests/Informedica.GenPRES.Browser.Tests/Scripts/
+!/tests/Informedica.GenPRES.Browser.Tests/Scripts/RulesFixture.fsx
 # Informedica.GenPRES.Client.Core.Tests
 !/tests/Informedica.GenPRES.Client.Core.Tests/
 !/tests/Informedica.GenPRES.Client.Core.Tests/Helpers/

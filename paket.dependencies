@@ -112,6 +112,7 @@ group Test
   nuget Expecto.FsCheck
   nuget Microsoft.Net.Test.Sdk 18.4.0
   nuget YoloDev.Expecto.TestSdk 0.15.5
+  nuget Microsoft.Playwright 1.66.1
 
 // FAKE build script (the root Build.fsproj, run with `dotnet run <target>`).
 group Build
