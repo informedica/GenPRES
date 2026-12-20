@@ -300,19 +300,25 @@ module Browser =
         }
 
 
-    /// Waits until a trail line holds the text. On a timeout, raises a TimeoutException with the state of the client
-    /// and the last trail lines.
-    let waitForTrailLine (text: string) (page: IPage) =
+    /// Waits until a trail line after step n holds the text. On a timeout, raises a TimeoutException with the state
+    /// of the client and the last trail lines.
+    let waitForTrailLineSince (text: string) (n: int) (page: IPage) =
         task {
-            let script = "text => typeof window.genpresTrail === 'function' && window.genpresTrail().includes(text)"
+            let script =
+                "([text, n]) => typeof window.genpresTrail === 'function' && window.genpresTrail().split('\\n')"
+                + ".some(line => parseInt(line.replace(/^#/, ''), 10) > n && line.includes(text))"
 
             try
-                let! _ = page.WaitForFunctionAsync(script, text)
+                let! _ = page.WaitForFunctionAsync(script, [| box text; box n |])
                 ()
             with :? TimeoutException ->
                 let! state = page.EvaluateAsync<string> stateScript
-                return raise (TimeoutException $"no trail line holds %s{text}: %s{state}")
+                return raise (TimeoutException $"no trail line after step %i{n} holds %s{text}: %s{state}")
         }
+
+
+    /// Waits until a trail line holds the text, as waitForTrailLineSince does from the first step.
+    let waitForTrailLine text page = page |> waitForTrailLineSince text 0
 
 
     /// Returns the text of the session gate, or None when the gate does not show.
@@ -550,6 +556,11 @@ module Launch =
     let sessionClose = "session-close"
 
 
+    /// Waits until the session menu holds the item that closes the Session, which shows that a Session is open.
+    let waitUntilOpen (page: IPage) =
+        page.GetByTestId(sessionClose).WaitForAsync(LocatorWaitForOptions(State = WaitForSelectorState.Attached))
+
+
     /// Opens the stub launch page in the context, picks the identity, lets pickPatient pick the patient on the form,
     /// presses Launch and returns the tab the launch opens, once the Session is open and the client is ready in it.
     /// The tab loads the client, presents the launch and loads the client again with the Session, so the client is
@@ -563,7 +574,7 @@ module Launch =
 
             let! app = form.RunAndWaitForPopupAsync(fun () -> form.Locator("button[type=submit]").ClickAsync())
 
-            do! app.GetByTestId(sessionClose).WaitForAsync(LocatorWaitForOptions(State = WaitForSelectorState.Attached))
+            do! app |> waitUntilOpen
             do! app |> Browser.waitUntilReady
             return app
         }
@@ -586,6 +597,33 @@ module Launch =
             :> Task
 
         ctx |> launchWith pickPatient identity
+
+
+    /// Returns the client address of a new launch of the patient with the patient id for the identity, as the stub
+    /// launch page gives it. The stub stores the identity for the launch in a cookie of the context, so the address
+    /// is opened in a tab of the same context.
+    let launchUrl (identity: string) (patientId: string) (ctx: IBrowserContext) =
+        task {
+            let form = ctx.APIRequest.CreateFormData()
+            form.Set("identity", identity) |> ignore
+            form.Set("patient", "other") |> ignore
+            form.Set("pid", patientId) |> ignore
+
+            let! response =
+                ctx.APIRequest.PostAsync(
+                    $"%s{Browser.baseUrl ()}/stub/launch",
+                    APIRequestContextOptions(Form = form, MaxRedirects = 0)
+                )
+
+            match response.Headers.TryGetValue "location" with
+            | true, location -> return $"%s{Browser.baseUrl ()}%s{location}"
+            | false, _ ->
+                let! body = response.TextAsync()
+                let start = body.Substring(0, min 300 body.Length)
+                return
+                    invalidOp
+                        $"the stub launch answered %i{response.Status} %s{response.StatusText} without a redirect: %s{start}"
+        }
 
 
     /// Shows the page with the page code, such as pr, in the tab of a launch, and waits until the client is ready. A
@@ -641,6 +679,10 @@ module Ui =
     let pickWeight (kg: string) (page: IPage) = page |> pick (page |> patientField "patient-weight" |> field) kg
 
 
+    /// Returns the weight the patient panel shows. The panel must be open.
+    let shownWeight (page: IPage) = page |> patientField "patient-weight" |> field |> shownText
+
+
     /// Returns the button of the page shown with the label, matched in any case.
     let pageButton (label: string) (page: IPage) =
         page.Locator(Part.selector Part.Page).GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = label))
@@ -667,6 +709,15 @@ module Ui =
             match! folded.CountAsync() with
             | 0 -> ()
             | _ -> do! folded.First.ClickAsync()
+        }
+
+
+    /// Clicks Refresh from the EHR in the patient panel, which reads the EHR again. The panel must be open.
+    let refreshFromEhr (page: IPage) =
+        task {
+            let panel = page.Locator(Part.selector Part.PatientPanel)
+
+            do! panel.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "Refresh from the EHR")).ClickAsync()
         }
 
 
@@ -802,9 +853,17 @@ module OrderPlan =
     open Microsoft.Playwright
 
 
+    /// The check boxes of the orders in the plan table, one for each order.
+    let rowCheckboxes (page: IPage) =
+        page.Locator("[data-testid=order-plan-table] input[aria-label='Select row']")
+
+
     /// The check box of the first order in the plan table.
-    let firstRowCheckbox (page: IPage) =
-        page.Locator("[data-testid=order-plan-table] input[aria-label='Select row']").First
+    let firstRowCheckbox (page: IPage) = (page |> rowCheckboxes).First
+
+
+    /// Returns the number of orders the plan table shows.
+    let orderCount (page: IPage) = (page |> rowCheckboxes).CountAsync()
 
 
     /// The medication cell of the first order in the plan table; a click on it opens the order in the order dialog.
@@ -912,6 +971,70 @@ module Signing =
         task {
             do! page.Locator(sessionMenuButton).ClickAsync()
             do! page.GetByTestId(Launch.sessionClose).ClickAsync()
+        }
+
+
+/// Works the question a url change asks and reads what the url left.
+module UrlChange =
+
+
+    open Microsoft.Playwright
+
+
+    /// The question whether the orders, or the Session, may be left for a newer url. It is found by its Leave button.
+    let question (page: IPage) =
+        page
+            .GetByRole(AriaRole.Dialog)
+            .Filter(
+                LocatorFilterOptions(
+                    Has = page.GetByRole(AriaRole.Button, PageGetByRoleOptions(Name = "Leave", Exact = true))
+                )
+            )
+
+
+    /// Answers the question with Leave, which starts over on the newer url.
+    let leave (page: IPage) =
+        task {
+            do!
+                (page |> question)
+                    .GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "Leave", Exact = true))
+                    .ClickAsync()
+        }
+
+
+    /// Answers the question with Cancel, which puts the url the client shows back in the address bar.
+    let stay (page: IPage) =
+        task {
+            do!
+                (page |> question)
+                    .GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "Cancel", Exact = true))
+                    .ClickAsync()
+        }
+
+
+    /// Changes the url of the tab to the hash route, in English, without waiting for the client.
+    let go route (page: IPage) =
+        task {
+            let! _ = page.GotoAsync(Browser.clientUrl route)
+            ()
+        }
+
+
+    /// Returns the hash route of a client address. The client writes a url it puts back as /patient/?, so the slash
+    /// before the question mark is left out.
+    let route (address: string) =
+        match address.IndexOf '#' with
+        | -1 -> ""
+        | i -> address.Substring(i + 1).Replace("/?", "?")
+
+
+    /// Whether a Session is open in the tab: the title bar has the close item of the session menu only then. Waits
+    /// until the network is idle first, so a Session that is closing has closed.
+    let sessionOpen (page: IPage) =
+        task {
+            do! page.WaitForLoadStateAsync LoadState.NetworkIdle
+            let! n = page.GetByTestId(Launch.sessionClose).CountAsync()
+            return n > 0
         }
 
 
