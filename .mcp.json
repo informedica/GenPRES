@@ -10,6 +10,11 @@
       "command": "npx",
       "args": ["-y", "chrome-devtools-mcp@1.17.0"]
     },
+    "playwright": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@0.0.88", "--isolated", "--browser", "chromium"]
+    },
     "genpres": {
       "type": "stdio",
       "command": "dotnet",
