@@ -286,6 +286,7 @@ module Patient =
                             onClick = onReset
                             disabled = false
                             icon = Some Mui.Icons.Delete
+                            testId = None
                         |}
                     if SessionPatientPolicy.canRefresh session then
                         {|
@@ -294,6 +295,7 @@ module Patient =
                             onClick = fun () -> envSession.Refresh()
                             disabled = false
                             icon = Some Mui.Icons.RefreshIcon
+                            testId = None
                         |}
                 |]
 
@@ -538,6 +540,30 @@ module Patient =
             </FormControl>
             """
 
+        // The cells of the two rows of fields. Each cell has a test id that names its field for the browser tests,
+        // since the fields have no id that stays the same in every language.
+        let firstRowSize =
+            {|
+                xs = 6
+                lg = 2
+            |}
+
+        let secondRowSize =
+            {|
+                xs = 6
+                md = 4
+                lg = 4
+            |}
+
+        let gridCell size testId el =
+            JSX.jsx
+                $"""
+            <Grid size={size} data-testid={testId}>{el}</Grid>
+            """
+
+        let firstRowCell = gridCell firstRowSize
+        let secondRowCell = gridCell secondRowSize
+
         let items1 =
             [|
                 optionValues (_.Years >> List.map int)
@@ -549,6 +575,7 @@ module Patient =
                         keepOpen ()
                         s |> Msg.UpdateYear |> dispatch
                     )
+                |> firstRowCell "patient-years"
 
                 optionValues (_.Months >> List.map int)
                 |> withoutZero
@@ -560,6 +587,7 @@ module Patient =
                         keepOpen ()
                         s |> Msg.UpdateMonth |> dispatch
                     )
+                |> firstRowCell "patient-months"
 
                 optionValues (_.Weeks >> List.map int)
                 |> withoutZero
@@ -571,6 +599,7 @@ module Patient =
                         keepOpen ()
                         s |> Msg.UpdateWeek |> dispatch
                     )
+                |> firstRowCell "patient-weeks"
 
                 optionValues (_.Days >> List.map int)
                 |> withoutZero
@@ -582,6 +611,7 @@ module Patient =
                         keepOpen ()
                         s |> Msg.UpdateDay |> dispatch
                     )
+                |> firstRowCell "patient-days"
 
                 wghts
                 |> selectList kilograms
@@ -594,6 +624,7 @@ module Patient =
                         keepOpen ()
                         s |> Msg.UpdateWeight |> dispatch
                     )
+                |> firstRowCell "patient-weight"
 
                 hghts
                 |> selectList whole
@@ -610,6 +641,7 @@ module Patient =
                         keepOpen ()
                         s |> Msg.UpdateHeight |> dispatch
                     )
+                |> firstRowCell "patient-length"
 
                 // the server says from the age whether the gestational age may be given
                 if pat |> Option.exists (fun p -> p.GestationalAge |> GestationalAge.mayBeGiven) then
@@ -625,6 +657,7 @@ module Patient =
                             keepOpen ()
                             s |> Msg.UpdateGAWeek |> dispatch
                         )
+                    |> firstRowCell "patient-ga-weeks"
 
                     optionValues (_.GestationalDays >> List.map int)
                     |> withoutZero
@@ -638,26 +671,15 @@ module Patient =
                             keepOpen ()
                             s |> Msg.UpdateGADay |> dispatch
                         )
+                    |> firstRowCell "patient-ga-days"
             |]
-            |> Array.map (fun el ->
-                let gridSize =
-                    {|
-                        xs = 6
-                        lg = 2
-                    |}
-
-                JSX.jsx
-                    $"""
-                <Grid size={gridSize}>{el}</Grid>
-                """
-            )
 
         let items2 =
             [|
-                gender
+                gender |> secondRowCell "patient-gender"
 
                 if adultOffered then
-                    adultSwitch
+                    adultSwitch |> secondRowCell "patient-adult"
 
                 let accessLabel = Terms.``Patient Access`` |> getTerm "Access"
                 let tubeLabel = Terms.``Patient Enteral Tube`` |> getTerm "Enteral tube"
@@ -689,6 +711,7 @@ module Patient =
                     </FormGroup>
                 </Box>
                 """
+                |> secondRowCell "patient-access"
 
                 options
                 |> Option.map (
@@ -702,22 +725,10 @@ module Patient =
                         keepOpen ()
                         s |> Msg.UpdateRenal |> dispatch
                     )
+                |> secondRowCell "patient-renal-function"
 
-                departmentField
+                departmentField |> secondRowCell "patient-department"
             |]
-            |> Array.map (fun el ->
-                let gridSize =
-                    {|
-                        xs = 6
-                        md = 4
-                        lg = 4
-                    |}
-
-                JSX.jsx
-                    $"""
-                <Grid size={gridSize}>{el}</Grid>
-                """
-            )
 
         let children =
             JSX.jsx

@@ -542,13 +542,17 @@ module OrderPlan =
                 | Some color -> Mui.Styles.mergeSx valueSx {| color = color |}
                 | None -> box valueSx
 
+            // The test id names the column, so a browser test finds the cell within its row, whether the cell shows
+            // plain text or a quantity field in a popper.
+            let testId = $"plan-cell-%s{(string column).ToLowerInvariant()}"
+
             // The box is there with and without a mark: a cell that changes its structure is mounted anew, which
             // closes its popper during a step.
             JSX.jsx
                 $"""
                 import Box from '@mui/material/Box';
 
-                <Box sx={sx}>{content}{Components.SeverityMark.View mark}</Box>
+                <Box sx={sx} data-testid={testId}>{content}{Components.SeverityMark.View mark}</Box>
                 """
 
         let textCell (_: string) (value: string) = Html.text value |> toJsx
@@ -785,6 +789,7 @@ module OrderPlan =
                 onClick = onDelete
                 disabled = nothingSelected
                 icon = Some Mui.Icons.Delete
+                testId = None
             |}
 
         // Signs the plan as shown; does nothing while the plan is changing.
@@ -803,6 +808,7 @@ module OrderPlan =
                 onClick = fun () -> onSign ()
                 disabled = false
                 icon = Some Mui.Icons.Assignment
+                testId = Some "order-plan-sign"
             |}
 
         // Opens the last signed order plan again. Shown only when the session has a signed plan.
@@ -815,6 +821,7 @@ module OrderPlan =
                     onClick = fun () -> session.OpenSignedPlan signed.Head.Id
                     disabled = false
                     icon = Some Mui.Icons.Restore
+                    testId = None
                 |}
             )
 
@@ -962,7 +969,7 @@ module OrderPlan =
                 {newerPlanBar}
                 {actionBar}
             </Box>
-            <Box sx={sxTable}>
+            <Box sx={sxTable} data-testid="order-plan-table">
                 {responsiveTable}
             </Box>
             {orderDialog}

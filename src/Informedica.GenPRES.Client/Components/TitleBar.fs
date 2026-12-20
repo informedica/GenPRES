@@ -355,7 +355,7 @@ module TitleBar =
                             open={anchorElSession.IsSome}
                             onClose={handleCloseSessionMenu}
                         >
-                            <MenuItem onClick={handleCloseSession}>
+                            <MenuItem onClick={handleCloseSession} data-testid="session-close">
                                 <Typography>{tr Terms.``Session Close``}</Typography>
                             </MenuItem>
                         </Menu>
