@@ -1,4 +1,7 @@
-# Use an opt-in strategy
+# Use an opt-in strategy: nothing enters the build context unless a `!` line below admits it.
+#
+# Every `!` line names files, never a whole folder. Re-including a folder re-includes everything under it, also
+# the files nobody meant to send, so a folder is admitted only where every file in it belongs in the image.
 *
 
 # Add build props
@@ -8,11 +11,9 @@
 !global.json
 
 # Add local tools config
-!/.config/
 !/.config/*.json
 
 # Add paket targets
-!/.paket/
 !/.paket/Paket.Restore.targets
 
 # Add dependencies file
@@ -20,42 +21,39 @@
 !paket.lock
 !paket.references
 
-# Add solution file
-!*.sln
+# Add the FAKE build project and its sources
+!Build.fsproj
+!/build/*.fs
 
-# Add fsharp project files
-!*.fsproj
+# Add the sources of the projects under src: the project files, the F# sources and the Paket references
+!/src/**/*.fsproj
+!/src/**/*.fs
+!/src/**/paket.references
 
-# Add fsharp source files
-!*.fs
+# Add the SQL schemas the server embeds as resources
+!/src/Informedica.GenPRES.Server/Sql/**/*.sql
 
-# Add source files.
-# This one line carries the whole tree: Docker's `*` above is filepath.Match and does
-# not cross `/`, so nothing under src is excluded by it and no per-project re-include
-# is needed. What must stay out is excluded at the end of this file.
-!/src/
+# Add the files of the client that npm and Vite read
+!/src/Informedica.GenPRES.Client/package.json
+!/src/Informedica.GenPRES.Client/package-lock.json
+!/src/Informedica.GenPRES.Client/vite.config.js
+!/src/Informedica.GenPRES.Client/index.html
+!/src/Informedica.GenPRES.Client/public/*.jpg
+!/src/Informedica.GenPRES.Client/public/*.png
+!/src/Informedica.GenPRES.Client/public/*.svg
 
-# Add the FAKE build script sources.
-# Build.fsproj stays at the repo root and is carried by !*.fsproj above, but the sources
-# it compiles live in build/, which `*` excludes: !*.fs does not reach them, because
-# Docker's patterns do not cross `/`.
-!/build/
-
-# Add data folders
-# Only the demo cache, and the demo help settings and patient data mapping
-# in data/config, belong in the image; !/data/ carries data/config in. The
-# proprietary *.cache files are licence-restricted and are bind-mounted onto
-# /app/data/cache at run time. The G-Standaard under data/zindex is not
-# copied by the Dockerfile at all.
-#
-# Re-including a directory re-includes everything under it, so !/data/cache/ on
-# its own carries the *.cache files in as well. The last matching pattern wins,
-# so the exclusions below come after the re-includes and keep them out.
-!/data/
-!/data/cache/
+# Add the data the image ships: the demo cache, the interaction data, and the demo help settings and patient data
+# mapping in data/config. The proprietary *.cache files are licence-restricted and are bind-mounted onto
+# /app/data/cache at run time.
 !/data/cache/*.demo
-!/data/cache/interactions/
 !/data/cache/interactions/*.JSON
+!/data/config/*.json
+!/data/config/*.sql
+
+# The exclusions come after the re-includes, because the last matching pattern wins.
+#
+# No line above admits the paths below. The exclusions stay as a second guard: a later change that re-includes
+# a folder would otherwise bring them in unnoticed.
 /data/cache/*.cache
 /data/data/
 /data/db/
@@ -64,23 +62,23 @@
 /data/sources/
 /data/zindex/
 
-# Keep build output and local trees out of the context.
+# Build output and local trees. `!/src/**/*.fs` above matches at every depth, so it also matches the generated
+# F# files under obj/ and any F# file in node_modules, the Fable output or a scratch folder.
 #
-# Docker reads the leading `*` differently from git: its `*` is filepath.Match, which
-# does not cross `/`, so it only excludes top-level entries. Once `!/src/` above
-# re-includes src, NOTHING below it is excluded by default -- unlike .gitignore, where a
-# slash-less `*` applies at every depth. The last matching pattern wins, so these
-# exclusions must stay at the end of the file, after the `!/src/` re-include.
-#
-# None of this ever reached the image (Dockerfile's only stage crossing is
-# `COPY --from=app-build /workspace/deploy /app`); it only bloated the context.
-/src/**/bin/
-/src/**/obj/
-# npm ci re-installs these in the app-build stage anyway.
-/src/**/node_modules/
-# Fable .jsx output; `dotnet run bundle` regenerates it (Build.fs `Clean`).
-/src/**/output/
-# Local scratch and the retired data tree (renamed data -> data_ by the AppPath
-# refactor, f8f19359); untracked, nothing reads them.
-/src/**/Scratch/
-/src/**/data_/
+# Each line ends in `/**`. A file that a `!` line names directly is not excluded by a later line that names only
+# its folder (`/src/**/obj/`); the later line has to match the file itself.
+/src/**/bin/**
+/src/**/obj/**
+/src/**/node_modules/**
+/src/**/output/**
+/src/**/Scratch/**
+/src/**/Scripts/**
+/src/**/data_/**
+
+# The projects that neither the server nor the client references, directly or through another project.
+/src/Informedica.Agents.Lib/**
+/src/Informedica.FTK.Lib/**
+/src/Informedica.MCP.Lib/**
+/src/Informedica.MCP.Server/**
+/src/Informedica.NKF.Lib/**
+/src/Informedica.NLP.Lib/**

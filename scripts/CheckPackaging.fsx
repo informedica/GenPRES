@@ -7,13 +7,16 @@
 // so these files are correct only as long as their line order is. That is precisely what
 // a later tidy-up undoes without anyone noticing.
 //
-//   - .dockerignore, data/: `!/data/cache/` re-includes the whole directory, so the
-//     `*.demo` line under it narrows nothing. Without the trailing `/data/cache/*.cache`
-//     exclusion the proprietary, licence-restricted cache files are baked into the image
-//     by any local build on a machine that holds them.
-//   - .dockerignore, src/: `!/src/` carries the whole tree, so every project's bin/ and
-//     obj/, the client's node_modules and the Fable output/ enter the context unless the
-//     trailing exclusions keep them out.
+//   - .dockerignore, data/: a line `!/data/cache/` re-includes the whole directory, so a
+//     `*.demo` line under it narrows nothing. The file admits the demo files by name
+//     instead. Should the directory line come back, the trailing `/data/cache/*.cache`
+//     exclusion keeps the proprietary, licence-restricted cache files out of an image
+//     built on a machine that holds them.
+//   - .dockerignore, src/: `!/src/**/*.fs` matches at every depth, so the generated F#
+//     files under every project's obj/, and any F# file in bin/, the client's
+//     node_modules or the Fable output/, enter the context unless the trailing exclusions
+//     keep them out. Each of those exclusions ends in `/**`: a line that names only the
+//     folder does not exclude a file that a `!` line names directly.
 //   - The server project: Microsoft.NET.Sdk.Web publishes every **/*.json and **/*.config
 //     found in the project folder. With EnableDefaultContentItems off there is nothing to
 //     publish, and no stray file can ship inside the image.
@@ -96,12 +99,13 @@ let requiredExclusions =
         "/data/zindex/"
         // Build output and local trees, none of which the image uses: npm ci and
         // dotnet publish regenerate them inside the build stage.
-        "/src/**/bin/"
-        "/src/**/obj/"
-        "/src/**/node_modules/"
-        "/src/**/output/"
-        "/src/**/Scratch/"
-        "/src/**/data_/"
+        "/src/**/bin/**"
+        "/src/**/obj/**"
+        "/src/**/node_modules/**"
+        "/src/**/output/**"
+        "/src/**/Scratch/**"
+        "/src/**/Scripts/**"
+        "/src/**/data_/**"
     ]
 
 
