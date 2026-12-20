@@ -480,6 +480,15 @@ module Api =
             (fun () -> pending () = [ apiMethod ])
 
 
+    /// Waits until the first request of the api method that the hold holds has arrived, and then until it is the only
+    /// api request without an answer, as pending gives them.
+    let waitUntilHeld apiMethod (hold: Hold) pending =
+        task {
+            do! hold.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
+            do! pending |> waitUntilOnly apiMethod
+        }
+
+
 /// Reads the client while one request is held.
 module Busy =
 
@@ -509,8 +518,7 @@ module Busy =
             let! step = page |> Browser.lastStep
             let! h = page |> Api.hold apiMethod
             do! act ()
-            do! h.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
-            do! pending |> Api.waitUntilOnly apiMethod
+            do! pending |> Api.waitUntilHeld apiMethod h
             let! held = page |> Browser.disabledParts
             h.Release()
             do! page |> Browser.waitUntilReady
@@ -528,6 +536,7 @@ module Busy =
 module Launch =
 
 
+    open System.Threading.Tasks
     open Microsoft.Playwright
 
 
@@ -536,19 +545,47 @@ module Launch =
     let prescriberGroup = "launch as prescriber"
 
 
-    /// Opens the stub launch page in the context, picks the identity, presses Launch and returns the tab the launch opens, once the client is ready in it. The identities are those of the stub
-    /// directory, such as prescriber, reader and no-pin.
-    let launch identity (ctx: IBrowserContext) =
+    /// The test id of the close item of the session menu. The title bar has the item, hidden until the menu opens,
+    /// while a Session with a user is open.
+    let sessionClose = "session-close"
+
+
+    /// Opens the stub launch page in the context, picks the identity, lets pickPatient pick the patient on the form,
+    /// presses Launch and returns the tab the launch opens, once the Session is open and the client is ready in it.
+    /// The tab loads the client, presents the launch and loads the client again with the Session, so the client is
+    /// ready once before the Session opens.
+    let launchWith (pickPatient: IPage -> Task) identity (ctx: IBrowserContext) =
         task {
             let! form = ctx.NewPageAsync()
             let! _ = form.GotoAsync $"%s{Browser.baseUrl ()}/stub/launch"
             do! form.Locator($"input[name=identity][value='%s{identity}']").CheckAsync()
+            do! pickPatient form
 
             let! app = form.RunAndWaitForPopupAsync(fun () -> form.Locator("button[type=submit]").ClickAsync())
 
+            do! app.GetByTestId(sessionClose).WaitForAsync(LocatorWaitForOptions(State = WaitForSelectorState.Attached))
             do! app |> Browser.waitUntilReady
             return app
         }
+
+
+    /// Launches the patient the stub launch page checks, the ICK adolescent, as launchWith does. The identities are
+    /// those of the stub directory, such as prescriber, reader and no-pin.
+    let launch identity (ctx: IBrowserContext) = ctx |> launchWith (fun _ -> Task.CompletedTask) identity
+
+
+    /// Launches the patient with the patient id, as launchWith does. The stub EHR gives the same patient data for
+    /// every id that is not one of its test patients: 10 years, 32 kg and 140 cm. The server keeps a signed order
+    /// plan per patient id, so a test that signs launches an id of its own.
+    let launchPatient identity (patientId: string) (ctx: IBrowserContext) =
+        let pickPatient (form: IPage) =
+            task {
+                do! form.Locator("input[name=patient][value=other]").CheckAsync()
+                do! form.Locator("input[name=pid]").FillAsync patientId
+            }
+            :> Task
+
+        ctx |> launchWith pickPatient identity
 
 
     /// Shows the page with the page code, such as pr, in the tab of a launch, and waits until the client is ready. A
@@ -598,6 +635,10 @@ module Ui =
     /// Returns the field of the patient panel with the test id, such as patient-weight.
     let patientField testId (page: IPage) =
         page.Locator $"[data-testid=patient-panel] [data-testid=%s{testId}]"
+
+
+    /// Picks the weight in kg in the patient panel, which sends a patient data update. The panel must be open.
+    let pickWeight (kg: string) (page: IPage) = page |> pick (page |> patientField "patient-weight" |> field) kg
 
 
     /// Returns the button of the page shown with the label, matched in any case.
@@ -744,6 +785,16 @@ module Prescribe =
         }
 
 
+    /// Shows the Prescribe page in the tab of a launch, picks paracetamol and prescribes it, as prescribeParacetamol
+    /// does, so the order plan has an order.
+    let prescribeParacetamolInLaunch (app: IPage) =
+        task {
+            do! app |> Launch.showPage "pr"
+            do! app |> pickFilter "prescribe-medication" "paracetamol"
+            do! app |> prescribeParacetamol
+        }
+
+
 /// Works the Order Plan page.
 module OrderPlan =
 
@@ -779,6 +830,88 @@ module OrderPlan =
         task {
             let dialog = page.GetByRole AriaRole.Dialog
             do! dialog.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "delete")).ClickAsync()
+        }
+
+
+/// Works the signature of the order plan and the session menu in the tab of a launch.
+module Signing =
+
+
+    open System
+    open Microsoft.Playwright
+
+
+    /// The PIN of every stub prescriber.
+    let stubPin = "1234"
+
+
+    /// Returns a patient id that no other test launches, so the signed order plans of tests do not meet.
+    let newPatientId () = $"""sign-%s{Guid.NewGuid().ToString("N")}"""
+
+
+    /// The sign dialog, found by its title.
+    let dialog (page: IPage) =
+        page.GetByRole(AriaRole.Dialog, PageGetByRoleOptions(Name = "Sign the order plan"))
+
+
+    /// Clicks Sign above the order plan table, which asks the server for a challenge.
+    let sign (page: IPage) = task { do! page.GetByTestId("order-plan-sign").ClickAsync() }
+
+
+    /// The selector of the PIN field of the sign dialog.
+    let pinField = "#sign-dialog-pin"
+
+
+    /// Enters the stub PIN in the sign dialog, once the dialog asks for it.
+    let enterPin (page: IPage) = task { do! page.Locator(pinField).FillAsync stubPin }
+
+
+    /// Clicks Cancel in the sign dialog, which ends the signature.
+    let cancel (page: IPage) =
+        task {
+            let button =
+                (page |> dialog).GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "Cancel", Exact = true))
+
+            do! button.ClickAsync()
+        }
+
+
+    /// Clicks Sign in the sign dialog, which submits the signature.
+    let submit (page: IPage) =
+        task {
+            let button =
+                (page |> dialog).GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "Sign", Exact = true))
+
+            do! button.ClickAsync()
+        }
+
+
+    /// Waits until the sign dialog has closed.
+    let waitUntilClosed (page: IPage) =
+        task { do! (page |> dialog).WaitForAsync(LocatorWaitForOptions(State = WaitForSelectorState.Hidden)) }
+
+
+    /// Signs the order plan with the stub PIN and waits until the dialog has closed and the client is ready.
+    let signPlan (page: IPage) =
+        task {
+            do! page |> sign
+            do! page |> enterPin
+            do! page |> submit
+            do! page |> waitUntilClosed
+            do! page |> Browser.waitUntilReady
+        }
+
+
+    /// The selector of the button that opens the session menu, the only menu button of the title bar.
+    let sessionMenuButton = $"""%s{Part.selector Part.TitleBar} button[aria-haspopup=menu]"""
+
+
+    /// Clicks the close item of the session menu. With unsigned work the client asks to confirm the close first;
+    /// without, the close goes out at once.
+    let closeSession (page: IPage) =
+        task {
+            do! page.Locator(sessionMenuButton).ClickAsync()
+            do! page.GetByTestId(Launch.sessionClose).ClickAsync()
         }
 
 

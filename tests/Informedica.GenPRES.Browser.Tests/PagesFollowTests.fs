@@ -6,7 +6,6 @@ namespace Informedica.GenPRES.Browser.Tests
 module PagesFollowTests =
 
 
-    open System
     open System.Text.Json.Nodes
     open System.Threading.Tasks
     open Expecto
@@ -82,7 +81,7 @@ module PagesFollowTests =
                                 do! page |> waitUntilPagesFollow amphotericin
                                 do! page |> Ui.openPatientPanel
                                 let! step = page |> Browser.lastStep
-                                do! page |> Ui.pick (page |> Ui.patientField "patient-weight" |> Ui.field) "23"
+                                do! page |> Ui.pickWeight "23"
                                 do! page |> Browser.waitUntilReady
                                 let! formulary = page |> Browser.linesWith "FetchFormulary" step
                                 let! parenteralia = page |> Browser.linesWith "FetchParenteralia" step
@@ -144,8 +143,7 @@ module PagesFollowTests =
                                 let parenteralia = page |> Api.calls "processParenteralia"
                                 let! h = page |> Api.hold "processFormulary"
                                 do! page |> Prescribe.pickMedication "paracetamol"
-                                do! h.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
-                                do! pending |> Api.waitUntilOnly "processFormulary"
+                                do! pending |> Api.waitUntilHeld "processFormulary" h
                                 do! page |> Ui.pick (page |> Prescribe.filter "prescribe-route") "RECTAAL"
 
                                 do!
