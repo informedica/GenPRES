@@ -124,11 +124,7 @@ module PlanTests =
                                 do! page |> Browser.waitForTrailLine "ServerErrorRaised OrderPlan"
                                 do! page |> Browser.waitUntilReady
                                 let! resets = page |> Browser.linesWith workbenchReset step
-                                let! banner =
-                                    page
-                                        .GetByRole(AriaRole.Alert)
-                                        .Filter(LocatorFilterOptions(HasText = "Server problem"))
-                                        .CountAsync()
+                                let! banner = (page |> Ui.errorBanner).CountAsync()
                                 let! alert = (page |> Ui.snackbar).InnerTextAsync()
                                 do! page |> Ui.showPage "Prescribe"
                                 let! medication = page |> Prescribe.filter "prescribe-medication" |> Ui.shownText

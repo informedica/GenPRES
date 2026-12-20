@@ -96,23 +96,8 @@ module BusyTests =
         ]
 
 
-    /// Logs in, shows the Settings page and waits until its list of log files has landed. The page asks the list
-    /// once it shows.
-    let loggedIn (page: IPage) =
-        task {
-            do! page |> Admin.login
-            do! page |> Ui.showPage "Settings"
-            do! page |> Browser.waitForTrailLine "Admin Landed LogFiles"
-            do! page |> Browser.waitUntilReady
-        }
-
-
     /// Clicks the element.
     let click (element: ILocator) = task { do! element.ClickAsync() }
-
-
-    /// The parts of the client on the Settings page, which shows no patient panel.
-    let settingsParts = [ Part.Page; Part.TitleBar; Part.SideMenu ]
 
 
     /// The requests of the order plan, nutrition, interactions and settings pages.
@@ -182,20 +167,20 @@ module BusyTests =
             {
                 Name = "a resource reload"
                 Route = Browser.patientRoute "pr"
-                Setup = loggedIn
+                Setup = Admin.openSettingsForReload
                 ApiMethod = "processAdmin"
                 Act = Ui.clickPageButton "reload resources"
-                Disabled = settingsParts
+                Disabled = Admin.settingsParts
             }
             // The Settings page waits for the requests that a reload starts, such as the workbench request that
             // seeds the workbench again for the patient.
             {
                 Name = "the workbench request after a resource reload"
                 Route = Browser.patientRoute "pr"
-                Setup = loggedIn
+                Setup = Admin.openSettingsForReload
                 ApiMethod = "processOrderContext"
                 Act = Ui.clickPageButton "reload resources"
-                Disabled = settingsParts
+                Disabled = Admin.settingsParts
             }
         ]
 
