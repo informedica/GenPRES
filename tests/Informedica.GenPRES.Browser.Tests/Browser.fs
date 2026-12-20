@@ -644,6 +644,14 @@ module Ui =
     open Microsoft.Playwright
 
 
+    /// The box of a step up button of a quantity field.
+    let stepUpBox = "span[aria-label='step up']"
+
+
+    /// A step up button of a quantity field that takes a click.
+    let stepUp = $"%s{stepUpBox} button:not([disabled])"
+
+
     /// Returns the list field inside the element: an autocomplete or a select, either of which opens its list on a
     /// click.
     let field (container: ILocator) = container.Locator "[role=combobox]"
@@ -699,6 +707,15 @@ module Ui =
             do! menu.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = label, Exact = true)).ClickAsync()
             do! page |> Browser.waitUntilReady
         }
+
+
+    /// Whether the spinner of the busy layer shows over the page. The busy layer follows the page box, outside it.
+    let pageSpinnerShown (page: IPage) =
+        page
+            .Locator(Part.selector Part.Page)
+            .Locator("xpath=../following-sibling::*[contains(@class,'MuiBackdrop-root')]")
+            .Locator(".MuiCircularProgress-root")
+            .IsVisibleAsync()
 
 
     /// Opens the patient panel when it is folded, so its fields show.
@@ -774,9 +791,18 @@ module Prescribe =
     let dialogField (id: string) (page: IPage) = (page |> dialog).Locator $"[role=combobox][id='%s{id}']"
 
 
+    /// Sends Escape to the order dialog. A key press goes to the element with the focus, which a step that disables
+    /// its button takes away from the dialog, so the key event is sent to the dialog itself.
+    let escapeDialog (page: IPage) =
+        (page |> dialog).DispatchEventAsync("keydown", dict [ "key", box "Escape"; "bubbles", box true ])
+
+
+    /// The step up buttons of the order dialog that take a click.
+    let stepUps (page: IPage) = (page |> dialog).Locator Ui.stepUp
+
+
     /// The first step up button of the order dialog that takes a click.
-    let firstStepUp (page: IPage) =
-        (page |> dialog).Locator("span[aria-label='step up'] button:not([disabled])").First
+    let firstStepUp (page: IPage) = (page |> stepUps).First
 
 
     /// Picks the first option with text of the order dialog field with the id and waits until the client is ready.
@@ -806,6 +832,36 @@ module Prescribe =
     let ok (page: IPage) = task { do! page.GetByTestId("order-dialog-ok").ClickAsync() }
 
 
+    /// Waits until the order dialog has closed.
+    let waitUntilClosed (page: IPage) =
+        task { do! (page |> dialog).WaitForAsync(LocatorWaitForOptions(State = WaitForSelectorState.Hidden)) }
+
+
+    /// The argumentation field of the order dialog, which shows when the rules mark a value of the order.
+    let argumentation (page: IPage) = (page |> dialog).Locator "#order-argumentation"
+
+
+    /// The step up button of the frequency field of the order dialog.
+    let frequencyStepUp (page: IPage) =
+        (page |> dialog)
+            .Locator("div")
+            .Filter(LocatorFilterOptions(Has = page.Locator "[id='frequency']"))
+            .Filter(LocatorFilterOptions(Has = page.Locator Ui.stepUpBox))
+            .Last.Locator($"%s{Ui.stepUpBox} button")
+
+
+    /// Steps the frequency of the paracetamol order in the order dialog up twice, from 3 to 5 times a day, above the
+    /// frequencies of the rules, so the dialog asks for an argumentation.
+    let raiseFrequency (page: IPage) =
+        task {
+            for _ in 1..2 do
+                do! (page |> frequencyStepUp).ClickAsync()
+                do! page |> Browser.waitUntilReady
+
+            do! (page |> argumentation).WaitForAsync()
+        }
+
+
     /// Clicks Prescribe and waits until the title bar names the Order Plan page, which the prescription shows. The
     /// request goes out before the page shows.
     let prescribe (page: IPage) =
@@ -823,6 +879,17 @@ module Prescribe =
             do! page |> edit
             do! page |> chooseDose
             do! page |> ok
+        }
+
+
+    /// Opens the client at paracetamolRoute, narrows the order to one scenario, opens it in the order dialog and
+    /// chooses its dose, so the fields of the dialog step.
+    let openParacetamolDialog (page: IPage) =
+        task {
+            do! page |> Browser.openClient paracetamolRoute
+            do! page |> narrowParacetamol
+            do! page |> edit
+            do! page |> chooseDose
         }
 
 
@@ -871,6 +938,35 @@ module OrderPlan =
         page.Locator("[data-testid=order-plan-table] [role=gridcell][data-field=medication]").First
 
 
+    /// Opens the first order of the plan table in the order dialog and waits until the client is ready.
+    let openFirstOrder (page: IPage) =
+        task {
+            do! (page |> firstMedicationCell).ClickAsync()
+            do! page |> Browser.waitUntilReady
+        }
+
+
+    /// The dose cell of the first order in the plan table, with the text of the dose.
+    let firstDoseCell (page: IPage) =
+        page.Locator("[data-testid=order-plan-table] [data-testid=plan-cell-dose]").First
+
+
+    /// Opens the quantity field of the dose cell of the first order, which shows in a popper beside the cell.
+    let openDoseField (page: IPage) =
+        task {
+            do! (page |> firstDoseCell).Locator("[role=button]").ClickAsync()
+            do! page.Locator(".MuiPopper-root:visible").WaitForAsync()
+        }
+
+
+    /// The step up button of the quantity field in the popper that is open.
+    let cellStepUp (page: IPage) = page.Locator($".MuiPopper-root:visible %s{Ui.stepUp}").First
+
+
+    /// The text of the button on the Order Plan page that opens the last signed order plan.
+    let lastSignedButton = "Open the last signed order plan"
+
+
     /// Prescribes the paracetamol order, as Prescribe.prescribeParacetamol does, and checks it in the plan table.
     let prescribeAndCheck (page: IPage) =
         task {
@@ -890,6 +986,37 @@ module OrderPlan =
             let dialog = page.GetByRole AriaRole.Dialog
             do! dialog.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "delete")).ClickAsync()
         }
+
+
+/// Works the slots of the Nutrition page.
+module Nutrition =
+
+
+    open Microsoft.Playwright
+
+
+    /// The button that folds out the TPN Protein section, or that starts its slot.
+    let tpnProtein = "TPN Protein"
+
+
+    /// Opens the Nutrition page, starts the TPN Protein slot and narrows it to the composition Samenstelling D on
+    /// day 1, so the slot shows the fields of its order, and waits until the client is ready. The first TPN Protein
+    /// button folds out the section, the last starts the slot.
+    let startProteinSlot (page: IPage) =
+        task {
+            do! page |> Browser.openClient (Browser.patientRoute "nu")
+            do! (page |> Ui.pageButton tpnProtein).First.ClickAsync()
+            do! (page |> Ui.pageButton tpnProtein).Last.ClickAsync()
+            do! page |> Browser.waitUntilReady
+            do! page |> Ui.pick (page |> Ui.pageField "Composition") "Samenstelling D"
+            do! page |> Browser.waitUntilReady
+            do! page |> Ui.pick (page |> Ui.pageField "Dose type") "dag 1"
+            do! page |> Browser.waitUntilReady
+        }
+
+
+    /// The first step up button on the page that takes a click.
+    let firstStepUp (page: IPage) = page.Locator(Part.selector Part.Page).Locator(Ui.stepUp).First
 
 
 /// Works the signature of the order plan and the session menu in the tab of a launch.

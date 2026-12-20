@@ -335,7 +335,7 @@ module UrlTests =
                                 let! startOvers = app |> Browser.linesWith "StartOver" n
                                 let! sessionOpen = app |> UrlChange.sessionOpen
                                 do! app |> Launch.showPage "op"
-                                do! app |> Ui.clickPageButton "Open the last signed order plan"
+                                do! app |> Ui.clickPageButton OrderPlan.lastSignedButton
                                 do! app |> Browser.waitUntilReady
                                 let! orders = app |> OrderPlan.orderCount
 
