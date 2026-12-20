@@ -57,6 +57,11 @@ module Browser =
         $"%s{baseUrl ()}/#%s{route}%s{sep}lan=en"
 
 
+    /// Returns the hash route of the test patient, a child of 6 years and 22 kg on the ICK department, on the page
+    /// with the page code, without the disclaimer. The parenteralia rules are given per department.
+    let patientRoute pageCode = $"/patient?yrs=6&wgt=22000&dep=ICK&pag=%s{pageCode}&dsc=n"
+
+
     /// Whether the browser runs without a window; GENPRES_BROWSER_HEADED set to any value shows the window.
     let headless () =
         Environment.GetEnvironmentVariable "GENPRES_BROWSER_HEADED" |> isNull
@@ -77,27 +82,45 @@ module Browser =
     let private contexts = ref 0
 
 
+    // The number of api requests sent so far, which gives the client address of the next api request.
+    let private requests = ref 0
+
+
+    /// Returns the address of number n in the network 10.prefix, one of 62500 addresses.
+    let address prefix n =
+        let n = n % 62500
+        $"10.%i{prefix}.%i{n / 250}.%i{n % 250 + 1}"
+
+
+    /// Sends the api request on with an X-Forwarded-For address of its own.
+    let continueFromNewAddress (route: IRoute) =
+        let headers = Dictionary(route.Request.Headers)
+        headers["x-forwarded-for"] <- address 99 (Interlocked.Increment(&requests.contents))
+        route.ContinueAsync(RouteContinueOptions(Headers = headers))
+
+
     /// Runs f on a new browser context and closes the context afterwards, also when f fails. No test shares
     /// cookies or storage with another test, so the tests can run in parallel. The console errors and the page
     /// errors of the context go to the test output, marked with the client address of the context.
     let withContext (f: IBrowserContext -> Task<'T>) =
         task {
-            // The server limits the requests per client address, and every test runs on this machine. Each context
-            // therefore sends an address of its own as X-Forwarded-For, which the server reads from a proxy on the
-            // local machine, so each test has the request budget of one user.
-            let n = Interlocked.Increment(&contexts.contents)
-            let address = $"10.98.%i{n / 250}.%i{n % 250 + 1}"
+            // The server limits the requests per client address, and every test runs on this machine. The server
+            // reads the address from X-Forwarded-For when a proxy on the local machine sends it. Each context sends
+            // an address of its own, and each api request one more, so no test meets the limit. A request that a
+            // page route holds or fails goes with the address of the context.
+            let contextAddress = address 98 (Interlocked.Increment(&contexts.contents))
             let headers = Dictionary()
-            headers["X-Forwarded-For"] <- address
+            headers["X-Forwarded-For"] <- contextAddress
             let! ctx = browser.Value.NewContextAsync(BrowserNewContextOptions(ExtraHTTPHeaders = headers))
             use _ = ctx
+            let! _ = ctx.RouteAsync("**/api/**", continueFromNewAddress)
 
             ctx.Console.Add(fun m ->
                 if m.Type = "error" then
-                    eprintfn $"[%s{address}] console error: %s{m.Text}"
+                    eprintfn $"[%s{contextAddress}] console error: %s{m.Text}"
             )
 
-            ctx.WebError.Add(fun e -> eprintfn $"[%s{address}] page error: %s{e.Error}")
+            ctx.WebError.Add(fun e -> eprintfn $"[%s{contextAddress}] page error: %s{e.Error}")
             return! f ctx
         }
 
@@ -204,6 +227,79 @@ module Browser =
         }
 
 
+    /// Returns the step number of a trail line, which starts with # and the number, or 0 for a line without one.
+    let stepNo (line: string) =
+        match Int32.TryParse(line.TrimStart('#').Split(' ')[0]) with
+        | true, n -> n
+        | false, _ -> 0
+
+
+    /// Returns the lines of the trail, or raises an exception that says to start the server with GENPRES_LOG when
+    /// the client records no trail.
+    let trailLines (page: IPage) =
+        task {
+            match! page |> trail with
+            | Some text -> return text.Split('\n', StringSplitOptions.RemoveEmptyEntries)
+            | None -> return invalidOp "the client records no trail: start the server with GENPRES_LOG set"
+        }
+
+
+    /// Returns the step number of the last trail line, or 0 for an empty trail.
+    let lastStep (page: IPage) =
+        task {
+            let! lines = page |> trailLines
+            return lines |> Array.tryLast |> Option.map stepNo |> Option.defaultValue 0
+        }
+
+
+    /// Returns the trail lines after step n of a message the client dropped. The trail keeps only its newest lines,
+    /// so the lines are found by their step number and not by their place.
+    let droppedSince n (page: IPage) =
+        task {
+            let! lines = page |> trailLines
+            return
+                lines
+                |> Array.filter (fun l -> stepNo l > n && l.Contains " dropped")
+                |> List.ofArray
+        }
+
+
+    /// Waits until a Loader line of the trail lists each load as loaded, which the client records once it has
+    /// handled the answer of that load. A load is named as the trail names it, such as Settings or Formulary. The
+    /// trail records nothing before Settings has landed, but its first Loader line lists every load handled before.
+    /// On a timeout, raises a TimeoutException with the state of the client and the last trail lines.
+    let waitUntilLoaded loads (page: IPage) =
+        task {
+            let wanted = loads |> List.map (fun load -> $"'%s{load}'") |> String.concat ", "
+
+            let script =
+                "() => { const trail = typeof window.genpresTrail === 'function' ? window.genpresTrail() : ''; "
+                + "return trail.split('\\n').some(line => { const m = line.match(/ Loader .*loaded ([^;]*)/); "
+                + "if (!m) return false; const loaded = m[1].split(',').map(s => s.trim()); "
+                + $"return [%s{wanted}].every(load => loaded.includes(load)); }}); }}"
+
+            try
+                let! _ = page.WaitForFunctionAsync script
+                ()
+            with :? TimeoutException ->
+                let! state = page.EvaluateAsync<string> stateScript
+                return raise (TimeoutException $"the trail does not list %A{loads} as loaded: %s{state}")
+        }
+
+
+    /// Returns the text of the session gate, or None when the gate does not show.
+    let gateText (page: IPage) =
+        task {
+            let gate = page.Locator gateSelector
+
+            match! gate.CountAsync() with
+            | 0 -> return None
+            | _ ->
+                let! text = gate.InnerTextAsync()
+                return Some text
+        }
+
+
 /// Holds, fails and counts the requests of one api method.
 module Api =
 
@@ -301,11 +397,68 @@ module Api =
         fun () -> requests.Values |> List.ofSeq
 
 
+    /// Waits until the held request of the api method is the only api request without an answer, as pending
+    /// gives them. Any request without an answer disables parts of the client, so a test reads the parts then.
+    let waitUntilOnly apiMethod (pending: unit -> string list) =
+        Browser.waitFor
+            (fun () -> $"the held %s{apiMethod} request is not the only pending request: %A{pending ()}")
+            (fun () -> pending () = [ apiMethod ])
+
+
+/// Reads the client while one request is held.
+module Busy =
+
+
+    open System
+    open System.Threading.Tasks
+    open Microsoft.Playwright
+
+
+    /// The parts of the client that are disabled while the request is held, and the messages the client dropped
+    /// from the action on.
+    type Outcome =
+        {
+            /// The parts disabled while the request is the only one without an answer.
+            WhileHeld: Part list
+            /// The trail lines of the messages dropped from the action on.
+            Dropped: string list
+        }
+
+
+    /// Holds the requests of the api method and runs act, which makes such a request. Reads the disabled parts once
+    /// the held request is the only one without an answer, releases it and waits until the client is ready, which
+    /// times out when a part stays disabled after the answer. The pending requests must be followed from before the
+    /// page was opened.
+    let whileHeld apiMethod (act: unit -> Task<unit>) pending (page: IPage) =
+        task {
+            let! step = page |> Browser.lastStep
+            let! h = page |> Api.hold apiMethod
+            do! act ()
+            do! h.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
+            do! pending |> Api.waitUntilOnly apiMethod
+            let! held = page |> Browser.disabledParts
+            h.Release()
+            do! page |> Browser.waitUntilReady
+            let! dropped = page |> Browser.droppedSince step
+
+            return
+                {
+                    WhileHeld = held
+                    Dropped = dropped
+                }
+        }
+
+
 /// Launches a Session through the stub launch page of the server, as the EHR does.
 module Launch =
 
 
     open Microsoft.Playwright
+
+
+    /// The test group of the launches as prescriber. A launch supersedes the Session of an earlier launch of the
+    /// same identity, so the tests that launch as prescriber run one after another.
+    let prescriberGroup = "launch as prescriber"
 
 
     /// Opens the stub launch page in the context, picks the identity, presses Launch and returns the tab the launch opens, once the client is ready in it. The identities are those of the stub
@@ -321,3 +474,119 @@ module Launch =
             do! app |> Browser.waitUntilReady
             return app
         }
+
+
+/// Works the controls of the client.
+module Ui =
+
+
+    open Microsoft.Playwright
+
+
+    /// Returns the list field inside the element: an autocomplete or a select, either of which opens its list on a
+    /// click.
+    let field (container: ILocator) = container.Locator "[role=combobox]"
+
+
+    /// Clicks the opener of a list and then the option with the name, matched in full.
+    let pick (opener: ILocator) (option: string) (page: IPage) =
+        task {
+            do! opener.ClickAsync()
+            do! page.GetByRole(AriaRole.Option, PageGetByRoleOptions(Name = option, Exact = true)).ClickAsync()
+        }
+
+
+    /// Returns the field of the patient panel with the test id, such as patient-weight.
+    let patientField testId (page: IPage) =
+        page.Locator $"[data-testid=patient-panel] [data-testid=%s{testId}]"
+
+
+    /// Opens the patient panel when it is folded, so its fields show.
+    let openPatientPanel (page: IPage) =
+        task {
+            let folded = page.Locator "[data-testid=patient-panel] [aria-expanded=false]"
+
+            match! folded.CountAsync() with
+            | 0 -> ()
+            | _ -> do! folded.First.ClickAsync()
+        }
+
+
+/// Works the Prescribe page and the order dialog it opens.
+module Prescribe =
+
+
+    open System.Text.RegularExpressions
+    open Microsoft.Playwright
+
+
+    /// Returns the list field of the Prescribe filter with the test id, such as prescribe-route.
+    let filter testId (page: IPage) = page.Locator $"[data-testid=%s{testId}]" |> Ui.field
+
+
+    /// Picks the option of the Prescribe filter with the test id and waits until the client is ready.
+    let pickFilter testId option (page: IPage) =
+        task {
+            do! page |> Ui.pick (page |> filter testId) option
+            do! page |> Browser.waitUntilReady
+        }
+
+
+    /// Narrows a paracetamol order to the single rectal scenario for mild to moderate pain and fever.
+    let narrowParacetamol (page: IPage) =
+        task {
+            do! page |> pickFilter "prescribe-route" "RECTAAL"
+            do! page |> pickFilter "prescribe-indication" "Milde tot matige pijn; koorts"
+        }
+
+
+    /// Returns the button of the page shown with the label, matched in any case.
+    let pageButton (label: string) (page: IPage) =
+        page.Locator(Part.selector Part.Page).GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = label))
+
+
+    /// Clicks the button of the page shown with the label, matched in any case.
+    let clickPageButton label (page: IPage) = task { do! (page |> pageButton label).ClickAsync() }
+
+
+    /// Opens the scenario in the order dialog and waits until the client is ready.
+    let edit (page: IPage) =
+        task {
+            do! page |> clickPageButton "edit"
+            do! page |> Browser.waitUntilReady
+        }
+
+
+    /// The order dialog, found by its Ok button, since the dialog has no role of its own.
+    let dialog (page: IPage) = page.Locator ".MuiModal-root:has([data-testid=order-dialog-ok])"
+
+
+    /// Returns the list field of the order dialog with the id, which is the label of the field, such as frequency.
+    let dialogField (id: string) (page: IPage) = (page |> dialog).Locator $"[role=combobox][id='%s{id}']"
+
+
+    /// Picks the first option with text of the order dialog field with the id and waits until the client is ready.
+    let chooseFirst id (page: IPage) =
+        task {
+            do! (page |> dialogField id).ClickAsync()
+
+            let option =
+                page.GetByRole(AriaRole.Option).Filter(LocatorFilterOptions(HasTextRegex = Regex @"\S")).First
+
+            do! option.ClickAsync()
+            do! page |> Browser.waitUntilReady
+        }
+
+
+    /// Chooses the product strength, the dose and the frequency of the paracetamol order in the dialog, which
+    /// solves the preparation, so the order can be prescribed.
+    let chooseDose (page: IPage) =
+        task {
+            do! page |> chooseFirst "product strength"
+            do! page |> chooseFirst "dose (mg)"
+            do! page |> chooseFirst "frequency"
+        }
+
+
+    /// Closes the order dialog with Ok.
+    let ok (page: IPage) = task { do! page.GetByTestId("order-dialog-ok").ClickAsync() }

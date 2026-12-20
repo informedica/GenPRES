@@ -406,7 +406,7 @@ module TitleBar =
                     </Box>
                     <Box sx={sxRightBox}>
                         <Box sx={ {| paddingLeft = 1 |} }>
-                            <IconButton color="inherit" onClick={handleOpenHospMenu}>
+                            <IconButton color="inherit" onClick={handleOpenHospMenu} data-testid="hospital-menu">
                                 {Mui.Icons.LocalHospital}
                             </IconButton>
                             <Menu
