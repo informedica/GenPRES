@@ -106,8 +106,8 @@ module Browser =
         task {
             // The server limits the requests per client address, and every test runs on this machine. The server
             // reads the address from X-Forwarded-For when a proxy on the local machine sends it. Each context sends
-            // an address of its own, and each api request one more, so no test meets the limit. A request that a
-            // page route holds or fails goes with the address of the context.
+            // an address of its own, and each api request one more, so no test meets the limit. A page route that
+            // holds or fails requests hands the requests it lets go on to this route.
             let contextAddress = address 98 (Interlocked.Increment(&contexts.contents))
             let headers = Dictionary()
             headers["X-Forwarded-For"] <- contextAddress
@@ -287,6 +287,21 @@ module Browser =
         }
 
 
+    /// Waits until a trail line holds the text. On a timeout, raises a TimeoutException with the state of the client
+    /// and the last trail lines.
+    let waitForTrailLine (text: string) (page: IPage) =
+        task {
+            let script = "text => typeof window.genpresTrail === 'function' && window.genpresTrail().includes(text)"
+
+            try
+                let! _ = page.WaitForFunctionAsync(script, text)
+                ()
+            with :? TimeoutException ->
+                let! state = page.EvaluateAsync<string> stateScript
+                return raise (TimeoutException $"no trail line holds %s{text}: %s{state}")
+        }
+
+
     /// Returns the text of the session gate, or None when the gate does not show.
     let gateText (page: IPage) =
         task {
@@ -333,7 +348,8 @@ module Api =
         | _ -> None
 
 
-    /// Holds every request of the api method until Release.
+    /// Holds every request of the api method until Release, and then hands it to the routes set before, such as a
+    /// failure.
     let hold apiMethod (page: IPage) =
         task {
             let arrived = TaskCompletionSource()
@@ -343,7 +359,7 @@ module Api =
                 task {
                     arrived.TrySetResult() |> ignore
                     do! release.Task
-                    do! route.ContinueAsync()
+                    do! route.FallbackAsync()
                 }
                 :> Task
 
@@ -357,7 +373,8 @@ module Api =
         }
 
 
-    /// Answers the first n requests of the api method with a server error and lets later requests through.
+    /// Answers the first n requests of the api method with a server error and hands later requests to the routes set
+    /// before, such as a hold.
     let fail n apiMethod (page: IPage) =
         task {
             let failed = ref 0
@@ -366,7 +383,7 @@ module Api =
                 if Interlocked.Increment(&failed.contents) <= n then
                     route.FulfillAsync(RouteFulfillOptions(Status = 500))
                 else
-                    route.ContinueAsync()
+                    route.FallbackAsync()
 
             let! _ = page.RouteAsync(pattern apiMethod, handler)
             ()
@@ -501,6 +518,24 @@ module Ui =
         page.Locator $"[data-testid=patient-panel] [data-testid=%s{testId}]"
 
 
+    /// Returns the button of the page shown with the label, matched in any case.
+    let pageButton (label: string) (page: IPage) =
+        page.Locator(Part.selector Part.Page).GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = label))
+
+
+    /// Clicks the button of the page shown with the label, matched in any case.
+    let clickPageButton label (page: IPage) = task { do! (page |> pageButton label).ClickAsync() }
+
+
+    /// Shows the page of the side menu item with the label, matched in any case, and waits until the client is ready.
+    let showPage (label: string) (page: IPage) =
+        task {
+            let menu = page.Locator(Part.selector Part.SideMenu)
+            do! menu.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = label, Exact = true)).ClickAsync()
+            do! page |> Browser.waitUntilReady
+        }
+
+
     /// Opens the patient panel when it is folded, so its fields show.
     let openPatientPanel (page: IPage) =
         task {
@@ -540,19 +575,10 @@ module Prescribe =
         }
 
 
-    /// Returns the button of the page shown with the label, matched in any case.
-    let pageButton (label: string) (page: IPage) =
-        page.Locator(Part.selector Part.Page).GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = label))
-
-
-    /// Clicks the button of the page shown with the label, matched in any case.
-    let clickPageButton label (page: IPage) = task { do! (page |> pageButton label).ClickAsync() }
-
-
     /// Opens the scenario in the order dialog and waits until the client is ready.
     let edit (page: IPage) =
         task {
-            do! page |> clickPageButton "edit"
+            do! page |> Ui.clickPageButton "edit"
             do! page |> Browser.waitUntilReady
         }
 
@@ -563,6 +589,11 @@ module Prescribe =
 
     /// Returns the list field of the order dialog with the id, which is the label of the field, such as frequency.
     let dialogField (id: string) (page: IPage) = (page |> dialog).Locator $"[role=combobox][id='%s{id}']"
+
+
+    /// The first step up button of the order dialog that takes a click.
+    let firstStepUp (page: IPage) =
+        (page |> dialog).Locator("span[aria-label='step up'] button:not([disabled])").First
 
 
     /// Picks the first option with text of the order dialog field with the id and waits until the client is ready.
@@ -590,3 +621,91 @@ module Prescribe =
 
     /// Closes the order dialog with Ok.
     let ok (page: IPage) = task { do! page.GetByTestId("order-dialog-ok").ClickAsync() }
+
+
+    /// Clicks Prescribe and waits until the title bar names the Order Plan page, which the prescription shows. The
+    /// request goes out before the page shows.
+    let prescribe (page: IPage) =
+        task {
+            do! page |> Ui.clickPageButton "prescribe"
+            do! page.Locator(Part.selector Part.TitleBar).GetByText("Order Plan").WaitForAsync()
+        }
+
+
+    /// Narrows the paracetamol order of the Prescribe page to one scenario, chooses its dose in the order dialog and
+    /// closes the dialog with Ok, so the order can be prescribed. The client opened at a route with med=paracetamol.
+    let orderParacetamol (page: IPage) =
+        task {
+            do! page |> narrowParacetamol
+            do! page |> edit
+            do! page |> chooseDose
+            do! page |> ok
+        }
+
+
+    /// Prescribes the paracetamol order of the Prescribe page, as orderParacetamol makes it, and waits until the
+    /// client is ready on the Order Plan page.
+    let prescribeParacetamol (page: IPage) =
+        task {
+            do! page |> orderParacetamol
+            do! page |> prescribe
+            do! page |> Browser.waitUntilReady
+        }
+
+
+/// Works the Order Plan page.
+module OrderPlan =
+
+
+    open Microsoft.Playwright
+
+
+    /// The check box of the first order in the plan table.
+    let firstRowCheckbox (page: IPage) =
+        page.Locator("[data-testid=order-plan-table] input[aria-label='Select row']").First
+
+
+    /// The medication cell of the first order in the plan table; a click on it opens the order in the order dialog.
+    let firstMedicationCell (page: IPage) =
+        page.Locator("[data-testid=order-plan-table] [role=gridcell][data-field=medication]").First
+
+
+    /// Clicks Delete above the plan table, which asks to confirm the removal of the checked orders.
+    let delete (page: IPage) = page |> Ui.clickPageButton "delete"
+
+
+    /// Confirms the removal in the dialog that Delete opened.
+    let confirmDelete (page: IPage) =
+        task {
+            let dialog = page.GetByRole AriaRole.Dialog
+            do! dialog.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "delete")).ClickAsync()
+        }
+
+
+/// Logs in to the administration of the client.
+module Admin =
+
+
+    open System
+    open Microsoft.Playwright
+
+
+    /// The administration password the server of the test run has, from GENPRES_PASSWORD. Raises an exception that
+    /// says to set it when it is not set.
+    let password () =
+        match Environment.GetEnvironmentVariable "GENPRES_PASSWORD" with
+        | null
+        | "" -> invalidOp "GENPRES_PASSWORD is not set: set it for the server and the browser tests"
+        | p -> p
+
+
+    /// Logs in with the password through the title bar and waits until the client is ready.
+    let login (page: IPage) =
+        task {
+            let titleBar = page.Locator(Part.selector Part.TitleBar)
+            do! titleBar.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "login")).ClickAsync()
+            let dialog = page.GetByRole AriaRole.Dialog
+            do! dialog.GetByRole(AriaRole.Textbox, LocatorGetByRoleOptions(Name = "Password")).FillAsync(password ())
+            do! dialog.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "login")).ClickAsync()
+            do! page |> Browser.waitUntilReady
+        }

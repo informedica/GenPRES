@@ -478,6 +478,9 @@ Target.create "TestHeadless" (fun _ -> run dotnet [ "test"; sln; "--no-build"; "
 let browserLogPath = Path.getFullName "browser-test-logs"
 let browserSharePath = Path.getFullName "browser-test-share"
 let browserRulesFixture = Path.combine browserTestsProj "Share/rules.xlsx" |> Path.getFullName
+// The administration password of the test server, which the tests use to log in. It guards nothing: the test server
+// runs on the local machine for the length of the test run.
+let browserTestPassword = "browser-tests"
 let clientPort = 5173
 let serverPort = 8085
 
@@ -584,10 +587,11 @@ let waitForServerAndClient (timeout: TimeSpan) (procs: (Process * StreamWriter) 
 
 // The browser tests against the real server and the Vite development server. The target starts both with
 // GENPRES_PROD=0 and GENPRES_LOG=d, so that the server mounts its stubs and the client records the trail, and the
-// server with the rules of the test project. It waits until both answer, runs the tests and stops both, whatever the
-// outcome. Fable runs in Debug, since without watch it compiles in Release, which drops the trail. The server runs
-// without a launch profile, since a local launchSettings.json would move it off its port. Not part of ServerTests,
-// since the tests need both servers and a browser.
+// server with the rules of the test project and the administration password the tests log in with. It waits until
+// both answer, runs the tests and stops both, whatever the outcome. Fable runs in Debug, since without watch it
+// compiles in Release, which drops the trail. The server runs without a launch profile, since a local
+// launchSettings.json would move it off its port. Not part of ServerTests, since the tests need both servers and a
+// browser.
 Target.create
     "BrowserTests"
     (fun _ ->
@@ -619,7 +623,9 @@ Target.create
                 "dotnet"
                 [ "run"; "--no-restore"; "--no-build"; "--no-launch-profile" ]
                 serverPath
-                (("GENPRES_SHARE", browserSharePath) :: isolated)
+                (("GENPRES_SHARE", browserSharePath)
+                 :: ("GENPRES_PASSWORD", browserTestPassword)
+                 :: isolated)
 
         try
             let client =
@@ -650,6 +656,8 @@ Target.create
                     "dotnet"
                     [ "run"; "--project"; browserTestsProj; "--no-build"; "--"; "--summary" ]
                 |> CreateProcess.withEnvironment [ ("GENPRES_BROWSER_URL", $"http://localhost:%i{clientPort}") ]
+                // Replaces a password that the environment of the build already holds.
+                |> CreateProcess.setEnvironmentVariable "GENPRES_PASSWORD" browserTestPassword
                 |> CreateProcess.ensureExitCode
                 |> Proc.run
                 |> ignore
