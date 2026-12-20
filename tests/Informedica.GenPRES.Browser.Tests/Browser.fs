@@ -252,15 +252,28 @@ module Browser =
         }
 
 
-    /// Returns the trail lines after step n of a message the client dropped. The trail keeps only its newest lines,
-    /// so the lines are found by their step number and not by their place.
-    let droppedSince n (page: IPage) =
+    /// Returns the trail lines after step n. The trail keeps only its newest lines, so the lines are found by their
+    /// step number and not by their place.
+    let linesSince n (page: IPage) =
         task {
             let! lines = page |> trailLines
-            return
-                lines
-                |> Array.filter (fun l -> stepNo l > n && l.Contains " dropped")
-                |> List.ofArray
+            return lines |> Array.filter (fun l -> stepNo l > n) |> List.ofArray
+        }
+
+
+    /// Returns the trail lines after step n that hold the text.
+    let linesWith (text: string) n (page: IPage) =
+        task {
+            let! lines = page |> linesSince n
+            return lines |> List.filter (fun l -> l.Contains text)
+        }
+
+
+    /// Returns the trail lines after step n of a message the client dropped.
+    let droppedSince n (page: IPage) =
+        task {
+            let! lines = page |> linesSince n
+            return lines |> List.filter (fun l -> l.Contains " dropped")
         }
 
 
@@ -321,6 +334,7 @@ module Api =
 
     open System
     open System.Collections.Concurrent
+    open System.Collections.Generic
     open System.Threading
     open System.Threading.Tasks
     open Microsoft.Playwright
@@ -400,6 +414,50 @@ module Api =
         )
 
         fun () -> n.Value
+
+
+    /// The requests of one api method sent from a moment on.
+    type Calls =
+        {
+            /// Gives the number of requests sent so far.
+            Count: unit -> int
+            /// Gives the largest number of requests that had no answer at the same time.
+            MostAtOnce: unit -> int
+            /// Gives the bodies of the requests sent so far, in the order they were sent.
+            Bodies: unit -> string list
+        }
+
+
+    /// Follows the requests of the api method from now on.
+    let calls apiMethod (page: IPage) =
+        let gate = obj ()
+        let bodies = ResizeArray<string>()
+        // The requests sent from now on that have no answer yet; a request sent before is not counted.
+        let unanswered = HashSet<IRequest>()
+        let most = ref 0
+        let isMethod (r: IRequest) = r.Url |> methodOf = Some apiMethod
+
+        let ended (r: IRequest) = lock gate (fun () -> unanswered.Remove r |> ignore)
+
+        page.Request.Add(fun r ->
+            if isMethod r then
+                lock
+                    gate
+                    (fun () ->
+                        bodies.Add(r.PostData |> Option.ofObj |> Option.defaultValue "")
+                        unanswered.Add r |> ignore
+                        most.Value <- max most.Value unanswered.Count
+                    )
+        )
+
+        page.RequestFinished.Add ended
+        page.RequestFailed.Add ended
+
+        {
+            Count = fun () -> lock gate (fun () -> bodies.Count)
+            MostAtOnce = fun () -> lock gate (fun () -> most.Value)
+            Bodies = fun () -> lock gate (fun () -> List.ofSeq bodies)
+        }
 
 
     /// Follows the api requests of the page from now on, and returns a function that gives the api methods of the
@@ -493,6 +551,17 @@ module Launch =
         }
 
 
+    /// Shows the page with the page code, such as pr, in the tab of a launch, and waits until the client is ready. A
+    /// url with only a page and a language keeps the Session. The client puts such a url back while a request is out,
+    /// so the url is given once the launch has no request left.
+    let showPage pageCode (app: IPage) =
+        task {
+            do! app.WaitForLoadStateAsync LoadState.NetworkIdle
+            let! _ = app.GotoAsync(Browser.clientUrl $"/patient?pag=%s{pageCode}")
+            do! app |> Browser.waitUntilReady
+        }
+
+
 /// Works the controls of the client.
 module Ui =
 
@@ -505,12 +574,25 @@ module Ui =
     let field (container: ILocator) = container.Locator "[role=combobox]"
 
 
+    /// Returns the text a list field shows: the input text of an autocomplete, or the text of a select.
+    let shownText (field: ILocator) = field.EvaluateAsync<string> "el => el.value ?? el.innerText"
+
+
     /// Clicks the opener of a list and then the option with the name, matched in full.
     let pick (opener: ILocator) (option: string) (page: IPage) =
         task {
             do! opener.ClickAsync()
             do! page.GetByRole(AriaRole.Option, PageGetByRoleOptions(Name = option, Exact = true)).ClickAsync()
         }
+
+
+    /// The snackbar that tells an alert.
+    let snackbar (page: IPage) = page.Locator ".MuiSnackbar-root"
+
+
+    /// Returns the list field of the page shown with the label.
+    let pageField label (page: IPage) =
+        page.Locator(Part.selector Part.Page).GetByRole(AriaRole.Combobox, LocatorGetByRoleOptions(Name = label))
 
 
     /// Returns the field of the patient panel with the test id, such as patient-weight.
@@ -557,6 +639,15 @@ module Prescribe =
 
     /// Returns the list field of the Prescribe filter with the test id, such as prescribe-route.
     let filter testId (page: IPage) = page.Locator $"[data-testid=%s{testId}]" |> Ui.field
+
+
+    /// The hash route of the test patient on the Prescribe page with paracetamol picked by the url.
+    let paracetamolRoute = Browser.patientRoute "pr" + "&med=paracetamol"
+
+
+    /// Picks the medication in the medication filter of the Prescribe page.
+    let pickMedication medication (page: IPage) =
+        page |> Ui.pick (page |> filter "prescribe-medication") medication
 
 
     /// Picks the option of the Prescribe filter with the test id and waits until the client is ready.
@@ -633,7 +724,7 @@ module Prescribe =
 
 
     /// Narrows the paracetamol order of the Prescribe page to one scenario, chooses its dose in the order dialog and
-    /// closes the dialog with Ok, so the order can be prescribed. The client opened at a route with med=paracetamol.
+    /// closes the dialog with Ok, so the order can be prescribed. The client opened at paracetamolRoute.
     let orderParacetamol (page: IPage) =
         task {
             do! page |> narrowParacetamol
@@ -668,6 +759,15 @@ module OrderPlan =
     /// The medication cell of the first order in the plan table; a click on it opens the order in the order dialog.
     let firstMedicationCell (page: IPage) =
         page.Locator("[data-testid=order-plan-table] [role=gridcell][data-field=medication]").First
+
+
+    /// Prescribes the paracetamol order, as Prescribe.prescribeParacetamol does, and checks it in the plan table.
+    let prescribeAndCheck (page: IPage) =
+        task {
+            do! page |> Prescribe.prescribeParacetamol
+            do! (page |> firstRowCheckbox).CheckAsync()
+            do! page |> Browser.waitUntilReady
+        }
 
 
     /// Clicks Delete above the plan table, which asks to confirm the removal of the checked orders.
