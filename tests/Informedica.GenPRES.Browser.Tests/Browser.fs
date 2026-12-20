@@ -51,15 +51,23 @@ module Browser =
         |> Option.defaultValue "http://localhost:5173"
 
 
+    /// Returns the address of the client at a hash route, as the route gives it.
+    let routeUrl (route: string) = $"%s{baseUrl ()}/#%s{route}"
+
+
     /// Returns the address of the client at a hash route, in English.
     let clientUrl (route: string) =
         let sep = if route.Contains "?" then "&" else "?"
-        $"%s{baseUrl ()}/#%s{route}%s{sep}lan=en"
+        $"%s{routeUrl route}%s{sep}lan=en"
 
 
-    /// Returns the hash route of the test patient, a child of 6 years and 22 kg on the ICK department, on the page
-    /// with the page code, without the disclaimer. The parenteralia rules are given per department.
-    let patientRoute pageCode = $"/patient?yrs=6&wgt=22000&dep=ICK&pag=%s{pageCode}&dsc=n"
+    /// The hash route of the test patient, a child of 6 years and 22 kg on the ICK department, without the disclaimer,
+    /// a page or a language. The parenteralia rules are given per department.
+    let patientKeys = "/patient?yrs=6&wgt=22000&dep=ICK&dsc=n"
+
+
+    /// Returns the hash route of the test patient, as patientKeys gives it, on the page with the page code.
+    let patientRoute pageCode = $"%s{patientKeys}&pag=%s{pageCode}"
 
 
     /// Whether the browser runs without a window; GENPRES_BROWSER_HEADED set to any value shows the window.
@@ -198,6 +206,15 @@ module Browser =
     let openClient route (page: IPage) =
         task {
             let! _ = page.GotoAsync(clientUrl route)
+            do! page |> waitUntilReady
+        }
+
+
+    /// Opens the client at a hash route as the route gives it, without a language added, and waits until it is ready,
+    /// as in waitUntilReady.
+    let openRoute route (page: IPage) =
+        task {
+            let! _ = page.GotoAsync(routeUrl route)
             do! page |> waitUntilReady
         }
 
@@ -641,6 +658,7 @@ module Launch =
 module Ui =
 
 
+    open System.Text.RegularExpressions
     open Microsoft.Playwright
 
 
@@ -707,6 +725,37 @@ module Ui =
             do! menu.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = label, Exact = true)).ClickAsync()
             do! page |> Browser.waitUntilReady
         }
+
+
+    /// Returns the label of the side menu item of the page shown.
+    let shownPage (page: IPage) =
+        page.Locator($"%s{Part.selector Part.SideMenu} .Mui-selected").InnerTextAsync()
+
+
+    /// The two-letter code of the language in the title bar, such as EN, which opens the language menu on a click.
+    let languageCode (page: IPage) =
+        page
+            .Locator(Part.selector Part.TitleBar)
+            .Locator(".MuiTypography-root")
+            .Filter(LocatorFilterOptions(HasTextRegex = Regex "^[A-Z]{2}$"))
+
+
+    /// Returns the two-letter code of the language the title bar shows, such as EN.
+    let shownLanguage (page: IPage) = (page |> languageCode).InnerTextAsync()
+
+
+    /// Picks the language with the name, such as Nederlands, from the language menu of the title bar.
+    let pickLanguage (name: string) (page: IPage) =
+        task {
+            do! (page |> languageCode).ClickAsync()
+
+            do! page.GetByRole(AriaRole.Menuitem).Filter(LocatorFilterOptions(HasText = name)).ClickAsync()
+        }
+
+
+    /// The button with the label that accepts the disclaimer, such as I understand in English.
+    let disclaimerAccept (label: string) (page: IPage) =
+        page.GetByRole(AriaRole.Button, PageGetByRoleOptions(Name = label, Exact = true))
 
 
     /// Whether the spinner of the busy layer shows over the page. The busy layer follows the page box, outside it.
@@ -920,9 +969,12 @@ module OrderPlan =
     open Microsoft.Playwright
 
 
+    /// The selector of the check boxes of the orders in the plan table, one for each order.
+    let rowSelector = "[data-testid=order-plan-table] input[aria-label='Select row']"
+
+
     /// The check boxes of the orders in the plan table, one for each order.
-    let rowCheckboxes (page: IPage) =
-        page.Locator("[data-testid=order-plan-table] input[aria-label='Select row']")
+    let rowCheckboxes (page: IPage) = page.Locator rowSelector
 
 
     /// The check box of the first order in the plan table.
@@ -1144,6 +1196,17 @@ module UrlChange =
         task {
             let! _ = page.GotoAsync(Browser.clientUrl route)
             ()
+        }
+
+
+    /// Changes the url of the tab to the hash route as the route gives it, without a language added, and waits until
+    /// the client has handled the url change and is ready.
+    let apply route (page: IPage) =
+        task {
+            let! n = page |> Browser.lastStep
+            let! _ = page.GotoAsync(Browser.routeUrl route)
+            do! page |> Browser.waitForTrailLineSince "Shell UrlChanged" n
+            do! page |> Browser.waitUntilReady
         }
 
 

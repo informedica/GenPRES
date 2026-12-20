@@ -21,6 +21,8 @@
     <Compile Include="PlanTests.fs" />
     <Compile Include="SigningTests.fs" />
     <Compile Include="UrlTests.fs" />
+    <Compile Include="UrlPartsTests.fs" />
+    <Compile Include="LanguageTests.fs" />
     <Compile Include="RefreshTests.fs" />
     <Compile Include="DialogTests.fs" />
     <Compile Include="Main.fs" />
