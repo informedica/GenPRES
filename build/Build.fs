@@ -1,4 +1,10 @@
+open System
+open System.Diagnostics
+open System.IO
+open System.Net.Http
+open System.Net.Sockets
 open System.Text.RegularExpressions
+open System.Threading
 open System.Xml.Linq
 
 open Fake.Core
@@ -71,7 +77,7 @@ Target.create
         let logPath = Path.combine deployDataPath "logs"
         Shell.cleanDir logPath
 
-        let result = System.IO.Directory.Exists(deployDataPath)
+        let result = Directory.Exists(deployDataPath)
         printfn $"Copying data ... done: {result}"
     )
 
@@ -161,8 +167,8 @@ let fsdocsReleaseArgs = [ "--properties"; "Configuration=Release" ]
 
 
 let fsdocsRootArgs () =
-    match System.Environment.GetEnvironmentVariable "FSDOCS_ROOT" with
-    | root when System.String.IsNullOrWhiteSpace root -> []
+    match Environment.GetEnvironmentVariable "FSDOCS_ROOT" with
+    | root when String.IsNullOrWhiteSpace root -> []
     | root -> [ "--parameters"; "root"; root ]
 
 
@@ -174,15 +180,15 @@ let escapeXmlDocMemberNames () =
 
     let nameAttr = Regex("\\bname=\"[^\"]*\"", RegexOptions.Compiled)
 
-    if not (System.IO.Directory.Exists "src") then
+    if not (Directory.Exists "src") then
         failwith "Directory 'src' not found; run from the repository root"
 
-    System.IO.Directory.EnumerateDirectories "src"
+    Directory.EnumerateDirectories "src"
     |> Seq.map (fun dir -> Path.combine dir "bin/Release")
-    |> Seq.filter System.IO.Directory.Exists
+    |> Seq.filter Directory.Exists
     // Every target framework folder, so a library moving off net10.0 is not silently skipped.
-    |> Seq.collect System.IO.Directory.EnumerateDirectories
-    |> Seq.collect (fun bin -> System.IO.Directory.EnumerateFiles(bin, "Informedica.*.xml"))
+    |> Seq.collect Directory.EnumerateDirectories
+    |> Seq.collect (fun bin -> Directory.EnumerateFiles(bin, "Informedica.*.xml"))
     |> Seq.iter (fun path ->
         let text = File.readAsString path
         let escaped = nameAttr.Replace(text, MatchEvaluator escapeNameAttr)
@@ -281,12 +287,12 @@ Target.create
         let started = ref false
 
         // Wall-clock since the target began, stamped on each assembly summary below.
-        let sw = System.Diagnostics.Stopwatch.StartNew()
+        let sw = Stopwatch.StartNew()
 
         // Capture all output so we can surface the failing tests on a non-zero
         // exit. The per-assembly progress lines replace the raw `dotnet test`
         // output, so without this the CI log shows no indication of *what* failed.
-        let captured = System.Collections.Generic.List<string>()
+        let captured = ResizeArray<string>()
 
         let parseLine (line: string) =
             captured.Add line
@@ -298,13 +304,10 @@ Target.create
                     if i >= 0 then
                         let start = i + key.Length
 
-                        line
-                            .Substring(start)
-                            .TrimStart()
-                            .Split([| ','; ' ' |], System.StringSplitOptions.RemoveEmptyEntries)
+                        line.Substring(start).TrimStart().Split([| ','; ' ' |], StringSplitOptions.RemoveEmptyEntries)
                         |> Array.tryHead
                         |> Option.bind (fun s ->
-                            match System.Int32.TryParse(s) with
+                            match Int32.TryParse(s) with
                             | true, n -> Some n
                             | _ -> None
                         )
@@ -419,8 +422,13 @@ let solutionProjects () =
     |> List.ofSeq
 
 
+let browserTestsProj = "tests/Informedica.GenPRES.Browser.Tests"
+
+
+// The browser tests are left out: they need a running server and client, which the BrowserTests target starts.
 let testProjects () =
-    solutionProjects () |> List.filter (fun path -> path.StartsWith "tests/")
+    solutionProjects ()
+    |> List.filter (fun path -> path.StartsWith "tests/" && not (path.StartsWith browserTestsProj))
 
 
 // Runs each test assembly on its own, with Expecto's own runner rather than `dotnet test`:
@@ -465,6 +473,167 @@ Target.create "Localization" (fun _ -> run dotnet [ "fsi"; "scripts/CheckLocaliz
 // summary ServerTests prints. It used to start the Vite dev server after the tests, which
 // never returns, so the target ran the tests and then hung; nothing could call it.
 Target.create "TestHeadless" (fun _ -> run dotnet [ "test"; sln; "--no-build"; "--no-restore" ] ".")
+
+
+let browserLogPath = Path.getFullName "browser-test-logs"
+let browserSharePath = Path.getFullName "browser-test-share"
+let browserRulesFixture = Path.combine browserTestsProj "Share/rules.xlsx" |> Path.getFullName
+let clientPort = 5173
+let serverPort = 8085
+
+
+/// Builds the share the server reads in a browser test run: the rules workbook of the test project, so that a run
+/// does not depend on the live demo spreadsheet, and links to the cache, localization and config directories under
+/// data, which are too large to copy.
+let buildBrowserShare () =
+    if Directory.Exists browserSharePath then
+        Directory.Delete(browserSharePath, true)
+
+    Directory.ensure (Path.combine browserSharePath "rules")
+    File.Copy(browserRulesFixture, Path.combine browserSharePath "rules/rules.xlsx")
+
+    for dir in [ "cache"; "localization"; "config" ] do
+        Directory.CreateSymbolicLink(Path.combine browserSharePath dir, Path.combine dataPath dir)
+        |> ignore
+
+
+/// Whether a process listens on the local port.
+let portInUse port =
+    try
+        use client = new TcpClient()
+        client.Connect("localhost", port)
+        true
+    with :? SocketException ->
+        false
+
+
+/// Starts a long-running process with the browser test settings, GENPRES_PROD=0 and GENPRES_LOG=d, and the extra
+/// environment variables. The output goes to a log file named after the process in browser-test-logs. Returns the
+/// process and the writer of its log, which stopTree stops and closes.
+let startLogged name (exe: string) (args: string list) dir env =
+    let logFile = Path.combine browserLogPath $"%s{name}.log"
+    let writer = new StreamWriter(logFile, false, AutoFlush = true)
+    let info = ProcessStartInfo(exe, args)
+    info.WorkingDirectory <- dir
+    info.RedirectStandardOutput <- true
+    info.RedirectStandardError <- true
+    info.Environment["GENPRES_PROD"] <- "0"
+    info.Environment["GENPRES_LOG"] <- "d"
+
+    for key, value in env do
+        info.Environment[key] <- value
+
+    let proc = new Process(StartInfo = info)
+
+    let write (e: DataReceivedEventArgs) =
+        if not (isNull e.Data) then
+            lock writer (fun () -> writer.WriteLine e.Data)
+
+    proc.OutputDataReceived.Add write
+    proc.ErrorDataReceived.Add write
+    proc.Start() |> ignore
+    proc.BeginOutputReadLine()
+    proc.BeginErrorReadLine()
+    Trace.logfn "%s started, log in %s" name logFile
+    proc, writer
+
+
+/// Stops a process started with startLogged, with every process it started, and closes its log.
+let stopTree (proc: Process, writer: StreamWriter) =
+    if not proc.HasExited then
+        proc.Kill true
+        proc.WaitForExit 10000 |> ignore
+
+    writer.Dispose()
+
+
+/// Waits until the client answers on its port and the server listens on its port. Raises an exception when one of
+/// the processes stops first or when the timeout passes. The first Fable compile takes most of that time.
+let waitForServerAndClient (timeout: TimeSpan) (procs: (Process * StreamWriter) list) =
+    use http = new HttpClient()
+    let sw = Stopwatch.StartNew()
+
+    let answers () =
+        try
+            http.GetAsync($"http://localhost:%i{clientPort}/").Result.IsSuccessStatusCode
+            && portInUse serverPort
+        with :? AggregateException ->
+            false
+
+    let rec wait () =
+        match procs |> List.tryFind (fun (p, _) -> p.HasExited) with
+        | Some _ -> invalidOp $"The server or the client stopped before it answered; see the logs in %s{browserLogPath}"
+        | None when answers () -> Trace.logfn "Server and client answer after %.0f s" sw.Elapsed.TotalSeconds
+        | None when sw.Elapsed > timeout ->
+            invalidOp
+                $"The server and the client did not answer within %.0f{timeout.TotalSeconds} s; see the logs in %s{browserLogPath}"
+        | None ->
+            Thread.Sleep 1000
+            wait ()
+
+    wait ()
+
+
+// The browser tests against the real server and the Vite development server. The target starts both with
+// GENPRES_PROD=0 and GENPRES_LOG=d, so that the server mounts its stubs and the client records the trail, and the
+// server with the rules of the test project. It waits until both answer, runs the tests and stops both, whatever the
+// outcome. Fable runs in Debug, since without watch it compiles in Release, which drops the trail. The server runs
+// without a launch profile, since a local launchSettings.json would move it off its port. Not part of ServerTests,
+// since the tests need both servers and a browser.
+Target.create
+    "BrowserTests"
+    (fun _ ->
+        for port in [ clientPort; serverPort ] do
+            if portInUse port then
+                invalidOp $"Port %i{port} is in use; stop the running app before the browser tests start their own."
+
+        ensureEnvFile ()
+        Directory.ensure browserLogPath
+        buildBrowserShare ()
+
+        let server =
+            startLogged
+                "server"
+                "dotnet"
+                [ "run"; "--no-restore"; "--no-build"; "--no-launch-profile" ]
+                serverPath
+                [ ("GENPRES_SHARE", browserSharePath) ]
+
+        let client =
+            startLogged
+                "client"
+                "dotnet"
+                [
+                    "fable"
+                    "--configuration"
+                    "Debug"
+                    "-o"
+                    "output"
+                    "-s"
+                    "-e"
+                    ".jsx"
+                    "--run"
+                    "npx"
+                    "vite"
+                    "--strictPort"
+                ]
+                clientPath
+                []
+
+        try
+            [ server; client ] |> waitForServerAndClient (TimeSpan.FromMinutes 5.)
+
+            CreateProcess.fromRawCommand
+                "dotnet"
+                [ "run"; "--project"; browserTestsProj; "--no-build"; "--"; "--summary" ]
+            |> CreateProcess.withEnvironment [ ("GENPRES_BROWSER_URL", $"http://localhost:%i{clientPort}") ]
+            |> CreateProcess.ensureExitCode
+            |> Proc.run
+            |> ignore
+        finally
+            stopTree client
+            stopTree server
+    )
 
 
 let coveragePath = Path.getFullName "coverage"
@@ -546,8 +715,7 @@ Target.create
             ]
             "."
 
-        let reports =
-            System.IO.Directory.GetFiles(coveragePath, "*.cobertura.xml", System.IO.SearchOption.AllDirectories)
+        let reports = Directory.GetFiles(coveragePath, "*.cobertura.xml", SearchOption.AllDirectories)
 
         // dotnet test merges the runs of a solution into one report; more than one would split the figures per run.
         match reports with
@@ -579,7 +747,7 @@ Target.create
             let unmeasured =
                 solutionProjects ()
                 |> List.filter (fun path -> path.StartsWith "src/")
-                |> List.map System.IO.Path.GetFileNameWithoutExtension
+                |> List.map Path.GetFileNameWithoutExtension
                 |> List.filter (measured.Contains >> not)
                 |> List.sort
 
@@ -648,8 +816,8 @@ Target.create
 
 
 let requireEnvVar name =
-    match System.Environment.GetEnvironmentVariable name with
-    | v when System.String.IsNullOrWhiteSpace v ->
+    match Environment.GetEnvironmentVariable name with
+    | v when String.IsNullOrWhiteSpace v ->
         invalidOp $"%s{name} is not set. Load it from .env first (see DEVELOPMENT.md)."
     | v -> v
 
@@ -658,7 +826,7 @@ let requireEnvVar name =
 // rather than the project's `informedica/genpres` on Docker Hub (the same image
 // tag-release.yml's publish-docker-image job publishes on release).
 let dockerImage =
-    match System.Environment.GetEnvironmentVariable "DOCKER_IMAGE" with
+    match Environment.GetEnvironmentVariable "DOCKER_IMAGE" with
     | null
     | "" -> "informedica/genpres"
     | image -> image
@@ -666,16 +834,16 @@ let dockerImage =
 
 let buildDockerImage () =
     let version =
-        System.Xml.Linq.XDocument.Load("Directory.Build.props").Descendants(System.Xml.Linq.XName.Get "Version")
+        XDocument.Load("Directory.Build.props").Descendants(XName.Get "Version")
         |> Seq.tryHead
         |> Option.map (fun e -> e.Value.Trim())
-        |> Option.filter (System.String.IsNullOrWhiteSpace >> not)
+        |> Option.filter (String.IsNullOrWhiteSpace >> not)
         |> Option.defaultWith (fun () -> invalidOp "Directory.Build.props: <Version> element is missing or empty.")
 
     // Cross-build for a different target platform, e.g. amd64 from Apple
     // Silicon, via: DOCKER_PLATFORM=linux/amd64 dotnet run DockerBuild
     let platformArgs =
-        match System.Environment.GetEnvironmentVariable "DOCKER_PLATFORM" with
+        match Environment.GetEnvironmentVariable "DOCKER_PLATFORM" with
         | null
         | "" -> []
         | platform -> [ "--platform"; platform ]
@@ -776,6 +944,8 @@ let dependencies =
         "Build" ==> "Coverage"
 
         "Build" ==> "ServerTests"
+        "Build" ==> "BrowserTests"
+        "RestoreClient" ==> "BrowserTests"
         "Build" ==> "CheckVersions"
     ]
 

@@ -206,7 +206,9 @@ namespaces, never the root namespace, and reaches a root file through a module a
   explored in FSI: the behaviour and the state transitions of the client.
 - Layers ① and ② depend on Fable and React, so they are not tested in .NET. They are checked in the
   browser, with the development trail of `StepTrail` and `Trail` (see
-  [DEVELOPMENT.md](DEVELOPMENT.md)). Automated tests for them are not in place yet.
+  [DEVELOPMENT.md](DEVELOPMENT.md)), and tested in a browser with Playwright in
+  `tests/Informedica.GenPRES.Browser.Tests`. The target `dotnet run BrowserTests` starts the server
+  and the client and runs these tests.
 
 ## Database Schema
 

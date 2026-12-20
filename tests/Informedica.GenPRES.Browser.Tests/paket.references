@@ -1,0 +1,4 @@
+group Test
+FSharp.Core
+Expecto
+Microsoft.Playwright

@@ -191,7 +191,7 @@ module GenPres =
                 JSX.jsx
                     $"""
                 import Box from '@mui/material/Box';
-                <Box sx={sxPatientBox} inert={shellBusy}>
+                <Box sx={sxPatientBox} inert={shellBusy} data-testid="patient-panel">
                     {patView}
                 </Box>
                 """
@@ -665,10 +665,10 @@ module GenPres =
         import Typography from '@mui/material/Typography';
 
         <Box sx={sxRoot}>
-            <Box sx={sxTitleBarBox} inert={shellBusy}>
+            <Box sx={sxTitleBarBox} inert={shellBusy} data-testid="title-bar">
                 {titleBar}
             </Box>
-            <Box sx={sxContents} inert={shellBusy}>
+            <Box sx={sxContents} inert={shellBusy} data-testid="side-menu">
                 {sideMenu}
             </Box>
             <Box sx={sxMarginBox}>
