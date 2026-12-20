@@ -531,7 +531,15 @@ let startLogged name (exe: string) (args: string list) dir env =
 
     proc.OutputDataReceived.Add write
     proc.ErrorDataReceived.Add write
-    proc.Start() |> ignore
+
+    // A process that does not start leaves no process to stop, so its log is closed here.
+    try
+        proc.Start() |> ignore
+    with _ ->
+        proc.Dispose()
+        writer.Dispose()
+        reraise ()
+
     proc.BeginOutputReadLine()
     proc.BeginErrorReadLine()
     Trace.logfn "%s started, log in %s" name logFile
@@ -591,47 +599,63 @@ Target.create
         Directory.ensure browserLogPath
         buildBrowserShare ()
 
+        // An empty value hides the value of the same key in .env, which the server reads only for keys that are not
+        // set. The test server therefore runs on the in-memory store, the stub patient data, users and identity
+        // provider, and trusts the X-Forwarded-For of the local machine only, whatever .env sets.
+        let isolated =
+            [
+                "GENPRES_DB_CONNECTION"
+                "GENPRES_DB_ENGINE"
+                "GENPRES_PATIENT_DATA"
+                "GENPRES_USER_REGISTRY"
+                "GENPRES_IDENTITY_PROVIDER"
+                "GENPRES_TRUSTED_PROXIES"
+            ]
+            |> List.map (fun key -> key, "")
+
         let server =
             startLogged
                 "server"
                 "dotnet"
                 [ "run"; "--no-restore"; "--no-build"; "--no-launch-profile" ]
                 serverPath
-                [ ("GENPRES_SHARE", browserSharePath) ]
-
-        let client =
-            startLogged
-                "client"
-                "dotnet"
-                [
-                    "fable"
-                    "--configuration"
-                    "Debug"
-                    "-o"
-                    "output"
-                    "-s"
-                    "-e"
-                    ".jsx"
-                    "--run"
-                    "npx"
-                    "vite"
-                    "--strictPort"
-                ]
-                clientPath
-                []
+                (("GENPRES_SHARE", browserSharePath) :: isolated)
 
         try
-            [ server; client ] |> waitForServerAndClient (TimeSpan.FromMinutes 5.)
+            let client =
+                startLogged
+                    "client"
+                    "dotnet"
+                    [
+                        "fable"
+                        "--configuration"
+                        "Debug"
+                        "-o"
+                        "output"
+                        "-s"
+                        "-e"
+                        ".jsx"
+                        "--run"
+                        "npx"
+                        "vite"
+                        "--strictPort"
+                    ]
+                    clientPath
+                    []
 
-            CreateProcess.fromRawCommand
-                "dotnet"
-                [ "run"; "--project"; browserTestsProj; "--no-build"; "--"; "--summary" ]
-            |> CreateProcess.withEnvironment [ ("GENPRES_BROWSER_URL", $"http://localhost:%i{clientPort}") ]
-            |> CreateProcess.ensureExitCode
-            |> Proc.run
-            |> ignore
+            try
+                [ server; client ] |> waitForServerAndClient (TimeSpan.FromMinutes 5.)
+
+                CreateProcess.fromRawCommand
+                    "dotnet"
+                    [ "run"; "--project"; browserTestsProj; "--no-build"; "--"; "--summary" ]
+                |> CreateProcess.withEnvironment [ ("GENPRES_BROWSER_URL", $"http://localhost:%i{clientPort}") ]
+                |> CreateProcess.ensureExitCode
+                |> Proc.run
+                |> ignore
+            finally
+                stopTree client
         finally
-            stopTree client
             stopTree server
     )
 
