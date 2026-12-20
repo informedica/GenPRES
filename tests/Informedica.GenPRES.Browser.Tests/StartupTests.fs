@@ -163,11 +163,7 @@ module StartupTests =
                             task {
                                 let! app = ctx |> Launch.launch "prescriber"
                                 let pending = app |> Api.pending
-                                // A url with only a page and a language keeps the Session. The client puts such a url
-                                // back while a request is out, so it is given once the launch has no request left.
-                                do! app.WaitForLoadStateAsync LoadState.NetworkIdle
-                                let! _ = app.GotoAsync(Browser.clientUrl "/patient?pag=pr")
-                                do! app |> Browser.waitUntilReady
+                                do! app |> Launch.showPage "pr"
                                 do! app |> Prescribe.pickFilter "prescribe-medication" "paracetamol"
                                 do! app |> Prescribe.narrowParacetamol
                                 do! app |> Prescribe.edit

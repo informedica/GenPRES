@@ -31,20 +31,6 @@ module BusyTests =
         }
 
 
-    /// The Prescribe page with paracetamol picked by the url.
-    let paracetamol = Browser.patientRoute "pr" + "&med=paracetamol"
-
-
-    /// Returns the list field of the page shown with the label.
-    let pageField label (page: IPage) =
-        page.Locator(Part.selector Part.Page).GetByRole(AriaRole.Combobox, LocatorGetByRoleOptions(Name = label))
-
-
-    /// Picks paracetamol in the medication filter of the Prescribe page.
-    let pickParacetamol (page: IPage) =
-        page |> Ui.pick (page |> Prescribe.filter "prescribe-medication") "paracetamol"
-
-
     let noSetup (_: IPage) = Task.FromResult()
 
 
@@ -55,12 +41,12 @@ module BusyTests =
                 Route = Browser.patientRoute "pr"
                 Setup = noSetup
                 ApiMethod = "processOrderContext"
-                Act = pickParacetamol
+                Act = Prescribe.pickMedication "paracetamol"
                 Disabled = Part.all
             }
             {
                 Name = "a reset of the Prescribe filters"
-                Route = paracetamol
+                Route = Prescribe.paracetamolRoute
                 Setup = noSetup
                 ApiMethod = "processOrderContext"
                 Act = Ui.clickPageButton "reset"
@@ -68,7 +54,7 @@ module BusyTests =
             }
             {
                 Name = "a scenario choice"
-                Route = paracetamol
+                Route = Prescribe.paracetamolRoute
                 Setup = Prescribe.narrowParacetamol
                 ApiMethod = "processOrderContext"
                 Act = Ui.clickPageButton "edit"
@@ -87,7 +73,7 @@ module BusyTests =
                 Route = Browser.patientRoute "fm"
                 Setup = noSetup
                 ApiMethod = "processFormulary"
-                Act = fun page -> page |> Ui.pick (page |> pageField "Medications") "paracetamol"
+                Act = fun page -> page |> Ui.pick (page |> Ui.pageField "Medications") "paracetamol"
                 Disabled = Part.all
             }
             {
@@ -95,7 +81,7 @@ module BusyTests =
                 Route = Browser.patientRoute "pe"
                 Setup = noSetup
                 ApiMethod = "processParenteralia"
-                Act = fun page -> page |> Ui.pick (page |> pageField "Medications") "amfotericine b liposomaal"
+                Act = fun page -> page |> Ui.pick (page |> Ui.pageField "Medications") "amfotericine b liposomaal"
                 Disabled = Part.all
             }
             // The page loads that follow a filter pick change other pages, so the Prescribe page takes clicks while
@@ -105,19 +91,10 @@ module BusyTests =
                 Route = Browser.patientRoute "pr"
                 Setup = noSetup
                 ApiMethod = "processParenteralia"
-                Act = pickParacetamol
+                Act = Prescribe.pickMedication "paracetamol"
                 Disabled = [ Part.TitleBar; Part.SideMenu; Part.PatientPanel ]
             }
         ]
-
-
-    /// Prescribes paracetamol and checks its order in the plan table.
-    let prescribedAndChecked (page: IPage) =
-        task {
-            do! page |> Prescribe.prescribeParacetamol
-            do! (page |> OrderPlan.firstRowCheckbox).CheckAsync()
-            do! page |> Browser.waitUntilReady
-        }
 
 
     /// Logs in, shows the Settings page and waits until its list of log files has landed. The page asks the list
@@ -144,7 +121,7 @@ module BusyTests =
         [
             {
                 Name = "a prescription"
-                Route = paracetamol
+                Route = Prescribe.paracetamolRoute
                 Setup = Prescribe.orderParacetamol
                 ApiMethod = "processOrderPlan"
                 Act = Prescribe.prescribe
@@ -152,7 +129,7 @@ module BusyTests =
             }
             {
                 Name = "a row filter on the Order Plan page"
-                Route = paracetamol
+                Route = Prescribe.paracetamolRoute
                 Setup = Prescribe.prescribeParacetamol
                 ApiMethod = "processOrderPlan"
                 Act = fun page -> task { do! (page |> OrderPlan.firstRowCheckbox).CheckAsync() }
@@ -160,11 +137,11 @@ module BusyTests =
             }
             {
                 Name = "a removal on the Order Plan page"
-                Route = paracetamol
+                Route = Prescribe.paracetamolRoute
                 Setup =
                     fun page ->
                         task {
-                            do! page |> prescribedAndChecked
+                            do! page |> OrderPlan.prescribeAndCheck
                             do! page |> OrderPlan.delete
                         }
                 ApiMethod = "processOrderPlan"
@@ -175,7 +152,7 @@ module BusyTests =
             // a quantity by its step buttons; the client counts the clicks and then sends them to the plan.
             {
                 Name = "a step in the order dialog of the Order Plan page"
-                Route = paracetamol
+                Route = Prescribe.paracetamolRoute
                 Setup =
                     fun page ->
                         task {
@@ -199,9 +176,9 @@ module BusyTests =
             {
                 Name = "an interaction check on the Interactions page"
                 Route = Browser.patientRoute "ia"
-                Setup = fun page -> page |> Ui.pick (page |> pageField "Medication") "acenocoumarol"
+                Setup = fun page -> page |> Ui.pick (page |> Ui.pageField "Medication") "acenocoumarol"
                 ApiMethod = "processInteraction"
-                Act = fun page -> page |> Ui.pick (page |> pageField "Medication") "acetylsalicylzuur"
+                Act = fun page -> page |> Ui.pick (page |> Ui.pageField "Medication") "acetylsalicylzuur"
                 Disabled = Part.all
             }
             {
@@ -229,7 +206,7 @@ module BusyTests =
     /// a chosen dose holds one value, so opening its list recalculates the dose.
     let openChosenDose (page: IPage) =
         task {
-            do! page |> Browser.openClient paracetamol
+            do! page |> Browser.openClient Prescribe.paracetamolRoute
             do! page |> Prescribe.narrowParacetamol
             do! page |> Prescribe.edit
             do! page |> Prescribe.chooseDose
@@ -348,10 +325,6 @@ module BusyTests =
             ]
 
 
-    /// The snackbar that tells an alert.
-    let snackbar (page: IPage) = page.Locator ".MuiSnackbar-root"
-
-
     // The client asks the medication names of the Interactions page at start-up. A failed request is asked again three
     // seconds later, and after three failures the client stops and warns.
     let drugNames =
@@ -376,7 +349,7 @@ module BusyTests =
                                 do! page |> Browser.waitUntilReady
                                 do! page |> Browser.waitUntilLoaded [ "DrugNames" ]
                                 let! dropped = page |> Browser.droppedSince 0
-                                let! alerts = (page |> snackbar).CountAsync()
+                                let! alerts = (page |> Ui.snackbar).CountAsync()
 
                                 held
                                 |> Expect.equal "only the page waits for the names asked again" [ Part.Page ]
@@ -404,7 +377,7 @@ module BusyTests =
                                 do! page |> Browser.waitForTrailLine "Alert DrugNamesNotLoaded"
                                 do! page |> Browser.waitUntilReady
                                 let! lines = page |> Browser.trailLines
-                                let! alert = (page |> snackbar).InnerTextAsync()
+                                let! alert = (page |> Ui.snackbar).InnerTextAsync()
 
                                 lines
                                 |> Array.filter (fun l -> l.Contains "AskAgainLater DrugNames")
