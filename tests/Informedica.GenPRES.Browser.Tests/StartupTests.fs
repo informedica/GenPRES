@@ -173,7 +173,7 @@ module StartupTests =
                                 do! app |> Prescribe.edit
                                 do! app |> Prescribe.chooseDose
                                 do! app |> Prescribe.ok
-                                do! app |> Prescribe.clickPageButton "prescribe"
+                                do! app |> Ui.clickPageButton "prescribe"
                                 do! app |> Browser.waitUntilReady
                                 let load () = app.ReloadAsync()
 
