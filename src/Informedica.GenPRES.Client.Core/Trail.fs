@@ -1236,6 +1236,9 @@ module Trail =
     /// A step of the session machine.
     let session = step "Session" Session.msg Session.effect Session.state
 
+    /// A step of the hand-over machine.
+    let carryOver = step "CarryOver" CarryOver.msg CarryOver.effect CarryOver.state
+
     /// A step of the signing machine.
     let signing = step "Signing" Signing.msg Signing.effect Signing.state
 
@@ -1271,6 +1274,7 @@ module Trail =
         | Lanes.LanesStep.Plan(msg, state, effects) -> orderPlan no at msg (state, effects)
         | Lanes.LanesStep.Workbench(msg, state, effects) -> orderContext no at msg (state, effects)
         | Lanes.LanesStep.Slot(id, msg, state, effects) -> slot id no at msg (state, effects)
+        | Lanes.LanesStep.CarryOver(msg, state, effects) -> carryOver no at msg (state, effects)
         | Lanes.LanesStep.SlotRemoved id ->
             {
                 No = no

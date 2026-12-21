@@ -14,6 +14,7 @@ open SessionMachine
 open SigningMachine
 open OrderPlanMachine
 open OrderContextMachine
+open CarryOverMachine
 open Informedica.GenPRES.Client.Core.Lanes
 open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 open OrderPlanFixtures
@@ -37,6 +38,50 @@ let measured =
         Weight = { draft.Weight with Measured = Some 30000<gram> }
         Height = { draft.Height with Measured = Some 130<cm> }
     }
+
+
+/// The user and the patient of SessionMachineTests.full, as the tabs of a hand-over tell them.
+let tabOwner: TabOwner =
+    {
+        UserId = "u"
+        PatientId = "p"
+    }
+
+
+/// Passes a message of the hand-over through the lanes and returns the lanes.
+let carry newId msg lanes =
+    lanes
+    |> Lanes.transition newId (LanesMsg.CarryOver msg)
+    |> fun (lanes, _, _) -> lanes
+
+
+/// A new tab "new" with an open Session and an order plan as it opened, that accepted the offer of two orders from
+/// the tab "old".
+let accepted newId =
+    { Lanes.initial (Some draft) with
+        Session = SessionState.opened SessionMachineTests.full None
+        OrderPlan = shown
+    }
+    |> carry newId (CarryOverMsg.Started "new")
+    |> carry newId (CarryOverMsg.OwnerOpened tabOwner)
+    |> carry newId (CarryOverMsg.Received(TabMessage.Holding("old", "new", tabOwner, 2)))
+    |> carry newId CarryOverMsg.Accept
+
+
+/// The accepted new tab while the two carried orders open.
+let carriedOpen newId =
+    accepted newId
+    |> carry newId (CarryOverMsg.Received(TabMessage.Handover("new", tabOwner, two.OrderContexts, [||])))
+
+
+/// Whether the effects ask the other tabs for their orders on behalf of the tab with the id.
+let asks tabId effects =
+    effects
+    |> List.exists (
+        function
+        | LanesEffect.CarryOver(CarryOverEffect.Post(TabMessage.Asking(asker, _))) -> asker = tabId
+        | _ -> false
+    )
 
 
 /// The requests out over the lanes alone, no loads.
@@ -154,6 +199,147 @@ let tests =
                 |> Expect.equal "the late answer changes nothing" ended.OrderContext
             }
 
+            test "two tabs of the same user and patient hand the unsigned orders over on accept" {
+                let newId = counter ()
+                let session = SessionMachineTests.full
+
+                let tab id session plan =
+                    { Lanes.initial (Some draft) with
+                        Session = session
+                        OrderPlan = plan
+                    }
+                    |> Lanes.transition newId (LanesMsg.CarryOver(CarryOverMsg.Started id))
+                    |> fun (lanes, _, _) -> lanes
+
+                let posts effects =
+                    effects
+                    |> List.choose (
+                        function
+                        | LanesEffect.CarryOver(CarryOverEffect.Post m) -> Some m
+                        | _ -> None
+                    )
+
+                let deliver effects lanes =
+                    posts effects
+                    |> List.fold
+                        (fun (lanes, all) m ->
+                            let lanes, effects, _ =
+                                lanes |> Lanes.transition newId (LanesMsg.CarryOver(CarryOverMsg.Received m))
+
+                            lanes, all @ effects
+                        )
+                        (lanes, [])
+
+                let old, _, _ =
+                    tab
+                        "old"
+                        (SessionState.opened session None)
+                        (settled two None |> OrderPlanState.withWork PlanWorkPolicy.PlanWork.Changed)
+                    |> Lanes.transition newId (LanesMsg.CarryOver(CarryOverMsg.OwnerOpened tabOwner))
+
+                // the Session of the new tab opens and makes it ask; a later step of the same Session asks nothing
+                let fresh, asked, _ =
+                    tab "new" SessionState.resuming shown
+                    |> Lanes.transition newId (LanesMsg.Session(SessionMsg.Resumed(Ok(ResumeResult.Found session))))
+
+                posts asked |> List.length |> Expect.equal "asks once" 1
+
+                // the patient data of the opened Session reload the order plan; here it is as it opened
+                let fresh = { fresh with OrderPlan = shown }
+
+                fresh
+                |> Lanes.transition newId (LanesMsg.Session SessionMsg.CloseKept)
+                |> fun (_, effects, _) -> posts effects
+                |> Expect.isEmpty "the same owner asks nothing"
+
+                let old, holding = old |> deliver asked
+
+                holding
+                |> List.contains (LanesEffect.Session(SessionEffect.CallCheckToken session.OpenedToken))
+                |> Expect.isTrue "the question makes the old tab check its token with the server"
+
+                let fresh, _ = fresh |> deliver holding
+
+                fresh.CarryOver
+                |> CarryOverState.offer
+                |> Expect.equal "two orders offered" (Some 2)
+
+                let fresh, requesting, _ = fresh |> Lanes.transition newId (LanesMsg.CarryOver CarryOverMsg.Accept)
+
+                let old, handover = old |> deliver requesting
+
+                old.OrderPlan
+                |> OrderPlanState.plan
+                |> Option.map _.OrderContexts.Length
+                |> Expect.equal "the old tab keeps its orders until they opened" (Some 2)
+
+                let fresh, opened = fresh |> deliver handover
+
+                let request =
+                    opened
+                    |> List.tryPick (
+                        function
+                        | LanesEffect.Plan(OrderPlanEffect.CallPlan(OrderPlanCommand.Open(_, contexts, _), id)) when
+                            contexts = two.OrderContexts
+                            ->
+                            Some id
+                        | _ -> None
+                    )
+                    |> Option.defaultWith (fun () -> failtest "the new tab opens the carried orders")
+
+                let fresh, following, _ =
+                    fresh
+                    |> Lanes.transition newId (LanesMsg.Plan(OrderPlanMsg.Answered(request, Ok two)))
+
+                following
+                |> List.exists (
+                    function
+                    | LanesEffect.Plan(OrderPlanEffect.CallPlan(OrderPlanCommand.UpdatePatientData(pat, _), _)) ->
+                        pat = patient
+                    | _ -> false
+                )
+                |> Expect.isTrue "every carried order is calculated again on the patient data of the new tab"
+
+                posts following
+                |> Expect.isEmpty "the old tab is told nothing before the orders are calculated again"
+
+                let _, told, _ =
+                    fresh
+                    |> Lanes.transition newId (LanesMsg.Plan(OrderPlanMsg.Answered(request, Ok two)))
+
+                let old, _ = old |> deliver told
+
+                old.OrderPlan
+                |> OrderPlanState.plan
+                |> Option.map _.OrderContexts.Length
+                |> Expect.equal "the old tab's order plan is empty once the orders opened" (Some 0)
+
+                old.OrderPlan
+                |> OrderPlanState.work
+                |> Expect.equal "nothing unsigned" PlanWorkPolicy.PlanWork.AsSigned
+            }
+
+            test "carried orders that do not open make the new tab ask again" {
+                let newId = counter ()
+
+                // a request out: the carried orders do not open
+                let busy =
+                    { accepted newId with
+                        OrderPlan =
+                            recalculating one None "r-1" (OrderPlanCommand.Open(patient, one.OrderContexts, [||]))
+                    }
+
+                let _, effects, _ =
+                    busy
+                    |> Lanes.transition
+                        newId
+                        (LanesMsg.CarryOver(
+                            CarryOverMsg.Received(TabMessage.Handover("new", tabOwner, two.OrderContexts, [||]))
+                        ))
+
+                effects |> asks "new" |> Expect.isTrue "asks again"
+            }
+
             test "another tab taking the session over drops the workbench and slot requests and keeps the order plan" {
                 let newId = counter ()
                 let session = SessionMachineTests.full
@@ -268,6 +454,7 @@ let tests =
                     | LanesStep.Session _ -> "Session"
                     | LanesStep.Signing _ -> "Signing"
                     | LanesStep.StartedOver _ -> "Lanes"
+                    | LanesStep.CarryOver _ -> "CarryOver"
                 )
                 |> Expect.equal
                     "the trail's order: the patient, the workbench, the plan"
@@ -356,6 +543,74 @@ let tests =
                     let after, effects, _ = started |> Lanes.transition newId answer
                     after |> Expect.equal "the answer dropped" started
                     effects |> Expect.isEmpty "nothing sent"
+            }
+
+            test "a start-over while carried orders open lets the tab ask again for the same user and patient" {
+                let newId = counter ()
+
+                let opening = carriedOpen newId
+
+                opening.OrderPlan
+                |> OrderPlanState.carrying
+                |> Expect.isTrue "the carried orders open"
+
+                let started, _, steps = opening |> Lanes.transition newId (LanesMsg.StartOver(Some draft))
+
+                steps
+                |> List.exists (
+                    function
+                    | LanesStep.CarryOver(CarryOverMsg.CarriedDropped, _, _) -> true
+                    | _ -> false
+                )
+                |> Expect.isTrue "the hand-over stops waiting"
+
+                started
+                |> Lanes.transition newId (LanesMsg.CarryOver(CarryOverMsg.OwnerOpened tabOwner))
+                |> fun (_, effects, _) -> effects |> asks "new"
+                |> Expect.isTrue "the same user and patient ask again"
+            }
+
+            test "clearing the patient while carried orders open lets the tab ask again for the same user and patient" {
+                let newId = counter ()
+
+                let opening = carriedOpen newId
+
+                opening.OrderPlan
+                |> OrderPlanState.carrying
+                |> Expect.isTrue "the carried orders open"
+
+                let cleared, _, steps = opening |> Lanes.transition newId (LanesMsg.Patient PatientMsg.Cleared)
+
+                steps
+                |> List.exists (
+                    function
+                    | LanesStep.CarryOver(CarryOverMsg.CarriedDropped, _, _) -> true
+                    | _ -> false
+                )
+                |> Expect.isTrue "the order plan tells the hand-over that the carried orders were dropped"
+
+                cleared
+                |> Lanes.transition newId (LanesMsg.CarryOver(CarryOverMsg.OwnerOpened tabOwner))
+                |> fun (_, effects, _) -> effects |> asks "new"
+                |> Expect.isTrue "the same user and patient ask again"
+            }
+
+            test "a start-over keeps the tab id, so the tab still asks and answers" {
+                let newId = counter ()
+
+                let started, _, _ =
+                    { Lanes.initial (Some draft) with Session = SessionState.resuming }
+                    |> Lanes.transition newId (LanesMsg.CarryOver(CarryOverMsg.Started "tab"))
+                    |> fun (lanes, _, _) -> lanes
+                    |> Lanes.transition newId (LanesMsg.StartOver(Some draft))
+
+                let _, effects, _ =
+                    { started with Session = SessionState.resuming }
+                    |> Lanes.transition
+                        newId
+                        (LanesMsg.Session(SessionMsg.Resumed(Ok(ResumeResult.Found SessionMachineTests.full))))
+
+                effects |> asks "tab" |> Expect.isTrue "asks after the start-over"
             }
 
             test "the url moves on with an open Session: the Session closes and the signing lane is idle" {

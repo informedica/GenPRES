@@ -25,6 +25,7 @@ module Client =
     open LoaderMachine
     open AdminMachine
     open ShellMachine
+    open CarryOverMachine
 
     module Models = Informedica.GenPRES.Shared.Models
 
@@ -613,6 +614,13 @@ module Client =
 
     /// Whether the orders were calculated for other patient data than the panel shows, after a failed update.
     let planBehind (state: ClientState) = OutPolicy.planBehind state.Lanes.Patient state.Lanes.OrderPlan
+
+
+    /// Returns the number of orders that another tab offers to hand over, or None when no offer shows: the offer
+    /// shows only while the order plan of this tab is as it opened.
+    let carryOverOffer (state: ClientState) =
+        state.Lanes.CarryOver
+        |> CarryOverState.offerShown (CarryOverPolicy.planHolding state.Lanes.OrderPlan)
 
 
     /// Returns the patient data from the server answer, with its estimates; otherwise the draft, even an
