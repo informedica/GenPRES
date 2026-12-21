@@ -33,6 +33,9 @@ module CarryOverMachine =
         | Requesting of asker: string * holder: string
         /// The holder gives the asker its orders for the user and the patient, and the norms of the totals.
         | Handover of asker: string * owner: TabOwner * contexts: OrderContext[] * norms: TotalNorm[]
+        /// The holder tells the asker that it cannot give its orders now: a request of its order plan is out, or it
+        /// gave them to another tab. The asker stops waiting and asks again.
+        | Declined of asker: string * holder: string
         /// The asker tells the holder that the carried orders opened, so the holder can clear its order plan.
         | Opened of asker: string * holder: string
 
@@ -42,9 +45,12 @@ module CarryOverMachine =
         {
             /// Whether the order plan is as it opened: empty or the signed version, with no request out.
             Unchanged: bool
-            /// The orders and the norms of the totals when the order plan has orders and unsigned changes, and
-            /// is not opening carried orders; None otherwise.
+            /// The orders and the norms of the totals when the order plan has orders and unsigned changes; None
+            /// otherwise.
             Unsigned: (OrderContext[] * TotalNorm[]) option
+            /// Whether a request of the order plan is out. The order plan it shows is then not yet the order plan
+            /// the request changes it to, so its orders are not handed over.
+            RequestOut: bool
         }
 
 
@@ -135,6 +141,12 @@ module CarryOverMachine =
             let isMe id = state.TabId = Some id
             let isOwner owner = state.Owner = Some owner
 
+            let askAgain tabId =
+                match state.Requested, state.Owner with
+                | Some _, Some owner ->
+                    { state with Requested = None }, [ CarryOverEffect.Post(TabMessage.Asking(tabId, owner)) ]
+                | _ -> { state with Requested = None }, []
+
             match msg, state.TabId with
             | CarryOverMsg.Started id, None -> { state with TabId = Some id }, []
             | CarryOverMsg.Started _, Some _ -> state, []
@@ -157,6 +169,9 @@ module CarryOverMachine =
             // An old tab answers only for its own user and patient, and only with orders to hand over. A new tab for
             // its own user and patient has taken the Session over, so the old tab checks that with the server.
             | CarryOverMsg.Received(TabMessage.Asking(asker, owner)), Some tabId when asker <> tabId && isOwner owner ->
+                // A tab that asks again did not open the orders it was given, so another tab can have them.
+                let state = { state with GivenTo = state.GivenTo |> Option.filter ((<>) asker) }
+
                 match plan.Unsigned with
                 | Some(contexts, _) ->
                     { state with Answered = asker :: state.Answered },
@@ -187,19 +202,21 @@ module CarryOverMachine =
 
             | CarryOverMsg.Dismiss, _ -> { state with Offer = None }, []
 
-            // The holder gives its orders once, to an asker it answered, and keeps them until the asker tells that
-            // they opened.
-            | CarryOverMsg.Received(TabMessage.Requesting(asker, holder)), _ when
-                isMe holder && state.Answered |> List.contains asker
+            // The holder gives its orders to an asker it answered, and keeps them until the asker tells that they
+            // opened. While a request of its order plan is out, or after it gave them to another tab, it declines.
+            | CarryOverMsg.Received(TabMessage.Requesting(asker, holder)), Some tabId when
+                holder = tabId && state.Answered |> List.contains asker
                 ->
+                let answered = state.Answered |> List.filter ((<>) asker)
+
                 match plan.Unsigned, state.Owner with
-                | Some(contexts, norms), Some owner ->
+                | Some(contexts, norms), Some owner when not plan.RequestOut && state.GivenTo.IsNone ->
                     { state with
-                        Answered = []
+                        Answered = answered
                         GivenTo = Some asker
                     },
                     [ CarryOverEffect.Post(TabMessage.Handover(asker, owner, contexts, norms)) ]
-                | _ -> { state with Answered = [] }, []
+                | _ -> { state with Answered = answered }, [ CarryOverEffect.Post(TabMessage.Declined(asker, tabId)) ]
 
             | CarryOverMsg.Received(TabMessage.Handover(asker, owner, contexts, norms)), _ when
                 isMe asker && isOwner owner && state.Requested.IsSome
@@ -213,12 +230,13 @@ module CarryOverMachine =
                     { state with Requested = None }, [ CarryOverEffect.Post(TabMessage.Opened(tabId, holder)) ]
                 | None -> state, []
 
-            // The carried orders did not open; the holder still has them, so this tab asks again.
-            | CarryOverMsg.CarriedNotOpened, Some tabId ->
-                match state.Requested, state.Owner with
-                | Some _, Some owner ->
-                    { state with Requested = None }, [ CarryOverEffect.Post(TabMessage.Asking(tabId, owner)) ]
-                | _ -> { state with Requested = None }, []
+            // The carried orders did not open, or the holder declined; the holder still has them, so this tab asks
+            // again.
+            | CarryOverMsg.CarriedNotOpened, Some tabId -> askAgain tabId
+            | CarryOverMsg.Received(TabMessage.Declined(asker, holder)), Some tabId when
+                asker = tabId && state.Requested = Some holder
+                ->
+                askAgain tabId
 
             // The order plan was emptied during the open; the holder still has the orders. The tab forgets its
             // owner, so that a Session for the same user and patient asks again.

@@ -334,10 +334,6 @@ module OrderPlanMachine =
         let inFlightRequest state = state.InFlight |> Option.map snd
 
 
-        /// Whether the order plan opens the orders carried over from another tab.
-        let carrying state = state.Carrying
-
-
         /// Whether the recalculation list is open, which means a state to restore is stored.
         let isRecalculating state = state.BeforeRecalculation.IsSome
 

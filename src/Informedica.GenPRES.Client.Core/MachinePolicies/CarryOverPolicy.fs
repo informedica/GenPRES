@@ -11,10 +11,9 @@ module CarryOverPolicy =
     open SessionMachine
 
 
-    /// Returns what the hand-over machine needs to know of an order plan: whether it is as it opened, and the
-    /// orders and the norms of the totals of an order plan with unsigned changes. An order plan without orders or
-    /// one that opens carried orders has nothing to hand over: while the carried orders open, the order plan as it
-    /// opened still shows.
+    /// Returns what the hand-over machine needs to know of an order plan: whether it is as it opened, the orders
+    /// and the norms of the totals of an order plan with unsigned changes, and whether a request of the order plan
+    /// is out. An order plan without orders has nothing to hand over.
     let planHolding plan =
         let opened = plan |> OrderPlanState.plan
         let idle = (OrderPlanState.inFlightRequest plan).IsNone
@@ -24,13 +23,10 @@ module CarryOverPolicy =
             Unchanged = idle && opened.IsSome && work = PlanWork.AsSigned
             Unsigned =
                 match opened with
-                | Some tp when
-                    work = PlanWork.Changed
-                    && tp.OrderContexts.Length > 0
-                    && not (OrderPlanState.carrying plan)
-                    ->
+                | Some tp when work = PlanWork.Changed && tp.OrderContexts.Length > 0 ->
                     Some(tp.OrderContexts, tp.Norms)
                 | _ -> None
+            RequestOut = not idle
         }
 
 

@@ -20,6 +20,7 @@ let unchanged =
     {
         Unchanged = true
         Unsigned = None
+        RequestOut = false
     }
 
 /// The order plan of a tab with two unsigned orders.
@@ -27,6 +28,7 @@ let holding =
     {
         Unchanged = false
         Unsigned = Some(two.OrderContexts, [||])
+        RequestOut = false
     }
 
 /// The order plan of a tab that the user changed, with nothing to hand over.
@@ -34,7 +36,11 @@ let changedEmpty =
     {
         Unchanged = false
         Unsigned = None
+        RequestOut = false
     }
+
+/// The order plan of a tab with two unsigned orders and a request out.
+let busy = { holding with RequestOut = true }
 
 let run plan msgs state =
     msgs
@@ -242,6 +248,99 @@ let tests =
                     ]
                 |> snd
                 |> Expect.isEmpty "a tab opened for another patient keeps its order plan"
+            }
+
+            test "the holder declines a request while busy or after giving its orders to another tab" {
+                let answered =
+                    tabOf "old" owner holding
+                    |> run
+                        holding
+                        [
+                            received (TabMessage.Asking("new", owner))
+                            received (TabMessage.Asking("other", owner))
+                        ]
+                    |> fst
+
+                tabOf "old" owner busy
+                |> CarryOverState.transition busy (received (TabMessage.Asking("new", owner)))
+                |> snd
+                |> Expect.equal
+                    "busy: still answers, so the offer comes back after a decline"
+                    [
+                        CarryOverEffect.Post(TabMessage.Holding("old", "new", owner, 2))
+                        CarryOverEffect.CheckSession
+                    ]
+
+                answered
+                |> CarryOverState.transition busy (received (TabMessage.Requesting("new", "old")))
+                |> snd
+                |> Expect.equal "busy: declines" [ CarryOverEffect.Post(TabMessage.Declined("new", "old")) ]
+
+                let handed, _ =
+                    answered
+                    |> CarryOverState.transition holding (received (TabMessage.Requesting("new", "old")))
+
+                handed
+                |> CarryOverState.transition holding (received (TabMessage.Requesting("other", "old")))
+                |> snd
+                |> Expect.equal
+                    "given to another tab: declines"
+                    [ CarryOverEffect.Post(TabMessage.Declined("other", "old")) ]
+
+                handed
+                |> run
+                    holding
+                    [
+                        received (TabMessage.Asking("third", owner))
+                        received (TabMessage.Requesting("other", "old"))
+                    ]
+                |> snd
+                |> Expect.equal
+                    "a question from a third tab does not free the orders"
+                    [ CarryOverEffect.Post(TabMessage.Declined("other", "old")) ]
+
+                // the tab it gave the orders to failed to open them and asks again
+                handed
+                |> run
+                    holding
+                    [
+                        received (TabMessage.Asking("new", owner))
+                        received (TabMessage.Requesting("other", "old"))
+                    ]
+                |> snd
+                |> Expect.equal
+                    "free again after the asker asks again"
+                    [
+                        CarryOverEffect.Post(TabMessage.Handover("other", owner, two.OrderContexts, [||]))
+                    ]
+            }
+
+            test "a declined tab stops waiting and asks again; a decline from another holder changes nothing" {
+                let requested =
+                    tabOf "new" owner unchanged
+                    |> run unchanged [ received (TabMessage.Holding("old", "new", owner, 2)); CarryOverMsg.Accept ]
+                    |> fst
+
+                let declined, effects =
+                    requested
+                    |> CarryOverState.transition unchanged (received (TabMessage.Declined("new", "old")))
+
+                effects
+                |> Expect.equal "asks again" [ CarryOverEffect.Post(TabMessage.Asking("new", owner)) ]
+
+                declined
+                |> CarryOverState.transition unchanged (received (TabMessage.Holding("old", "new", owner, 2)))
+                |> fst
+                |> CarryOverState.offer
+                |> Expect.equal "offers again" (Some 2)
+
+                requested
+                |> CarryOverState.transition unchanged (received (TabMessage.Declined("new", "stranger")))
+                |> Expect.equal "another holder" (requested, [])
+
+                requested
+                |> CarryOverState.transition unchanged (received (TabMessage.Declined("other", "old")))
+                |> Expect.equal "another asker" (requested, [])
             }
 
             test "the new tab opens the orders only after its own request, and only for its own user and patient" {

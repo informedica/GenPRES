@@ -33,6 +33,7 @@ module CarryOverPolicyTests =
                         {
                             Unchanged = true
                             Unsigned = None
+                            RequestOut = false
                         }
                 }
 
@@ -45,6 +46,7 @@ module CarryOverPolicyTests =
                         {
                             Unchanged = false
                             Unsigned = Some(two.OrderContexts, two.Norms)
+                            RequestOut = false
                         }
                 }
 
@@ -56,17 +58,26 @@ module CarryOverPolicyTests =
                     |> Expect.isNone "every order removed"
                 }
 
-                test "an order plan that opens carried orders has nothing to hand over" {
+                test "an order plan with a request out tells its orders and that a request is out" {
+                    recalculating two None "r-1" (OrderPlanCommand.FilterRows([||], two))
+                    |> OrderPlanState.withWork PlanWork.Changed
+                    |> CarryOverPolicy.planHolding
+                    |> Expect.equal
+                        "a request out"
+                        {
+                            Unchanged = false
+                            Unsigned = Some(two.OrderContexts, two.Norms)
+                            RequestOut = true
+                        }
+                }
+
+                test "an order plan that opens carried orders has a request out" {
                     shown
                     |> OrderPlanState.transition (OrderPlanMsg.OpenCarried(two.OrderContexts, [||], "r-2"))
                     |> fst
                     |> CarryOverPolicy.planHolding
-                    |> Expect.equal
-                        "the order plan as it opened still shows"
-                        {
-                            Unchanged = false
-                            Unsigned = None
-                        }
+                    |> _.RequestOut
+                    |> Expect.isTrue "the order plan as it opened still shows"
                 }
 
                 test "an order plan with a request out or without patient data is not unchanged" {
@@ -82,6 +93,7 @@ module CarryOverPolicyTests =
                         {
                             Unchanged = false
                             Unsigned = None
+                            RequestOut = false
                         }
                 }
 

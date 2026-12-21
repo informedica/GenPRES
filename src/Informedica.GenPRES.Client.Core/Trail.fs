@@ -1171,6 +1171,7 @@ module Trail =
             | TabMessage.Requesting(asker, holder) -> $"Requesting %s{asker} from %s{holder}"
             | TabMessage.Handover(asker, _, contexts, _) -> $"Handover to %s{asker} %i{contexts.Length} orders"
             | TabMessage.Opened(asker, holder) -> $"Opened %s{asker} from %s{holder}"
+            | TabMessage.Declined(asker, holder) -> $"Declined %s{asker} by %s{holder}"
 
 
         /// Describes a hand-over message.
