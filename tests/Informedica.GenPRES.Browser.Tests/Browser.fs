@@ -427,6 +427,23 @@ module Api =
         }
 
 
+    /// Answers every request of the api method with a server error until the returned function is called, and hands
+    /// later requests to the routes set before.
+    let failUntilStopped apiMethod (page: IPage) =
+        task {
+            let stopped = ref false
+
+            let handler (route: IRoute) =
+                if stopped.Value then
+                    route.FallbackAsync()
+                else
+                    route.FulfillAsync(RouteFulfillOptions(Status = 500))
+
+            let! _ = page.RouteAsync(pattern apiMethod, handler)
+            return fun () -> stopped.Value <- true
+        }
+
+
     /// Counts the requests of the api method from now on, and returns a function that gives the count so far.
     let count apiMethod (page: IPage) =
         let n = ref 0
@@ -689,6 +706,22 @@ module Ui =
 
     /// The snackbar that tells an alert.
     let snackbar (page: IPage) = page.Locator ".MuiSnackbar-root"
+
+
+    /// The dialog open on the page, such as the login dialog or a confirmation.
+    let dialog (page: IPage) = page.GetByRole AriaRole.Dialog
+
+
+    /// The error banner above the pages, titled "Server problem" in English.
+    let errorBanner (page: IPage) =
+        page.GetByRole(AriaRole.Alert).Filter(LocatorFilterOptions(HasText = "Server problem"))
+
+
+    /// Closes the error banner with its close button.
+    let dismissErrorBanner (page: IPage) =
+        task {
+            do! (page |> errorBanner).GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "Close")).ClickAsync()
+        }
 
 
     /// Returns the list field of the page shown with the label.
@@ -1035,8 +1068,7 @@ module OrderPlan =
     /// Confirms the removal in the dialog that Delete opened.
     let confirmDelete (page: IPage) =
         task {
-            let dialog = page.GetByRole AriaRole.Dialog
-            do! dialog.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "delete")).ClickAsync()
+            do! (page |> Ui.dialog).GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "delete")).ClickAsync()
         }
 
 
@@ -1233,6 +1265,8 @@ module Admin =
 
 
     open System
+    open System.Text
+    open System.Text.RegularExpressions
     open Microsoft.Playwright
 
 
@@ -1245,13 +1279,97 @@ module Admin =
         | p -> p
 
 
+    /// The parts of the client on the Settings page, which shows no patient panel.
+    let settingsParts = [ Part.Page; Part.TitleBar; Part.SideMenu ]
+
+
+    /// Returns the button of the title bar with the label, matched in any case, such as login or logout.
+    let titleBarButton (label: string) (page: IPage) =
+        page.Locator(Part.selector Part.TitleBar).GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = label))
+
+
+    /// Opens the login dialog through the title bar, enters the password and clicks login.
+    let submitPassword (pw: string) (page: IPage) =
+        task {
+            do! (page |> titleBarButton "login").ClickAsync()
+            let dialog = page |> Ui.dialog
+            do! dialog.GetByRole(AriaRole.Textbox, LocatorGetByRoleOptions(Name = "Password")).FillAsync pw
+            do! dialog.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "login")).ClickAsync()
+        }
+
+
     /// Logs in with the password through the title bar and waits until the client is ready.
     let login (page: IPage) =
         task {
-            let titleBar = page.Locator(Part.selector Part.TitleBar)
-            do! titleBar.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "login")).ClickAsync()
-            let dialog = page.GetByRole AriaRole.Dialog
-            do! dialog.GetByRole(AriaRole.Textbox, LocatorGetByRoleOptions(Name = "Password")).FillAsync(password ())
-            do! dialog.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = "login")).ClickAsync()
+            do! page |> submitPassword (password ())
             do! page |> Browser.waitUntilReady
+        }
+
+
+    /// Logs in, shows the Settings page and waits until its list of log files has landed. The page asks the list
+    /// once it shows.
+    let openSettings (page: IPage) =
+        task {
+            do! page |> login
+            do! page |> Ui.showPage "Settings"
+            do! page |> Browser.waitForTrailLine "Admin Landed LogFiles"
+            do! page |> Browser.waitUntilReady
+        }
+
+
+    /// The rows of the table of log files on the Settings page, the newest first.
+    let logFileRows (page: IPage) = page.Locator(Part.selector Part.Page).Locator "tbody tr"
+
+
+    /// Clicks the refresh button of the log files on the Settings page, which lists the log files again.
+    let refreshLogFiles (page: IPage) = task { do! page.GetByTitle("Refresh").ClickAsync() }
+
+
+    /// Sends every later listing of the log files with a token the server does not know, as when the token of the
+    /// login has expired. The server answers such a listing with the error "Invalid token".
+    let expireToken (page: IPage) =
+        task {
+            let handler (route: IRoute) =
+                let body =
+                    Regex.Replace(
+                        route.Request.PostData,
+                        "\"ListLogFiles\": ?\"[^\"]*\"",
+                        "\"ListLogFiles\": \"expired\""
+                    )
+
+                route.FallbackAsync(RouteFallbackOptions(PostData = Encoding.UTF8.GetBytes body))
+
+            let! _ = page.RouteAsync(Api.pattern "processAdmin", handler)
+            ()
+        }
+
+
+    /// Answers every later resource reload in the browser with the answer of a successful reload, and hands the other
+    /// admin requests to the routes set before. A reload on the server makes every request of the tests that run
+    /// beside it wait until it ends, so no test reloads the server that all tests share.
+    let answerReloads (page: IPage) =
+        task {
+            let handler (route: IRoute) =
+                if route.Request.PostData.Contains "\"ReloadResources\"" then
+                    route.FulfillAsync(
+                        RouteFulfillOptions(
+                            Status = 200,
+                            ContentType = "application/json; charset=utf-8",
+                            Body = """{"Ok":"ResourcesReloaded"}"""
+                        )
+                    )
+                else
+                    route.FallbackAsync()
+
+            let! _ = page.RouteAsync(Api.pattern "processAdmin", handler)
+            ()
+        }
+
+
+    /// Logs in and shows the Settings page as openSettings does, with every later resource reload answered in the
+    /// browser as answerReloads does.
+    let openSettingsForReload (page: IPage) =
+        task {
+            do! page |> answerReloads
+            do! page |> openSettings
         }

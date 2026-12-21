@@ -25,6 +25,8 @@
     <Compile Include="LanguageTests.fs" />
     <Compile Include="RefreshTests.fs" />
     <Compile Include="DialogTests.fs" />
+    <Compile Include="BannerTests.fs" />
+    <Compile Include="AdminTests.fs" />
     <Compile Include="Main.fs" />
     <None Include="Scripts/RulesFixture.fsx" />
   </ItemGroup>
