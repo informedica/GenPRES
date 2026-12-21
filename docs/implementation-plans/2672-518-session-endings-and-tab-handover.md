@@ -40,7 +40,9 @@ Option 2 for #2672, and the `BroadcastChannel` of #518. The decisions are the us
   the nutrition slots. A request of the order plan stays out.
 - **The new tab offers the carried orders only while its own order plan is unchanged** since it opened: empty, or the
   signed version as it opened. Accepting replaces that order plan.
-- **The carried orders open on the patient data of the new tab's own Session.** The server recalculates every order.
+- **The carried orders open on the patient data of the new tab's own Session.** After the open, the new tab updates
+  the order plan to its current patient data, so the server calculates every order again, as after a change of the
+  weight. The carried orders count as opened only once that update answers.
 - **Only the order plan is carried**, not the workbench and not the nutrition slots.
 - **With several old tabs holding orders, the first that answers wins.** The new tab ignores the other answers.
 - **The answers carry the user and the patient.** The new tab drops an answer for another user or patient.
@@ -58,8 +60,8 @@ Option 2 for #2672, and the `BroadcastChannel` of #518. The decisions are the us
 
 ## Confidence
 
-High: the code is in the prototype. On `32e2b818` the solution builds without warnings; 2101 Client.Core tests, 2692
-Server tests and 106 Shared tests pass, and the whole browser suite passes, with eight browser tests for these issues
+High: the code is in the prototype. On `32e2b818` the solution builds without warnings; 2102 Client.Core tests, 2692
+Server tests and 106 Shared tests pass, and the whole browser suite passes, with nine browser tests for these issues
 in `TabTests.fs`.
 
 ## Script first
@@ -77,7 +79,7 @@ and the browser tests of the step run with `dotnet run BrowserTests`.
 | --- | --- | --- | --- |
 | 1 | An ending from the server clears the patient; a takeover drops the requests | 20 | #2672 |
 | 2 | The token check | 40 | |
-| 3 | The order plan opens carried orders | 60 | |
+| 3 | The order plan opens carried orders | 75 | |
 | 4 | The hand-over machine | 190 | |
 | 5 | The channel between the tabs, the lane and the offer | 115 | #518 |
 | 6 | The documents of #518 | 0 | |
@@ -124,19 +126,27 @@ About 40 lines. Part of #518: the token check is a new session command that serv
 
 ### Step 3: the order plan opens carried orders (Client.Core)
 
-About 60 lines.
+About 75 lines.
 
 - `OrderPlanMachine.fs`:
   - `OrderPlanMsg.OpenCarried` opens the carried orders and norms with `OrderPlanCommand.Open` on the current patient
     data, only while the order plan is as signed and has no request out. The orders stay unsigned: the opened version
     stays the base of the differences.
+  - `OrderPlanCommand.Open` recalculates only the totals, and the update that follows an open is sent only when the
+    patient data differ from those of the open. So the answer to a carried open is always followed by
+    `OrderPlanCommand.UpdatePatientData` on the current patient data, under the same request id, and the server
+    calculates every carried order again. The order plan as it opened keeps showing until that update answers.
   - `OrderPlanMsg.HandedOver` empties the order plan.
-  - `OrderPlanEffect.CarriedOpened`, `CarriedNotOpened` and `CarriedDropped` tell the outcome. A failed open sets the
-    order plan back to as signed. Clearing the patient data during a carried open gives `CarriedDropped`.
+  - `OrderPlanEffect.CarriedOpened`, `CarriedNotOpened` and `CarriedDropped` tell the outcome. `CarriedOpened` comes
+    with the answer to the update, not with the answer to the open. A failed open or a failed update leaves the order
+    plan as it opened, as signed, and gives `CarriedNotOpened`. Clearing the patient data during a carried open or
+    its update gives `CarriedDropped`.
   - `OrderPlanState.carrying`.
 - `Trail.fs`: the texts of the new messages and effects.
-- Tests in `OrderPlanMachineTests.fs`: a carried open, a refused one, one that fails, `CarriedOpened` only on a carried
-  open, and `CarriedDropped` when the patient data are cleared during one.
+- Tests in `OrderPlanMachineTests.fs`: a carried open sends the update on the current patient data and keeps the
+  order plan as it opened until the update answers; a refused open; a failed open; a failed update leaves the order
+  plan as it opened; `CarriedOpened` only after the update of a carried open, and not after an ordinary open;
+  `CarriedDropped` when the patient data are cleared during a carried open.
 
 ### Step 4: the hand-over machine (Client.Core)
 
@@ -167,11 +177,13 @@ About 115 lines. Closes #518.
 - `Terms.fs` and `localization.tsv`: `Carry Over Offer` and `Carry Over Accept`, after the Signing terms.
 - `ARCHITECTURE.md`: `CarryOver` in the state machines of the diagram and in the row of the entry files.
 - Tests:
-  - `LanesTests.fs`: two tabs hand the orders over on accept; carried orders that do not open stay in the old tab and
+  - `LanesTests.fs`: two tabs hand the orders over on accept, and the new tab updates the carried orders to its own
+    patient data before the old tab is told that they opened; carried orders that do not open stay in the old tab and
     the new tab asks again; a start-over keeps the tab id; a start-over during a carried open lets the tab ask again.
   - `TabTests.fs`: the takeover test waits for the inactive screen without a request and checks the token check. New:
     the hand-over, no offer for another patient, another user, an empty order plan or across browser profiles, two new
-    tabs where only the last can take the orders over, and nothing in the browser storage.
+    tabs where only the last can take the orders over, nothing in the browser storage, and carried orders calculated
+    again in a new tab with another weight than the old tab.
 - In the app: the stub launch steps of #518, Verification 3 to 7.
 
 ### Step 6: the documents of #518
