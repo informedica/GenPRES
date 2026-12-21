@@ -422,6 +422,7 @@ module Trail =
             | SessionEffect.GoToIdentityProvider _ -> "GoToIdentityProvider"
             | SessionEffect.SetPatientData p -> $"SetPatientData %s{Part.patientOption p}"
             | SessionEffect.SetPatientDataRead p -> $"SetPatientDataRead %s{Part.patientOption p}"
+            | SessionEffect.DropRequests -> "DropRequests"
             | SessionEffect.TakeAge p -> $"TakeAge %s{Part.patientOption p}"
             | SessionEffect.KeepBrowserKey _ -> "KeepBrowserKey"
             | SessionEffect.LoadSignedPlan s -> $"LoadSignedPlan %s{Part.signed s}"
@@ -647,6 +648,7 @@ module Trail =
             | OrderContextMsg.OfferCommand(index, cmd, request) ->
                 $"OfferCommand %i{index} %s{commandAlone cmd} %s{Part.shortId request}"
             | OrderContextMsg.Chosen ctx -> $"Chosen %s{Part.context ctx}"
+            | OrderContextMsg.RequestDropped -> "RequestDropped"
 
 
         /// Describes an order context effect, with a context by its id; never the filter or the error texts.

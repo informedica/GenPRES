@@ -89,6 +89,160 @@ let tests =
     testList
         "Lanes"
         [
+            test "an ending from the server clears the patient and drops the requests; a late answer lands nowhere" {
+                let newId = counter ()
+                let session = SessionMachineTests.full
+
+                let lanes, effects, _ =
+                    { Lanes.initial (Some measured) with Session = SessionState.opened session None }
+                    |> fun lanes ->
+                        play
+                            newId
+                            lanes
+                            [
+                                LanesMsg.Patient(PatientMsg.Changed(Some measured, "p-1"))
+                                LanesMsg.Patient(PatientMsg.Answered("p-1", Ok measured))
+                            ]
+                    |> List.last
+
+                let workbench =
+                    workbenchRequest effects
+                    |> Option.defaultWith (fun () -> failtest "no workbench request")
+
+                lanes
+                |> out
+                |> Expect.equal "the workbench and the plan out" [ Loads.Request.Workbench; Loads.Request.Plan ]
+
+                let ending =
+                    LanesMsg.Session(
+                        SessionMsg.NoticeReceived(
+                            session.OpenedToken,
+                            RecordNotice.Ended SessionEnding.SupersededByLaunch
+                        )
+                    )
+
+                let ended, effects, _ = lanes |> Lanes.transition newId ending
+
+                ended.Session
+                |> SessionState.view
+                |> Expect.equal "the gate" (SessionView.Ended SessionEnding.SupersededByLaunch)
+
+                effects
+                |> List.contains (LanesEffect.Patient(PatientEffect.SetPatientData None))
+                |> Expect.isTrue "the patient is cleared"
+
+                effects
+                |> List.contains (LanesEffect.Session(SessionEffect.CallCloseSession None))
+                |> Expect.isTrue "the close tells the server"
+
+                // as at a close by the user, the empty patient data go out for the options of the patient panel
+                ended
+                |> out
+                |> Expect.equal "only the patient panel's options out" [ Loads.Request.Patient ]
+
+                let late =
+                    LanesMsg.Workbench(
+                        OrderContextMsg.Answered(
+                            workbench,
+                            Ok(OrderContextResponse.Evaluated(OrderContextState.emptyMedication measured, [||]))
+                        )
+                    )
+
+                let after, _, _ = ended |> Lanes.transition newId late
+
+                after.OrderContext
+                |> Expect.equal "the late answer changes nothing" ended.OrderContext
+            }
+
+            test "another tab taking the session over drops the workbench and slot requests and keeps the order plan" {
+                let newId = counter ()
+                let session = SessionMachineTests.full
+
+                let lanes, effects, _ =
+                    { Lanes.initial (Some measured) with Session = SessionState.opened session None }
+                    |> fun lanes ->
+                        play
+                            newId
+                            lanes
+                            [
+                                LanesMsg.Patient(PatientMsg.Changed(Some measured, "p-1"))
+                                LanesMsg.Patient(PatientMsg.Answered("p-1", Ok measured))
+                            ]
+                    |> List.last
+
+                let workbench =
+                    workbenchRequest effects
+                    |> Option.defaultWith (fun () -> failtest "no workbench request")
+
+                let lanes, _, _ =
+                    lanes
+                    |> Lanes.transition newId (LanesMsg.StartSlot("s-1", NutritionCategory.TPN, "r-s"))
+
+                lanes
+                |> out
+                |> Expect.equal
+                    "the workbench, the slot and the plan out"
+                    [ Loads.Request.Workbench; Loads.Request.Slots; Loads.Request.Plan ]
+
+                let takenOver =
+                    LanesMsg.Session(
+                        SessionMsg.NoticeReceived(session.OpenedToken, RecordNotice.Ended SessionEnding.InactiveTab)
+                    )
+
+                let inactive, effects, _ = lanes |> Lanes.transition newId takenOver
+
+                inactive.Session
+                |> SessionState.view
+                |> Expect.equal "the gate" (SessionView.Ended SessionEnding.InactiveTab)
+
+                effects
+                |> List.exists (
+                    function
+                    | LanesEffect.Patient(PatientEffect.SetPatientData _)
+                    | LanesEffect.Session(SessionEffect.CallCloseSession _) -> true
+                    | _ -> false
+                )
+                |> Expect.isFalse "the patient is not cleared and nothing closes the session"
+
+                inactive.Patient |> Expect.equal "the patient stays" lanes.Patient
+                inactive.OrderPlan |> Expect.equal "the order plan stays" lanes.OrderPlan
+
+                // the workbench and the slot keep the empty contexts of their first evaluation, without a request
+                inactive.OrderContext
+                |> OrderContextState.view
+                |> Expect.equal
+                    "the workbench stays"
+                    (OrderContextView.Settled(OrderContextState.emptyMedication measured))
+
+                inactive.Slots
+                |> List.map (fun (id, slot) -> id, OrderContextState.view slot)
+                |> Expect.equal
+                    "the slot stays"
+                    [
+                        ("s-1",
+                         OrderContextView.Settled(
+                             OrderContextWorkbench.emptyOf (OrderCategory.Nutrition NutritionCategory.TPN) measured
+                         ))
+                    ]
+
+                inactive
+                |> out
+                |> Expect.equal "only the order plan request out" [ Loads.Request.Plan ]
+
+                let late =
+                    LanesMsg.Workbench(
+                        OrderContextMsg.Answered(
+                            workbench,
+                            Ok(OrderContextResponse.Evaluated(OrderContextState.emptyMedication measured, [||]))
+                        )
+                    )
+
+                let after, _, _ = inactive |> Lanes.transition newId late
+
+                after.OrderContext
+                |> Expect.equal "the late answer changes nothing" inactive.OrderContext
+            }
+
             test "a page load with a url patient: something is out until the last answer, in either order" {
                 let newId = counter ()
 
