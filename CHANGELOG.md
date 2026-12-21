@@ -1,5 +1,5 @@
 ---
-last_commit_released: 6f9bf35fc489afbf2567fd9c97cd399af2bce075
+last_commit_released: 41e699630a2555dc3a29295783fe7240afc8f77a
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,24 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.81 - 2026-12-21
+
+### 🚀 Features
+
+* *(api)* Add the session token check ([e6b6438d](https://github.com/informedica/GenPRES/commit/e6b6438d25e5d10deda1a655762ef0fa93e02a5e))
+* *(client)* Open carried orders in the order plan ([9b0db087](https://github.com/informedica/GenPRES/commit/9b0db087ce7c9c45675ca2e3bddc2284ba4ab87d))
+* *(client)* Add the hand-over machine for carried orders ([90b82967](https://github.com/informedica/GenPRES/commit/90b82967eb8e3ebb0c3490936135df3d3dda1d1a))
+* *(client)* Hand unsigned orders over between tabs ([adf6b99d](https://github.com/informedica/GenPRES/commit/adf6b99d94ae264fa392a7ed2bfef7f5c2e78708))
+
+### 🐞 Bug Fixes
+
+* *(client)* Clear the patient when the server ends a Session ([75697221](https://github.com/informedica/GenPRES/commit/7569722135d3cef91833051efbcc6dbaf66ccd43))
+* *(client)* Show the order plan until carried orders recalculate ([f6fe0aec](https://github.com/informedica/GenPRES/commit/f6fe0aec12ceaf471ece3c853e4a657fb1df4342))
+* *(client)* Decline a hand-over the old tab cannot serve ([d774bb51](https://github.com/informedica/GenPRES/commit/d774bb51a1b2c3d795c9996df77d435be171e285))
+* *(client)* Free carried orders when a tab or Session ends ([eecb2881](https://github.com/informedica/GenPRES/commit/eecb2881a8c6fe0cbbf0a026de00746ffd587c80))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/6f9bf35fc489afbf2567fd9c97cd399af2bce075..41e699630a2555dc3a29295783fe7240afc8f77a)</small></strong>
 
 ## 0.1.2-alpha.80 - 2026-12-19
 
