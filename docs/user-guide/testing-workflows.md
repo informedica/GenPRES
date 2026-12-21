@@ -13,6 +13,26 @@ This document describes reproducible testing procedures for developers and QA te
 
 ---
 
+## Automated in the Browser Tests
+
+The browser tests (`dotnet run BrowserTests`, see [The browser tests](../../DEVELOPMENT.md#the-browser-tests)) run parts of these workflows on every run. They check what the client sends and shows, not the calculated doses, so the dose checks stay manual.
+
+| Workflow | In the browser tests | Still manual |
+|---|---|---|
+| 1 — Navigation without patient data | The Formulary page works without a patient; the Emergency list without a patient shows no rows and asks for patient data | The pass criteria as a whole |
+| 2 — Manual patient data entry | A patient edit reaches the server, and a weight and then a height change both go out | The dose shown after the edit |
+| 3 — Patient data via URL | Every url key: patient, page, language and medication | — |
+| 4 — Unit conversion | — | All of it |
+| 5 — Emergency list | — | The doses and their change with the weight |
+| 6 — Neonate / gestational age | — | All of it |
+| 7 — Language selection | `lan=` with each language code, a language picked in the title bar | — |
+| 8 — Launch sequence | The identities `prescriber`, `prescriber-b` and `no-pin`; a refusal on the gate; a reload that resumes the session; two launches of the same user | The other identities and refusals, a replayed or expired token, a long identity, production mode |
+| 9 — Enrolment | The `no-pin` launch reaches the PIN form | The confirmation code from the stub mail, a wrong code, the second launch |
+| 10 — Signing an order plan | A signature with the PIN and the version it tells; a newer version signed by `prescriber-b` and **Open the newest version**; a refused signature; the same identity twice | A wrong PIN, three wrong PINs, the patient without data, a reader |
+| 11 — SQLite across a restart | — | All of it: the browser tests run on the in-memory store |
+
+---
+
 ## Workflow 1 — Basic Navigation Without Patient Data
 
 **Goal**: Verify the application loads and prompts for patient data correctly.

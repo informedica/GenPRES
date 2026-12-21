@@ -131,6 +131,7 @@ support but excluded from the solution build, so `dotnet build GenPRES.sln` neve
 | `dotnet run DebugTests` | Run every test project one at a time with per-test output and no parallelism; stops at the first failing assembly. Set `GENPRES_PROD=0` without the G-Standaard files under `data/zindex`; `CI=true` only gives the timing tests of GenORDER more time |
 | `dotnet run TestHeadless` | Run the suite through plain `dotnet test` |
 | `dotnet run Coverage` | Run the suite with the Code Coverage collector and print line and branch coverage per GenPRES assembly, plus the projects no test loads; writes `coverage/summary.md` and the cobertura report. A failing test ends it without a table. |
+| `dotnet run BrowserTests` | Start the server and the client on their own, run the browser tests of `tests/Informedica.GenPRES.Browser.Tests` against them, and stop both. See [The browser tests](#the-browser-tests) |
 | `dotnet run CheckVersions` | Verify every built DLL's version matches the root `Directory.Build.props` |
 | `dotnet run Localization` | Check `data/localization/localization.tsv` against the `Terms` union (every case has a row, every locale a column, every cell filled) and every English fallback in the client code against its English cell, then print its rows to paste over the Localization sheet |
 | `dotnet run Format` | Format all F# source with Fantomas |
@@ -155,6 +156,8 @@ Build ──► TestHeadless
 Build ──► Coverage
 Build ──► ServerTests
 Build ──► CheckVersions
+Build ──► BrowserTests
+RestoreClient ──► BrowserTests
 ```
 
 `ServerBuild` and `ClientBuild` are additive: nothing depends on them. `Build` stays the full,
@@ -173,6 +176,77 @@ It then starts two processes in parallel:
    `http://localhost:5173` with hot module replacement
 
 Output of both is printed with `server:` and `client:` prefixes.
+
+### The browser tests
+
+The browser tests in `tests/Informedica.GenPRES.Browser.Tests` drive the real client in Chromium with
+[Playwright for .NET](https://playwright.dev/dotnet/) and check it with Expecto. They test the wiring
+of the client that the unit tests of `Client.Core` cannot reach: which parts are disabled while a
+request is out, which requests go out, what lands on which page, and the trail of the state machines.
+They do not check calculated doses. `ServerTests` leaves them out, because they need a running server
+and client.
+
+```bash
+dotnet run BrowserTests
+```
+
+The target builds the solution and then:
+
+1. Stops with an error when port `5173` or `8085` is in use. Stop the running app first, or move the
+   test run to other ports with `GENPRES_TEST_CLIENT_PORT` and `GENPRES_TEST_SERVER_PORT`, for example
+   to run the browser tests of a second worktree at the same time.
+2. Builds the share `browser-test-share/`: the rules workbook of the test project,
+   `Share/rules.xlsx`, and links to the cache, localization and config folders under `data/`. A test
+   run therefore does not depend on the live demo spreadsheet.
+3. Starts the server with `GENPRES_PROD=0`, so that it mounts the stubs of the EHR, the identity
+   provider and the mail service, and with `GENPRES_LOG=d`, so that the client records the trail.
+   The server runs on the in-memory session store with the administration password
+   `browser-tests`, whatever `.env` sets.
+4. Starts the client with Fable in Debug, since a Release build drops the trail, and Vite.
+5. Runs every test, then stops the server and the client, also when a test fails.
+
+The output of the server and the client goes to `browser-test-logs/server.log` and
+`browser-test-logs/client.log`. Both folders are ignored by git. Playwright installs Chromium on the
+first run. Set `GENPRES_BROWSER_HEADED` to any value to see the browser window.
+
+A run takes about three minutes. The target runs the whole suite; to run part of it while you write a
+test, start the server and the client as the target does, after one run of the target has built the
+share, and run the test project with an Expecto filter:
+
+```bash
+# Terminal 1, in src/Informedica.GenPRES.Server
+GENPRES_PROD=0 GENPRES_LOG=d GENPRES_PASSWORD=browser-tests GENPRES_SHARE="$PWD/../../browser-test-share" \
+GENPRES_DB_CONNECTION= GENPRES_DB_ENGINE= GENPRES_PATIENT_DATA= GENPRES_USER_REGISTRY= \
+GENPRES_IDENTITY_PROVIDER= GENPRES_TRUSTED_PROXIES= dotnet run --no-build --no-launch-profile
+
+# Terminal 2, in src/Informedica.GenPRES.Client
+dotnet fable --configuration Debug -o output -s -e .jsx --run npx vite --strictPort
+
+# Terminal 3, in the root
+GENPRES_PASSWORD=browser-tests dotnet run --project tests/Informedica.GenPRES.Browser.Tests -- --filter "Signing"
+```
+
+#### Adding a browser test
+
+- Put the test in the suite of the file it belongs to, such as `SigningTests.fs` or `UrlTests.fs`.
+  A new suite is a new file with a `[<Tests>]` test list, added to the project file before `Main.fs`.
+- The helpers live in `Browser.fs`, one module per area: `Browser` opens the client on a route
+  (`Browser.openClient`, `Browser.patientRoute`) and reads the trail, `Api` holds, fails or follows the
+  requests to the server, `Launch` opens a Session through the stub launch page, and `Ui`, `Prescribe`,
+  `OrderPlan`, `Nutrition`, `Signing` and `Admin` work their part of the client.
+- Run each test in its own browser context with `Browser.withPage` or `Browser.withContext`, so that
+  the tests can run in parallel. A test that signs launches its own patient with
+  `Signing.newPatientId`.
+- Wait for a trail line or a request, never for a fixed time. `Browser.lastStep` gives the number of
+  the last trail line, and `Browser.waitForTrailLineSince` waits for a line after that number.
+  `Api.hold` keeps a request out until the test releases it, and `Api.calls` counts the requests of
+  an api method and gives their bodies.
+- A test that needs another medication adds its generic to `Scripts/RulesFixture.fsx` of the test
+  project and runs the script again, which rewrites `Share/rules.xlsx`.
+- See each new test fail once: break the wiring it guards in the client, run it, and restore the
+  code. The pull request names the break that was tried.
+- Run `dotnet run BrowserTests` three times in a row before a pull request, so that a test that
+  depends on timing shows before it lands.
 
 ### Paket groups
 
