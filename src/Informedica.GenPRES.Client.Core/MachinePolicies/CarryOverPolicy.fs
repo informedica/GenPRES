@@ -30,11 +30,12 @@ module CarryOverPolicy =
         }
 
 
-    /// Returns the user and the patient of an open Session; None for an anonymous Session or one without a
-    /// patient.
+    /// Returns the user and the patient of an open Session, also while it closes; None for an anonymous Session or
+    /// one without a patient. A close that fails leaves the Session open, so the owner stays until the close ended.
     let ownerOf view =
         match view with
-        | SessionView.Open opened ->
+        | SessionView.Open opened
+        | SessionView.Closing opened ->
             match opened.User, opened.PatientContext with
             | Some user, Some pc ->
                 Some

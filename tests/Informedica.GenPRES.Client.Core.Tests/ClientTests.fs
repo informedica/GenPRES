@@ -21,6 +21,7 @@ open OrderContextMachine
 open LoaderMachine
 open AdminMachine
 open ShellMachine
+open CarryOverMachine
 open NutritionPartPolicy
 open Informedica.GenPRES.Client.Core.Client
 open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
@@ -2490,5 +2491,64 @@ let partTotalsTests =
                 |> Expect.equal
                     "none, none, the totals, the totals, none"
                     [ None; None; Some Totals.empty; Some Totals.empty; None ]
+            }
+        ]
+
+
+/// A tab with an open Session and an order plan, after another tab of the same user and patient answered that it
+/// holds two orders.
+let offeredWith plan =
+    { initial Url.none with
+        Lanes =
+            { Lanes.initial (Some draft) with
+                Session = SessionState.opened SessionMachineTests.full None
+                OrderPlan = plan
+            }
+    }
+    |> play
+        [
+            ClientMsg.Lanes(LanesMsg.CarryOver(CarryOverMsg.Started "new"))
+            ClientMsg.Lanes(LanesMsg.CarryOver(CarryOverMsg.OwnerOpened LanesTests.tabOwner))
+            ClientMsg.Lanes(
+                LanesMsg.CarryOver(CarryOverMsg.Received(TabMessage.Holding("old", "new", LanesTests.tabOwner, 2)))
+            )
+        ]
+    |> stateOf
+
+
+[<Tests>]
+let carryOverOfferTests =
+    testList
+        "the hand-over offer"
+        [
+            test "shows the count of the other tab while the order plan is as it opened" {
+                offeredWith OrderPlanFixtures.shown
+                |> Client.carryOverOffer
+                |> Expect.equal "two orders" (Some 2)
+            }
+
+            test "does not show once the order plan changed" {
+                offeredWith (
+                    OrderPlanFixtures.shown
+                    |> OrderPlanState.withWork PlanWorkPolicy.PlanWork.Changed
+                )
+                |> Client.carryOverOffer
+                |> Expect.isNone "no offer"
+            }
+
+            test "does not show without an answer from another tab" {
+                { initial Url.none with
+                    Lanes = { Lanes.initial (Some draft) with OrderPlan = OrderPlanFixtures.shown }
+                }
+                |> Client.carryOverOffer
+                |> Expect.isNone "no offer"
+            }
+
+            test "a closing tab tells its id; a tab that has not started tells nothing" {
+                offeredWith OrderPlanFixtures.shown
+                |> Client.tabClosedMessage
+                |> Expect.equal "the tab id" (Some(TabMessage.Closed "new"))
+
+                initial Url.none |> Client.tabClosedMessage |> Expect.isNone "nothing"
             }
         ]

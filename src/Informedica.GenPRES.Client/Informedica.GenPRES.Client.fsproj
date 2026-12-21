@@ -10,6 +10,7 @@
     <Compile Include="Global.fs" />
     <Compile Include="StepTrail.fs" />
     <Compile Include="Keys.fs" />
+    <Compile Include="TabChannel.fs" />
     <Compile Include="AppEnv.fs" />
     <Compile Include="MUI.fs" />
     <Compile Include="./Components/FelizRouter.fs" />

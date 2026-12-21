@@ -242,6 +242,10 @@ module OrderPlanMachine =
         let work state = state.Work
 
 
+        /// Returns whether the plan is opening the orders carried over from another tab.
+        let carrying state = state.Carrying
+
+
         /// Sets the contexts of the version last opened or signed.
         /// Only the tests call it: the state record is private, so the tests cannot set the field themselves.
         let withOpened opened (state: OrderPlanState) = { state with Opened = opened }

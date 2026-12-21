@@ -5,6 +5,7 @@ module App
 open Informedica.GenPRES.Client.Core.Helpers
 open Informedica.GenPRES.Client.Core.Models
 open Informedica.GenPRES.Client.Core.Policies
+open Informedica.GenPRES.Client.Core.MachinePolicies
 open Informedica.GenPRES.Client.Core.StateMachines
 open System
 open Fable.Core
@@ -25,6 +26,7 @@ open SigningMachine
 open OrderPlanMachine
 open OrderContextMachine
 open PatientMachine
+open CarryOverMachine
 open Informedica.GenPRES.Client.Core.Lanes
 
 module Client = Informedica.GenPRES.Client.Core.Client
@@ -492,6 +494,8 @@ module private Effects =
             opened |> orderContext (fun m -> LanesMsg.Slot(id, m)) "nutrition slot" e
         | Client.ClientEffect.Lanes(LanesEffect.Plan e) -> opened |> plan e
         | Client.ClientEffect.Lanes(LanesEffect.Session e) -> session e
+        | Client.ClientEffect.Lanes(LanesEffect.CarryOver(CarryOverEffect.Post m)) ->
+            Cmd.ofEffect (fun _ -> TabChannel.post m)
         | Client.ClientEffect.Loader e -> opened |> loader e
         | Client.ClientEffect.Admin e -> admin e
         | Client.ClientEffect.Shell e -> shell e
@@ -555,7 +559,12 @@ module private Elmish =
         let sl = Router.currentUrl ()
         let url = sl |> parseUrl
 
-        Client.initial url |> Client.pageLoad newRequest sl url |> carryOut
+        // Each tab gets an id of its own for the hand-over of unsigned orders between the tabs.
+        let started = Msg.Lanes(LanesMsg.CarryOver(CarryOverMsg.Started(newRequest ())))
+        let state, effects, steps = Client.initial url |> Client.pageLoad newRequest sl url
+        let state, startedEffects, startedSteps = state |> Client.transition newRequest started
+
+        carryOut (state, effects @ startedEffects, steps @ startedSteps)
 
 
     /// Passes a message through the client and carries out its effects.
@@ -946,8 +955,7 @@ let View () =
     // Shown above every page, because the menu and the pages wait for this retry.
     let planBehindBanner =
         if Client.planBehind state then
-            let tr term =
-                getTerm (Informedica.GenPRES.Client.Core.MachinePolicies.SigningPolicy.english term) term
+            let tr term = getTerm (SigningPolicy.english term) term
 
             Components.Notice.View
                 {|
@@ -969,6 +977,58 @@ let View () =
                 |}
         else
             null
+
+    // The messages of the other tabs for the hand-over of unsigned orders. The listener is registered once, and
+    // useElmish's dispatch does nothing on the first render, so the listener reads the latest dispatch through a ref.
+    let latestDispatch = React.useRef dispatch
+    latestDispatch.current <- dispatch
+
+    let listenToTabs () : unit -> unit =
+        TabChannel.listen (fun m -> Msg.Lanes(LanesMsg.CarryOver(CarryOverMsg.Received m)) |> latestDispatch.current)
+
+    React.useEffectOnce listenToTabs
+
+    // A tab that closes or reloads tells the other tabs, so a tab that gave it its orders can give them to the next
+    // tab. The page is gone after pagehide, so the message is posted at once, from the latest state.
+    let latestState = React.useRef state
+    latestState.current <- state
+
+    let tellTabsOnLeave () : unit -> unit =
+        let leave (_: Types.Event) =
+            latestState.current |> Client.tabClosedMessage |> Option.iter TabChannel.post
+
+        Dom.window.addEventListener ("pagehide", leave)
+        fun () -> Dom.window.removeEventListener ("pagehide", leave)
+
+    React.useEffectOnce tellTabsOnLeave
+
+    // Another tab of this browser holds an order plan with unsigned changes for the same user and patient; offered
+    // while the order plan of this tab is as it opened.
+    let carryOverOffer =
+        "Another tab holds an order plan with unsigned changes for this patient (orders: {0}). Take it over?"
+
+    let carryOverBanner =
+        match Client.carryOverOffer state with
+        | Some count ->
+            Components.Notice.View
+                {|
+                    kind = Components.Notice.Kind.Info
+                    title = None
+                    message =
+                        Terms.``Carry Over Offer``
+                        |> getTerm carryOverOffer
+                        |> TermText.fill [ string count ]
+                    action =
+                        Some
+                            {|
+                                label = Terms.``Carry Over Accept`` |> getTerm "Take over"
+                                onClick = fun () -> Msg.Lanes(LanesMsg.CarryOver CarryOverMsg.Accept) |> dispatch
+                                // Taking over changes the order plan, so it waits while any request is out.
+                                disabled = Client.busyAny state
+                            |}
+                    onClose = Some(fun () -> Msg.Lanes(LanesMsg.CarryOver CarryOverMsg.Dismiss) |> dispatch)
+                |}
+        | None -> null
 
     let leaveDialog =
         Views.LeaveDialog.View
@@ -1045,6 +1105,7 @@ let View () =
                 <CssBaseline />
                 {serverErrorBanner}
                 {planBehindBanner}
+                {carryOverBanner}
                 {Components.Router.View {| onUrlChanged = onUrlChanged |}}
                 {leaveDialog}
                 {closeSessionDialog}

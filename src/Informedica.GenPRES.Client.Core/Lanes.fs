@@ -16,6 +16,7 @@ module Lanes =
     open SigningMachine
     open OrderPlanMachine
     open OrderContextMachine
+    open CarryOverMachine
 
     module SharedOrderContext = Informedica.GenPRES.Shared.Models.OrderContext
     module OrderDisplay = Informedica.GenPRES.Client.Core.Models.OrderDisplay
@@ -36,6 +37,8 @@ module Lanes =
             Session: SessionState
             /// The signing phase of the open Session; Idle whenever no Session is open.
             Signing: SigningState
+            /// The hand-over of unsigned orders between the tabs of one browser profile.
+            CarryOver: CarryOverState
         }
 
 
@@ -72,6 +75,8 @@ module Lanes =
         /// session. A launch is not part of this message: the App passes it to the session after the browser
         /// key is made, and the session opens it after the close is answered.
         | StartOver of draft: PatientData option
+        /// A message of the hand-over of unsigned orders between the tabs.
+        | CarryOver of CarryOverMsg
 
 
     /// An effect of one of the state machines, or of the lanes.
@@ -89,6 +94,8 @@ module Lanes =
         /// The patient data is cleared and new patient data follows, so the pages send no requests for
         /// the cleared state.
         | PatientExpected
+        /// An effect of the hand-over of unsigned orders between the tabs.
+        | CarryOver of CarryOverEffect
 
 
     /// A step of a transition, for the trail: a message of a machine with its new state and effects, a
@@ -103,6 +110,8 @@ module Lanes =
         | SlotRemoved of slotId: string
         | Plan of OrderPlanMsg * OrderPlanState * OrderPlanEffect list
         | Session of SessionMsg * SessionState * SessionEffect list
+        /// A step of the hand-over of unsigned orders between the tabs.
+        | CarryOver of CarryOverMsg * CarryOverState * CarryOverEffect list
         /// The patient, the workbench, the slots, the plan and the signing set back to their initial state
         /// by a start-over, not by a message of their own machine.
         | StartedOver of LanesState
@@ -168,6 +177,7 @@ module Lanes =
             OrderPlan = OrderPlanState.noPatientData
             Session = SessionState.anonymous
             Signing = SigningState.idle
+            CarryOver = CarryOverState.initial
         }
 
 
@@ -234,13 +244,35 @@ module Lanes =
             // A signature belongs to an open session. The step that ends the open session tells the signing
             // machine once; a pending submission still reports its outcome. The orders in the plan stay,
             // unsigned.
-            match before, SessionState.view next, SigningState.view lanes.Signing with
-            | SessionView.Open _, SessionView.Open _, _
-            | _, _, SigningView.Idle -> lanes, effects, taken
-            | SessionView.Open _, _, _ ->
-                let lanes, told, toldTaken = step (LanesMsg.Signing SigningMsg.SessionEnded) lanes
-                lanes, effects @ told, taken @ toldTaken
+            let lanes, effects, taken =
+                match before, SessionState.view next, SigningState.view lanes.Signing with
+                | SessionView.Open _, SessionView.Open _, _
+                | _, _, SigningView.Idle -> lanes, effects, taken
+                | SessionView.Open _, _, _ ->
+                    let lanes, told, toldTaken = step (LanesMsg.Signing SigningMsg.SessionEnded) lanes
+                    lanes, effects @ told, taken @ toldTaken
+                | _ -> lanes, effects, taken
+
+            // A Session that opens for another user or patient asks the other tabs for their unsigned orders. A
+            // Session that ends makes the tab forget them, except when another tab took the Session over.
+            let carryOver msg =
+                let lanes, carried, carriedTaken = step (LanesMsg.CarryOver msg) lanes
+                lanes, effects @ carried, taken @ carriedTaken
+
+            let nextView = SessionState.view next
+
+            match CarryOverPolicy.ownerOf before, CarryOverPolicy.ownerOf nextView, nextView with
+            | earlier, Some owner, _ when earlier <> Some owner -> carryOver (CarryOverMsg.OwnerOpened owner)
+            | Some _, None, SessionView.Ended SessionEnding.InactiveTab -> lanes, effects, taken
+            | Some _, None, _ -> carryOver CarryOverMsg.OwnerClosed
             | _ -> lanes, effects, taken
+        | LanesMsg.CarryOver m ->
+            let next, effects =
+                CarryOverState.transition (CarryOverPolicy.planHolding lanes.OrderPlan) m lanes.CarryOver
+
+            { lanes with CarryOver = next },
+            effects |> List.map LanesEffect.CarryOver,
+            [ LanesStep.CarryOver(m, next, effects) ]
         | LanesMsg.Patient m ->
             let next, effects = PatientState.transition m lanes.Patient
             { lanes with Patient = next },
@@ -312,8 +344,25 @@ module Lanes =
                 |> addToPlan (Some first.Id) (OrderPlanChange.AddMany(completed |> List.toArray)) request
         // an answer to a request of a lane set back finds no request and is dropped
         | LanesMsg.StartOver draft ->
-            let reset = { initial draft with Session = lanes.Session }
+            let carrying = OrderPlanState.carrying lanes.OrderPlan
+
+            // The tab keeps its id and its part in a hand-over; only a reload starts them again.
+            let reset =
+                { initial draft with
+                    Session = lanes.Session
+                    CarryOver = lanes.CarryOver
+                }
+
             let lanes, effects, taken = step (LanesMsg.Session SessionMsg.UrlMovedOn) reset
+
+            // A start-over while carried orders open empties the order plan, so the tab can get the offer again.
+            let lanes, effects, taken =
+                if carrying then
+                    let lanes, dropped, droppedTaken = step (LanesMsg.CarryOver CarryOverMsg.CarriedDropped) lanes
+                    lanes, effects @ dropped, taken @ droppedTaken
+                else
+                    lanes, effects, taken
+
             lanes, effects, LanesStep.StartedOver reset :: taken
 
 
@@ -348,6 +397,14 @@ module Lanes =
         // from outside; the signed plan goes to the plan.
         | LanesEffect.Session(SessionEffect.SetPatientData pat) ->
             [ LanesMsg.Patient(PatientMsg.Changed(pat, newId ())) ]
+        // The carried orders open in the order plan; an order plan that went to another tab is emptied.
+        | LanesEffect.CarryOver(CarryOverEffect.OpenCarried(contexts, norms)) ->
+            [ LanesMsg.Plan(OrderPlanMsg.OpenCarried(contexts, norms, newId ())) ]
+        | LanesEffect.CarryOver CarryOverEffect.ClearPlan -> [ LanesMsg.Plan OrderPlanMsg.HandedOver ]
+        | LanesEffect.Plan OrderPlanEffect.CarriedOpened -> [ LanesMsg.CarryOver CarryOverMsg.CarriedOpened ]
+        | LanesEffect.Plan OrderPlanEffect.CarriedNotOpened -> [ LanesMsg.CarryOver CarryOverMsg.CarriedNotOpened ]
+        | LanesEffect.Plan OrderPlanEffect.CarriedDropped -> [ LanesMsg.CarryOver CarryOverMsg.CarriedDropped ]
+        | LanesEffect.CarryOver CarryOverEffect.CheckSession -> [ LanesMsg.Session SessionMsg.CheckToken ]
         // A tab that another tab took over stops waiting for the workbench and the slots; the plan stays.
         | LanesEffect.Session SessionEffect.DropRequests ->
             [

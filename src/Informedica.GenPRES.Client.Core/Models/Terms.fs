@@ -317,6 +317,10 @@ type Terms =
     | ``Plan Context Group Locked``
     // the warning before the PIN, with {0} the orders not calculated on the current patient data
     | ``Signing Not Recalculated``
+    // the offer of an order plan with unsigned changes from another tab of the browser, with {0} the number of its
+    // orders
+    | ``Carry Over Offer``
+    | ``Carry Over Accept``
     // A newer version of the session exists, told once per version; the button that opens the newest
     // version; the notice after it is opened.
     | ``Session Newer Version``
