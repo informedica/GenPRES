@@ -167,7 +167,7 @@ module OrderPlanMachine =
         | Settled of OrderPlan * selected: string option
         /// A change in progress, with the plan to show meanwhile. For a patient data update or a row filter,
         /// this is the sent plan with the change applied, so the selected rows show at once; otherwise the
-        /// current plan.
+        /// current plan. While carried orders open, this is the current plan until they are calculated again.
         | Changing of OrderPlan * selected: string option
 
 
@@ -313,6 +313,9 @@ module OrderPlanMachine =
         let view state =
             match state.Cart, state.InFlight with
             | OrderPlanCart.NoPatientData _, _ -> OrderPlanView.NoPatientData
+            // Carried orders were calculated on the patient data of another tab, so the plan as it opened shows
+            // until they are calculated again.
+            | OrderPlanCart.Opened(_, tp), Some _ when state.Carrying -> OrderPlanView.Changing(tp, state.Selected)
             | OrderPlanCart.Opened(_, tp), Some(sent, _) -> OrderPlanView.Changing(meanwhile tp sent, state.Selected)
             | OrderPlanCart.Opened(_, tp), None -> OrderPlanView.Settled(tp, state.Selected)
 

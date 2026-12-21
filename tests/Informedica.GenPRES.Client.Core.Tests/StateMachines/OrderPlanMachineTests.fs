@@ -1458,6 +1458,12 @@ let carryOverTests =
                 |> OrderPlanState.plan
                 |> Expect.equal "the plan as it opened shows until then" (Some one)
 
+                following
+                |> OrderPlanState.view
+                |> Expect.equal
+                    "the page shows the plan as it opened, not the carried doses"
+                    (OrderPlanView.Changing(one, None))
+
                 let landed, effects = transition (OrderPlanMsg.Answered("r-2", Ok two)) following
 
                 effects
@@ -1467,6 +1473,10 @@ let carryOverTests =
                     | _ -> false
                 )
                 |> Expect.isTrue "the carried orders are checked for interactions once they are calculated again"
+
+                landed
+                |> OrderPlanState.view
+                |> Expect.equal "the page shows the carried orders once calculated" (OrderPlanView.Settled(two, None))
 
                 landed |> OrderPlanState.work |> Expect.equal "unsigned" PlanWork.Changed
 
