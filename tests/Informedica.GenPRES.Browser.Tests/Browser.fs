@@ -163,8 +163,10 @@ module Browser =
             use _ = ctx
             let! _ = ctx.RouteAsync("**/api/**", continueFromNewAddress)
 
+            // The client logs that it continues without the Redux DevTools debugger when the browser has no Redux
+            // DevTools extension, which the browser of the tests never has, so that error is left out.
             ctx.Console.Add(fun m ->
-                if m.Type = "error" then
+                if m.Type = "error" && not (m.Text.StartsWith "[ELMISH DEBUGGER]") then
                     eprintfn $"[%s{contextAddress}] console error: %s{m.Text}"
             )
 
@@ -771,6 +773,7 @@ module Ui =
 
 
     open System.Text.RegularExpressions
+    open System.Threading.Tasks
     open Microsoft.Playwright
 
 
@@ -870,6 +873,37 @@ module Ui =
         page.Locator($"%s{Part.selector Part.SideMenu} .Mui-selected").InnerTextAsync()
 
 
+    /// Waits for a Playwright assertion, which retries until it holds or its time-out ends, and ignores a failed
+    /// assertion. React can draw a step later than the trail records it, so a test that reads the page once can read
+    /// the page from before the step. A test waits with settle for the state it expects and then reads the page, so
+    /// that a failed test still reports what the page shows.
+    let settle (assertion: Task) =
+        task {
+            try
+                do! assertion
+            with :? PlaywrightException ->
+                ()
+        }
+
+
+    /// Waits until the side menu item of the page shown reads label, as settle does, and returns the label that the
+    /// item reads then.
+    let shownPageOnceItReads (label: string) (page: IPage) =
+        task {
+            let selected = page.Locator($"%s{Part.selector Part.SideMenu} .Mui-selected")
+            do! Assertions.Expect(selected).ToHaveTextAsync(label) |> settle
+            return! page |> shownPage
+        }
+
+
+    /// Waits until the button takes a click, as settle does, and returns whether the button is disabled then.
+    let disabledOnceEnabled (button: ILocator) =
+        task {
+            do! Assertions.Expect(button).ToBeEnabledAsync() |> settle
+            return! button.IsDisabledAsync()
+        }
+
+
     /// The two-letter code of the language in the title bar, such as EN, which opens the language menu on a click.
     let languageCode (page: IPage) =
         page
@@ -908,13 +942,24 @@ module Ui =
         page.GetByRole(AriaRole.Button, PageGetByRoleOptions(Name = label, Exact = true))
 
 
-    /// Whether the spinner of the busy layer shows over the page. The busy layer follows the page box, outside it.
-    let pageSpinnerShown (page: IPage) =
+    /// The spinner of the busy layer over the page. The busy layer follows the page box, outside it.
+    let pageSpinner (page: IPage) =
         page
             .Locator(Part.selector Part.Page)
             .Locator("xpath=../following-sibling::*[contains(@class,'MuiBackdrop-root')]")
             .Locator(".MuiCircularProgress-root")
-            .IsVisibleAsync()
+
+
+    /// Whether the spinner of the busy layer shows over the page.
+    let pageSpinnerShown (page: IPage) = (page |> pageSpinner).IsVisibleAsync()
+
+
+    /// Waits until the spinner of the busy layer is gone, as settle does, and returns whether it shows then.
+    let pageSpinnerShownOnceGone (page: IPage) =
+        task {
+            do! Assertions.Expect(page |> pageSpinner).ToBeHiddenAsync() |> settle
+            return! page |> pageSpinnerShown
+        }
 
 
     /// Opens the patient panel when it is folded, so its fields show.

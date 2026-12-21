@@ -20,10 +20,10 @@ module LanguageTests =
                         Browser.withPage (fun page ->
                             task {
                                 do! page |> Browser.openClient (Browser.patientRoute "pr")
-                                let! before = page |> Ui.shownPage
+                                let! before = page |> Ui.shownPageOnceItReads "Prescribe"
                                 do! page |> Ui.pickLanguage "Nederlands"
                                 do! page |> Browser.waitUntilReady
-                                let! after = page |> Ui.shownPage
+                                let! after = page |> Ui.shownPageOnceItReads "Voorschrijven"
                                 let! language = page |> Ui.shownLanguage
 
                                 before |> Expect.equal "the label is English first" "Prescribe"
@@ -62,7 +62,7 @@ module LanguageTests =
                                 do! page |> Browser.waitUntilReady
                                 do! page |> Browser.openRoute (Browser.patientRoute "fm")
                                 let! afterUrl = page |> Ui.shownLanguage
-                                let! shownPage = page |> Ui.shownPage
+                                let! shownPage = page |> Ui.shownPageOnceItReads "Formel"
                                 do! page |> Browser.openRoute (Browser.patientRoute "fm" + "&lan=fr")
                                 let! afterLan = page |> Ui.shownLanguage
 

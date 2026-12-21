@@ -41,7 +41,7 @@ module ListsTests =
                                 do! page |> Ui.showPage "Formulary"
                                 let! chosen = page |> Browser.linesWith "RowChosen" step
                                 let! dropped = page |> Browser.droppedSince step
-                                let! shown = page |> Ui.shownPage
+                                let! shown = page |> Ui.shownPageOnceItReads "Formulary"
 
                                 chosen |> Expect.isEmpty "no row choice is in the trail"
                                 dropped |> Expect.isEmpty "no message is dropped"
