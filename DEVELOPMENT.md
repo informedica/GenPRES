@@ -211,9 +211,9 @@ the trail of each page of its browser context go to `browser-test-logs/failures/
 after the client address of the context; the test output names the files. Playwright installs
 Chromium on the first run. Set `GENPRES_BROWSER_HEADED` to any value to see the browser window.
 
-The job `browser-tests` of the build workflow runs the target on a pull request that changes the
-client, `Client.Core`, `Shared`, the server, the browser tests or the build workflow. It uploads
-`browser-test-logs/` as the artifact `browser-test-logs`.
+CI does not run the browser tests: on a CI runner they failed now and then for reasons of timing.
+Run the target locally before a commit that changes the client, `Client.Core`, `Shared`, the server
+or the browser tests.
 
 A run takes about three minutes. The target runs the whole suite; to run part of it while you write a
 test, start the server and the client as the target does, after one run of the target has built the
