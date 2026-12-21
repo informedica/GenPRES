@@ -31,6 +31,7 @@
     <Compile Include="TrailTests.fs" />
     <Compile Include="PatientTests.fs" />
     <Compile Include="InteractionsTests.fs" />
+    <Compile Include="ListsTests.fs" />
     <Compile Include="Main.fs" />
     <None Include="Scripts/RulesFixture.fsx" />
   </ItemGroup>
