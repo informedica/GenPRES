@@ -220,7 +220,7 @@ GENPRES_DB_CONNECTION= GENPRES_DB_ENGINE= GENPRES_PATIENT_DATA= GENPRES_USER_REG
 GENPRES_IDENTITY_PROVIDER= GENPRES_TRUSTED_PROXIES= dotnet run --no-build --no-launch-profile
 
 # Terminal 2, in src/Informedica.GenPRES.Client
-dotnet fable --configuration Debug -o output -s -e .jsx --run npx vite --strictPort
+GENPRES_PROD=0 GENPRES_LOG=d dotnet fable --configuration Debug -o output -s -e .jsx --run npx vite --strictPort
 
 # Terminal 3, in the root
 GENPRES_PASSWORD=browser-tests dotnet run --project tests/Informedica.GenPRES.Browser.Tests -- --filter "Signing"
