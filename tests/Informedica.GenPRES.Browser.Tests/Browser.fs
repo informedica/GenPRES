@@ -39,6 +39,7 @@ module Browser =
     open System
     open System.Collections.Generic
     open System.Diagnostics
+    open System.IO
     open System.Text.RegularExpressions
     open System.Threading
     open System.Threading.Tasks
@@ -112,9 +113,43 @@ module Browser =
         route.ContinueAsync(RouteContinueOptions(Headers = headers))
 
 
+    /// The folder the screenshots and the trails of failing tests go to, under the folder the tests run in.
+    let failurePath = Path.Combine("browser-test-logs", "failures")
+
+
+    /// Saves a screenshot and the trail of each page of the context to the failure folder, in files named after the
+    /// client address of the context and the number of the page, and writes the file names to the test output. A
+    /// page that cannot be read is reported in the test output and skipped, and so is a failure folder that cannot
+    /// be made; saveFailure itself never fails.
+    let saveFailure contextAddress (ctx: IBrowserContext) =
+        task {
+            try
+                let dir = Directory.CreateDirectory failurePath
+
+                for i, page in ctx.Pages |> Seq.indexed do
+                    let name = Path.Combine(dir.FullName, $"%s{contextAddress}-page-%i{i + 1}")
+
+                    try
+                        let! _ = page.ScreenshotAsync(PageScreenshotOptions(Path = $"%s{name}.png", FullPage = true))
+
+                        let! trail =
+                            page.EvaluateAsync<string>(
+                                "() => typeof window.genpresTrail === 'function' ? window.genpresTrail() : 'no trail'"
+                            )
+
+                        do! File.WriteAllTextAsync($"%s{name}-trail.txt", trail)
+                        eprintfn $"[%s{contextAddress}] failure saved to %s{name}.png and %s{name}-trail.txt"
+                    with e ->
+                        eprintfn $"[%s{contextAddress}] page %i{i + 1} not saved: %s{e.Message}"
+            with e ->
+                eprintfn $"[%s{contextAddress}] failure not saved: %s{e.Message}"
+        }
+
+
     /// Runs f on a new browser context and closes the context afterwards, also when f fails. No test shares
     /// cookies or storage with another test, so the tests can run in parallel. The console errors and the page
-    /// errors of the context go to the test output, marked with the client address of the context.
+    /// errors of the context go to the test output, marked with the client address of the context. When f fails,
+    /// the pages of the context are saved as saveFailure does before the context closes.
     let withContext (f: IBrowserContext -> Task<'T>) =
         task {
             // The server limits the requests per client address, and every test runs on this machine. The server
@@ -134,7 +169,13 @@ module Browser =
             )
 
             ctx.WebError.Add(fun e -> eprintfn $"[%s{contextAddress}] page error: %s{e.Error}")
-            return! f ctx
+
+            try
+                return! f ctx
+            with e ->
+                do! ctx |> saveFailure contextAddress
+                // A faulted task throws e again with the stack trace it had.
+                return! Task.FromException<'T> e
         }
 
 

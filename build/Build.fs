@@ -477,6 +477,7 @@ Target.create "TestHeadless" (fun _ -> run dotnet [ "test"; sln; "--no-build"; "
 
 let browserLogPath = Path.getFullName "browser-test-logs"
 let browserSharePath = Path.getFullName "browser-test-share"
+let browserFailurePath = Path.combine browserLogPath "failures"
 let browserRulesFixture = Path.combine browserTestsProj "Share/rules.xlsx" |> Path.getFullName
 // The administration password of the test server, which the tests use to log in. It guards nothing: the test server
 // runs on the local machine for the length of the test run.
@@ -624,6 +625,8 @@ Target.create
 
         ensureEnvFile ()
         Directory.ensure browserLogPath
+        // The failure files of an earlier run would stand next to those of this run under the same names.
+        Shell.deleteDir browserFailurePath
         buildBrowserShare ()
 
         // An empty value hides the value of the same key in .env, which the server reads only for keys that are not

@@ -206,8 +206,14 @@ The target builds the solution and then:
 5. Runs every test, then stops the server and the client, also when a test fails.
 
 The output of the server and the client goes to `browser-test-logs/server.log` and
-`browser-test-logs/client.log`. Both folders are ignored by git. Playwright installs Chromium on the
-first run. Set `GENPRES_BROWSER_HEADED` to any value to see the browser window.
+`browser-test-logs/client.log`. Both folders are ignored by git. When a test fails, a screenshot and
+the trail of each page of its browser context go to `browser-test-logs/failures/`, in files named
+after the client address of the context; the test output names the files. Playwright installs
+Chromium on the first run. Set `GENPRES_BROWSER_HEADED` to any value to see the browser window.
+
+The job `browser-tests` of the build workflow runs the target on a pull request that changes the
+client, `Client.Core`, `Shared`, the server, the browser tests or the build workflow. It uploads
+`browser-test-logs/` as the artifact `browser-test-logs`.
 
 A run takes about three minutes. The target runs the whole suite; to run part of it while you write a
 test, start the server and the client as the target does, after one run of the target has built the
