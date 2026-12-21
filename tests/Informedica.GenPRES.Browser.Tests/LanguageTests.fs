@@ -5,21 +5,9 @@ namespace Informedica.GenPRES.Browser.Tests
 module LanguageTests =
 
 
-    open System
     open Expecto
     open Expecto.Flip
     open Microsoft.Playwright
-
-
-    /// Returns whether the element reaches the state within five seconds.
-    let reaches state (locator: ILocator) =
-        task {
-            try
-                do! locator.WaitForAsync(LocatorWaitForOptions(State = Nullable state, Timeout = 5000.0f))
-                return true
-            with :? TimeoutException ->
-                return false
-        }
 
 
     [<Tests>]
@@ -53,9 +41,9 @@ module LanguageTests =
                                 let! before = (page |> Ui.disclaimerAccept "I understand").IsVisibleAsync()
                                 do! page |> Ui.pickLanguage "Nederlands"
                                 let accept = page |> Ui.disclaimerAccept "Ik heb dit begrepen"
-                                let! shown = accept |> reaches WaitForSelectorState.Visible
+                                let! shown = accept |> Browser.reaches WaitForSelectorState.Visible
                                 do! accept.ClickAsync()
-                                let! hidden = accept |> reaches WaitForSelectorState.Hidden
+                                let! hidden = accept |> Browser.reaches WaitForSelectorState.Hidden
 
                                 before |> Expect.isFalse "the url turns the disclaimer off"
                                 shown |> Expect.isTrue "the disclaimer shows again, in Dutch"

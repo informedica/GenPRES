@@ -39,6 +39,7 @@ module Browser =
     open System
     open System.Collections.Generic
     open System.Diagnostics
+    open System.Text.RegularExpressions
     open System.Threading
     open System.Threading.Tasks
     open Microsoft.Playwright
@@ -68,6 +69,10 @@ module Browser =
 
     /// Returns the hash route of the test patient, as patientKeys gives it, on the page with the page code.
     let patientRoute pageCode = $"%s{patientKeys}&pag=%s{pageCode}"
+
+
+    /// The hash route of a page load without a patient and without the disclaimer.
+    let noPatientRoute = "/patient?dsc=n"
 
 
     /// Whether the browser runs without a window; GENPRES_BROWSER_HEADED set to any value shows the window.
@@ -292,6 +297,39 @@ module Browser =
             let! lines = page |> linesSince n
             return lines |> List.filter (fun l -> l.Contains " dropped")
         }
+
+
+    /// The requests of a page load that the gate waits for, each with the load the trail names it by.
+    let startupRequests =
+        [
+            "getSettings", "Settings"
+            "getLocalization", "Localization"
+            "processFormulary", "Formulary"
+            "processParenteralia", "Parenteralia"
+        ]
+
+
+    /// The loads of all start-up requests, as the trail names them.
+    let startupLoads = startupRequests |> List.map snd
+
+
+    /// Returns whether the element reaches the state within five seconds.
+    let reaches state (locator: ILocator) =
+        task {
+            try
+                do! locator.WaitForAsync(LocatorWaitForOptions(State = Nullable state, Timeout = 5000.0f))
+                return true
+            with :? TimeoutException ->
+                return false
+        }
+
+
+    /// Returns the loads a Loader line of the trail lists as loaded, or an empty list for another line. It reads
+    /// the pattern the script of waitUntilLoaded reads in the page.
+    let loadedIn (line: string) =
+        match Regex.Match(line, " Loader .*loaded ([^;]*)") with
+        | m when m.Success -> m.Groups[1].Value.Split(',') |> Array.map _.Trim() |> List.ofArray
+        | _ -> []
 
 
     /// Waits until a Loader line of the trail lists each load as loaded, which the client records once it has
@@ -751,11 +789,17 @@ module Ui =
     let clickPageButton label (page: IPage) = task { do! (page |> pageButton label).ClickAsync() }
 
 
-    /// Shows the page of the side menu item with the label, matched in any case, and waits until the client is ready.
-    let showPage (label: string) (page: IPage) =
+    /// Returns the side menu item with the label, matched in full.
+    let menuItem (label: string) (page: IPage) =
+        page
+            .Locator(Part.selector Part.SideMenu)
+            .GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = label, Exact = true))
+
+
+    /// Shows the page of the side menu item with the label, matched in full, and waits until the client is ready.
+    let showPage label (page: IPage) =
         task {
-            let menu = page.Locator(Part.selector Part.SideMenu)
-            do! menu.GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = label, Exact = true)).ClickAsync()
+            do! (page |> menuItem label).ClickAsync()
             do! page |> Browser.waitUntilReady
         }
 
@@ -782,6 +826,18 @@ module Ui =
         task {
             do! (page |> languageCode).ClickAsync()
 
+            do! page.GetByRole(AriaRole.Menuitem).Filter(LocatorFilterOptions(HasText = name)).ClickAsync()
+        }
+
+
+    /// The button of the title bar that opens the menu of the hospitals.
+    let hospitalMenu (page: IPage) = page.Locator "[data-testid=hospital-menu]"
+
+
+    /// Opens the hospital menu of the title bar and picks the hospital with the name.
+    let pickHospital (name: string) (page: IPage) =
+        task {
+            do! (page |> hospitalMenu).ClickAsync()
             do! page.GetByRole(AriaRole.Menuitem).Filter(LocatorFilterOptions(HasText = name)).ClickAsync()
         }
 
