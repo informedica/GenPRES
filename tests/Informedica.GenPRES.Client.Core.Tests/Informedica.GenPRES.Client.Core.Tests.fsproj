@@ -79,6 +79,7 @@
     <Compile Include="StateMachines/LoaderMachineTests.fs" />
     <Compile Include="StateMachines/AdminMachineTests.fs" />
     <Compile Include="StateMachines/ShellMachineTests.fs" />
+    <Compile Include="StateMachines/CarryOverMachineTests.fs" />
 
     <!-- policies over the machines -->
     <Compile Include="MachinePolicies/SessionGatePolicyTests.fs" />
@@ -88,6 +89,7 @@
     <Compile Include="MachinePolicies/NewPatientPolicyTests.fs" />
     <Compile Include="MachinePolicies/StartupPolicyTests.fs" />
     <Compile Include="MachinePolicies/BusyTests.fs" />
+    <Compile Include="MachinePolicies/CarryOverPolicyTests.fs" />
 
     <!-- the entry files, at the root -->
     <Compile Include="LanesTests.fs" />

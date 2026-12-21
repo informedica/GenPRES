@@ -1155,6 +1155,54 @@ module Trail =
             | ClientMsg.TakeEhrData -> "TakeEhrData"
 
 
+    /// Describes the messages, the effects and the state of the hand-over machine; never the patient or the
+    /// user, only the number of orders.
+    [<RequireQualifiedAccess>]
+    module CarryOver =
+
+        open CarryOverMachine
+
+
+        /// Describes a message between tabs by its kind, the tab ids and the number of orders.
+        let tabMessage (m: TabMessage) =
+            match m with
+            | TabMessage.Asking(asker, _) -> $"Asking %s{asker}"
+            | TabMessage.Holding(holder, asker, _, count) -> $"Holding %s{holder} to %s{asker} %i{count} orders"
+            | TabMessage.Requesting(asker, holder) -> $"Requesting %s{asker} from %s{holder}"
+            | TabMessage.Handover(asker, _, contexts, _) -> $"Handover to %s{asker} %i{contexts.Length} orders"
+            | TabMessage.Opened(asker, holder) -> $"Opened %s{asker} from %s{holder}"
+            | TabMessage.Declined(asker, holder) -> $"Declined %s{asker} by %s{holder}"
+
+
+        /// Describes a hand-over message.
+        let msg (msg: CarryOverMsg) =
+            match msg with
+            | CarryOverMsg.Started id -> $"Started %s{id}"
+            | CarryOverMsg.OwnerOpened _ -> "OwnerOpened"
+            | CarryOverMsg.Received m -> $"Received %s{tabMessage m}"
+            | CarryOverMsg.Accept -> "Accept"
+            | CarryOverMsg.Dismiss -> "Dismiss"
+            | CarryOverMsg.CarriedOpened -> "CarriedOpened"
+            | CarryOverMsg.CarriedNotOpened -> "CarriedNotOpened"
+            | CarryOverMsg.CarriedDropped -> "CarriedDropped"
+
+
+        /// Describes a hand-over effect.
+        let effect (effect: CarryOverEffect) =
+            match effect with
+            | CarryOverEffect.Post m -> $"Post %s{tabMessage m}"
+            | CarryOverEffect.OpenCarried(contexts, _) -> $"OpenCarried %i{contexts.Length} orders"
+            | CarryOverEffect.ClearPlan -> "ClearPlan"
+            | CarryOverEffect.CheckSession -> "CheckSession"
+
+
+        /// Describes the hand-over state by the offer it has, whether or not the offer shows.
+        let state (state: CarryOverState) =
+            match CarryOverState.offer state with
+            | Some count -> $"offer %i{count} orders"
+            | None -> "no offer"
+
+
     /// Describes one step of a machine with the describe functions of that machine.
     let step machine describeMsg describeEffect describeState (no: int) (at: DateTime) msg (state, effects) =
         {
