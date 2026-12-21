@@ -12,24 +12,6 @@ module StartupTests =
     open Microsoft.Playwright
 
 
-    /// The address of a page load without a patient and without the disclaimer.
-    let noPatient = "/patient?dsc=n"
-
-
-    /// The requests of a page load that the gate waits for, each with the load the trail names it by.
-    let startupRequests =
-        [
-            "getSettings", "Settings"
-            "getLocalization", "Localization"
-            "processFormulary", "Formulary"
-            "processParenteralia", "Parenteralia"
-        ]
-
-
-    /// The loads of all start-up requests, as the trail names them.
-    let startupLoads = startupRequests |> List.map snd
-
-
     /// Reads the gate ten times, every 100 milliseconds, and returns its last text when it showed each time, or None.
     let gateOverTime (page: IPage) =
         task {
@@ -55,7 +37,9 @@ module StartupTests =
         | "Settings" -> page |> gateOverTime
         | _ ->
             task {
-                do! page |> Browser.waitUntilLoaded (startupLoads |> List.filter ((<>) load))
+                do!
+                    page
+                    |> Browser.waitUntilLoaded (Browser.startupLoads |> List.filter ((<>) load))
                 return! page |> Browser.gateText
             }
 
@@ -64,14 +48,14 @@ module StartupTests =
         testList
             "Gate"
             [
-                for apiMethod, load in startupRequests do
+                for apiMethod, load in Browser.startupRequests do
                     testTask $"the gate stays while %s{apiMethod} is held and goes after its answer" {
                         do!
                             Browser.withPage (fun page ->
                                 task {
                                     let pending = page |> Api.pending
                                     let! h = page |> Api.hold apiMethod
-                                    let! _ = page.GotoAsync(Browser.clientUrl noPatient)
+                                    let! _ = page.GotoAsync(Browser.clientUrl Browser.noPatientRoute)
                                     do! pending |> Api.waitUntilHeld apiMethod h
                                     let! whileHeld = page |> gateWhileLoadHeld load
                                     h.Release()
@@ -86,8 +70,8 @@ module StartupTests =
                     do!
                         Browser.withPage (fun page ->
                             task {
-                                do! page |> Browser.openClient noPatient
-                                let hospital = page.Locator "[data-testid=hospital-menu]"
+                                do! page |> Browser.openClient Browser.noPatientRoute
+                                let hospital = page |> Ui.hospitalMenu
                                 do! hospital.ClickAsync()
                                 let! items = page.GetByRole(AriaRole.Menuitem).AllInnerTextsAsync()
 
@@ -103,7 +87,7 @@ module StartupTests =
                         Browser.withPage (fun page ->
                             task {
                                 do! page |> Api.fail 1 "getLocalization"
-                                let! _ = page.GotoAsync(Browser.clientUrl noPatient)
+                                let! _ = page.GotoAsync(Browser.clientUrl Browser.noPatientRoute)
                                 let failed = page.Locator(Browser.gateSelector).GetByText "GenPRES could not start"
                                 do! failed.WaitForAsync()
                                 let! text = page |> Browser.gateText
@@ -126,7 +110,7 @@ module StartupTests =
             let! h = page |> Api.hold "processOrderPlan"
             let! _ = load ()
             do! pending |> Api.waitUntilHeld "processOrderPlan" h
-            do! page |> Browser.waitUntilLoaded startupLoads
+            do! page |> Browser.waitUntilLoaded Browser.startupLoads
             let! gate = page |> Browser.gateText
             h.Release()
             do! page |> Browser.waitUntilReady
@@ -174,5 +158,78 @@ module StartupTests =
             ]
 
 
+    /// Whether a Loader line of the trail lists every start-up load as loaded.
+    let allLoaded line =
+        let loaded = line |> Browser.loadedIn
+        Browser.startupLoads |> List.forall (fun load -> loaded |> List.contains load)
+
+
+    /// The error banner above the pages, titled "Server problem" in English. The gate hides the page from the roles a
+    /// locator finds, so the banner is found among the hidden elements as well.
+    let errorBannerUnderGate (page: IPage) =
+        page
+            .GetByRole(AriaRole.Alert, PageGetByRoleOptions(IncludeHidden = true))
+            .Filter(LocatorFilterOptions(HasText = "Server problem"))
+
+
+    let wiring =
+        testList
+            "Wiring"
+            [
+                for name, route in
+                    [
+                        "without a patient", Browser.noPatientRoute
+                        "with a patient", Browser.patientRoute "pr"
+                    ] do
+                    testTask $"a page load %s{name} ends the start-up once, after every start-up load has answered" {
+                        do!
+                            Browser.withPage (fun page ->
+                                task {
+                                    do! page |> Browser.openClient route
+                                    do! page.WaitForLoadStateAsync LoadState.NetworkIdle
+                                    let! lines = page |> Browser.trailLines
+                                    let ended = lines |> Array.filter (fun l -> l.Contains "Shell StartupEnded")
+                                    let firstAllLoaded = lines |> Array.tryFind allLoaded |> Option.map Browser.stepNo
+                                    let endedAt = ended |> Array.tryHead |> Option.map Browser.stepNo
+
+                                    ended |> Array.length |> Expect.equal "the start-up ends once" 1
+
+                                    let loadedAt =
+                                        firstAllLoaded
+                                        |> Expect.wantSome "a Loader line lists every start-up load as loaded"
+
+                                    endedAt
+                                    |> Expect.wantSome "the start-up ends"
+                                    |> fun at -> at > loadedAt
+                                    |> Expect.isTrue "the start-up ends after every start-up load has answered"
+                                }
+                            )
+                    }
+
+                testTask "a failed localization load raises no error banner and no snackbar" {
+                    do!
+                        Browser.withPage (fun page ->
+                            task {
+                                do! page |> Api.fail 1 "getLocalization"
+                                let! _ = page.GotoAsync(Browser.clientUrl Browser.noPatientRoute)
+                                let failed = page.Locator(Browser.gateSelector).GetByText "GenPRES could not start"
+                                do! failed.WaitForAsync()
+                                do! page.WaitForLoadStateAsync LoadState.NetworkIdle
+                                let! banners = (page |> errorBannerUnderGate).CountAsync()
+                                let! alerts = (page |> Ui.snackbar).CountAsync()
+                                let! gate = page |> Browser.gateText
+
+                                banners |> Expect.equal "no error banner shows" 0
+                                alerts |> Expect.equal "no snackbar shows" 0
+
+                                gate
+                                |> Option.defaultValue ""
+                                |> Expect.stringContains "the gate names the translations" "the translations"
+                            }
+                        )
+                }
+            ]
+
+
     [<Tests>]
-    let tests = testList "Start-up" [ gate; orderPlan ]
+    let tests = testList "Start-up" [ gate; orderPlan; wiring ]

@@ -146,7 +146,7 @@ module AdminTests =
                     do!
                         Browser.withPage (fun page ->
                             task {
-                                do! page |> Browser.openClient "/patient?dsc=n"
+                                do! page |> Browser.openClient Browser.noPatientRoute
                                 do! page |> Admin.openSettingsForReload
                                 let formulary = page |> Api.count "processFormulary"
                                 let parenteralia = page |> Api.count "processParenteralia"
