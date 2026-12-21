@@ -87,6 +87,7 @@
 //   X ->  Y   X opens a connection to Y and gets Y's reply on it. That way only.
 //   X =>  Y   X starts Y with initial parameters. No reply, no error path.
 //   X <-> Y   a User can read what Y shows and act on it.
+//   X ~>  Y   X posts to every Y that listens on the same channel. No reply, no error path.
 // A pair with no edge cannot exchange data at all, and edges do not compose.
 //
 // User Interaction — what a User can read and act on, or start.
@@ -106,6 +107,7 @@
 //   C8.  GenPRES Server       -> PatientDataProvider
 //   C9.  GenPRES Server       -> GenPRES Database
 //   C10. GenPRES Server       -> MailService
+//   C11. GenPRES Client       ~> GenPRES Client, between the tabs of one browser profile only.
 //
 // ── Consequences ───────────────────────────────────────────────────────────────
 // What the edges force. Not new assertions, and not changeable without changing an edge.
@@ -888,7 +890,10 @@ type UserAct =
     | AcknowledgesNotice
     /// UC-8 step 3. The cart survived because it was never in the Server (Rule 32).
     /// The User carries it into the next Session as fresh prescribing. It lasts
-    /// exactly as long as the browser does.
+    /// exactly as long as the browser does. The tabs agree on it over C11. This model
+    /// does not tell a tab from a browser, so the limit of C11 to one browser profile
+    /// is stated here and not checked; the model reads the old tab's cart directly and
+    /// leaves the messages of C11 out.
     | CarriesOverFrom of BrowserId
 
 type Msg =
@@ -1442,6 +1447,7 @@ type EdgeKind =
     | Request                           // X ->  Y   initiate, and receive Y's reply
     | Launch                            // X =>  Y   one-way: no response, no error path
     | Interact                          // X <-> Y   read what Y shows, and act on it
+    | Broadcast                         // X ~>  Y   post to every Y on the channel: no reply, no error path
 
 module Edges =
 
@@ -1465,11 +1471,13 @@ module Edges =
             GenPresServer,        Request,  PatientDataProvider         // C8
             GenPresServer,        Request,  GenPresDatabase             // C9
             GenPresServer,        Request,  MailService                 // C10
+            GenPresClient(BrowserId 0), Broadcast, GenPresClient(BrowserId 0) // C11
 
             // U2 is `<->` because the LaunchScript can refuse (Rule 1); what bounds
             // it is its own lifetime, not the edge. C3 and C6 carry no message here:
             // the identity arrives as a field on the Client. The edges say where it
-            // comes from.
+            // comes from. C11 joins the tabs of one browser profile only. This model does
+            // not tell a tab from a browser, so that limit is stated here and not checked.
         ]
 
     /// Clients differ by BrowserId; edges do not.
@@ -1490,6 +1498,7 @@ module Edges =
         if from = Environment || to_ = Environment then true
         elif has Interact from to_ || has Interact to_ from then true
         elif has Launch from to_ then true
+        elif has Broadcast from to_ then true
         elif has Request from to_ then true
         elif has Request to_ from then true          // the reply leg
         else false
@@ -8093,6 +8102,15 @@ let consequences () =
         (not (Edges.permits GenPresServer MainEhrLaunchScript)
          && not (Edges.permits (GenPresClient(BrowserId 1)) MainEhrLaunchScript))
 
+    // Edge C11 lets a Client post to another Client. It is the only edge between two
+    // Clients, and it is a post: no request and no reply.
+    let isClient a = match a with GenPresClient _ -> true | _ -> false
+
+    expect "C11 a Client may post to another Client, over the one Broadcast edge between Clients"
+        (Edges.permits (GenPresClient(BrowserId 1)) (GenPresClient(BrowserId 2))
+         && (Edges.table |> List.filter (fun (x, _, y) -> isClient x && isClient y))
+            = [ (GenPresClient(BrowserId 0), EdgeKind.Broadcast, GenPresClient(BrowserId 0)) ])
+
     // What makes that true is how little the LaunchScript talks to: one actor, the
     // browser it opens. It follows that it and the Server have nobody in common. A
     // corollary of the shape, and no longer a Consequence of its own.
@@ -8122,7 +8140,7 @@ let consequences () =
     // cannot name, because `type Launch` has no field for one. That half is asserted by
     // the Rule 4 check further down.
     //
-    // On the labels: C1..C10 in `actors-and-edges.md` are *edge* names, while C1, C2,
+    // On the labels: C1..C11 in `actors-and-edges.md` are *edge* names, while C1, C2,
     // C3, C5 and C6 here are *Consequence* names. Doc-C2 is Workstation ->
     // PatientDataProvider and has nothing to do with this check.
     let ehrSide = [ MainEhrWorkstation; MainEhrLaunchScript ]
