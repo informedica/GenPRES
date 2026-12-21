@@ -623,6 +623,11 @@ module Client =
         |> CarryOverState.offerShown (CarryOverPolicy.planHolding state.Lanes.OrderPlan)
 
 
+    /// Returns the message that tells the other tabs that this tab closes or reloads, or None before the tab started
+    /// the hand-over.
+    let tabClosedMessage (state: ClientState) = state.Lanes.CarryOver |> CarryOverState.closedMessage
+
+
     /// Returns the patient data from the server answer, with its estimates; otherwise the draft, even an
     /// incomplete one, so the summary shows what was entered and what is missing.
     let currentPatient (state: ClientState) =

@@ -430,4 +430,127 @@ let tests =
                 |> snd
                 |> Expect.equal "asks again" [ CarryOverEffect.Post(TabMessage.Asking("new", owner)) ]
             }
+
+            test "a tab that closes before the orders it was given opened frees them for the next tab" {
+                let handed =
+                    tabOf "old" owner holding
+                    |> run
+                        holding
+                        [
+                            received (TabMessage.Asking("new", owner))
+                            received (TabMessage.Asking("other", owner))
+                            received (TabMessage.Requesting("new", "old"))
+                        ]
+                    |> fst
+
+                handed
+                |> run
+                    holding
+                    [
+                        received (TabMessage.Closed "third")
+                        received (TabMessage.Requesting("other", "old"))
+                    ]
+                |> snd
+                |> Expect.equal
+                    "another tab that closes does not free the orders"
+                    [ CarryOverEffect.Post(TabMessage.Declined("other", "old")) ]
+
+                handed
+                |> run
+                    holding
+                    [
+                        received (TabMessage.Closed "new")
+                        received (TabMessage.Requesting("other", "old"))
+                    ]
+                |> snd
+                |> Expect.equal
+                    "the closed tab frees them"
+                    [
+                        CarryOverEffect.Post(TabMessage.Handover("other", owner, two.OrderContexts, [||]))
+                    ]
+            }
+
+            test "a new tab drops the offer of a holder that closes, and asks again when it waited for its orders" {
+                let offered =
+                    tabOf "new" owner unchanged
+                    |> run unchanged [ received (TabMessage.Holding("old", "new", owner, 2)) ]
+                    |> fst
+
+                offered
+                |> run unchanged [ received (TabMessage.Closed "other") ]
+                |> fst
+                |> CarryOverState.offer
+                |> Expect.equal "another tab that closes keeps the offer" (Some 2)
+
+                offered
+                |> run unchanged [ received (TabMessage.Closed "old") ]
+                |> fst
+                |> CarryOverState.offer
+                |> Expect.isNone "the offer of the closed holder is gone"
+
+                offered
+                |> run unchanged [ CarryOverMsg.Accept; received (TabMessage.Closed "other") ]
+                |> snd
+                |> Expect.isEmpty "keeps waiting for its holder"
+
+                let asked, effects =
+                    offered
+                    |> run unchanged [ CarryOverMsg.Accept; received (TabMessage.Closed "old") ]
+
+                effects
+                |> Expect.equal "asks again" [ CarryOverEffect.Post(TabMessage.Asking("new", owner)) ]
+
+                asked
+                |> run unchanged [ received (TabMessage.Holding("third", "new", owner, 3)) ]
+                |> fst
+                |> CarryOverState.offer
+                |> Expect.equal "another holder can answer" (Some 3)
+            }
+
+            test "a Session that ends makes the tab forget its offer and its owner, so the same owner asks again" {
+                let offered =
+                    tabOf "new" owner unchanged
+                    |> run unchanged [ received (TabMessage.Holding("old", "new", owner, 2)) ]
+                    |> fst
+
+                let closed, effects = offered |> CarryOverState.transition unchanged CarryOverMsg.OwnerClosed
+
+                effects |> Expect.isEmpty "nothing posted"
+                closed |> CarryOverState.offer |> Expect.isNone "the offer is gone"
+
+                closed
+                |> CarryOverState.transition unchanged (CarryOverMsg.OwnerOpened owner)
+                |> snd
+                |> Expect.equal "asks again" [ CarryOverEffect.Post(TabMessage.Asking("new", owner)) ]
+            }
+
+            test "a holder whose Session ended does not clear its order plan on a late message that the orders opened" {
+                let handed =
+                    tabOf "old" owner holding
+                    |> run
+                        holding
+                        [
+                            received (TabMessage.Asking("new", owner))
+                            received (TabMessage.Requesting("new", "old"))
+                        ]
+                    |> fst
+
+                handed
+                |> CarryOverState.transition holding (received (TabMessage.Opened("new", "old")))
+                |> snd
+                |> Expect.equal "before the ending: clears" [ CarryOverEffect.ClearPlan ]
+
+                handed
+                |> run unchanged [ CarryOverMsg.OwnerClosed; received (TabMessage.Opened("new", "old")) ]
+                |> snd
+                |> Expect.isEmpty "after the ending: the order plan of the next patient stays"
+            }
+
+            test "the message of a closing tab names the tab; a tab that has not started has none" {
+                tabOf "new" owner unchanged
+                |> CarryOverState.closedMessage
+                |> Expect.equal "names the tab" (Some(TabMessage.Closed "new"))
+
+                CarryOverState.initial |> CarryOverState.closedMessage |> Expect.isNone "none"
+            }
         ]

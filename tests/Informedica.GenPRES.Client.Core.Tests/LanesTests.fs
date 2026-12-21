@@ -595,6 +595,68 @@ let tests =
                 |> Expect.isTrue "the same user and patient ask again"
             }
 
+            test "a Session that the server ends drops the offer; another tab taking it over keeps the owner" {
+                let newId = counter ()
+                let session = SessionMachineTests.full
+
+                let offered =
+                    { Lanes.initial (Some draft) with
+                        Session = SessionState.opened session None
+                        OrderPlan = shown
+                    }
+                    |> carry newId (CarryOverMsg.Started "new")
+                    |> carry newId (CarryOverMsg.OwnerOpened tabOwner)
+                    |> carry newId (CarryOverMsg.Received(TabMessage.Holding("old", "new", tabOwner, 2)))
+
+                let ended ending =
+                    offered
+                    |> Lanes.transition
+                        newId
+                        (LanesMsg.Session(SessionMsg.NoticeReceived(session.OpenedToken, RecordNotice.Ended ending)))
+                    |> fun (lanes, _, _) -> lanes
+
+                (ended SessionEnding.Idle).CarryOver
+                |> CarryOverState.offer
+                |> Expect.isNone "an ending from the server drops the offer"
+
+                (ended SessionEnding.InactiveTab).CarryOver
+                |> CarryOverState.offer
+                |> Expect.equal "a takeover keeps the hand-over" (Some 2)
+            }
+
+            test "a start-over after another tab took the Session over during a carried open lets the tab ask again" {
+                let newId = counter ()
+                let session = SessionMachineTests.full
+
+                let takenOver =
+                    carriedOpen newId
+                    |> Lanes.transition
+                        newId
+                        (LanesMsg.Session(
+                            SessionMsg.NoticeReceived(session.OpenedToken, RecordNotice.Ended SessionEnding.InactiveTab)
+                        ))
+                    |> fun (lanes, _, _) -> lanes
+
+                takenOver.OrderPlan
+                |> OrderPlanState.carrying
+                |> Expect.isTrue "the carried orders still open"
+
+                let started, _, steps = takenOver |> Lanes.transition newId (LanesMsg.StartOver(Some draft))
+
+                steps
+                |> List.exists (
+                    function
+                    | LanesStep.CarryOver(CarryOverMsg.CarriedDropped, _, _) -> true
+                    | _ -> false
+                )
+                |> Expect.isTrue "the hand-over stops waiting"
+
+                started
+                |> Lanes.transition newId (LanesMsg.CarryOver(CarryOverMsg.OwnerOpened tabOwner))
+                |> fun (_, effects, _) -> effects |> asks "new"
+                |> Expect.isTrue "the same user and patient ask again"
+            }
+
             test "a start-over keeps the tab id, so the tab still asks and answers" {
                 let newId = counter ()
 
@@ -963,8 +1025,8 @@ let tests =
                 lanes.Signing |> SigningState.view |> Expect.equal "idle" SigningView.Idle
 
                 steps
-                |> List.last
-                |> Expect.equal "the signing step" (LanesStep.Signing(SigningMsg.SessionEnded, SigningState.idle, []))
+                |> List.contains (LanesStep.Signing(SigningMsg.SessionEnded, SigningState.idle, []))
+                |> Expect.isTrue "the signing step"
             }
 
             test "the Session ended during a submission: the outcome is told when the answer lands, then idle" {

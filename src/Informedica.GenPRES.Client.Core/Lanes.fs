@@ -253,11 +253,18 @@ module Lanes =
                     lanes, effects @ told, taken @ toldTaken
                 | _ -> lanes, effects, taken
 
-            // A Session that opens for another user or patient asks the other tabs for their unsigned orders.
-            match CarryOverPolicy.ownerOf before, next |> SessionState.view |> CarryOverPolicy.ownerOf with
-            | earlier, Some owner when earlier <> Some owner ->
-                let lanes, asked, askedTaken = step (LanesMsg.CarryOver(CarryOverMsg.OwnerOpened owner)) lanes
-                lanes, effects @ asked, taken @ askedTaken
+            // A Session that opens for another user or patient asks the other tabs for their unsigned orders. A
+            // Session that ends makes the tab forget them, except when another tab took the Session over.
+            let carryOver msg =
+                let lanes, carried, carriedTaken = step (LanesMsg.CarryOver msg) lanes
+                lanes, effects @ carried, taken @ carriedTaken
+
+            let nextView = SessionState.view next
+
+            match CarryOverPolicy.ownerOf before, CarryOverPolicy.ownerOf nextView, nextView with
+            | earlier, Some owner, _ when earlier <> Some owner -> carryOver (CarryOverMsg.OwnerOpened owner)
+            | Some _, None, SessionView.Ended SessionEnding.InactiveTab -> lanes, effects, taken
+            | Some _, None, _ -> carryOver CarryOverMsg.OwnerClosed
             | _ -> lanes, effects, taken
         | LanesMsg.CarryOver m ->
             let next, effects =

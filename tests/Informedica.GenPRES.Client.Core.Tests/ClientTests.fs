@@ -2543,4 +2543,12 @@ let carryOverOfferTests =
                 |> Client.carryOverOffer
                 |> Expect.isNone "no offer"
             }
+
+            test "a closing tab tells its id; a tab that has not started tells nothing" {
+                offeredWith OrderPlanFixtures.shown
+                |> Client.tabClosedMessage
+                |> Expect.equal "the tab id" (Some(TabMessage.Closed "new"))
+
+                initial Url.none |> Client.tabClosedMessage |> Expect.isNone "nothing"
+            }
         ]

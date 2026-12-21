@@ -38,6 +38,9 @@ module CarryOverMachine =
         | Declined of asker: string * holder: string
         /// The asker tells the holder that the carried orders opened, so the holder can clear its order plan.
         | Opened of asker: string * holder: string
+        /// The tab closes or reloads. A holder that gave its orders to this tab keeps them, and can give them to
+        /// another tab.
+        | Closed of tab: string
 
 
     /// What the machine needs to know of the order plan of its own tab.
@@ -60,8 +63,8 @@ module CarryOverMachine =
             {
                 /// The id of this tab; None until the tab started the machine.
                 TabId: string option
-                /// The user and the patient of the last Session this tab opened; kept after the Session ends, so
-                /// that an inactive tab can still answer.
+                /// The user and the patient of the last Session this tab opened. Kept when another tab takes the
+                /// Session over, so that the inactive tab can still answer; forgotten when the Session ends otherwise.
                 Owner: TabOwner option
                 /// The askers this tab told that it holds orders; only these get the orders.
                 Answered: string list
@@ -82,6 +85,8 @@ module CarryOverMachine =
         | Started of tabId: string
         /// A Session opened for this user and patient.
         | OwnerOpened of TabOwner
+        /// The Session of this tab ended, other than by another tab taking it over.
+        | OwnerClosed
         /// A message from another tab arrived.
         | Received of TabMessage
         /// The user accepted the offer.
@@ -126,6 +131,11 @@ module CarryOverMachine =
             }
 
 
+        /// Returns the message that tells the other tabs that this tab closes, or None for a tab that has not
+        /// started.
+        let closedMessage state = state.TabId |> Option.map TabMessage.Closed
+
+
         /// Returns the number of orders another tab holds for this tab, if any, whether or not the offer shows.
         let offer state = state.Offer |> Option.map snd
 
@@ -141,7 +151,7 @@ module CarryOverMachine =
             let isMe id = state.TabId = Some id
             let isOwner owner = state.Owner = Some owner
 
-            let askAgain tabId =
+            let askAgain tabId state =
                 match state.Requested, state.Owner with
                 | Some _, Some owner ->
                     { state with Requested = None }, [ CarryOverEffect.Post(TabMessage.Asking(tabId, owner)) ]
@@ -165,6 +175,17 @@ module CarryOverMachine =
                     GivenTo = None
                 },
                 [ CarryOverEffect.Post(TabMessage.Asking(tabId, owner)) ]
+
+            // The tab forgets the user, the patient and any offer, so an offer cannot reach the next patient.
+            | CarryOverMsg.OwnerClosed, _ ->
+                { state with
+                    Owner = None
+                    Answered = []
+                    Offer = None
+                    Requested = None
+                    GivenTo = None
+                },
+                []
 
             // An old tab answers only for its own user and patient, and only with orders to hand over. A new tab for
             // its own user and patient has taken the Session over, so the old tab checks that with the server.
@@ -232,11 +253,11 @@ module CarryOverMachine =
 
             // The carried orders did not open, or the holder declined; the holder still has them, so this tab asks
             // again.
-            | CarryOverMsg.CarriedNotOpened, Some tabId -> askAgain tabId
+            | CarryOverMsg.CarriedNotOpened, Some tabId -> askAgain tabId state
             | CarryOverMsg.Received(TabMessage.Declined(asker, holder)), Some tabId when
                 asker = tabId && state.Requested = Some holder
                 ->
-                askAgain tabId
+                askAgain tabId state
 
             // The order plan was emptied during the open; the holder still has the orders. The tab forgets its
             // owner, so that a Session for the same user and patient asks again.
@@ -252,5 +273,19 @@ module CarryOverMachine =
                 holder = tabId && state.GivenTo = Some asker
                 ->
                 { state with GivenTo = None }, [ CarryOverEffect.ClearPlan ]
+
+            // A tab closed. A holder whose orders went to that tab before they opened keeps them for the next tab. A
+            // new tab drops the offer of that tab, and asks again when it waited for the orders of that tab.
+            | CarryOverMsg.Received(TabMessage.Closed tab), Some tabId ->
+                let state =
+                    { state with
+                        GivenTo = state.GivenTo |> Option.filter ((<>) tab)
+                        Offer = state.Offer |> Option.filter (fst >> (<>) tab)
+                    }
+
+                if state.Requested = Some tab then
+                    askAgain tabId state
+                else
+                    state, []
 
             | CarryOverMsg.Received _, _ -> state, []

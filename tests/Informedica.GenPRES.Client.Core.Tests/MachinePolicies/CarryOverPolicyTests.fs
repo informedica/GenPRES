@@ -110,6 +110,18 @@ module CarryOverPolicyTests =
                             })
                 }
 
+                test "a Session that closes keeps its owner until the close ended" {
+                    SessionView.Closing SessionMachineTests.full
+                    |> CarryOverPolicy.ownerOf
+                    |> Expect.equal
+                        "user and patient"
+                        (Some
+                            {
+                                UserId = "u"
+                                PatientId = "p"
+                            })
+                }
+
                 test "no owner for an anonymous Session or an open Session without a patient" {
                     SessionView.Anonymous |> CarryOverPolicy.ownerOf |> Expect.isNone "anonymous"
 

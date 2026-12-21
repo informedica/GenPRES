@@ -988,6 +988,20 @@ let View () =
 
     React.useEffectOnce listenToTabs
 
+    // A tab that closes or reloads tells the other tabs, so a tab that gave it its orders can give them to the next
+    // tab. The page is gone after pagehide, so the message is posted at once, from the latest state.
+    let latestState = React.useRef state
+    latestState.current <- state
+
+    let tellTabsOnLeave () : unit -> unit =
+        let leave (_: Types.Event) =
+            latestState.current |> Client.tabClosedMessage |> Option.iter TabChannel.post
+
+        Dom.window.addEventListener ("pagehide", leave)
+        fun () -> Dom.window.removeEventListener ("pagehide", leave)
+
+    React.useEffectOnce tellTabsOnLeave
+
     // Another tab of this browser holds an order plan with unsigned changes for the same user and patient; offered
     // while the order plan of this tab is as it opened.
     let carryOverOffer =

@@ -321,6 +321,31 @@ module TabTests =
                         )
                 }
 
+                // The new tab closes while the open of the carried orders is held, so the orders never opened there.
+                testSequencedGroup Launch.prescriberGroup
+                <| testTask "a new tab that closes while the carried orders open leaves them to the next new tab" {
+                    do!
+                        Browser.withContext (fun ctx ->
+                            task {
+                                let patientId = Signing.newPatientId ()
+                                let! _ = ctx |> launchWithOrder patientId
+                                let! fresh = ctx |> Launch.launchPatient "prescriber" patientId
+                                do! fresh |> waitForOffer
+                                let pending = fresh |> Api.pending
+                                let! opening = fresh |> Api.hold "processOrderPlan"
+                                do! (fresh |> takeOver).ClickAsync()
+                                do! pending |> Api.waitUntilHeld "processOrderPlan" opening
+                                do! fresh.CloseAsync()
+                                opening.Release()
+                                let! next = ctx |> Launch.launchPatient "prescriber" patientId
+                                do! next |> waitForOffer
+                                do! (next |> takeOver).ClickAsync()
+                                do! next |> Launch.showPage "op"
+                                do! next |> waitForOrders 1
+                            }
+                        )
+                }
+
                 // Nothing of the hand-over is kept in the browser: no Local or Session Storage, and IndexedDB holds
                 // only the store of the launch keys.
                 testSequencedGroup Launch.prescriberGroup
