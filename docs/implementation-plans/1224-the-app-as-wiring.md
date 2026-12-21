@@ -464,6 +464,9 @@ Line counts, by `wc -l` over the `.fs` files of each:
 
 - **Every code step:** `dotnet test tests/Informedica.GenPRES.Client.Core.Tests/`,
   `dotnet run servertests`, `scripts/CheckDependencyRule.fsx`, Fable and `npx vite build`.
+- **The browser tests of #598 run the browser checks below.** The section
+  [The App as wiring](598-browser-tests.md#the-app-as-wiring) of its implementation plan names
+  the suite of each check; the pull request of each step names a check it could not cover.
 - **Every code step, in the browser with the trail**, the list of the last plan (a filter pick,
   a patient edit, the formulary and parenteralia pages, a resource reload, a prescription, a
   signature, the refreshes, a url change during a request), plus for this plan: a page load

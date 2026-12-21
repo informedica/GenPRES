@@ -1095,9 +1095,11 @@ no longer describes a command pending, a revision or an evaluating case.
 - **Every code step:** `dotnet test tests/Informedica.GenPRES.Client.Core.Tests/`,
   `dotnet run servertests`, `scripts/CheckDependencyRule.fsx`, Fable and `npx vite build`.
 - **Every code step, in the browser with the trail.** This list is where the wiring from `Busy`
-  to a disabled page is checked, since the views have no tests (#598). In each of these, the
-  page is disabled until the answer, the menu and the title bar wait, and the trail shows no
-  message dropped by a machine:
+  to a disabled page is checked. The browser tests of #598 now run these checks and those of the
+  steps below: the section [Coverage](598-browser-tests.md#coverage) of its implementation plan
+  names the suite of each check; the pull request of each step names a check it could not
+  cover. In each of these, the page is disabled until the answer, the menu and the title bar
+  wait, and the trail shows no message dropped by a machine:
   - a filter pick, a scenario choice, picks and clears with the picks kept, a reopen closed without
     a pick;
   - a patient edit followed at once by the next field;
