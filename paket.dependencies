@@ -91,7 +91,6 @@ group Client
   nuget Fable.Elmish
   nuget Fable.Elmish.Debugger
   nuget Fable.React.UseElmish
-  nuget Fable.Mocha
   nuget Fable.SimpleHttp
 
   nuget Feliz ~> 3

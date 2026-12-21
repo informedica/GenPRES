@@ -3,7 +3,6 @@ Fable.Browser.DOM
 Fable.Core
 Fable.Elmish
 Fable.Elmish.Debugger
-Fable.Mocha
 Fable.React.UseElmish
 Fable.Remoting.Client
 Feliz
