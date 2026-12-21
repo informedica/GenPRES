@@ -159,9 +159,9 @@ signed and the EHR data as read at the challenge, and the two tell the differenc
 orders keep the context they were composed on until they sign or drop them.
 
 **12e The Session ends while the context is held.** The new and changed orders go with the
-Client state as they do today; the relaunch starts released. Once the carry-over of
-[#518](https://github.com/informedica/GenPRES/issues/518) is built, the order plan carried into
-the next Session carries its hold with it.
+Client state as they do today; the relaunch starts released. The carry-over of
+[#518](https://github.com/informedica/GenPRES/issues/518), built after the hold was replaced,
+carries no hold: the carried orders open on the patient data of the next Session.
 
 **12f User A refreshes the patient data.** The panel's refresh reads the EHR again and nothing
 else. The Server projects the reading at the time of the refresh, under a fresh OpenedToken; the standing challenge is spent and the notice dropped, and

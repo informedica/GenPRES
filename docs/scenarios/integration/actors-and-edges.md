@@ -1,6 +1,6 @@
 # Who may reach whom
 
-The ten communication edges of the design, and what each one is in the code today. A pair
+The eleven communication edges of the design, and what each one is in the code today. A pair
 with no edge here cannot exchange data at all, and edges do not compose: nothing relays on
 another's behalf.
 
@@ -40,11 +40,14 @@ flowchart LR
     S -->|C8 port| P
     S -->|C9 port| D
     S -->|C10 port| M
+    C -.->|C11 BroadcastChannel| C
 ```
 
 **Solid arrows** are request and reply on one connection, in that direction only.
 **The double arrow** (C4) is a launch: one way, no reply, no error path back.
-**Dotted arrows** are a person reading a screen and acting on it.
+**Dotted arrows** from the User are a person reading a screen and acting on it.
+**The dotted loop** on the Client (C11) is a post from one tab to the other tabs of the same
+browser profile: one way, no reply on the same post, no error path.
 
 ## What each edge is today
 
@@ -58,6 +61,7 @@ flowchart LR
 | C8 | `EhrPatientPort.read`, at the open and again at every challenge | `ServerApi.Ports.fs`, `StubEhrPatient` |
 | C9 | `SessionPort`: every transition is a pure function over one `Session.State`, run under one lock, forgotten at a restart | `ServerApi.Session.fs`, `StubDatabase` |
 | C10 | `MailPort.send`, fire and forget; the stub appends to an outbox the tester reads at `/stub/mail` | `ServerApi.Ports.fs`, `StubMail` |
+| C11 | the `BroadcastChannel` `genpres-carryover-v1`: a tab posts a `TabMessage` (`Asking`, `Holding`, `Requesting`, `Handover`, `Declined`, `Opened`, `Closed`) as JSON text, and every other tab of the same browser profile receives it; nothing is stored | `TabChannel.fs`, `CarryOverMachine.fs` in Client.Core |
 | C1, C2 | MainEHR's own; nothing in this repository | — |
 
 In production (`GENPRES_PROD=1`) the stub routes are not mounted, `/callback` redirects to
@@ -89,12 +93,18 @@ it.
 UserRegistry says what that person may do and which Patient they have active. Neither answers
 the other's question, and the Server asks both at every launch.
 
-**No Client-to-Client edge.** The design's carry-over of unsigned work from an old tab to a new
-one (UC-8 step 3) would be a read inside the browser, not a message; it is not built
+**One Client-to-Client edge, inside one browser profile.** The carry-over of unsigned work from
+an old tab to a new one (UC-8 step 3) runs over C11. A new tab asks, an old tab of the same user
+and patient offers its orders, and after the user accepts the old tab hands them over. The old
+tab clears its order plan only when the new tab tells that the orders opened. A Client in another
+browser, or in another profile of the same browser, hears nothing, so the work of a tab
+superseded from there cannot be carried over
 ([#518](https://github.com/informedica/GenPRES/issues/518)).
 
 ---
 
 Read off `ServerApi.Ports.fs` (the ports), `ServerApi.StubAdapters.fs` (the stand-ins) and
-`Server.fs` (the routes and cookies) in `src/Informedica.GenPRES.Server/`. The design's edge
+`Server.fs` (the routes and cookies) in `src/Informedica.GenPRES.Server/`, and `TabChannel.fs` in
+`src/Informedica.GenPRES.Client/` with `CarryOverMachine.fs` in `src/Informedica.GenPRES.Client.Core/`
+(the channel between the tabs). The design's edge
 table is the `Edges` module in [`Integration.fsx`](Integration.fsx).

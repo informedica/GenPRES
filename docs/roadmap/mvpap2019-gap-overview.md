@@ -170,7 +170,7 @@ database engine, which ADR-0007 §4 defers. See [section 5](#5-blocking-decision
 | 2.1.9 | Reader role | **Done.** `UserRole.Reader`: no PIN asked, signing refused server-side, `SigningPolicy.canSign` client-side | Nothing | — |
 | 2.1.10 | Authority withdrawal, fail-closed | **Partial.** `commit` re-reads the standing and refuses when the registry has none (`:1195`) | Issue: the bounded grace period of Rule 38, and ending the session, not only the signing, on withdrawal | 2.1.4 |
 | 2.1.11 | Append-only audit store | **Missing** (`Ports.fs:100`: "not built yet") | #516, step 9 of its plan (Rule 46); its hosting is an arrangement (A5) | #516 |
-| 2.1.12 | WorkPlan carry-over across sessions | **Missing** | [#518](https://github.com/informedica/GenPRES/issues/518), uc-08 step 3; session work, so it moves from M4 to M2 | 2.1.5 |
+| 2.1.12 | WorkPlan carry-over across sessions | **Done** between the tabs of one browser profile ([#518](https://github.com/informedica/GenPRES/issues/518), uc-08 step 3): `CarryOverMachine` in Client.Core, the `BroadcastChannel` in `TabChannel.fs` | Nothing; work in another browser or browser profile is not carried | 2.1.5 |
 
 ### 2.2 The record itself — software
 
