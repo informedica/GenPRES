@@ -742,6 +742,10 @@ module Ui =
         }
 
 
+    /// The rows of the body of the table on the page shown.
+    let tableRows (page: IPage) = page.Locator(Part.selector Part.Page).Locator "tbody tr"
+
+
     /// The snackbar that tells an alert.
     let snackbar (page: IPage) = page.Locator ".MuiSnackbar-root"
 
@@ -1374,7 +1378,7 @@ module Admin =
 
 
     /// The rows of the table of log files on the Settings page, the newest first.
-    let logFileRows (page: IPage) = page.Locator(Part.selector Part.Page).Locator "tbody tr"
+    let logFileRows page = page |> Ui.tableRows
 
 
     /// Clicks the refresh button of the log files on the Settings page, which lists the log files again.
