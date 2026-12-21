@@ -221,7 +221,7 @@ module UrlTests =
                                 do! app |> UrlChange.stay
                                 do! app |> Browser.waitUntilReady
                                 let! sessionOpen = app |> UrlChange.sessionOpen
-                                let! shownPage = app |> Ui.shownPage
+                                let! shownPage = app |> Ui.shownPageOnceItReads "Order Plan"
 
                                 sessionOpen |> Expect.isTrue "the Session stays open"
                                 shownPage |> Expect.equal "the page stays" "Order Plan"

@@ -16,10 +16,11 @@ module UrlPartsTests =
     let patientWarning = "could not parse url to patient"
 
 
-    /// Returns the label of the side menu item of the page shown and the language code the title bar shows.
-    let shown (page: IPage) =
+    /// Returns the label of the side menu item of the page shown, once the item reads label, and the language code
+    /// the title bar shows.
+    let shown label (page: IPage) =
         task {
-            let! shownPage = page |> Ui.shownPage
+            let! shownPage = page |> Ui.shownPageOnceItReads label
             let! language = page |> Ui.shownLanguage
             return shownPage, language
         }
@@ -36,7 +37,7 @@ module UrlPartsTests =
                                 do!
                                     page
                                     |> Browser.openRoute (Browser.patientKeys + "&pag=pr&lan=nl&med=paracetamol")
-                                let! shownPage, language = page |> shown
+                                let! shownPage, language = page |> shown "Voorschrijven"
                                 let! medication = page |> Prescribe.filter "prescribe-medication" |> Ui.shownText
                                 do! page |> Ui.openPatientPanel
                                 let! weight = page |> Ui.shownWeight
@@ -73,7 +74,7 @@ module UrlPartsTests =
                                             let start = if code = "fm" then "pr" else "fm"
                                             do! page |> Browser.openClient (Browser.patientRoute start)
                                             do! page |> UrlChange.apply (Browser.patientRoute code)
-                                            let! shownPage = page |> Ui.shownPage
+                                            let! shownPage = page |> Ui.shownPageOnceItReads label
 
                                             shownPage |> Expect.equal "the page of the code shows" label
                                         }
@@ -88,7 +89,7 @@ module UrlPartsTests =
                         Browser.withPage (fun page ->
                             task {
                                 do! page |> Browser.openClient (Browser.patientRoute "se")
-                                let! shownPage = page |> Ui.shownPage
+                                let! shownPage = page |> Ui.shownPageOnceItReads "Emergency List"
 
                                 shownPage |> Expect.equal "the first page shows" "Emergency List"
                             }
@@ -109,7 +110,7 @@ module UrlPartsTests =
 
                                 do! page |> Browser.openClient "/patient?ad=10&wt=3500&pg=pr&md=paracetamol&dsc=n"
                                 do! page.WaitForLoadStateAsync LoadState.NetworkIdle
-                                let! shownPage = page |> Ui.shownPage
+                                let! shownPage = page |> Ui.shownPageOnceItReads "Emergency List"
                                 // A medication read without a patient would raise this alert.
                                 let! alerts = (page |> Ui.snackbar).CountAsync()
                                 do! page |> Ui.openPatientPanel

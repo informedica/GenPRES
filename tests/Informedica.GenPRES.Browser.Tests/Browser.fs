@@ -39,6 +39,7 @@ module Browser =
     open System
     open System.Collections.Generic
     open System.Diagnostics
+    open System.IO
     open System.Text.RegularExpressions
     open System.Threading
     open System.Threading.Tasks
@@ -112,9 +113,43 @@ module Browser =
         route.ContinueAsync(RouteContinueOptions(Headers = headers))
 
 
+    /// The folder the screenshots and the trails of failing tests go to, under the folder the tests run in.
+    let failurePath = Path.Combine("browser-test-logs", "failures")
+
+
+    /// Saves a screenshot and the trail of each page of the context to the failure folder, in files named after the
+    /// client address of the context and the number of the page, and writes the file names to the test output. A
+    /// page that cannot be read is reported in the test output and skipped, and so is a failure folder that cannot
+    /// be made; saveFailure itself never fails.
+    let saveFailure contextAddress (ctx: IBrowserContext) =
+        task {
+            try
+                let dir = Directory.CreateDirectory failurePath
+
+                for i, page in ctx.Pages |> Seq.indexed do
+                    let name = Path.Combine(dir.FullName, $"%s{contextAddress}-page-%i{i + 1}")
+
+                    try
+                        let! _ = page.ScreenshotAsync(PageScreenshotOptions(Path = $"%s{name}.png", FullPage = true))
+
+                        let! trail =
+                            page.EvaluateAsync<string>(
+                                "() => typeof window.genpresTrail === 'function' ? window.genpresTrail() : 'no trail'"
+                            )
+
+                        do! File.WriteAllTextAsync($"%s{name}-trail.txt", trail)
+                        eprintfn $"[%s{contextAddress}] failure saved to %s{name}.png and %s{name}-trail.txt"
+                    with e ->
+                        eprintfn $"[%s{contextAddress}] page %i{i + 1} not saved: %s{e.Message}"
+            with e ->
+                eprintfn $"[%s{contextAddress}] failure not saved: %s{e.Message}"
+        }
+
+
     /// Runs f on a new browser context and closes the context afterwards, also when f fails. No test shares
     /// cookies or storage with another test, so the tests can run in parallel. The console errors and the page
-    /// errors of the context go to the test output, marked with the client address of the context.
+    /// errors of the context go to the test output, marked with the client address of the context. When f fails,
+    /// the pages of the context are saved as saveFailure does before the context closes.
     let withContext (f: IBrowserContext -> Task<'T>) =
         task {
             // The server limits the requests per client address, and every test runs on this machine. The server
@@ -128,13 +163,21 @@ module Browser =
             use _ = ctx
             let! _ = ctx.RouteAsync("**/api/**", continueFromNewAddress)
 
+            // The client logs that it continues without the Redux DevTools debugger when the browser has no Redux
+            // DevTools extension, which the browser of the tests never has, so that error is left out.
             ctx.Console.Add(fun m ->
-                if m.Type = "error" then
+                if m.Type = "error" && not (m.Text.StartsWith "[ELMISH DEBUGGER]") then
                     eprintfn $"[%s{contextAddress}] console error: %s{m.Text}"
             )
 
             ctx.WebError.Add(fun e -> eprintfn $"[%s{contextAddress}] page error: %s{e.Error}")
-            return! f ctx
+
+            try
+                return! f ctx
+            with e ->
+                do! ctx |> saveFailure contextAddress
+                // A faulted task throws e again with the stack trace it had.
+                return! Task.FromException<'T> e
         }
 
 
@@ -730,6 +773,7 @@ module Ui =
 
 
     open System.Text.RegularExpressions
+    open System.Threading.Tasks
     open Microsoft.Playwright
 
 
@@ -829,6 +873,37 @@ module Ui =
         page.Locator($"%s{Part.selector Part.SideMenu} .Mui-selected").InnerTextAsync()
 
 
+    /// Waits for a Playwright assertion, which retries until it holds or its time-out ends, and ignores a failed
+    /// assertion. React can draw a step later than the trail records it, so a test that reads the page once can read
+    /// the page from before the step. A test waits with settle for the state it expects and then reads the page, so
+    /// that a failed test still reports what the page shows.
+    let settle (assertion: Task) =
+        task {
+            try
+                do! assertion
+            with :? PlaywrightException ->
+                ()
+        }
+
+
+    /// Waits until the side menu item of the page shown reads label, as settle does, and returns the label that the
+    /// item reads then.
+    let shownPageOnceItReads (label: string) (page: IPage) =
+        task {
+            let selected = page.Locator($"%s{Part.selector Part.SideMenu} .Mui-selected")
+            do! Assertions.Expect(selected).ToHaveTextAsync(label) |> settle
+            return! page |> shownPage
+        }
+
+
+    /// Waits until the button takes a click, as settle does, and returns whether the button is disabled then.
+    let disabledOnceEnabled (button: ILocator) =
+        task {
+            do! Assertions.Expect(button).ToBeEnabledAsync() |> settle
+            return! button.IsDisabledAsync()
+        }
+
+
     /// The two-letter code of the language in the title bar, such as EN, which opens the language menu on a click.
     let languageCode (page: IPage) =
         page
@@ -867,13 +942,24 @@ module Ui =
         page.GetByRole(AriaRole.Button, PageGetByRoleOptions(Name = label, Exact = true))
 
 
-    /// Whether the spinner of the busy layer shows over the page. The busy layer follows the page box, outside it.
-    let pageSpinnerShown (page: IPage) =
+    /// The spinner of the busy layer over the page. The busy layer follows the page box, outside it.
+    let pageSpinner (page: IPage) =
         page
             .Locator(Part.selector Part.Page)
             .Locator("xpath=../following-sibling::*[contains(@class,'MuiBackdrop-root')]")
             .Locator(".MuiCircularProgress-root")
-            .IsVisibleAsync()
+
+
+    /// Whether the spinner of the busy layer shows over the page.
+    let pageSpinnerShown (page: IPage) = (page |> pageSpinner).IsVisibleAsync()
+
+
+    /// Waits until the spinner of the busy layer is gone, as settle does, and returns whether it shows then.
+    let pageSpinnerShownOnceGone (page: IPage) =
+        task {
+            do! Assertions.Expect(page |> pageSpinner).ToBeHiddenAsync() |> settle
+            return! page |> pageSpinnerShown
+        }
 
 
     /// Opens the patient panel when it is folded, so its fields show.

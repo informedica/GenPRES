@@ -32,7 +32,7 @@ module AdminTests =
                             task {
                                 do! page |> Browser.openClient (Browser.patientRoute "pr")
                                 do! page |> Admin.openSettings
-                                let! shown = page |> Ui.shownPage
+                                let! shown = page |> Ui.shownPageOnceItReads "Settings"
                                 let! files = (page |> Admin.logFileRows).CountAsync()
                                 let! logout = (page |> Admin.titleBarButton "logout").CountAsync()
 
@@ -75,7 +75,7 @@ module AdminTests =
                                 do! page |> Admin.refreshLogFiles
                                 do! page |> Browser.waitForTrailLineSince "Shell LoggedOut" step
                                 do! page |> Browser.waitUntilReady
-                                let! shown = page |> Ui.shownPage
+                                let! shown = page |> Ui.shownPageOnceItReads "Emergency List"
                                 let! login = (page |> Admin.titleBarButton "login").CountAsync()
                                 let! error = (page |> Ui.errorBanner).InnerTextAsync()
 

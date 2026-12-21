@@ -175,7 +175,7 @@ module SigningTests =
                                 let! disabledWhileHeld = button.IsDisabledAsync()
                                 load.Release()
                                 do! app |> Browser.waitUntilReady
-                                let! disabledAfter = button.IsDisabledAsync()
+                                let! disabledAfter = button |> Ui.disabledOnceEnabled
 
                                 held
                                 |> Expect.equal
