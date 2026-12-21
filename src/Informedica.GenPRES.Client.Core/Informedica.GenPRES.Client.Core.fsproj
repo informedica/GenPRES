@@ -77,6 +77,7 @@
     <Compile Include="StateMachines/SigningMachine.fs" />
     <Compile Include="StateMachines/OrderPlanMachine.fs" />
     <Compile Include="StateMachines/OrderContextMachine.fs" />
+    <Compile Include="StateMachines/CarryOverMachine.fs" />
     <Compile Include="StateMachines/LoaderMachine.fs" />
     <Compile Include="StateMachines/AdminMachine.fs" />
     <Compile Include="StateMachines/ShellMachine.fs" />
@@ -89,6 +90,7 @@
     <Compile Include="MachinePolicies/NewPatientPolicy.fs" />
     <Compile Include="MachinePolicies/OutPolicy.fs" />
     <Compile Include="MachinePolicies/StartupPolicy.fs" />
+    <Compile Include="MachinePolicies/CarryOverPolicy.fs" />
 
     <!-- the entry files, at the root: the wiring between the machines, and their readable
          trail for development -->
