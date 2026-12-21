@@ -634,20 +634,36 @@ module Launch =
 
 
     /// Opens the stub launch page in the context, picks the identity, lets pickPatient pick the patient on the form,
-    /// presses Launch and returns the tab the launch opens, once the Session is open and the client is ready in it.
-    /// The tab loads the client, presents the launch and loads the client again with the Session, so the client is
-    /// ready once before the Session opens.
-    let launchWith (pickPatient: IPage -> Task) identity (ctx: IBrowserContext) =
+    /// presses Launch and returns the tab the launch opens, without waiting for anything in that tab.
+    let openLaunch (pickPatient: IPage -> Task) identity (ctx: IBrowserContext) =
         task {
             let! form = ctx.NewPageAsync()
             let! _ = form.GotoAsync $"%s{Browser.baseUrl ()}/stub/launch"
             do! form.Locator($"input[name=identity][value='%s{identity}']").CheckAsync()
             do! pickPatient form
+            return! form.RunAndWaitForPopupAsync(fun () -> form.Locator("button[type=submit]").ClickAsync())
+        }
 
-            let! app = form.RunAndWaitForPopupAsync(fun () -> form.Locator("button[type=submit]").ClickAsync())
 
+    /// Launches as openLaunch does and returns the tab once the Session is open and the client is ready in it. The tab
+    /// loads the client, presents the launch and loads the client again with the Session, so the client is ready once
+    /// before the Session opens.
+    let launchWith (pickPatient: IPage -> Task) identity (ctx: IBrowserContext) =
+        task {
+            let! app = ctx |> openLaunch pickPatient identity
             do! app |> waitUntilOpen
             do! app |> Browser.waitUntilReady
+            return app
+        }
+
+
+    /// Launches the patient the stub launch page checks as openLaunch does, and returns the tab once the session gate
+    /// shows in it. For a launch that does not open a Session at once, such as the login no-pin, whose launch asks to
+    /// set a PIN first.
+    let launchToGate identity (ctx: IBrowserContext) =
+        task {
+            let! app = ctx |> openLaunch (fun _ -> Task.CompletedTask) identity
+            do! app.Locator(Browser.gateSelector).WaitForAsync()
             return app
         }
 
