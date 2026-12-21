@@ -887,6 +887,14 @@ module SessionCommand =
                 | Some sid ->
                     let! answer = env.session.refresh sid token
                     return reopened answer
+            // Tells an old tab that another tab has the session; changes nothing.
+            | SessionCommand.CheckToken token ->
+                match cookie.read () with
+                | None -> return SessionResponse.TokenCurrent
+                | Some sid ->
+                    match! env.session.checkTab sid token with
+                    | OnOwnToken.InactiveTab -> return SessionResponse.InactiveTab
+                    | OnOwnToken.Done() -> return SessionResponse.TokenCurrent
             | SessionCommand.CloseSession token ->
                 let clear () =
                     cookie.delete ()

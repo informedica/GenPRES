@@ -407,6 +407,7 @@ module Trail =
             | SessionMsg.SignedPlanOpened(from, r) -> $"SignedPlanOpened %s{Part.token from} %s{reopened r}"
             | SessionMsg.RefreshPatient -> "RefreshPatient"
             | SessionMsg.InactiveTab from -> $"InactiveTab %s{Part.token from}"
+            | SessionMsg.CheckToken -> "CheckToken"
             | SessionMsg.PatientRefreshed(from, r) -> $"PatientRefreshed %s{Part.token from} %s{reopened r}"
             | SessionMsg.NoticeReceived(from, n) -> $"NoticeReceived %s{Part.token from} %s{Part.notice n}"
             | SessionMsg.SignatureBlocked h -> $"SignatureBlocked %s{Part.head h}"
@@ -429,6 +430,7 @@ module Trail =
             | SessionEffect.CallOpenSignedPlan(id, from) ->
                 $"CallOpenSignedPlan %s{Part.shortId id} %s{Part.token from}"
             | SessionEffect.CallRefreshPatient from -> $"CallRefreshPatient %s{Part.token from}"
+            | SessionEffect.CallCheckToken from -> $"CallCheckToken %s{Part.token from}"
             | SessionEffect.TellSignedPlanOpened h -> $"TellSignedPlanOpened %s{Part.head h}"
             | SessionEffect.TellNewerSignedPlan h -> $"TellNewerSignedPlan %s{Part.head h}"
             | SessionEffect.TellPatientRefreshFailed -> "TellPatientRefreshFailed"

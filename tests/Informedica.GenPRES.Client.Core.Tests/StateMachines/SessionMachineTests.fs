@@ -942,6 +942,19 @@ module SessionMachineTests =
                             transition SessionMsg.RefreshPatient state |> Expect.equal "dropped" (state, [])
                     }
 
+                    test "CheckToken from Open asks the server with the token of the tab; elsewhere dropped" {
+                        SessionState.opened full None
+                        |> transition SessionMsg.CheckToken
+                        |> Expect.equal
+                            "call"
+                            (SessionState.opened full None, [ SessionEffect.CallCheckToken full.OpenedToken ])
+
+                        let refreshing, _ = transition SessionMsg.RefreshPatient (SessionState.opened full None)
+
+                        for state in [ SessionState.anonymous; SessionState.closing full; refreshing ] do
+                            transition SessionMsg.CheckToken state |> Expect.equal "dropped" (state, [])
+                    }
+
                     test "PatientRefreshed sets the patient read again and nothing else, with a head or without" {
                         let refreshed =
                             { reopened with
