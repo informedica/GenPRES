@@ -736,13 +736,14 @@ module SessionMachineTests =
                             ]
                     }
 
-                    test "SignatureEndedSession from Open is Ended and acknowledges it with a close; elsewhere dropped" {
+                    test "SignatureEndedSession from Open is Ended, clears the patient and closes; elsewhere dropped" {
                         transition
                             (SessionMsg.SignatureEndedSession SessionEnding.WrongPinLimit)
                             (SessionState.opened full None)
                         |> Expect.equal
                             "ended"
-                            (SessionState.ended SessionEnding.WrongPinLimit, [ SessionEffect.CallCloseSession None ])
+                            (SessionState.ended SessionEnding.WrongPinLimit,
+                             [ SessionEffect.SetPatientData None; SessionEffect.CallCloseSession None ])
 
                         for state in
                             [
@@ -1459,14 +1460,16 @@ module SessionMachineTests =
                     |> Expect.equal "anonymous: dropped" (SessionState.anonymous, [])
                 }
 
-                test "another tab holds the session: the gate shows and nothing closes it" {
+                test "another tab holds the session: the gate shows, the requests are dropped, the patient stays" {
+                    let expected = SessionState.ended SessionEnding.InactiveTab, [ SessionEffect.DropRequests ]
+
                     transition
                         (SessionMsg.NoticeReceived(full.OpenedToken, RecordNotice.Ended SessionEnding.InactiveTab))
                         (SessionState.opened full None)
-                    |> Expect.equal "the gate, no close" (SessionState.ended SessionEnding.InactiveTab, [])
+                    |> Expect.equal "the gate, no close" expected
 
                     transition (SessionMsg.InactiveTab full.OpenedToken) (SessionState.opened full None)
-                    |> Expect.equal "a refused command too" (SessionState.ended SessionEnding.InactiveTab, [])
+                    |> Expect.equal "a refused command too" expected
                 }
 
                 test "a stale token says nothing, nor does a reply while a refresh mints the token" {
@@ -1502,13 +1505,21 @@ module SessionMachineTests =
                     |> Expect.equal "anonymous" (SessionState.anonymous, [])
                 }
 
-                test "a reply's ending ends the Session and acknowledges it with a close, on the token it started from" {
-                    transition
-                        (SessionMsg.NoticeReceived(full.OpenedToken, RecordNotice.Ended SessionEnding.WrongPinLimit))
-                        (SessionState.opened full (Some two))
-                    |> Expect.equal
-                        "ended"
-                        (SessionState.ended SessionEnding.WrongPinLimit, [ SessionEffect.CallCloseSession None ])
+                test "a reply's ending ends the Session, clears the patient and closes, on the token it started from" {
+                    for ending in
+                        [
+                            SessionEnding.WrongPinLimit
+                            SessionEnding.SupersededByLaunch
+                            SessionEnding.Idle
+                            SessionEnding.Unreadable
+                        ] do
+                        transition
+                            (SessionMsg.NoticeReceived(full.OpenedToken, RecordNotice.Ended ending))
+                            (SessionState.opened full (Some two))
+                        |> Expect.equal
+                            $"ended %A{ending}"
+                            (SessionState.ended ending,
+                             [ SessionEffect.SetPatientData None; SessionEffect.CallCloseSession None ])
 
                     transition
                         (SessionMsg.NoticeReceived(

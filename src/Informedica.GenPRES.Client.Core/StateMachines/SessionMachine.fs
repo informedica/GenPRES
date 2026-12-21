@@ -218,6 +218,9 @@ module SessionMachine =
         | SetPatientData of PatientData option
         /// Give the patient data read from the EHR by a refresh to the patient machine.
         | SetPatientDataRead of PatientData option
+        /// Drop the requests of the workbench and the nutrition slots, and keep the patient data and the order
+        /// plan, for a tab that another tab took over.
+        | DropRequests
         /// Give the patient data of an opened version to the patient machine, which takes only the age.
         | TakeAge of PatientData option
         /// Keep this private key and remove the others.
@@ -677,10 +680,10 @@ module SessionMachine =
                 opened session None, [ SessionEffect.Alert Alert.Alert.CloseFailed ]
             | SessionMsg.CloseFailed _, _, _ -> state, []
 
-            // the server ended the session at a signature: the gate says why and the close tells the
-            // server; a close under way is left to complete
+            // the server ended the session at a signature: the patient is cleared, the gate says why and the
+            // close tells the server; a close under way is left to complete
             | SessionMsg.SignatureEndedSession ending, SessionPhase.Open _, None ->
-                ended ending, [ SessionEffect.CallCloseSession None ]
+                ended ending, [ SessionEffect.SetPatientData None; SessionEffect.CallCloseSession None ]
             | SessionMsg.SignatureEndedSession _, _, _ -> state, []
 
             // the session takes the new token and the signed version as its latest version; its patient
@@ -773,17 +776,21 @@ module SessionMachine =
                 // a reply to an older request does not mean another tab; the lanes do the same for a
                 // signature
                 | RecordNotice.Ended SessionEnding.InactiveTab when state.Reopening.IsSome -> state, []
-                // another tab has the session: the gate says so, and the session is not closed
-                | RecordNotice.Ended SessionEnding.InactiveTab -> ended SessionEnding.InactiveTab, []
-                // the server ended the session: the gate says why and the close tells the server
-                | RecordNotice.Ended ending -> ended ending, [ SessionEffect.CallCloseSession None ]
+                // another tab has the session: the gate says so, and the session is not closed. The requests
+                // are dropped, and the patient data and the order plan stay in this tab
+                | RecordNotice.Ended SessionEnding.InactiveTab ->
+                    ended SessionEnding.InactiveTab, [ SessionEffect.DropRequests ]
+                // the server ended the session: the patient is cleared, the gate says why and the close tells
+                // the server
+                | RecordNotice.Ended ending ->
+                    ended ending, [ SessionEffect.SetPatientData None; SessionEffect.CallCloseSession None ]
             | SessionMsg.NoticeReceived _, _, _ -> state, []
 
             // a close refused after the url brought something new still starts what follows;
             // elsewhere the gate says that another tab has the session
             | SessionMsg.InactiveTab _, SessionPhase.UrlMovedOn next, Some SessionRequest.Closing -> follow next
             | SessionMsg.InactiveTab from, SessionPhase.Open current, _ when current.OpenedToken = from ->
-                ended SessionEnding.InactiveTab, []
+                ended SessionEnding.InactiveTab, [ SessionEffect.DropRequests ]
             | SessionMsg.InactiveTab _, _, _ -> state, []
 
             // a signature refused for a newer version: store the version for the bar without telling

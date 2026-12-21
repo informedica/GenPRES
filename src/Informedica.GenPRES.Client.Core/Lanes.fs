@@ -348,6 +348,13 @@ module Lanes =
         // from outside; the signed plan goes to the plan.
         | LanesEffect.Session(SessionEffect.SetPatientData pat) ->
             [ LanesMsg.Patient(PatientMsg.Changed(pat, newId ())) ]
+        // A tab that another tab took over stops waiting for the workbench and the slots; the plan stays.
+        | LanesEffect.Session SessionEffect.DropRequests ->
+            [
+                LanesMsg.Workbench OrderContextMsg.RequestDropped
+                for id, _ in lanes.Slots do
+                    LanesMsg.Slot(id, OrderContextMsg.RequestDropped)
+            ]
         | LanesEffect.Session(SessionEffect.SetPatientDataRead pat) ->
             [ LanesMsg.Patient(PatientMsg.Refreshed(pat, newId ())) ]
         | LanesEffect.Session(SessionEffect.TakeAge pat) -> [ LanesMsg.Patient(PatientMsg.AgeTaken(pat, newId ())) ]

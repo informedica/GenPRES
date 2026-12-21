@@ -208,6 +208,8 @@ module OrderContextMachine =
         | OfferCommand of index: int * OrderViewCommand * request: string
         /// An order context chosen outside the workbench. It is put in the workbench as it is, without a request.
         | Chosen of OrderContext
+        /// The request under way is dropped and the workbench stays as it is, so the response finds no request.
+        | RequestDropped
 
 
     /// What the App carries out for the order context machine.
@@ -454,10 +456,10 @@ module OrderContextMachine =
 
         /// Returns the next state and effects for a message.
         ///
-        /// While a request is under way only a response, a selection, a restore, an offer switch and
-        /// clearing the patient data take effect. Every other message comes only with no request under
-        /// way, because the pages that send it are disabled; with a request under way it falls to the
-        /// last case, which leaves the state as it is.
+        /// While a request is under way only a response, a selection, a restore, an offer switch, a
+        /// dropped request and clearing the patient data take effect. Every other message comes only
+        /// with no request under way, because the pages that send it are disabled; with a request under
+        /// way it falls to the last case, which leaves the state as it is.
         ///
         /// The dialog closes on a patient data update, a seed and a reset. After a response the dialog
         /// keeps its selection only while the response context holds the selected scenario.
@@ -584,6 +586,8 @@ module OrderContextMachine =
                 state |> withOffer index (fun o -> { o with Switch = OfferSwitch.On }), []
             | OrderContextMsg.TurnOfferOff index, _, _ ->
                 state |> withOffer index (fun o -> { o with Switch = OfferSwitch.Off }), []
+
+            | OrderContextMsg.RequestDropped, _, _ -> { state with InFlight = None }, []
 
             // clearing the patient data applies in every state: no workbench, and the request under way
             // is dropped
