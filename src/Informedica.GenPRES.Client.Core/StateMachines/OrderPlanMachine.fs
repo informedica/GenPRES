@@ -92,6 +92,9 @@ module OrderPlanMachine =
                 /// Whether the patient data update in progress follows an opened version. Such an update shows
                 /// no summary; the orders show their notes and the sign dialog shows the changes.
                 Following: bool
+                /// Whether the open in progress opens the unsigned orders carried over from another tab. They stay
+                /// unsigned, so the version last opened or signed stays the base of the differences.
+                Carrying: bool
                 /// The state before a recalculation from the dialog, restored when the recalculation list
                 /// closes without a selection; None while the list is closed.
                 BeforeRecalculation: OrderPlanState option
@@ -118,6 +121,11 @@ module OrderPlanMachine =
         | RestoreField
         /// The plan was signed; it had no change meanwhile, so it equals the signed version.
         | Signed
+        /// Opens the unsigned orders and the norms of the totals carried over from another tab, on the current
+        /// patient data, while the plan is as it opened and no request is in progress.
+        | OpenCarried of OrderContext[] * TotalNorm[] * request: string
+        /// The unsigned orders went to another tab: the plan is emptied and has nothing unsigned.
+        | HandedOver
 
 
     /// An effect the App carries out for the order plan machine.
@@ -140,6 +148,12 @@ module OrderPlanMachine =
         /// An order was added to the plan, so its source can be cleared: the nutrition slot with this id, or
         /// the workbench when None.
         | OrderAdded of slotId: string option
+        /// The orders carried over from another tab opened in the plan.
+        | CarriedOpened
+        /// The orders carried over from another tab could not be opened in the plan.
+        | CarriedNotOpened
+        /// The plan was emptied while it opened the orders carried over from another tab.
+        | CarriedDropped
 
 
     /// The view of the order plan state for the pages. Pages render Settled and Changing the same way, so the
@@ -181,6 +195,7 @@ module OrderPlanMachine =
                 Work = PlanWork.AsSigned
                 Opened = [||]
                 Following = false
+                Carrying = false
                 BeforeRecalculation = None
             }
 
@@ -344,9 +359,9 @@ module OrderPlanMachine =
 
         /// Returns the next state and effects for a message.
         ///
-        /// While a request is in progress, only a response, a selection, a restore, a signature and clearing
-        /// the patient change the state. Any other message then changes nothing; the pages that send it are
-        /// disabled.
+        /// While a request is in progress, only a response, a selection, a restore, a signature, a hand-over
+        /// and clearing the patient change the state. Any other message then changes nothing; the pages that send
+        /// it are disabled.
         ///
         /// The dialog closes on a patient data update, an opened version and a row filter. After a response,
         /// the dialog keeps its selection only when the selected context is in the plan.
@@ -407,11 +422,13 @@ module OrderPlanMachine =
                 underWay = request
                 ->
                 let following = state.Following
+                let carrying = state.Carrying
 
                 let state =
                     { state with
                         InFlight = None
                         Following = false
+                        Carrying = false
                     }
 
                 let patientUpdate =
@@ -427,7 +444,15 @@ module OrderPlanMachine =
                         | _ -> state.Opened
 
                     let landed = landedOn sent pat
-                    let follow = toFollow sent pat
+
+                    // Carried orders were calculated on the patient data of the other tab, so every order is
+                    // calculated again on the current patient data before the carried orders count as opened.
+                    let carriedOpen =
+                        match sent with
+                        | OrderPlanCommand.Open _ -> carrying
+                        | _ -> false
+
+                    let follow = if carriedOpen then Some pat else toFollow sent pat
 
                     let work =
                         if patientUpdate then
@@ -441,7 +466,8 @@ module OrderPlanMachine =
                         [
                             // A patient data update can add an order from a restarted nutrition context. With the
                             // same medications no check is sent, so its alert does not replace the summary.
-                            if not patientUpdate || not sameMedications then
+                            // Carried orders are checked only once they are calculated again and shown.
+                            if not carriedOpen && (not patientUpdate || not sameMedications) then
                                 interactions tp
                             OrderPlanEffect.TellAnswered
                             match sent with
@@ -455,6 +481,8 @@ module OrderPlanMachine =
                                     if ctx.Id <> "" then
                                         OrderPlanEffect.OrderAdded(Some ctx.Id)
                             | _ -> ()
+                            if carrying && not carriedOpen then
+                                OrderPlanEffect.CarriedOpened
                             yield!
                                 PatientDataSummaryPolicy.summaryOf sent tp
                                 |> Option.filter (fun _ -> not following)
@@ -462,22 +490,39 @@ module OrderPlanMachine =
                                 |> Option.toList
                         ]
 
+                    // The plan keeps showing until the carried orders are calculated again, so a failure of that
+                    // calculation leaves the plan as it opened.
                     let state =
-                        { state with
-                            Cart = OrderPlanCart.Opened(landed, tp)
-                            Selected = selectionIn tp state.Selected
-                            Opened = opened
-                            Work = work
-                        }
+                        if carriedOpen then
+                            state
+                        else
+                            { state with
+                                Cart = OrderPlanCart.Opened(landed, tp)
+                                Selected = selectionIn tp state.Selected
+                                Opened = opened
+                                Work = work
+                            }
 
                     match follow with
                     | Some current ->
                         // Reuses the request id of the open, whose response is done; this state does not
                         // create ids.
                         let state, call = state |> send (OrderPlanCommand.UpdatePatientData(current, tp)) request
-                        { state with Following = true }, effects @ call
+
+                        { state with
+                            Following = true
+                            Carrying = carrying
+                        },
+                        effects @ call
                     | None -> state, effects
                 | Error failure ->
+                    // Carried orders that could not be opened leave the plan as it opened.
+                    let state =
+                        if carrying then
+                            { state with Work = PlanWork.AsSigned }
+                        else
+                            state
+
                     state,
                     [
                         match failure, sent with
@@ -488,6 +533,8 @@ module OrderPlanMachine =
                         // The update failed, so the same data can be sent again.
                         if patientUpdate then
                             OrderPlanEffect.PatientDataNotFollowed
+                        if carrying then
+                            OrderPlanEffect.CarriedNotOpened
                     ]
             | OrderPlanMsg.Answered _, _, _ -> state, []
 
@@ -509,7 +556,12 @@ module OrderPlanMachine =
 
             // Clearing the patient works in every state and drops the request in progress. Without patient
             // data nothing is unsigned.
-            | OrderPlanMsg.PatientDataChanged(None, _), _, _ -> noPatientData, []
+            | OrderPlanMsg.PatientDataChanged(None, _), _, _ ->
+                noPatientData,
+                [
+                    if state.Carrying then
+                        OrderPlanEffect.CarriedDropped
+                ]
             // The first patient data opens the stored version, or an empty plan.
             | OrderPlanMsg.PatientDataChanged(Some pat, request), OrderPlanCart.NoPatientData signedVersion, None ->
                 let signedOn, contexts, norms = signedVersion |> Option.defaultValue (pat, [||], [||])
@@ -554,6 +606,36 @@ module OrderPlanMachine =
                 { state with
                     Work = PlanWork.AsSigned
                     Opened = opened
+                    BeforeRecalculation = None
+                },
+                []
+
+            // The carried orders open on the current patient data and are unsigned. The plan keeps showing
+            // until the response.
+            | OrderPlanMsg.OpenCarried(contexts, norms, request), OrderPlanCart.Opened(pat, _), None when
+                state.Work = PlanWork.AsSigned
+                ->
+                send
+                    (OrderPlanCommand.Open(pat, contexts, norms))
+                    request
+                    { state with
+                        Work = PlanWork.Changed
+                        Carrying = true
+                        Selected = None
+                        BeforeRecalculation = None
+                    }
+            // The plan is not as it opened or has a request out, so the carried orders do not open.
+            | OrderPlanMsg.OpenCarried _, _, _ -> state, [ OrderPlanEffect.CarriedNotOpened ]
+
+            | OrderPlanMsg.HandedOver, OrderPlanCart.Opened(pat, _), _ ->
+                { state with
+                    Cart = OrderPlanCart.Opened(pat, OrderPlan.create pat [||])
+                    InFlight = None
+                    Following = false
+                    Carrying = false
+                    Work = PlanWork.AsSigned
+                    Opened = [||]
+                    Selected = None
                     BeforeRecalculation = None
                 },
                 []

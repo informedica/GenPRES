@@ -1423,3 +1423,181 @@ let normTests =
                 |> Expect.equal "no norms" (Some [||])
             }
         ]
+
+
+[<Tests>]
+let carryOverTests =
+    testList
+        "OrderPlanState carried orders"
+        [
+            test "carried orders open on the current patient data and stay unsigned against the signed version" {
+                let opening, effects = transition (OrderPlanMsg.OpenCarried(two.OrderContexts, [||], "r-2")) shown
+
+                effects
+                |> Expect.equal
+                    "opens on the current patient"
+                    [
+                        OrderPlanEffect.CallPlan(OrderPlanCommand.Open(patient, two.OrderContexts, [||]), "r-2")
+                    ]
+
+                let following, effects = transition (OrderPlanMsg.Answered("r-2", Ok two)) opening
+
+                effects
+                |> List.contains (OrderPlanEffect.CallPlan(OrderPlanCommand.UpdatePatientData(patient, two), "r-2"))
+                |> Expect.isTrue "every carried order is calculated again on the current patient data"
+
+                effects
+                |> List.exists (
+                    function
+                    | OrderPlanEffect.CheckInteractions _ -> true
+                    | _ -> false
+                )
+                |> Expect.isFalse "no interaction check while the order plan as it opened shows"
+
+                following
+                |> OrderPlanState.plan
+                |> Expect.equal "the plan as it opened shows until then" (Some one)
+
+                let landed, effects = transition (OrderPlanMsg.Answered("r-2", Ok two)) following
+
+                effects
+                |> List.exists (
+                    function
+                    | OrderPlanEffect.CheckInteractions _ -> true
+                    | _ -> false
+                )
+                |> Expect.isTrue "the carried orders are checked for interactions once they are calculated again"
+
+                landed |> OrderPlanState.work |> Expect.equal "unsigned" PlanWork.Changed
+
+                landed
+                |> changedIds
+                |> Expect.equal "only the carried order is new against the signed version" [| "c-2" |]
+            }
+
+            test "carried orders do not open over a changed plan or while a request is out" {
+                let changed = shown |> OrderPlanState.withWork PlanWork.Changed
+
+                transition (OrderPlanMsg.OpenCarried(two.OrderContexts, [||], "r-2")) changed
+                |> Expect.equal "changed" (changed, [ OrderPlanEffect.CarriedNotOpened ])
+
+                let busy = recalculating one None "r-1" (OrderPlanCommand.FilterRows([||], one))
+
+                transition (OrderPlanMsg.OpenCarried(two.OrderContexts, [||], "r-2")) busy
+                |> Expect.equal "busy" (busy, [ OrderPlanEffect.CarriedNotOpened ])
+            }
+
+            test "carried orders that fail to open leave the plan as it opened" {
+                let opening, _ = transition (OrderPlanMsg.OpenCarried(two.OrderContexts, [||], "r-2")) shown
+
+                let failed, effects =
+                    transition (OrderPlanMsg.Answered("r-2", Error(OrderPlanFailure.Failed [| "down" |]))) opening
+
+                failed |> OrderPlanState.work |> Expect.equal "as signed" PlanWork.AsSigned
+
+                effects
+                |> List.contains OrderPlanEffect.CarriedNotOpened
+                |> Expect.isTrue "tells that the carried orders did not open"
+            }
+
+            test "a plan emptied while it opens carried orders tells so; an ordinary plan does not" {
+                let opening, _ = transition (OrderPlanMsg.OpenCarried(two.OrderContexts, [||], "r-2")) shown
+
+                transition (OrderPlanMsg.PatientDataChanged(None, "r-3")) opening
+                |> snd
+                |> Expect.equal "dropped" [ OrderPlanEffect.CarriedDropped ]
+
+                transition (OrderPlanMsg.PatientDataChanged(None, "r-3")) shown
+                |> snd
+                |> Expect.isEmpty "nothing carried"
+            }
+
+            test "carried orders that fail to be calculated again leave the plan as it opened" {
+                let following =
+                    shown
+                    |> transition (OrderPlanMsg.OpenCarried(two.OrderContexts, [||], "r-2"))
+                    |> fst
+                    |> transition (OrderPlanMsg.Answered("r-2", Ok two))
+                    |> fst
+
+                let failed, effects =
+                    transition (OrderPlanMsg.Answered("r-2", Error(OrderPlanFailure.Failed [| "down" |]))) following
+
+                failed |> OrderPlanState.plan |> Expect.equal "the plan as it opened" (Some one)
+                failed |> OrderPlanState.work |> Expect.equal "as signed" PlanWork.AsSigned
+
+                effects
+                |> List.contains OrderPlanEffect.CarriedNotOpened
+                |> Expect.isTrue "tells that the carried orders did not open"
+            }
+
+            test "carried orders tell that they opened only once they are calculated again; an ordinary open does not" {
+                let opening, _ = transition (OrderPlanMsg.OpenCarried(two.OrderContexts, [||], "r-2")) shown
+                let following, effects = transition (OrderPlanMsg.Answered("r-2", Ok two)) opening
+
+                effects
+                |> List.contains OrderPlanEffect.CarriedOpened
+                |> Expect.isFalse "not before the calculation"
+
+                let landed, effects = transition (OrderPlanMsg.Answered("r-2", Ok two)) following
+
+                effects
+                |> List.contains OrderPlanEffect.CarriedOpened
+                |> Expect.isTrue "carried"
+
+                transition (OrderPlanMsg.PatientDataChanged(None, "r-3")) landed
+                |> snd
+                |> Expect.isEmpty "nothing is carried once the carried orders opened"
+
+                loading patient one.OrderContexts "r-1"
+                |> transition (OrderPlanMsg.Answered("r-1", Ok one))
+                |> snd
+                |> List.contains OrderPlanEffect.CarriedOpened
+                |> Expect.isFalse "ordinary"
+            }
+
+            test "a plan handed over is empty and has nothing unsigned" {
+                let handed, _ =
+                    recalculating one None "r-1" (OrderPlanCommand.FilterRows([||], one))
+                    |> OrderPlanState.withWork PlanWork.Changed
+                    |> transition OrderPlanMsg.HandedOver
+
+                (handed |> OrderPlanState.work, handed |> OrderPlanState.plan |> Option.map _.OrderContexts.Length)
+                |> Expect.equal "empty, as signed" (PlanWork.AsSigned, Some 0)
+
+                handed
+                |> OrderPlanState.plan
+                |> Option.map (fun plan -> OrderPlanState.differences plan handed)
+                |> Expect.equal "no order counts as removed" (Some [||])
+
+                handed
+                |> OrderPlanState.inFlightRequest
+                |> Expect.isNone "the request out is dropped"
+            }
+
+            test "a plan handed over during a carried open keeps nothing of the carried open" {
+                let handed =
+                    shown
+                    |> transition (OrderPlanMsg.OpenCarried(two.OrderContexts, [||], "r-2"))
+                    |> fst
+                    |> transition (OrderPlanMsg.Answered("r-2", Ok two))
+                    |> fst
+                    |> transition OrderPlanMsg.HandedOver
+                    |> fst
+
+                transition (OrderPlanMsg.PatientDataChanged(None, "r-3")) handed
+                |> snd
+                |> Expect.isEmpty "nothing is carried"
+
+                let busy, _ = transition (OrderPlanMsg.PatientDataChanged(Some other, "r-3")) handed
+
+                transition (OrderPlanMsg.Answered("r-3", Ok one)) busy
+                |> snd
+                |> List.exists (
+                    function
+                    | OrderPlanEffect.TellPatientDataChanged _ -> true
+                    | _ -> false
+                )
+                |> Expect.isTrue "new patient data tells the summary, as the update follows no opened version"
+            }
+        ]

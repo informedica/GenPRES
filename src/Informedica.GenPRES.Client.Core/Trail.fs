@@ -537,6 +537,9 @@ module Trail =
             | OrderPlanMsg.SelectContext id -> $"SelectContext %s{id |> Part.orNone Part.shortId}"
             | OrderPlanMsg.RestoreField -> "RestoreField"
             | OrderPlanMsg.Signed -> "Signed"
+            | OrderPlanMsg.OpenCarried(contexts, _, request) ->
+                $"OpenCarried %i{contexts.Length} orders %s{Part.shortId request}"
+            | OrderPlanMsg.HandedOver -> "HandedOver"
 
 
         /// Describes an order plan effect, with a context by its id; never the error texts.
@@ -553,6 +556,9 @@ module Trail =
             | OrderPlanEffect.PatientDataNotFollowed -> "PatientDataNotFollowed"
             | OrderPlanEffect.OrderAdded None -> "OrderAdded"
             | OrderPlanEffect.OrderAdded(Some slotId) -> $"OrderAdded %s{slotId}"
+            | OrderPlanEffect.CarriedOpened -> "CarriedOpened"
+            | OrderPlanEffect.CarriedNotOpened -> "CarriedNotOpened"
+            | OrderPlanEffect.CarriedDropped -> "CarriedDropped"
 
 
         /// The order plan state as the pages read it.
