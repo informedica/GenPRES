@@ -162,6 +162,19 @@ let tests =
                         token |> Expect.isSome "the own token is still accepted"
                     }
 
+                    testAsync "a token check tells an old tab that another tab has the Session, and changes nothing" {
+                        let port = portAtToday ()
+
+                        let! old = port.checkTab AR.identified oldTab
+                        old |> Expect.equal "inactive" OnOwnToken.InactiveTab
+
+                        let! current = port.checkTab AR.identified own
+                        current |> Expect.equal "current" (OnOwnToken.Done())
+
+                        let! token = tokenAfterRefresh port own
+                        token |> Expect.isSome "the own token is still accepted"
+                    }
+
                     testAsync "a close with the token of an old tab is refused and the Session stays" {
                         let port = portAtToday ()
 

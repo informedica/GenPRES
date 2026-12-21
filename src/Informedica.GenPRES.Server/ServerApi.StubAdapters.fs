@@ -1194,6 +1194,9 @@ module StubDatabase =
                                 sid
                                 (fun at -> Session.whenOwnToken sid opened (Session.refresh at newId ehr sid))
                     }
+            checkTab =
+                fun sid opened ->
+                    update (Slice.Session sid) (Session.whenOwnToken sid opened (fun state -> state, (), []))
         }
 
 

@@ -156,6 +156,7 @@ module StubAdapters =
             seen = fun _ _ -> async { return None }
             openVersion = fun _ _ _ -> async { return OnOwnToken.Done None }
             refresh = fun _ _ -> async { return OnOwnToken.Done None }
+            checkTab = fun _ _ -> async { return OnOwnToken.Done() }
         }
 
 
@@ -5279,6 +5280,34 @@ module SessionStubTests =
                     let! opened = sessionOf env cookie
                     let! answer = api.processSession (SessionCommand.OpenVersion("plan-1", opened.OpenedToken))
                     answer |> Expect.equal "as it is" (SessionResponse.SessionResp(Some opened))
+                }
+
+                testAsync "CheckToken without a cookie or with the own token: current; with another token: another tab" {
+                    let directory, env = envWithStub newStore ()
+                    let cookie, _ = memoryCookie None
+                    let stateCookie, _ = memoryStateCookie None
+                    let api = CompositionRoot.compose None (fun _ _ -> settings) env cookie stateCookie (noEnrolment ())
+
+                    let! before = api.processSession (SessionCommand.CheckToken None)
+                    before |> Expect.equal "no cookie" SessionResponse.TokenCurrent
+
+                    let! _ =
+                        openVia
+                            directory
+                            env
+                            cookie
+                            stateCookie
+                            (noEnrolment ())
+                            (mintFor "n-1" "stub-patient")
+                            keyA
+                            "prescriber"
+
+                    let! opened = sessionOf env cookie
+                    let! own = api.processSession (SessionCommand.CheckToken opened.OpenedToken)
+                    own |> Expect.equal "own token" SessionResponse.TokenCurrent
+
+                    let! other = api.processSession (SessionCommand.CheckToken(Some(OpenedToken "opened-OLD-TAB")))
+                    other |> Expect.equal "another token" SessionResponse.InactiveTab
                 }
             ]
 

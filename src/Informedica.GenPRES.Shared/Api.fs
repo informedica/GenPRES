@@ -334,6 +334,9 @@ module Api =
         | OpenVersion of id: string * OpenedToken option
         // Reads the EHR again and issues a new OpenedToken. Returns the same answer as OpenVersion.
         | Refresh of OpenedToken option
+        // Checks that the token is the token of the session and changes nothing. Returns TokenCurrent, or
+        // InactiveTab when another tab has the session.
+        | CheckToken of OpenedToken option
 
 
     [<RequireQualifiedAccess>]
@@ -348,6 +351,8 @@ module Api =
         // The token of the command is not the token of the session. Nothing changed and the cookie
         // stays.
         | InactiveTab
+        // The token of the command is the token of the session, or there is no open session to compare.
+        | TokenCurrent
 
 
     /// The signing commands. They are authenticated by the session cookie, like the session commands.
@@ -380,6 +385,7 @@ module Api =
             | SessionCommand.SupplyPin _ -> "SupplyPin"
             | SessionCommand.OpenVersion _ -> "OpenVersion"
             | SessionCommand.Refresh _ -> "Refresh"
+            | SessionCommand.CheckToken _ -> "CheckToken"
 
 
     /// Returns the name of a signing command for the log, without the order plan or the PIN.

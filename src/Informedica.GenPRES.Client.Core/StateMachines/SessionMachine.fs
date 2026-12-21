@@ -199,6 +199,9 @@ module SessionMachine =
         /// A session command was refused because another browser tab has the session. It has the
         /// same token check as SignedPlanOpened.
         | InactiveTab of from: OpenedToken option
+        /// Another tab of this browser opened for the same user and patient; check with the server whether this
+        /// tab still has the Session.
+        | CheckToken
 
 
     /// What the App carries out for the session machine.
@@ -232,6 +235,8 @@ module SessionMachine =
         | CallOpenSignedPlan of id: string * from: OpenedToken option
         /// Ask the server to read the EHR again; the token comes back in PatientRefreshed.
         | CallRefreshPatient of from: OpenedToken option
+        /// Ask the server whether the token is still the token of the Session; an old tab gets InactiveTab.
+        | CallCheckToken of from: OpenedToken option
         /// Tell the user the version is open.
         | TellSignedPlanOpened of OrderPlanHead
         /// Tell the user a newer version exists, once per version; the bar offers it.
@@ -741,6 +746,11 @@ module SessionMachine =
                 { state with Reopening = Some SessionReopening.RefreshPatient },
                 [ SessionEffect.CallRefreshPatient session.OpenedToken ]
             | SessionMsg.RefreshPatient, _, _ -> state, []
+            // a tab that closes its Session does not check, since the close ends the Session anyway; nor does a
+            // tab with a refresh or an open under way, since the server gives that request a new token
+            | SessionMsg.CheckToken, SessionPhase.Open session, None when state.Reopening.IsNone ->
+                state, [ SessionEffect.CallCheckToken session.OpenedToken ]
+            | SessionMsg.CheckToken, _, _ -> state, []
 
             // the refreshed patient data go to the patient machine; the plan and the workbench update
             // as after any patient data update, and the plan keeps its new and changed orders. Same

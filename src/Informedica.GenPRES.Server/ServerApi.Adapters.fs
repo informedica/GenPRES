@@ -289,6 +289,7 @@ module Adapters =
             seen = fun _ _ -> async { return None }
             openVersion = fun _ _ _ -> async { return OnOwnToken.Done None }
             refresh = fun _ _ -> async { return OnOwnToken.Done None }
+            checkTab = fun _ _ -> async { return OnOwnToken.Done() }
         }
 
 

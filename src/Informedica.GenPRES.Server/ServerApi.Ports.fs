@@ -482,6 +482,8 @@ type SessionPort =
         openVersion: string -> string -> OpenedToken option -> Async<OnOwnToken<OpenedSession option>>
         // Reads the EHR again for the session the cookie names and opens the head on the new data.
         refresh: string -> OpenedToken option -> Async<OnOwnToken<OpenedSession option>>
+        // Checks that the tab holds the token of the session the cookie names; changes nothing.
+        checkTab: string -> OpenedToken option -> Async<OnOwnToken<unit>>
     }
 
 

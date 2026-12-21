@@ -274,6 +274,7 @@ module private Effects =
                         return Messages.session (SessionMsg.Resumed(Ok(ResumeResult.Enrolling pending)))
                     // never an answer to GetSession
                     | Api.SessionResponse.InactiveTab
+                    | Api.SessionResponse.TokenCurrent
                     | Api.SessionResponse.PinRefused _ ->
                         return Messages.session (SessionMsg.Resumed(Ok ResumeResult.NotFound))
                 with ex ->
@@ -332,7 +333,8 @@ module private Effects =
                     | Api.SessionResponse.SessionClosed
                     | Api.SessionResponse.SessionEnded _
                     | Api.SessionResponse.EnrolmentPending _
-                    | Api.SessionResponse.InactiveTab ->
+                    | Api.SessionResponse.InactiveTab
+                    | Api.SessionResponse.TokenCurrent ->
                         return
                             Messages.session (SessionMsg.PinAnswered(Ok(PinOutcome.Refused PinRefusal.AttemptExpired)))
                 with ex ->
@@ -340,6 +342,19 @@ module private Effects =
                     return Messages.session (SessionMsg.PinAnswered(Error ex.Message))
             }
             |> Cmd.fromAsync
+        // Only an old tab gets a message; a tab that still has the Session, or a check that fails, changes nothing.
+        | SessionEffect.CallCheckToken from ->
+            let check dispatch =
+                async {
+                    match! serverApi.processSession (Api.SessionCommand.CheckToken from) |> Async.Catch with
+                    | Choice1Of2 Api.SessionResponse.InactiveTab ->
+                        Messages.session (SessionMsg.InactiveTab from) |> dispatch
+                    | Choice1Of2 _ -> ()
+                    | Choice2Of2 ex -> Logging.error "could not check the session token" ex.Message
+                }
+                |> Async.StartImmediate
+
+            Cmd.ofEffect check
         | SessionEffect.GoToIdentityProvider url -> Cmd.ofEffect (fun _ -> Browser.Dom.window.location.assign url)
         | SessionEffect.KeepBrowserKey thumbprint ->
             Cmd.ofEffect (fun _ ->
