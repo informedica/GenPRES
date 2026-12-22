@@ -34,14 +34,6 @@ module PharmacyDocument =
         |]
 
 
-    /// Rounds a number to the number of decimals, a half away from zero: 1,125 to 2 decimals is 1,13.
-    let round (decimals: int) (d: decimal) = Math.Round(d, decimals, MidpointRounding.AwayFromZero)
-
-
-    /// Formats a number with a decimal comma and at most 3 decimals, such as 0,125.
-    let formatDecimal (d: decimal) = d.ToString("0.###", dutch)
-
-
     /// Formats a date with the short name of the month, such as 17-sep-2026.
     let headerDate (d: DateTime) = $"%i{d.Day}-%s{months[d.Month - 1]}-%i{d.Year}"
 
@@ -94,9 +86,9 @@ module PharmacyDocument =
         | _ -> None
 
 
-    /// Returns the value of a value unit with a single value as a decimal rounded to 3 decimals; None for a value
-    /// unit without a value or with more than one value.
-    let toDecimal vu = vu |> decimalOf |> Option.map (round 3)
+    /// Returns the value of a value unit with a single value as a decimal rounded to 3 significant digits, such as
+    /// 0,0125 for 0,01252; None for a value unit without a value or with more than one value.
+    let toDecimal vu = vu |> decimalOf |> Option.map (Decimal.fixPrecision 3)
 
 
     /// Returns the single value of an order variable in the unit u as a decimal rounded to 2 decimals; None when
@@ -105,7 +97,7 @@ module PharmacyDocument =
         ovar
         |> singleValue
         |> Option.bind (ValueUnit.convertTo u >> decimalOf)
-        |> Option.map (round 2)
+        |> Option.map (fun d -> Math.Round(d, 2, MidpointRounding.AwayFromZero))
 
 
     /// Writes a value unit as Dutch text with at least 3 significant digits and a lower case ml, such as

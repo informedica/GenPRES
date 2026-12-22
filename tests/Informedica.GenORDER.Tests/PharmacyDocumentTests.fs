@@ -78,39 +78,26 @@ let tests =
         "PharmacyDocument"
         [
             testList
-                "formatDecimal"
-                [
-                    for d, text in [ 0.125m, "0,125"; 1.5m, "1,5"; 2m, "2"; 1.23456m, "1,235"; 1250.5m, "1250,5" ] do
-                        test $"%M{d} is %s{text}" {
-                            PharmacyDocument.formatDecimal d
-                            |> Expect.equal "a decimal comma, at most 3 decimals" text
-                        }
-                ]
-
-            testList
-                "round"
-                [
-                    let cases = [ 1.125m, 2, 1.13m; -1.125m, 2, -1.13m; 1.2346m, 2, 1.23m; 2.5m, 0, 3m ]
-
-                    for d, decimals, rounded in cases do
-                        test $"%M{d} to %i{decimals} decimals is %M{rounded}" {
-                            d
-                            |> PharmacyDocument.round decimals
-                            |> Expect.equal "a half away from zero" rounded
-                        }
-                ]
-
-            testList
                 "toDecimal"
                 [
                     let mg = Units.Mass.milliGram
 
-                    test "a single value is rounded to 3 decimals" {
-                        1234567N / 1000000N
-                        |> ValueUnit.singleWithUnit mg
-                        |> PharmacyDocument.toDecimal
-                        |> Expect.equal "3 decimals" (Some 1.235m)
-                    }
+                    let cases =
+                        [
+                            1N / 10000N, 0.0001m
+                            1252N / 100000N, 0.0125m
+                            1234567N / 1000000N, 1.23m
+                            12345N / 1000N, 12.3m
+                            12346N / 10N, 1235m
+                        ]
+
+                    for v, rounded in cases do
+                        test $"a single value is rounded to %M{rounded}, with 3 significant digits" {
+                            v
+                            |> ValueUnit.singleWithUnit mg
+                            |> PharmacyDocument.toDecimal
+                            |> Expect.equal "3 significant digits" (Some rounded)
+                        }
 
                     test "a value unit without a value has no decimal" {
                         [||]
@@ -381,5 +368,565 @@ let vtgmTests =
                         None
                 )
                 |> Expect.equal "the label" "MORFINE 1MG/ML INJVLST"
+            }
+        ]
+
+
+/// The four continuous medication orders of the VTGM example prints, for a patient of 2,5 kg, with a syringe of
+/// glucose 10% as the diluent.
+module VtgmCases =
+
+    open Informedica.GenCore.Lib.Ranges
+
+    module BirthDate = Informedica.GenCore.Lib.Patients.BirthDate
+    module Conversions = Informedica.GenCore.Lib.Conversions
+    module PatientIdentity = Informedica.GenCore.Lib.Patients.PatientIdentity
+
+
+    /// The dose of a case: a dose rate per kg, or a dose rate for the whole patient.
+    [<RequireQualifiedAccess>]
+    type CaseDose =
+        | RateAdjust of ValueUnit
+        | Rate of ValueUnit
+
+
+    /// A case: the generic, the substance, the product strength per mL, the quantity in the syringe, the syringe
+    /// volume, the dose, the expected product volume, diluent volume, rate, number of syringes and dose text, and
+    /// the GPK of the product with its G-Standaard label.
+    type Case =
+        {
+            Generic: string
+            Substance: string
+            Strength: ValueUnit
+            Quantity: ValueUnit
+            Volume: int
+            Dose: CaseDose
+            ProductVolume: decimal
+            DiluentVolume: decimal
+            Rate: decimal
+            Syringes: int
+            DoseText: string
+            Gpk: string * string
+        }
+
+
+    let kg = Units.Weight.kiloGram
+    let mL = Units.Volume.milliLiter
+    let mg = Units.Mass.milliGram
+    let perKgPer unit time = unit |> ValueUnit.per kg |> ValueUnit.per time
+
+
+    let cases =
+        [
+            {
+                Generic = "alprostadil"
+                Substance = "alprostadil"
+                Strength = (1N / 2N) |> ValueUnit.singleWithUnit (mg |> ValueUnit.per mL)
+                Quantity = (1N / 10N) |> ValueUnit.singleWithUnit mg
+                Volume = 24
+                Dose =
+                    CaseDose.RateAdjust(
+                        (125N / 9N)
+                        |> ValueUnit.singleWithUnit (perKgPer Units.Mass.nanoGram Units.Time.minute)
+                    )
+                ProductVolume = 0.2m
+                DiluentVolume = 23.8m
+                Rate = 0.5m
+                Syringes = 1
+                DoseText = "13,9 nanog/kg/min"
+                Gpk = "10001", "ALPROSTADIL 0,5MG/ML INFOPL CONC"
+            }
+            {
+                Generic = "adrenaline"
+                Substance = "adrenaline"
+                Strength = (1N / 10N) |> ValueUnit.singleWithUnit (mg |> ValueUnit.per mL)
+                Quantity = (36N / 100N) |> ValueUnit.singleWithUnit mg
+                Volume = 12
+                Dose =
+                    CaseDose.RateAdjust(
+                        (1N / 10N)
+                        |> ValueUnit.singleWithUnit (perKgPer Units.Mass.microGram Units.Time.minute)
+                    )
+                ProductVolume = 3.6m
+                DiluentVolume = 8.4m
+                Rate = 0.5m
+                Syringes = 1
+                DoseText = "0,1 microg/kg/min"
+                Gpk = "10002", "ADRENALINE 0,1MG/ML INJVLST"
+            }
+            {
+                Generic = "milrinone"
+                Substance = "milrinone"
+                Strength = 1N |> ValueUnit.singleWithUnit (mg |> ValueUnit.per mL)
+                Quantity = (11N / 10N) |> ValueUnit.singleWithUnit mg
+                Volume = 12
+                Dose =
+                    CaseDose.RateAdjust(
+                        (11N / 36N)
+                        |> ValueUnit.singleWithUnit (perKgPer Units.Mass.microGram Units.Time.minute)
+                    )
+                ProductVolume = 1.1m
+                DiluentVolume = 10.9m
+                Rate = 0.5m
+                Syringes = 1
+                DoseText = "0,306 microg/kg/min"
+                Gpk = "10003", "MILRINON 1MG/ML INFOPL CONC"
+            }
+            {
+                Generic = "morfine"
+                Substance = "morfine"
+                Strength = 1N |> ValueUnit.singleWithUnit (mg |> ValueUnit.per mL)
+                Quantity = (1N / 2N) |> ValueUnit.singleWithUnit mg
+                Volume = 12
+                Dose = CaseDose.RateAdjust((1N / 5N) |> ValueUnit.singleWithUnit (perKgPer mg Units.Time.day))
+                ProductVolume = 0.5m
+                DiluentVolume = 11.5m
+                Rate = 0.5m
+                Syringes = 1
+                DoseText = "0,2 mg/kg/dag"
+                Gpk = "10004", "MORFINE 1MG/ML INJVLST"
+            }
+            // Not an example print: a rate of 2 mL/hour needs 4 syringes of 12 mL for 24 hours.
+            {
+                Generic = "morfine"
+                Substance = "morfine"
+                Strength = 1N |> ValueUnit.singleWithUnit (mg |> ValueUnit.per mL)
+                Quantity = (1N / 2N) |> ValueUnit.singleWithUnit mg
+                Volume = 12
+                Dose = CaseDose.RateAdjust((4N / 5N) |> ValueUnit.singleWithUnit (perKgPer mg Units.Time.day))
+                ProductVolume = 0.5m
+                DiluentVolume = 11.5m
+                Rate = 2m
+                Syringes = 4
+                DoseText = "0,8 mg/kg/dag"
+                Gpk = "10004", "MORFINE 1MG/ML INJVLST"
+            }
+            // Not an example print: a dose rate for the whole patient, not per kg.
+            {
+                Generic = "morfine"
+                Substance = "morfine"
+                Strength = 1N |> ValueUnit.singleWithUnit (mg |> ValueUnit.per mL)
+                Quantity = (1N / 2N) |> ValueUnit.singleWithUnit mg
+                Volume = 12
+                Dose = CaseDose.Rate((1N / 48N) |> ValueUnit.singleWithUnit (mg |> ValueUnit.per Units.Time.hour))
+                ProductVolume = 0.5m
+                DiluentVolume = 11.5m
+                Rate = 0.5m
+                Syringes = 1
+                DoseText = "0,0208 mg/uur"
+                Gpk = "10004", "MORFINE 1MG/ML INJVLST"
+            }
+        ]
+
+
+    /// The GPK of glucose 10%.
+    let glucoseGpk = "20001"
+
+
+    /// The G-Standaard label of a product by its GPK, for the products of the cases and glucose 10%.
+    let productLabel gpk =
+        cases
+        |> List.map _.Gpk
+        |> List.append [ (glucoseGpk, "GLUCOSE 10% INFVLST") ]
+        |> List.tryFind (fst >> (=) gpk)
+        |> Option.map snd
+
+
+    /// The dose limit of the substance of a case, with the dose rate of the case as the minimum and the maximum.
+    let doseLimitOf case =
+        let limit = { DoseLimit.limit with DoseLimitTarget = case.Substance |> SubstanceLimitTarget }
+
+        match case.Dose with
+        | CaseDose.RateAdjust dose ->
+            { limit with
+                AdjustUnit = Some kg
+                RateAdjust = dose |> MinMax.createExact
+            }
+        | CaseDose.Rate dose -> { limit with Rate = dose |> MinMax.createExact }
+
+
+    /// The medication of a case: the product with the substance and glucose 10% as the diluent, with the substance
+    /// quantity and the dose fixed, for a patient of 2,5 kg.
+    let medicationOf case =
+        { Medication.template with
+            Id = "1"
+            Name = case.Generic
+            Route = "INTRAVENEUS"
+            Quantities = case.Volume |> BigRational.fromInt |> ValueUnit.singleWithUnit mL |> Some
+            Components =
+                [
+                    { Medication.productComponent with
+                        Name = case.Generic
+                        Form = "injectievloeistof"
+                        Quantities = 1N |> ValueUnit.singleWithUnit mL |> Some
+                        Divisible = Some 100N
+                        Products =
+                            [
+                                {
+                                    Id = fst case.Gpk
+                                    FormQuantities = 1N |> ValueUnit.singleWithUnit mL |> Some
+                                    Strengths =
+                                        [
+                                            {
+                                                Substance = case.Substance
+                                                Strength = case.Strength
+                                            }
+                                        ]
+                                    Reconstitution = None
+                                    Predilution = None
+                                }
+                            ]
+                        Substances =
+                            [
+                                { Medication.substanceItem with
+                                    Name = case.Substance
+                                    Concentrations = case.Strength |> Some
+                                    Dose = case |> doseLimitOf |> Some
+                                    Dilution =
+                                        { SolutionRule.DilutionLimit.create (DilutionTarget.Substance case.Substance) with
+                                            Quantity = case.Quantity |> MinMax.createExact
+                                        }
+                                        |> Some
+                                }
+                            ]
+                    }
+                    { Medication.productComponent with
+                        Name = "glucose 10%"
+                        Form = "iv fluid"
+                        Quantities = 1N |> ValueUnit.singleWithUnit mL |> Some
+                        Divisible = Some 100N
+                        Products =
+                            [
+                                {
+                                    Id = glucoseGpk
+                                    FormQuantities = None
+                                    Strengths = []
+                                    Reconstitution = None
+                                    Predilution = None
+                                }
+                            ]
+                        Substances =
+                            [
+                                { Medication.SubstanceItem.item with
+                                    Name = "glucose"
+                                    Concentrations =
+                                        Units.Mass.gram
+                                        |> ValueUnit.per mL
+                                        |> ValueUnit.singleWithValue (1N / 10N)
+                                        |> Some
+                                }
+                            ]
+                    }
+                ]
+            OrderType = ContinuousOrder
+            Adjust = (5N / 2N) |> ValueUnit.singleWithUnit kg |> Some
+            Dose =
+                { DoseLimit.limit with
+                    DoseLimitTarget = OrderableLimitTarget
+                    AdjustUnit = None
+                }
+                |> Some
+            DoseCount = 1N |> ValueUnit.singleWithUnit Units.Count.times |> MinMax.createExact
+        }
+
+
+    /// The preparation text of the alprostadil print of 17-9-2026.
+    let preparationText =
+        [
+            "WERK ASEPTISCH IN EEN VAN DE LAF-KASTEN met achtergrond klasse D"
+            "LINE CLEARANCE UITGEVOERD? JA/NEE"
+            "• Trek de benodigde hoeveelheid alprostadil 0,5 mg/ml op in een passende injectiespuit."
+            "• Vul aan met glucose 10% tot de aangevraagde hoeveelheid in een injectiespuit van 50 ml."
+            "• Etiketteer de injectiespuit(en)."
+        ]
+        |> String.concat "\n"
+
+
+    /// The scenario of a case with its order calculated, the preparation text and a shelf life of 1 day.
+    let scenarioOf case =
+        let run cmd ord =
+            ord
+            |> cmd
+            |> OrderProcessor.processPipeline OrderLogging.noOp
+            |> Result.defaultWith (fun (_, msgs) -> failtest $"not solved: %A{msgs}")
+
+        case
+        |> medicationOf
+        |> Medication.toOrder Scenarios.testStart
+        |> Result.defaultWith (fun e -> failtest $"no order: %A{e}")
+        |> run CalcMinMax
+        |> run CalcValues
+        |> fun ord ->
+            { Fixtures.scenario case.Generic with
+                Route = "INTRAVENEUS"
+                Item = Some case.Substance
+                Items = [| case.Substance |]
+                UseAdjust =
+                    match case.Dose with
+                    | CaseDose.RateAdjust _ -> true
+                    | CaseDose.Rate _ -> false
+                Order = ord
+                PreparationText = preparationText
+                ShelfLife = 1440N |> ValueUnit.singleWithUnit Units.Time.minute |> Some
+            }
+
+
+    /// The time of the alprostadil print.
+    let printedAt = DateTime(2026, 9, 17, 17, 50, 44)
+
+
+    /// The time the version of the order plan is signed.
+    let signedAt = DateTime(2026, 9, 17, 10, 30, 0)
+
+
+    /// The patient of the cases.
+    let identity =
+        BirthDate.create (Conversions.yearFromInt 2026) (Conversions.monthFromInt 9) (Conversions.dayFromInt 10)
+        |> PatientIdentity.create "1234567" "Test, Baby"
+
+
+    /// Makes the VTGM protocols of the order plan with the scenarios as medication orders.
+    let create scenarios =
+        scenarios
+        |> List.map (fun sc -> OrderCategory.Medication, sc)
+        |> planOf
+        |> Vtgm.create productLabel printedAt identity 1 "Dr. Test" signedAt
+
+
+[<Tests>]
+let vtgmContentTests =
+    testList
+        "Vtgm.create"
+        [
+            for case in VtgmCases.cases do
+                test $"%s{case.Generic} with %s{case.DoseText} gives the volumes, the rate, the dose and the products" {
+                    let sc = VtgmCases.scenarioOf case
+                    sc.Order |> Order.isSolved |> Expect.isTrue "the order is solved"
+
+                    match [ sc ] |> VtgmCases.create with
+                    | Ok [| doc |] ->
+                        (doc.ProductVolume, doc |> Vtgm.preparedDiluentVolume, doc.TotalVolume, doc.Rate, doc.Syringes)
+                        |> Expect.equal
+                            "product, diluent, total, rate, syringes"
+                            (case.ProductVolume, case.DiluentVolume, decimal case.Volume, case.Rate, case.Syringes)
+
+                        doc.Dose |> Expect.equal "the dose" case.DoseText
+
+                        (doc.Product, doc.DiluentProduct)
+                        |> Expect.equal "the G-Standaard labels" (snd case.Gpk, "GLUCOSE 10% INFVLST")
+
+                        doc.ExpiresAt
+                        |> Expect.equal "a day later" (Some(VtgmCases.printedAt.AddDays 1.0))
+                        doc
+                        |> Vtgm.labelsOf
+                        |> List.length
+                        |> Expect.equal "two spare labels and one for each syringe" (2 + case.Syringes)
+                    | other -> failtest $"expected one protocol, got %A{other}"
+                }
+
+            test "alprostadil gives the patient, the version, the substance and the texts of the print" {
+                match [ VtgmCases.scenarioOf VtgmCases.cases.Head ] |> VtgmCases.create with
+                | Ok [| doc |] ->
+                    (doc.Identity, doc.PatientData, doc.Prescriber, doc.PrintedAt, doc.VersionNo, doc.SignedAt)
+                    |> Expect.equal
+                        "the patient and the version"
+                        (VtgmCases.identity, PatientData.unknown, "Dr. Test", VtgmCases.printedAt, 1, VtgmCases.signedAt)
+
+                    (doc.Generic, doc.Substance, doc.Quantity, doc.QuantityUnit, doc.ProductAmount, doc.ProductVolume)
+                    |> Expect.equal
+                        "the substance and the product"
+                        ("alprostadil", "alprostadil", 0.1m, "mg", 0.5m, 0.2m)
+
+                    // The dose of the case is a norm dose of 13,9 nanog/kg/min, so the order can take 90% to 110%
+                    // of the norm dose.
+                    (doc.Diluent, doc.Advice, doc.PreparationText)
+                    |> Expect.equal
+                        "the diluent, the advice and the preparation text"
+                        ("glucose 10%", "12,5 - 15,3 nanog/kg/min", VtgmCases.preparationText)
+                | other -> failtest $"expected one protocol, got %A{other}"
+            }
+
+            test "alprostadil gives the label of the print" {
+                match [ VtgmCases.scenarioOf VtgmCases.cases.Head ] |> VtgmCases.create with
+                | Ok [| doc |] ->
+                    doc
+                    |> Vtgm.labelOf
+                    |> Expect.equal
+                        "the label"
+                        {
+                            Date = "17-9-2026"
+                            Bed = ""
+                            Patient = "Test, Baby 1234567"
+                            Substance = "alprostadil 0,1 mg"
+                            Volume = "in 24 ml glucose 10%"
+                            Rate = "0,5 ml/uur = 13,9 nanog/kg/min"
+                            Expiry = "Exp: 18-09-26 17:50"
+                        }
+                | other -> failtest $"expected one protocol, got %A{other}"
+            }
+
+            for storage, expiry in [ "KT", "Exp: 18-09-26 17:50 KT"; "", "Exp: 18-09-26 17:50" ] do
+                test $"the label prints the storage condition \"%s{storage}\" after the expiry" {
+                    let sc = { VtgmCases.scenarioOf VtgmCases.cases.Head with StorageCondition = storage }
+
+                    match [ sc ] |> VtgmCases.create with
+                    | Ok [| doc |] -> (doc |> Vtgm.labelOf).Expiry |> Expect.equal "the expiry" expiry
+                    | other -> failtest $"expected one protocol, got %A{other}"
+                }
+
+            test "the label without a shelf life prints Exp: only" {
+                let sc = { VtgmCases.scenarioOf VtgmCases.cases.Head with ShelfLife = None }
+
+                match [ sc ] |> VtgmCases.create with
+                | Ok [| doc |] -> (doc |> Vtgm.labelOf).Expiry |> Expect.equal "no expiry" "Exp:"
+                | other -> failtest $"expected one protocol, got %A{other}"
+            }
+
+            // The same preparation of 0,1 mg from a product of 0,5 mg/mL, with the units of the rule and the product
+            // varied.
+            let microg = Units.Mass.microGram
+
+            let strengthCases =
+                [
+                    (1N / 10N, VtgmCases.mg), (1N / 2N, VtgmCases.mg), (0.1m, "mg", 0.5m, "mg")
+                    (1N / 10N, VtgmCases.mg), (500N, microg), (0.1m, "mg", 500m, "microg")
+                    (100N, microg), (1N / 2N, VtgmCases.mg), (100m, "microg", 0.5m, "mg")
+                ]
+
+            for (qty, qtyUnit), (strength, strengthUnit), expected in strengthCases do
+                let _, u1, _, u2 = expected
+
+                test $"a quantity in %s{u1} and a product strength in %s{u2} each keep their own unit" {
+                    let case =
+                        { VtgmCases.cases.Head with
+                            Quantity = qty |> ValueUnit.singleWithUnit qtyUnit
+                            Strength =
+                                strength
+                                |> ValueUnit.singleWithUnit (strengthUnit |> ValueUnit.per VtgmCases.mL)
+                        }
+
+                    match [ VtgmCases.scenarioOf case ] |> VtgmCases.create with
+                    | Ok [| doc |] ->
+                        (doc.Quantity, doc.QuantityUnit, doc.ProductAmount, doc.ProductUnit)
+                        |> Expect.equal "the quantity and the strength with their units" expected
+
+                        doc.ProductVolume |> Expect.equal "the same product volume" 0.2m
+                    | other -> failtest $"expected one protocol, got %A{other}"
+                }
+
+            test "a quantity of 0,0001 g is not rounded to 0, in the document and on the label" {
+                let case =
+                    { VtgmCases.cases.Head with Quantity = (1N / 10000N) |> ValueUnit.singleWithUnit Units.Mass.gram }
+
+                match [ VtgmCases.scenarioOf case ] |> VtgmCases.create with
+                | Ok [| doc |] ->
+                    (doc.Quantity, doc.QuantityUnit, (doc |> Vtgm.labelOf).Substance)
+                    |> Expect.equal "the quantity in gram" (0.0001m, "g", "alprostadil 0,0001 g")
+                | other -> failtest $"expected one protocol, got %A{other}"
+            }
+
+            test "an order plan without continuous medication is refused" {
+                []
+                |> VtgmCases.create
+                |> Expect.equal
+                    "no orders"
+                    (PharmacyDocumentError.NoOrders PharmacyDocumentKind.ContinuousMedication
+                     |> Error)
+            }
+
+            test "an incomplete order is refused" {
+                [ Fixtures.infusion.Value ]
+                |> VtgmCases.create
+                |> Expect.equal
+                    "the incomplete order"
+                    (PharmacyDocumentError.IncompleteOrders [| Fixtures.infusion.Value.Name |]
+                     |> Error)
+            }
+        ]
+
+
+[<Tests>]
+let preparationPartsTests =
+    let line = Vtgm.PreparationPart.Line
+    let step = Vtgm.PreparationPart.Step
+
+    testList
+        "Vtgm.preparationParts"
+        [
+            test "a text with the bullets inline gives the first line and a step for each bullet" {
+                "WERK ASEPTISCH met achtergrond klasse D • Trek de morfine op. • Vul aan met glucose 10% • Meng."
+                |> Vtgm.preparationParts
+                |> Expect.equal
+                    "a line and three steps"
+                    [
+                        line "WERK ASEPTISCH met achtergrond klasse D"
+                        step "Trek de morfine op."
+                        step "Vul aan met glucose 10%"
+                        step "Meng."
+                    ]
+            }
+
+            test "a text with line breaks gives a line for each line before the first bullet" {
+                "WERK ASEPTISCH\r\nLINE CLEARANCE? JA/NEE\n• Trek op\nin een spuit.\n• Meng"
+                |> Vtgm.preparationParts
+                |> Expect.equal
+                    "two lines and two steps"
+                    [
+                        line "WERK ASEPTISCH"
+                        line "LINE CLEARANCE? JA/NEE"
+                        step "Trek op in een spuit."
+                        step "Meng"
+                    ]
+            }
+
+            test "a text without bullets gives lines only" {
+                "Trek op\nMeng"
+                |> Vtgm.preparationParts
+                |> Expect.equal "lines" [ line "Trek op"; line "Meng" ]
+            }
+
+            test "an empty text gives nothing" { "" |> Vtgm.preparationParts |> Expect.isEmpty "nothing" }
+        ]
+
+
+[<Tests>]
+let syringesOfTests =
+    let mLPerHour = Units.Volume.milliLiter |> ValueUnit.per Units.Time.hour
+    let rate r = r |> ValueUnit.singleWithUnit mLPerHour
+    let volume v = v |> ValueUnit.singleWithUnit Units.Volume.milliLiter
+
+    testList
+        "Vtgm.syringesOf"
+        [
+            test "0,5 mL/hour in 12 mL gives 1 syringe" {
+                Vtgm.syringesOf (rate (1N / 2N)) (volume 12N) |> Expect.equal "one" (Some 1)
+            }
+
+            test "2 mL/hour in 12 mL gives 4 syringes" {
+                Vtgm.syringesOf (rate 2N) (volume 12N) |> Expect.equal "four" (Some 4)
+            }
+
+            test "a rate just above 0,5 mL/hour in 12 mL gives 2 syringes" {
+                Vtgm.syringesOf (rate (501N / 1000N)) (volume 12N)
+                |> Expect.equal "two" (Some 2)
+            }
+
+            test "a rate in mL/day is converted to mL/hour" {
+                Vtgm.syringesOf
+                    (48N
+                     |> ValueUnit.singleWithUnit (Units.Volume.milliLiter |> ValueUnit.per Units.Time.day))
+                    (volume 12N)
+                |> Expect.equal "four" (Some 4)
+            }
+
+            test "a rate of 0 gives at least 1 syringe" {
+                Vtgm.syringesOf (rate 0N) (volume 12N) |> Expect.equal "one" (Some 1)
+            }
+
+            test "a volume of 0 gives None" { Vtgm.syringesOf (rate 2N) (volume 0N) |> Expect.isNone "none" }
+
+            test "a rate with two values gives None" {
+                Vtgm.syringesOf ([| 1N; 2N |] |> ValueUnit.withUnit mLPerHour) (volume 12N)
+                |> Expect.isNone "none"
             }
         ]
