@@ -54,7 +54,7 @@ browser profile: one way, no reply on the same post, no error path.
 | Edge | In the code | Where |
 |------|-------------|-------|
 | C4 | `POST /stub/launch` answers a `302` to `/#/session?launch=…`; the Launch travels in the URL hash and never reaches the Server as a request | `Server.fs`, `StubLaunch` in `ServerApi.StubAdapters.fs` |
-| C5 | the members of `IServerApi` under `/api/…` (`processLaunch`, `processSession`, `processSigning`, and the five computing members), plus `GET /callback` | `Shared/Api.fs`, `Server.fs` |
+| C5 | the members of `IServerApi` under `/api/…` (`processLaunch`, `processSession`, `processSigning`, `processPharmacy`, and the five computing members), plus `GET /callback` | `Shared/Api.fs`, `Server.fs` |
 | C3 | `GET /authorize` on the same host: the stub IdentityProvider issues a one-time code for the identity chosen on the stub page and redirects to `/callback` | `Server.fs` |
 | C6 | `IdentityProviderPort.redeem`, called inside the callback; the stub answers from its code store | `ServerApi.Ports.fs`, `StubDirectory` |
 | C7 | `UserRegistryPort.standing`, asked at the callback, again when a PIN is supplied, and again at every signature | `ServerApi.Ports.fs`, `StubDirectory` |

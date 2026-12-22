@@ -100,6 +100,9 @@ module CompositionRoot =
 
             processSigning = Compute.logged env "signing" SigningCommand.toString (SigningCommand.processCmd env cookie)
 
+            processPharmacy =
+                Compute.logged env "pharmacy" PharmacyCommand.toString (PharmacyCommand.processCmd env cookie)
+
             // Admin commands read no session cookie, return no notice and run before the resources are loaded.
             processAdmin = Compute.logged env "admin" AdminCommand.toString (AdminCommand.processCmd env)
 

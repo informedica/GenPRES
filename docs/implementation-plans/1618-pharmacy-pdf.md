@@ -387,17 +387,22 @@ About 120 lines; SQL counts as shipped code.
 
 ### Step 12: the pharmacy commands of the API (Shared, server)
 
-About 160 lines.
+About 200 lines.
 
-- Shared `Types.fs`: `PharmacySet`, `PharmacyPdf`, `PharmacySendRecord` and `PharmacyRefusal`. Shared `Api.fs`:
+- Shared `Types.fs`: `PharmacySet`, `PharmacyPdf`, `PharmacySendRecord`, `PharmacyValue` and `PharmacyRefusal`.
+  `PharmacyValue` names the missing value of an order, so that the client can translate it. Shared `Api.fs`:
   `PharmacyCommand` (preview and send, with a confirmation flag), `PharmacyResponse` and `processPharmacy`.
 - `ServerApi.Commands.fs`: `PharmacyCommand.processCmd` answers only for the signed version that the session in the
   cookie shows, and refuses a version of a patient without an identity. A second send of a set for a version without
   the confirmation is refused with the earlier sends. A send that the pharmacy accepted but that cannot be recorded is
-  logged, and the user still gets the answer that the documents were sent.
+  logged, and the user still gets the answer that the documents were sent. While the rules are not loaded, both
+  commands are refused, because the PICU letter would be printed without its advice.
+- A Reader may preview and send, like a prescriber: only signing is limited to prescribers, and only a signed version
+  can be sent. The user decided this in the review of this step.
 - The server passes the solution rules that apply to the patient of the version to the PICU letter, with
-  `Api.filterSolutionRules` of GenFORM.
-- AppEnv gets the product labels and the clocks (`productLabel`, `now`, `utcNow`), which `ServerApi.Adapters.fs` sets.
+  `Api.filterSolutionRules` of GenFORM. AppEnv gets the field `solutionRules` for this.
+- AppEnv gets the product labels, the clock and the hospital time (`productLabel`, `utcNow`, `localTime`), which
+  `ServerApi.Adapters.fs` sets. The documents print the print time and the signing time in the hospital time zone.
   `productLabel` looks up the G-Standaard label of a GPK in ZIndex, not the label of the GenFORM product, which is the
   hospital name when that differs from the G-Standaard name. `ServerApi.CompositionRoot.fs` adds `processPharmacy` to
   the server API. The hand-built AppEnv records in `StubAdapterTests.fs` and in `pharmacyCommandTests` get the fields.

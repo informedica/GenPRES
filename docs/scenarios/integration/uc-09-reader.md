@@ -58,6 +58,10 @@ Prescriber, because it rides on any computing reply whose token is the Session's
 nothing. And C's Session is a full Session in every other way: it supersedes C's other
 Sessions, it holds an OpenedToken and a key thumbprint, and `OpenVersion` works.
 
+**A Reader may send to the pharmacy.** `processPharmacy` does not check the Role. It sends only the
+signed version the Session shows, so a Reader can only send what a Prescriber signed. The send is
+recorded with the name of the Reader.
+
 ## Not built
 
 The audit of the refusal (Rule 46).
