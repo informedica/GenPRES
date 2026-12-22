@@ -2349,6 +2349,26 @@ module Tests =
                             ]
 
 
+                        testList
+                            "toStringKg"
+                            [
+                                for weight, text in
+                                    [
+                                        WeightValue.weightInKg 10.5m, "10,5 kg"
+                                        WeightValue.weightInKg 10m, "10 kg"
+                                        WeightValue.weightInKg 12.345m, "12,3 kg"
+                                        WeightValue.weightInKg 104.6m, "105 kg"
+                                        WeightValue.weightInGram 2400m, "2,4 kg"
+                                        WeightValue.weightInGram 850m, "0,85 kg"
+                                    ] do
+                                    test $"%A{weight} is %s{text}" {
+                                        weight
+                                        |> WeightValue.toStringKg
+                                        |> Expect.equal "kg, at least 3 significant digits" text
+                                    }
+                            ]
+
+
                         test "value cannot exceed 300 kg" {
                             let dto = WeightValue.Dto.dto ()
                             dto.Weight <- 500m

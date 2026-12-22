@@ -1643,3 +1643,303 @@ let picuAdviceTests =
                 |> Expect.equal "the lipid and the vitamins" [ "5 ml/kg"; "" ]
             }
         ]
+
+
+/// The orders of the PICU TPN letter example of 17-9-2026.
+module LetterCases =
+
+    let nutrition category rate components =
+        OrderCategory.Nutrition category,
+        components
+        |> OverviewCases.solution "oplossing" rate
+        |> OverviewCases.scenarioOf
+
+
+    /// 1200 mL at 50 mL/hour.
+    let tpn =
+        lazy
+            ([ "NaCl 3%", 60N; "KCl 7,4%", 20N; "Samenstelling C", 100N; "gluc 10%", 1020N ]
+             |> nutrition NutritionCategory.TPN 50N)
+
+
+    /// 70 mL at 3 mL/hour.
+    let lipids =
+        lazy
+            ([ "Intralipid 20%", 50N; "Vitintra Infant", 10N; "Soluvit", 10N ]
+             |> nutrition NutritionCategory.Lipid 3N)
+
+
+    /// 60 mL at 2,5 mL/hour.
+    let electrolytes =
+        lazy
+            ([ "CaCl2 3,3%", 5N; "MgCl2 10%", 5N; "gluc 10%", 50N ]
+             |> nutrition NutritionCategory.ElectrolyteGlucose (5N / 2N))
+
+
+    /// Makes the letter for the patient data, with the solution rules of Samenstelling C.
+    let createFor data scenarios =
+        { planOf scenarios with PatientData = data }
+        |> PicuTpn.create
+            PicuCases.rulesC
+            ProtocolCases.printedAt
+            ProtocolCases.identity
+            1
+            "Dr. Test"
+            ProtocolCases.signedAt
+
+
+    let ofWeight kg = PatientData.unknown |> SamplePatients.withWeightInKg kg
+
+
+    /// Makes the letter for a patient of 10 kg. Fails the test when the letter is refused.
+    let create scenarios =
+        scenarios
+        |> createFor (ofWeight 10m)
+        |> Result.defaultWith (fun e -> failtest $"no letter: %A{e}")
+
+
+    /// The rate, the rows with a volume and the total of a part.
+    let printed (part: PicuTpn.PicuPart) =
+        part.Rate,
+        part.Rows
+        |> List.filter (fun row -> row.Volume > 0m)
+        |> List.map (fun row -> row.Label, row.Volume),
+        part.Total
+
+
+[<Tests>]
+let picuLetterTests =
+    testList
+        "PicuTpn.create"
+        [
+            test "a TPN with Samenstelling C gives BAXA 2 with the volumes, the rates and the totals of the orders" {
+                let doc =
+                    [
+                        LetterCases.tpn.Value
+                        LetterCases.lipids.Value
+                        LetterCases.electrolytes.Value
+                        OrderCategory.Medication, solvedInfusion.Value
+                        OverviewCases.nutrition NutritionCategory.ContinuousFlush OverviewCases.arterial
+                        OverviewCases.nutrition NutritionCategory.DiscontinuousFlush OverviewCases.peripheral
+                    ]
+                    |> LetterCases.create
+
+                doc.Form |> Expect.equal "BAXA 2" PicuTpn.PicuForm.Baxa2
+
+                doc.Nutrition
+                |> List.map LetterCases.printed
+                |> Expect.equal
+                    "block A"
+                    [
+                        (Some 50m,
+                         [
+                             "NaCl 3% (0,5 mmol/ml)", 60m
+                             "KCl 7,4 % (1 mmol/ml)", 20m
+                             "Samenstelling C", 100m
+                             "glucose 10%", 1020m
+                         ],
+                         1200m)
+                    ]
+
+                doc.Lipids
+                |> List.map LetterCases.printed
+                |> Expect.equal
+                    "block B"
+                    [
+                        (Some 3m, [ "Intralipid 20%", 50m; "Vitintra Infant", 10m; "Soluvit N", 10m ], 70m)
+                    ]
+
+                doc.Electrolytes
+                |> List.map LetterCases.printed
+                |> Expect.equal
+                    "block C"
+                    [
+                        (Some 2.5m,
+                         [
+                             "CaCl2 3,3% (0,225 mmol/ml)", 5m
+                             "MgCl2 10% (0,5 mmol/ml)", 5m
+                             "glucose 10%", 50m
+                         ],
+                         60m)
+                    ]
+
+                (doc.TotalVolume, doc |> PicuTpn.volumePerKg)
+                |> Expect.equal "1200 + 70 + 60 mL without the medication and the flushes, for 10 kg" (1330m, Some 133m)
+
+                (doc.Identity, doc.PatientData, doc.Prescriber, doc.PrintedAt, doc.VersionNo, doc.SignedAt)
+                |> Expect.equal
+                    "the patient and the version"
+                    (ProtocolCases.identity,
+                     LetterCases.ofWeight 10m,
+                     "Dr. Test",
+                     ProtocolCases.printedAt,
+                     1,
+                     ProtocolCases.signedAt)
+            }
+
+            test "the rows have the advice of the solution rules, also a row without a component" {
+                let doc = [ LetterCases.tpn.Value ] |> LetterCases.create
+
+                doc.Nutrition
+                |> List.collect _.Rows
+                |> List.map (fun row -> row.Label, row.Advice.Day1, row.Advice.Day2, row.Advice.Day3, row.Volume)
+                |> Expect.equal
+                    "the fixed rows, the glucose rows and two empty rows"
+                    [
+                        "NaCl 3% (0,5 mmol/ml)", "5 - 7 ml/kg", "6 ml/kg", "6 ml/kg", 60m
+                        "KCl 7,4 % (1 mmol/ml)", "1 - 3 ml/kg", "1,5 ml/kg", "1,5 ml/kg", 20m
+                        "Samenstelling C", "10 ml/kg", "20 ml/kg", "25 ml/kg", 100m
+                        "glucose 10%", "65 - 80 ml/kg", "", "", 1020m
+                        "glucose 20%", "", "50 - 65 ml/kg", "", 0m
+                        "glucose 30%", "", "", "40 ml/kg", 0m
+                        "", "", "", "", 0m
+                        "", "", "", "", 0m
+                    ]
+            }
+
+            test "a block without an order has the fixed rows without a volume and without a rate" {
+                let doc = [ LetterCases.tpn.Value ] |> LetterCases.create
+
+                (doc.Lipids @ doc.Electrolytes |> List.map LetterCases.printed, doc.Lipids.Head.Rows |> List.map _.Label)
+                |> Expect.equal
+                    "no volumes; the row of the lipid has the name of the first lipid"
+                    ([ None, [], 0m; None, [], 0m ], [ "Intralipid 20%"; "Vitintra Infant"; "Soluvit N" ])
+            }
+
+            test "each of two orders in a block has its own part" {
+                let glucose =
+                    [ ("gluc 10%", 120N) ]
+                    |> LetterCases.nutrition NutritionCategory.ElectrolyteGlucose 5N
+
+                [ LetterCases.electrolytes.Value; glucose ]
+                |> LetterCases.create
+                |> fun doc -> doc.Electrolytes |> List.map LetterCases.printed
+                |> Expect.equal
+                    "two parts, each with its own rate and total"
+                    [
+                        (Some 2.5m,
+                         [
+                             "CaCl2 3,3% (0,225 mmol/ml)", 5m
+                             "MgCl2 10% (0,5 mmol/ml)", 5m
+                             "glucose 10%", 50m
+                         ],
+                         60m)
+                        (Some 5m, [ ("glucose 10%", 120m) ], 120m)
+                    ]
+            }
+
+            test "a component without a fixed row takes a spare row, and gets a new row when the spare rows are full" {
+                let spareRows components =
+                    components
+                    |> LetterCases.nutrition NutritionCategory.TPN 50N
+                    |> List.singleton
+                    |> LetterCases.create
+                    |> _.Nutrition
+                    |> List.collect _.Rows
+                    |> List.skip 6
+                    |> List.map (fun row -> row.Label, row.Volume)
+
+                [ "gluc 15%", 200N; "Samenstelling C", 1000N ]
+                |> spareRows
+                |> Expect.equal "a spare row and an empty row" [ "gluc 15%", 200m; "", 0m ]
+
+                [ "water", 100N; "Samenstelling C", 1000N; "gluc 15%", 50N; "Peditrace", 10N ]
+                |> spareRows
+                |> Expect.equal "three rows" [ "water", 100m; "gluc 15%", 50m; "Peditrace", 10m ]
+            }
+
+            test "a TPN without a protein solution is in block C" {
+                let doc =
+                    [
+                        [ "NaCl 3%", 60N; "KCl 7,4%", 20N; "gluc 10%", 1020N ]
+                        |> LetterCases.nutrition NutritionCategory.TPN 50N
+                    ]
+                    |> LetterCases.create
+
+                (doc.Form,
+                 doc.Nutrition |> List.map LetterCases.printed,
+                 doc.Electrolytes |> List.map LetterCases.printed)
+                |> Expect.equal
+                    "the form for 10 kg, block A empty"
+                    (PicuTpn.PicuForm.Baxa2,
+                     [ (None, [], 0m) ],
+                     [
+                         (Some 50m,
+                          [
+                              "NaCl 3% (0,5 mmol/ml)", 60m
+                              "KCl  (7,4%) (1 mmol/ml)", 20m
+                              "glucose 10%", 1020m
+                          ],
+                          1100m)
+                     ])
+            }
+
+            test "Nutriflex gives the adult form with two parts, both with the rate, and NaCl in the first part only" {
+                let doc =
+                    [
+                        [
+                            "Nutriflex 70/240", 1000N
+                            "Peditrace", 15N
+                            "gluc 10%", 100N
+                            "NaCl 3%", 20N
+                        ]
+                        |> LetterCases.nutrition NutritionCategory.TPN 50N
+                    ]
+                    |> LetterCases.create
+
+                (doc.Form, doc.Nutrition |> List.map LetterCases.printed)
+                |> Expect.equal
+                    "Nutriflex, then Peditrace and glucose; the form follows from Nutriflex, not from 10 kg"
+                    (PicuTpn.PicuForm.Adult,
+                     [
+                         Some 50m, [ "Nutriflex 70/240 speciaal", 1000m; "NaCl 3%", 20m ], 1020m
+                         Some 50m, [ "Peditrace", 15m; "glucose 10%", 100m ], 115m
+                     ])
+            }
+
+            test "a patient without a weight is refused without a protein solution only" {
+                let formFor scenarios = scenarios |> LetterCases.createFor PatientData.unknown
+
+                [ LetterCases.lipids.Value ]
+                |> formFor
+                |> Expect.equal "no weight" (Error PharmacyDocumentError.NoWeight)
+
+                [ LetterCases.tpn.Value ]
+                |> formFor
+                |> Result.map (fun doc -> doc.Form, doc |> PicuTpn.volumePerKg)
+                |> Expect.equal "the form of the protein solution" (Ok(PicuTpn.PicuForm.Baxa2, None))
+            }
+
+            test "the fluid intake has the volume per day of a continuous order, not the volume of the syringe" {
+                [ OverviewCases.nutrition NutritionCategory.ElectrolyteGlucose solvedInfusion ]
+                |> LetterCases.createFor (LetterCases.ofWeight 9.6m)
+                |> Result.map (fun doc ->
+                    doc.Electrolytes |> List.map (fun part -> part.Rate, part.Total),
+                    doc.TotalVolume,
+                    doc |> PicuTpn.volumePerKg
+                )
+                |> Expect.equal
+                    "50 mL at 1,8 mL/hour is 43,2 mL per day; 4,5 mL/kg is rounded up"
+                    (Ok([ (Some 1.8m, 50m) ], 43.2m, Some 5m))
+            }
+
+            test "a plan with medication and enteral feeding only is refused" {
+                [
+                    OrderCategory.Medication, solvedInfusion.Value
+                    OrderCategory.Nutrition NutritionCategory.EnteralFeeding, solvedInfusion.Value
+                ]
+                |> LetterCases.createFor (LetterCases.ofWeight 10m)
+                |> Expect.equal "no TPN" (Error(PharmacyDocumentError.NoOrders PharmacyDocumentKind.Tpn))
+            }
+
+            test "a lipid order that is not solved refuses the letter" {
+                [
+                    LetterCases.tpn.Value
+                    OrderCategory.Nutrition NutritionCategory.Lipid, Fixtures.infusion.Value
+                ]
+                |> LetterCases.createFor (LetterCases.ofWeight 10m)
+                |> Expect.equal
+                    "the generic of the order"
+                    (Error(PharmacyDocumentError.IncompleteOrders [| Fixtures.infusion.Value.Name |]))
+            }
+        ]

@@ -1,8 +1,10 @@
 namespace Informedica.GenOrder.Lib
 
-// The PICU TPN letter: the forms with their fixed rows, and the advice from the solution rules.
+// The PICU TPN letter: the forms with their fixed rows, the advice from the solution rules and the content from the
+// orders.
 
 open System
+open FsToolkit.ErrorHandling
 open Informedica.Utils.Lib.BCL
 open Informedica.GenUnits.Lib
 open Informedica.GenCore.Lib.Ranges
@@ -14,6 +16,9 @@ open Informedica.GenForm.Lib
 /// normal quantity to prepare, come from the solution rules; the other rows of a form are fixed.
 [<RequireQualifiedAccess>]
 module PicuTpn =
+
+    module CorePatientData = Informedica.GenCore.Lib.Patients.PatientData
+
 
     /// The form of the letter: one of the four BAXA forms, or the adult form.
     [<RequireQualifiedAccess>]
@@ -55,10 +60,10 @@ module PicuTpn =
         }
 
 
-    /// A part of a block of the letter: the rows of a single pump.
+    /// A part of a block of the letter, with the components of a single order.
     type PicuPart =
         {
-            /// The rate in mL per hour, rounded up to 1 decimal; None for a part without an order.
+            /// The rate in mL per hour, rounded up to 1 decimal; None for a part without a component.
             Rate: decimal option
             /// The fixed rows, followed by the spare rows.
             Rows: PicuRow list
@@ -89,7 +94,7 @@ module PicuTpn =
             /// The total fluid intake in 24 hours, in mL: the TPN, the lipids and the electrolyte and glucose
             /// solutions.
             TotalVolume: decimal
-            /// Block A: the TPN with a protein solution. The adult form has two parts.
+            /// Block A: the TPN with a protein solution. The adult form has two parts for each order.
             Nutrition: PicuPart list
             /// Block B: the lipids.
             Lipids: PicuPart list
@@ -115,7 +120,7 @@ module PicuTpn =
         {
             /// The fixed rows.
             Rows: PicuRowTemplate list
-            /// The number of spare rows below the fixed rows.
+            /// The least number of rows below the fixed rows, for components without a fixed row.
             Spare: int
         }
 
@@ -334,4 +339,141 @@ module PicuTpn =
                     [||] |> row (Some "glucose 10%") [ "gluc 10%" ]
                 ]
             Spare = 1
+        }
+
+
+    /// Fills the parts of a block with the components of a single solution, or makes the empty parts without a
+    /// solution. A component without a fixed row goes to a spare row of the first part, with its own name. A
+    /// component gets an extra row when the spare rows are full. A part with a component has the rate of the solution.
+    let fill (templates: PicuPartTemplate list) (solution: PharmacyDocument.ParenteralSolution option) =
+        let components = solution |> Option.map _.Components |> Option.defaultValue []
+
+        let componentOf (template: PicuRowTemplate) =
+            components
+            |> List.tryFind (fun cmp -> template.Names |> List.exists (String.equalsCapInsens cmp.Name))
+
+        let withoutRow =
+            components
+            |> List.except (templates |> List.collect _.Rows |> List.choose componentOf)
+
+        let spareRow label volume =
+            {
+                Label = label
+                Advice = adviceOfDays (fun _ -> "")
+                Volume = volume
+            }
+
+        templates
+        |> List.mapi (fun i part ->
+            let fixedRows =
+                part.Rows
+                |> List.map (fun template ->
+                    let cmp = template |> componentOf
+
+                    {
+                        Label =
+                            template.Label
+                            |> Option.orElse (cmp |> Option.map _.Name)
+                            |> Option.defaultValue (template.Names |> List.head)
+                        Advice = template.Advice
+                        Volume = cmp |> Option.map _.Volume |> Option.defaultValue 0m
+                    }
+                )
+
+            let spareRows =
+                if i = 0 then
+                    withoutRow |> List.map (fun cmp -> spareRow cmp.Name cmp.Volume)
+                else
+                    []
+
+            let emptyRows = List.replicate (max 0 (part.Spare - spareRows.Length)) (spareRow "" 0m)
+
+            let rows = fixedRows @ spareRows @ emptyRows
+            let total = rows |> List.sumBy _.Volume
+
+            {
+                Rate = solution |> Option.map _.Rate |> Option.filter (fun _ -> total > 0m)
+                Rows = rows
+                Total = total
+            }
+        )
+
+
+    /// Makes the parts of a block: the parts of the template for each solution, or the empty parts without a
+    /// solution.
+    let block templates solutions =
+        match solutions with
+        | [] -> None |> fill templates
+        | _ -> solutions |> List.collect (Some >> fill templates)
+
+
+    /// Returns the form of the first protein solution among the components; None without a protein solution.
+    let formOf (solution: PharmacyDocument.ParenteralSolution) =
+        solution.Components |> List.tryPick (_.Name >> formOfProtein)
+
+
+    /// Returns the weight in kg the orders are calculated with; None without a weight.
+    let weightInKg data =
+        data |> CorePatientData.weightInKg |> Option.bind PharmacyDocument.decimalOf
+
+
+    /// Returns the total fluid intake per kg in 24 hours, in whole mL; None without a weight.
+    let volumePerKg (doc: PicuTpnDocument) =
+        doc.PatientData
+        |> weightInKg
+        |> Option.map (fun kg -> Math.Round(doc.TotalVolume / kg, 0, MidpointRounding.AwayFromZero))
+
+
+    /// Makes the PICU TPN letter of an order plan at the time printedAt, for the patient with the identity and the
+    /// version with the number versionNo, signed by the prescriber at signedAt. The rules are the solution rules for
+    /// the patient; they give the advice and the glucose rows. The form follows from the first protein solution of
+    /// the TPN, otherwise from the weight. Refused with NoOrders for a plan without a TPN, lipid or electrolyte and
+    /// glucose order, with IncompleteOrders for an order that is not solved, with MissingValue for an order without a
+    /// value the letter needs, and with NoWeight when no TPN has a protein solution and the patient has no weight.
+    let create rules printedAt identity versionNo prescriber signedAt (plan: OrderPlan) =
+        result {
+            let! orders =
+                plan
+                |> PharmacyDocument.ordersOf PharmacyDocumentKind.Tpn
+                |> Result.map Array.toList
+
+            let! solutions =
+                orders
+                |> List.traverseResultM (fun (category, sc) ->
+                    sc
+                    |> PharmacyDocument.solutionOf
+                    |> Result.map (fun solution -> category, solution)
+                )
+
+            let ofCategory category =
+                solutions
+                |> List.filter (fst >> (=) (OrderCategory.Nutrition category))
+                |> List.map snd
+
+            let withProtein, withoutProtein =
+                NutritionCategory.TPN |> ofCategory |> List.partition (formOf >> Option.isSome)
+
+            let! form =
+                withProtein
+                |> List.tryPick formOf
+                |> Option.orElse (plan.PatientData |> weightInKg |> Option.map formOfWeight)
+                |> Result.requireSome PharmacyDocumentError.NoWeight
+
+            return
+                {
+                    Form = form
+                    Identity = identity
+                    PatientData = plan.PatientData
+                    Bed = ""
+                    Prescriber = prescriber
+                    PrintedAt = printedAt
+                    VersionNo = versionNo
+                    SignedAt = signedAt
+                    TotalVolume = solutions |> List.sumBy (snd >> _.PerDay)
+                    Nutrition = withProtein |> block (rules |> nutritionTemplate form)
+                    Lipids = NutritionCategory.Lipid |> ofCategory |> block [ rules |> lipidTemplate form ]
+                    Electrolytes =
+                        withoutProtein @ ofCategory NutritionCategory.ElectrolyteGlucose
+                        |> block [ electrolyteTemplate ]
+                }
         }
