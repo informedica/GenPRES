@@ -1282,3 +1282,364 @@ let overviewTests =
                     (Error(PharmacyDocumentError.IncompleteOrders [| Fixtures.infusion.Value.Name |]))
             }
         ]
+
+
+/// Solution rules with quantities per kg, and the texts of the rows of a form.
+module PicuCases =
+
+    open Informedica.GenCore.Lib.Ranges
+
+
+    let perKg = Units.Volume.milliLiter |> ValueUnit.per Units.Weight.kiloGram
+
+    let range u min max : MinMax =
+        let limit = Option.map (ValueUnit.singleWithUnit u >> Limit.inclusive)
+        { MinMax.empty with
+            Min = limit min
+            Max = limit max
+        }
+
+    let limit name min max =
+        { SolutionRule.DilutionLimit.create (DilutionTarget.Component name) with QuantityAdjust = range perKg min max }
+
+    /// A solution rule of the generic for the day. The limits of the diluent are on every diluent, as the rules are read.
+    let rule generic day diluents (min, max) limits : SolutionRule =
+        {
+            Id = HashId.empty
+            DataId = RuleDataId.empty
+            SourceText = ""
+            Generic = generic
+            Form = None
+            Route = "INTRAVENEUS"
+            Indication = None
+            GPKs = [||]
+            HPKs = [||]
+            DoseType = DoseType.Timed day
+            PatientCategory = PatientCategory.empty
+            Dose = MinMax.empty
+            AdjustUnit = Some Units.Weight.kiloGram
+            Diluents = diluents |> List.map (fun d -> Product.create d "" "" [||]) |> List.toArray
+            SolutionLimit = SolutionRule.SolutionLimit.empty
+            DilutionLimits =
+                [|
+                    yield! limits
+                    for d in diluents do
+                        limit d (Some min) (Some max)
+                |]
+            ShelfLife = None
+            StorageCondition = ""
+            MinPh = None
+            MaxPh = None
+            SameLine = [||]
+            NotSameLine = [||]
+            Notes = ""
+            PrepText = ""
+            AdminText = ""
+        }
+
+    /// The solution rules of Samenstelling C for a patient of 10 to 16 kg.
+    let rulesC =
+        let limits nacl kcl protein =
+            let limit name (min, max) = limit name (Some min) (Some max)
+            [ limit "NaCl 3%" nacl; limit "KCl 7,4%" kcl; limit "Samenstelling C" protein ]
+
+        let normal = 27N / 5N, 33N / 5N
+        let kcl = 27N / 20N, 33N / 20N
+
+        [|
+            limits (5N, 7N) (1N, 3N) (9N, 11N)
+            |> rule "Samenstelling C" "dag 1" [ "gluc 10%"; "gluc 5%" ] (65N, 80N)
+            limits normal kcl (18N, 22N)
+            |> rule "Samenstelling C" "dag 2" [ "gluc 20%"; "gluc 10%" ] (50N, 65N)
+            limits normal kcl (45N / 2N, 55N / 2N)
+            |> rule "Samenstelling C" "dag 3" [ "gluc 30%"; "gluc 10%" ] (36N, 44N)
+        |]
+
+    let texts (part: PicuTpn.PicuPartTemplate) =
+        part.Rows
+        |> List.map (fun r ->
+            r.Label |> Option.defaultValue (r.Names |> String.concat ", "),
+            [ r.Advice.Day1; r.Advice.Day2; r.Advice.Day3 ]
+        )
+
+    let none = [ ""; ""; "" ]
+
+
+[<Tests>]
+let picuFormTests =
+    let forms =
+        [
+            PicuTpn.PicuForm.Baxa1
+            PicuTpn.PicuForm.Baxa2
+            PicuTpn.PicuForm.Baxa3
+            PicuTpn.PicuForm.Baxa4
+            PicuTpn.PicuForm.Adult
+        ]
+
+    testList
+        "the PICU forms"
+        [
+            testList
+                "the form follows the protein solution"
+                [
+                    for name, form in
+                        [
+                            "NICU mix", PicuTpn.PicuForm.Baxa1
+                            "Samenstelling B", PicuTpn.PicuForm.Baxa1
+                            "Samenstelling C", PicuTpn.PicuForm.Baxa2
+                            "Samenstelling D", PicuTpn.PicuForm.Baxa3
+                            "Samenstelling E", PicuTpn.PicuForm.Baxa4
+                            "Nutriflex 70/240", PicuTpn.PicuForm.Adult
+                            "samenstelling c", PicuTpn.PicuForm.Baxa2
+                        ] do
+                        test name { name |> PicuTpn.formOfProtein |> Expect.equal "form" (Some form) }
+
+                    test "glucose is not a protein solution" {
+                        "gluc 10%" |> PicuTpn.formOfProtein |> Expect.isNone "no form"
+                    }
+                ]
+
+            testList
+                "the form follows the weight"
+                [
+                    for kg, form in
+                        [
+                            1.5m, PicuTpn.PicuForm.Baxa1
+                            6.9m, PicuTpn.PicuForm.Baxa1
+                            7m, PicuTpn.PicuForm.Baxa2
+                            15.9m, PicuTpn.PicuForm.Baxa2
+                            16m, PicuTpn.PicuForm.Baxa3
+                            30.9m, PicuTpn.PicuForm.Baxa3
+                            31m, PicuTpn.PicuForm.Baxa4
+                            50m, PicuTpn.PicuForm.Baxa4
+                            50.1m, PicuTpn.PicuForm.Adult
+                        ] do
+                        test $"%M{kg} kg" { kg |> PicuTpn.formOfWeight |> Expect.equal "form" form }
+                ]
+
+            test "each form has its title" {
+                forms
+                |> List.map PicuTpn.title
+                |> Expect.equal
+                    "titles"
+                    [
+                        "Patienten 2-6 kg: BAXA 1"
+                        "Patienten 7-15 kg: BAXA 2"
+                        "Patienten 16-30 kg: BAXA 3"
+                        "Patienten 31-50 kg: BAXA 4"
+                        "Patienten > 50 kg Volwassen schema"
+                    ]
+            }
+
+            test "each form has its fixed rows, with the names of the components they print, and its spare rows" {
+                let rowsOf (part: PicuTpn.PicuPartTemplate) =
+                    part.Rows |> List.map (fun r -> r.Label, r.Names), part.Spare
+
+                let nacl = Some "NaCl 3% (0,5 mmol/ml)", [ "NaCl 3%" ]
+                let kcl = Some "KCl 7,4 % (1 mmol/ml)", [ "KCl 7,4%" ]
+                let peditrace = Some "Peditrace", [ "Peditrace" ]
+                let glucose = Some "glucose 10%", [ "gluc 10%" ]
+
+                forms
+                |> List.map (fun form -> PicuTpn.nutritionTemplate form [||] |> List.map rowsOf)
+                |> Expect.equal
+                    "block A"
+                    [
+                        [ ([ nacl; kcl; (None, [ "NICU mix"; "Samenstelling B" ]) ], 2) ]
+                        [ ([ nacl; kcl; (None, [ "Samenstelling C" ]) ], 2) ]
+                        [ ([ nacl; kcl; (None, [ "Samenstelling D" ]); peditrace ], 2) ]
+                        [ ([ nacl; kcl; (None, [ "Samenstelling E" ]); peditrace ], 2) ]
+                        [
+                            ([ (Some "Nutriflex 70/240 speciaal", [ "Nutriflex 70/240" ]) ], 1)
+                            ([ peditrace; glucose ], 1)
+                        ]
+                    ]
+
+                let lipid =
+                    None,
+                    [
+                        "Intralipid 20%"
+                        "Intralipid 20% (incl vitintra)"
+                        "SMOF 20%"
+                        "SMOF 20% (incl vitintra)"
+                    ]
+
+                let vitintra = Some "Vitintra Infant", [ "Vitintra Infant" ]
+                let soluvit = Some "Soluvit N", [ "Soluvit"; "Soluvit N" ]
+
+                forms
+                |> List.map (fun form -> PicuTpn.lipidTemplate form [||] |> rowsOf)
+                |> Expect.equal
+                    "block B, without Soluvit on BAXA 1"
+                    (([ lipid; vitintra ], 0) :: List.replicate 4 ([ lipid; vitintra; soluvit ], 0))
+
+                PicuTpn.electrolyteTemplate
+                |> rowsOf
+                |> Expect.equal
+                    "block C"
+                    ([
+                        nacl
+                        Some "KCl  (7,4%) (1 mmol/ml)", [ "KCl 7,4%" ]
+                        Some "CaCl2 3,3% (0,225 mmol/ml)", [ "CaCl2 3,3%" ]
+                        Some "MgCl2 10% (0,5 mmol/ml)", [ "MgCl2 10%" ]
+                        glucose
+                     ],
+                     1)
+            }
+        ]
+
+
+[<Tests>]
+let picuAdviceTests =
+    testList
+        "the advice of the PICU TPN letter"
+        [
+            testList
+                "rangeText"
+                [
+                    for name, min, max, expected in
+                        [
+                            "10% below to 10% above a value gives the value", Some 9N, Some 11N, "10 ml"
+                            "a value with a decimal has a decimal comma", Some(27N / 20N), Some(33N / 20N), "1,5 ml"
+                            "a wider range gives the range", Some 65N, Some 80N, "65 - 80 ml"
+                            "a minimum equal to the maximum gives the value", Some 5N, Some 5N, "5 ml"
+                            "a maximum alone", None, Some 1N, "max 1 ml"
+                            "a minimum alone", Some 2N, None, "min 2 ml"
+                            "an empty range gives an empty text", None, None, ""
+                        ] do
+                        test name {
+                            PicuCases.range PicuCases.perKg min max
+                            |> PicuTpn.rangeText PicuCases.perKg
+                            |> Expect.equal "text" expected
+                        }
+
+                    test "a value in L/kg is written in ml" {
+                        PicuCases.range
+                            (Units.Volume.liter |> ValueUnit.per Units.Weight.kiloGram)
+                            (Some(9N / 1000N))
+                            (Some(11N / 1000N))
+                        |> PicuTpn.rangeText PicuCases.perKg
+                        |> Expect.equal "text" "10 ml"
+                    }
+                ]
+
+            test "a limit per kg and a limit without the weight are written together" {
+                { PicuCases.limit "Peditrace" None (Some 1N) with
+                    Quantity = PicuCases.range Units.Volume.milliLiter None (Some 15N)
+                }
+                |> PicuTpn.limitText
+                |> Expect.equal "text" "max 1 ml/kg; max 15 ml"
+            }
+
+            test "a limit without the weight is written alone" {
+                { PicuCases.limit "Peditrace" None None with
+                    Quantity = PicuCases.range Units.Volume.milliLiter (Some 15N) (Some 15N)
+                }
+                |> PicuTpn.limitText
+                |> Expect.equal "text" "15 ml"
+            }
+
+            test "the rules of day 1 and 3 are found by the dose text" {
+                let rules =
+                    [ "dag 1"; "dag 10"; "Dag 3"; "dag 3 en verder"; "" ]
+                    |> List.map (fun day -> PicuCases.rule "a" day [] (1N, 1N) [])
+                    |> List.toArray
+
+                let textsOf day =
+                    rules |> PicuTpn.rulesOfDay day |> Array.map (_.DoseType >> DoseType.getText)
+
+                textsOf 1 |> Expect.equal "day 1" [| "dag 1" |]
+                textsOf 2 |> Expect.equal "day 2" [||]
+                textsOf 3 |> Expect.equal "day 3" [| "Dag 3"; "dag 3 en verder" |]
+            }
+
+            test "block A of BAXA 2 has the values and the glucose of each day from the solution rules" {
+                PicuCases.rulesC
+                |> PicuTpn.nutritionTemplate PicuTpn.PicuForm.Baxa2
+                |> List.map (fun part -> PicuCases.texts part, part.Spare)
+                |> Expect.equal
+                    "the rows"
+                    [
+                        ([
+                            "NaCl 3% (0,5 mmol/ml)", [ "5 - 7 ml/kg"; "6 ml/kg"; "6 ml/kg" ]
+                            "KCl 7,4 % (1 mmol/ml)", [ "1 - 3 ml/kg"; "1,5 ml/kg"; "1,5 ml/kg" ]
+                            "Samenstelling C", [ "10 ml/kg"; "20 ml/kg"; "25 ml/kg" ]
+                            "glucose 10%", [ "65 - 80 ml/kg"; ""; "" ]
+                            "glucose 20%", [ ""; "50 - 65 ml/kg"; "" ]
+                            "glucose 30%", [ ""; ""; "40 ml/kg" ]
+                         ],
+                         2)
+                    ]
+            }
+
+            test "days with the same glucose share a row" {
+                [| "dag 1"; "dag 2" |]
+                |> Array.map (fun day -> PicuCases.rule "a" day [ "gluc 10%" ] (9N, 11N) [])
+                |> PicuTpn.glucoseRows
+                |> List.map (fun r -> r.Names, r.Advice.Day1, r.Advice.Day2, r.Advice.Day3)
+                |> Expect.equal "a single row" [ ([ "gluc 10%" ], "10 ml/kg", "10 ml/kg", "") ]
+            }
+
+            test "the rules of another protein solution give no advice and no glucose rows" {
+                PicuCases.rulesC
+                |> PicuTpn.nutritionTemplate PicuTpn.PicuForm.Baxa3
+                |> List.map PicuCases.texts
+                |> Expect.equal
+                    "the rows without advice"
+                    [
+                        [
+                            "NaCl 3% (0,5 mmol/ml)", PicuCases.none
+                            "KCl 7,4 % (1 mmol/ml)", PicuCases.none
+                            "Samenstelling D", PicuCases.none
+                            "Peditrace", PicuCases.none
+                        ]
+                    ]
+            }
+
+            test "the adult form has two parts, without advice when there are no solution rules" {
+                [||]
+                |> PicuTpn.nutritionTemplate PicuTpn.PicuForm.Adult
+                |> List.map (fun part -> PicuCases.texts part, part.Spare)
+                |> Expect.equal
+                    "the parts"
+                    [
+                        ([ ("Nutriflex 70/240 speciaal", PicuCases.none) ], 1)
+                        ([ "Peditrace", PicuCases.none; "glucose 10%", PicuCases.none ], 1)
+                    ]
+            }
+
+            test "the adult form takes the advice of its fixed rows from the solution rule of Nutriflex" {
+                [|
+                    PicuCases.rule
+                        "Nutriflex 70/240"
+                        "dag 1"
+                        [ "gluc 10%" ]
+                        (9N, 11N)
+                        [
+                            PicuCases.limit "Nutriflex 70/240" (Some 18N) (Some 22N)
+                            PicuCases.limit "Peditrace" None (Some 1N)
+                        ]
+                |]
+                |> PicuTpn.nutritionTemplate PicuTpn.PicuForm.Adult
+                |> List.map PicuCases.texts
+                |> Expect.equal
+                    "the advice for day 1"
+                    [
+                        [ ("Nutriflex 70/240 speciaal", [ "20 ml/kg"; ""; "" ]) ]
+                        [
+                            "Peditrace", [ "max 1 ml/kg"; ""; "" ]
+                            "glucose 10%", [ "10 ml/kg"; ""; "" ]
+                        ]
+                    ]
+            }
+
+            test "block B takes the advice from the solution rule of the lipid" {
+                [|
+                    PicuCases.rule "SMOF 20%" "dag 1" [] (1N, 1N) [ PicuCases.limit "SMOF 20%" (Some 5N) (Some 5N) ]
+                |]
+                |> PicuTpn.lipidTemplate PicuTpn.PicuForm.Baxa1
+                |> _.Rows
+                |> List.map _.Advice.Day1
+                |> Expect.equal "the lipid and the vitamins" [ "5 ml/kg"; "" ]
+            }
+        ]
