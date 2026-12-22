@@ -205,8 +205,19 @@ let protocolPdfTests =
                 alprostadil.Value |> linesOf |> Expect.contains "the weight" "2500 gram"
             }
 
-            test "a patient without a weight gives an empty weight" {
-                PatientData.unknown |> PharmacyLayout.weightText |> Expect.equal "no weight" ""
+            test "the weight is written with the given function, and is empty without a weight" {
+                let data = PatientData.unknown |> SamplePatients.withWeightInKg 2.5m
+
+                data
+                |> PharmacyLayout.weightText WeightValue.toStringGram
+                |> Expect.equal "gram" "2500 gram"
+                data
+                |> PharmacyLayout.weightText WeightValue.toStringKg
+                |> Expect.equal "kg" "2,5 kg"
+
+                PatientData.unknown
+                |> PharmacyLayout.weightText WeightValue.toStringKg
+                |> Expect.equal "no weight" ""
             }
 
             for volume, expected in

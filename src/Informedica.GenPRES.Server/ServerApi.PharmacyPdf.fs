@@ -132,6 +132,14 @@ module PharmacyLayout =
     let bold (p: Paragraph) = p.Format.Font.Bold <- true
 
 
+    /// Makes a paragraph italic.
+    let italic (p: Paragraph) = p.Format.Font.Italic <- true
+
+
+    /// Centres a paragraph.
+    let centre (p: Paragraph) = p.Format.Alignment <- ParagraphAlignment.Center
+
+
     /// Aligns a paragraph to the right.
     let right (p: Paragraph) = p.Format.Alignment <- ParagraphAlignment.Right
 
@@ -150,6 +158,10 @@ module PharmacyLayout =
     let number = Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision -1
 
 
+    /// Writes a number rounded to a whole number, a half away from zero.
+    let wholeNumber (value: decimal) = Math.Round(value, 0, MidpointRounding.AwayFromZero) |> number
+
+
     /// Splits a volume with at most 2 decimals into the whole mL and the hundredths of a mL in two digits: 0,2 mL
     /// gives "0" and "20".
     let splitVolume (volume: decimal) =
@@ -157,10 +169,10 @@ module PharmacyLayout =
         $"%M{whole}", $"%02i{int ((volume - whole) * 100m)}"
 
 
-    /// Returns the weight the orders are calculated with, in whole gram; an empty string without a weight.
-    let weightText (data: PatientData) =
+    /// Returns the weight the orders are calculated with, as text made by toText; an empty string without a weight.
+    let weightText toText (data: PatientData) =
         data.Weight.Calculation
-        |> Option.map (Source.value >> _.Weight >> WeightValue.toStringGram)
+        |> Option.map (Source.value >> _.Weight >> toText)
         |> Option.defaultValue ""
 
 
@@ -186,3 +198,14 @@ module PharmacyLayout =
         section.PageSetup.RightMargin <- mm margin
         section.PageSetup.TopMargin <- mm 20.0
         document
+
+
+    /// Adds the text at the top of the pages. The first page has the patient in its own header; every next page has the
+    /// name and the number of the patient at the top.
+    let addPageHeaders (identity: PharmacyDocument.PatientIdentity) (section: Section) =
+        section.PageSetup.HeaderDistance <- mm 8.0
+        section.PageSetup.DifferentFirstPageHeaderFooter <- true
+        section.Headers.FirstPage.AddParagraph "GenPRES" |> ignore
+
+        section.Headers.Primary.AddParagraph $"GenPRES - Patient: %s{identity.Name} - Nummer: %s{identity.Id}"
+        |> ignore

@@ -338,9 +338,17 @@ About 110 lines.
 
 About 160 lines.
 
-- `PicuTpnPdf.render`: the header with the weight from `WeightValue.toStringKg`, the three blocks with their advice
-  columns, and the footer with answers over two columns.
-- Tests: each form renders to PDF bytes, the render checks moved from `picuTpnTests`.
+- `ServerApi.PicuTpnPdf.fs`: `PicuTpnPdf.render`: the header with the weight from
+  `WeightValue.toStringKg`, the three blocks with their advice columns, and the questions with their answers over two
+  columns.
+- The captions differ from the prototype. The volumes are those of the prepared bag or syringe, so their caption is
+  "hoeveelheid in ml" and not "per 24 uur". Each advice prints its own unit, so the caption is "advies" without a unit.
+  The captions are the first row of the table, so that every page starts with them.
+- `PharmacyLayout` gets what the letter shares with the parenteral overview: `addPageHeaders` with the patient on every
+  next page and `wholeNumber` for the total fluid intake. `weightText` takes the function that writes the weight, gram
+  for the NICU and kg for the PICU.
+- Tests: each form renders to a PDF of a single page, the texts of the header and of the table, and a letter of two
+  pages.
 - Step 9 closes #1543: with it, the content tests of the preparation protocol, the parenteral overview and the PICU
   letter are the scenarios that #1543 asks for.
 

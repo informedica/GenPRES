@@ -6,6 +6,7 @@ open MigraDoc.DocumentObjectModel
 open MigraDoc.DocumentObjectModel.Shapes
 open MigraDoc.DocumentObjectModel.Tables
 open PdfSharp.Drawing
+open Informedica.GenCore.Lib.Patients
 open Informedica.GenOrder.Lib
 
 
@@ -93,7 +94,8 @@ module PreparationProtocolPdf =
         row3 |> write 'B' 1 plain "nummer:"
         row3 |> write 'D' 3 bold doc.Identity.Id
         row3 |> write 'H' 1 plain "gewicht:"
-        row3 |> write 'J' 1 bold (doc.PatientData |> weightText)
+        row3
+        |> write 'J' 1 bold (doc.PatientData |> weightText WeightValue.toStringGram)
         row3 |> write 'M' 1 plain "pieper:"
 
 
@@ -141,7 +143,7 @@ module PreparationProtocolPdf =
         diluent |> writeVolume (doc |> PreparationProtocol.preparedDiluentVolume)
 
         let advice (p: Paragraph) =
-            p.Format.Font.Italic <- true
+            italic p
             p.Format.Font.Color <- Colors.Gray
 
         let total = addRow ()

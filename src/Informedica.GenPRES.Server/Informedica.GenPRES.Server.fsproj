@@ -18,6 +18,7 @@
     <Compile Include="ServerApi.PharmacyPdf.fs" />
     <Compile Include="ServerApi.PreparationProtocolPdf.fs" />
     <Compile Include="ServerApi.ParenteralOverviewPdf.fs" />
+    <Compile Include="ServerApi.PicuTpnPdf.fs" />
     <Compile Include="ServerApi.Mappers.Patient.fs" />
     <Compile Include="ServerApi.Mappers.Order.fs" />
     <Compile Include="ServerApi.Mappers.OrderContext.fs" />

@@ -2,9 +2,9 @@ namespace ServerApi
 
 // The PDF of a parenteral overview.
 
-open System
 open MigraDoc.DocumentObjectModel
 open MigraDoc.DocumentObjectModel.Tables
+open Informedica.GenCore.Lib.Patients
 open Informedica.GenOrder.Lib
 
 
@@ -54,7 +54,8 @@ module ParenteralOverviewPdf =
 
         let row4 = table.AddRow()
         row4 |> writeAt 0 0 plain "Gewicht:"
-        row4 |> writeAt 1 0 plain (doc.PatientData |> weightText)
+        row4
+        |> writeAt 1 0 plain (doc.PatientData |> weightText WeightValue.toStringGram)
         row4 |> writeAt 2 0 plain "Naam arts:"
         row4 |> writeAt 3 0 plain doc.Prescriber
         row4 |> writeAt 4 0 plain "Paraaf:"
@@ -93,13 +94,12 @@ module ParenteralOverviewPdf =
     /// Adds the row with the captions of the columns and the total fluid intake in whole mL. Every page
     /// starts with this row.
     let addCaptions (doc: ParenteralOverview.OverviewDocument) table =
-        let total = Math.Round(doc.TotalVolume, 0, MidpointRounding.AwayFromZero)
         let row = table |> addLinedRow
         row.Height <- mm 8.0
         row.HeadingFormat <- true
         row |> writeAt 0 0 plain "ml/uur"
         row |> writeAt 2 1 plain "Totale vochtintake per 24 uur:"
-        row |> writeAt 4 0 boldRight (number total)
+        row |> writeAt 4 0 boldRight (wholeNumber doc.TotalVolume)
         row |> writeAt 5 0 plain "ml"
         row |> writeAt 6 1 plain "hoeveelheid in ml"
         row |> writeAt 8 0 plain "controle apotheek"
@@ -181,17 +181,6 @@ module ParenteralOverviewPdf =
             total |> writeVolume doc.TotalVolume
 
 
-    /// Adds the text at the top of the pages. The first page has the patient in its own header; every next page has the
-    /// name and the number of the patient at the top.
-    let addPageHeaders (doc: ParenteralOverview.OverviewDocument) (section: Section) =
-        section.PageSetup.HeaderDistance <- mm 8.0
-        section.PageSetup.DifferentFirstPageHeaderFooter <- true
-        section.Headers.FirstPage.AddParagraph "GenPRES" |> ignore
-
-        section.Headers.Primary.AddParagraph $"GenPRES - Patient: %s{doc.Identity.Name} - Nummer: %s{doc.Identity.Id}"
-        |> ignore
-
-
     /// Makes the MigraDoc document of a parenteral overview. An empty row separates the flushes, the solutions, the
     /// lipids and the medication, and two empty rows at the end leave room to write.
     let toMigraDoc (doc: ParenteralOverview.OverviewDocument) =
@@ -199,7 +188,7 @@ module ParenteralOverviewPdf =
         let section = document.LastSection
         section.PageSetup.BottomMargin <- mm 10.0
 
-        section |> addPageHeaders doc
+        section |> addPageHeaders doc.Identity
         section |> addHeader doc
         section.AddParagraph().Format.SpaceAfter <- mm 1.0
 
