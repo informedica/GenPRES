@@ -79,6 +79,18 @@ let nameOf start (labels: Table) = labels.Rows[1].Cells[start].Elements[0] :?> P
 let nameSizeOf start labels = (labels |> nameOf start).Format.Font.Size.Point
 
 
+/// Reads the title and the content of each page of a PDF. Fails when the bytes are not a PDF.
+let readPdf (content: byte[]) =
+    use stream = new MemoryStream(content)
+    use document = PdfReader.Open(stream, PdfDocumentOpenMode.Import)
+
+    document.Info.Title,
+    [
+        for i in 0 .. document.PageCount - 1 do
+            document.Pages[i].Contents.CreateSingleContent().Stream.UnfilteredValue
+    ]
+
+
 [<Tests>]
 let protocolPdfTests =
     testList
@@ -182,10 +194,23 @@ let protocolPdfTests =
                     |> List.length
                     |> Expect.equal "the labels" (syringes + 2)
 
-                    use stream = new MemoryStream(doc |> PreparationProtocolPdf.render)
-                    use document = PdfReader.Open(stream, PdfDocumentOpenMode.Import)
-                    document.PageCount |> Expect.equal "the pages" pages
+                    doc
+                    |> PreparationProtocolPdf.render
+                    |> readPdf
+                    |> snd
+                    |> Expect.hasLength "the pages" pages
                 }
+
+            test "protocols rendered at the same time have the same pages" {
+                let pages = async { return alprostadil.Value |> PreparationProtocolPdf.render |> readPdf |> snd }
+
+                pages
+                |> List.replicate 50
+                |> Async.Parallel
+                |> Async.RunSynchronously
+                |> Array.distinct
+                |> Expect.hasLength "the different results" 1
+            }
 
             test "the product strength is printed per 1 ml in the unit of the product" {
                 let strength = [ "500"; "microg = 1 ml" ]

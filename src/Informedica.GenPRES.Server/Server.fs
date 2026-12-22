@@ -1094,6 +1094,9 @@ module Host =
         // confirmation code.
         let mail = StubMail.make ()
 
+        // The stub pharmacy: an outbox shown on the stub pharmacy page, with the PDF files.
+        let pharmacy = StubPharmacy.make ()
+
         let env =
             let env =
                 Adapters.makeAppEnvWithSources
@@ -1119,7 +1122,7 @@ module Host =
             if settings.IsProd then
                 { env with session = Adapters.sessionDisabled }
             else
-                env
+                { env with pharmacy = pharmacy.port }
 
         // The settings are mapped once here; the departments and the locations are added per request.
         let serverSettings = Config.toServerSettings settings
@@ -1150,6 +1153,20 @@ module Host =
                     GET
                     >=> route StubMail.path
                     >=> fun next ctx -> htmlString (StubMail.page (mail.sent ())) next ctx
+                    // The stub pharmacy outbox page and its PDF files.
+                    GET
+                    >=> route StubPharmacy.path
+                    >=> fun next ctx -> htmlString (StubPharmacy.page (pharmacy.sent ())) next ctx
+                    GET
+                    >=> subRoute
+                            StubPharmacy.path
+                            (routef
+                                "/%i/%i"
+                                (fun (message, file) ->
+                                    match pharmacy.sent () |> StubPharmacy.fileOf message file with
+                                    | Some pdf -> setContentType "application/pdf" >=> setBody pdf.Content
+                                    | None -> RequestErrors.NOT_FOUND "No such file"
+                                ))
                     POST
                     >=> route StubLaunch.path
                     >=> fun next ctx ->

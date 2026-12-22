@@ -194,6 +194,7 @@ module StubAdapters =
             // no resources: a patient is completed with them only where a test gives them
             patientDataResources = fun () -> None
             today = fun () -> readAt
+            pharmacy = Adapters.pharmacyDisabled
             // the tests run as the demo server does
             session = sessionNone
             demo = true
@@ -230,6 +231,7 @@ module StubAdapters =
             standardInfusions = fun _ -> [||], [||]
             patientDataResources = fun () -> None
             today = fun () -> readAt
+            pharmacy = Adapters.pharmacyDisabled
             // the tests run as the demo server does
             session = sessionNone
             demo = true

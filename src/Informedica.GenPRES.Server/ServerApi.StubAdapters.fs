@@ -380,9 +380,38 @@ module StubCredentials =
         |> Map.ofList
 
 
+/// The HTML that the pages of the stub adapters share.
+module StubHtml =
+
+    /// Encodes a text for use in HTML.
+    let encode (s: string) = System.Net.WebUtility.HtmlEncode s
+
+
+    /// Renders a page of a stub outbox, without script. The texts and the items are HTML; empty is shown when there
+    /// are no items.
+    let outboxPage title heading intro empty items =
+        let items =
+            match items with
+            | [] -> $"<p>%s{empty}</p>"
+            | items -> items |> String.concat "\n"
+
+        $"""<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>%s{title}</title></head>
+<body>
+<h1>%s{heading}</h1>
+<p>%s{intro} Development and test servers only.</p>
+%s{items}
+</body>
+</html>"""
+
+
 /// Provides a stub mail port that keeps sent mails in an outbox behind a lock, and renders a page listing the mails
 /// newest first.
 module StubMail =
+
+    open StubHtml
+
 
     let path = "/stub/mail"
 
@@ -405,36 +434,93 @@ module StubMail =
         }
 
 
-    let private encode (s: string) = System.Net.WebUtility.HtmlEncode s
-
-
-    /// Renders the outbox as an HTML page without script. Every field is HTML-encoded and the body keeps its line
-    /// breaks.
+    /// Renders the outbox as an HTML page. Every field is HTML-encoded and the body keeps its line breaks.
     let page (mails: Mail list) =
-        let items =
-            match mails with
-            | [] -> "<p>No mail sent yet.</p>"
-            | mails ->
-                mails
-                |> List.map (fun m ->
-                    $"""<article>
+        mails
+        |> List.map (fun m ->
+            $"""<article>
 <h2>{encode m.Subject}</h2>
 <p>To: <code>{encode m.To}</code></p>
 <pre>{encode m.Body}</pre>
 </article>"""
+        )
+        |> outboxPage
+            "GenPRES stub mail"
+            "Stub MailService outbox"
+            "Stands in for the MailService (uc-02, Rule 27): every mail the server sent since it started, newest first."
+            "No mail sent yet."
+
+
+/// Provides a stub pharmacy port that keeps the messages in an outbox behind a lock, and renders a page listing the
+/// messages newest first, with a link to each PDF file.
+module StubPharmacy =
+
+    open StubHtml
+
+
+    /// The path of the outbox page. The path of a file is this path with the number of the message and of the file.
+    let path = "/stub/pharmacy"
+
+
+    /// The stub pharmacy port with the messages it received.
+    type Outbox =
+        {
+            /// The port that adds each message to the outbox.
+            port: PharmacyPort
+            /// Returns the messages, oldest first, so that a new message does not change the number of an earlier one.
+            sent: unit -> PharmacyMessage list
+        }
+
+
+    /// Makes a stub pharmacy port with an empty outbox. The port accepts every message.
+    let make () : Outbox =
+        let gate = obj ()
+        let mutable messages: PharmacyMessage list = []
+
+        {
+            port =
+                {
+                    deliver =
+                        fun message ->
+                            async {
+                                lock gate (fun () -> messages <- messages @ [ message ])
+                                return Ok()
+                            }
+                }
+            sent = fun () -> lock gate (fun () -> messages)
+        }
+
+
+    /// Returns a file of a message by the number of the message and the number of the file in the message, both counted
+    /// from 0. Returns None when there is no such message or file.
+    let fileOf message file (messages: PharmacyMessage list) =
+        messages |> List.tryItem message |> Option.bind (_.Files >> List.tryItem file)
+
+
+    /// Renders the outbox as an HTML page. The subject and the file names are HTML-encoded.
+    let page (messages: PharmacyMessage list) =
+        messages
+        |> List.mapi (fun m message ->
+            let files =
+                message.Files
+                |> List.mapi (fun f file ->
+                    $"""<li><a href="%s{path}/%i{m}/%i{f}" target="_blank" rel="noopener">%s{encode file.FileName}</a></li>"""
                 )
                 |> String.concat "\n"
 
-        $"""<!doctype html>
-<html lang="en">
-<head><meta charset="utf-8"><title>GenPRES stub mail</title></head>
-<body>
-<h1>Stub MailService outbox</h1>
-<p>Stands in for the MailService (uc-02, Rule 27): every mail the server sent since it started,
-newest first. Development and test servers only.</p>
-{items}
-</body>
-</html>"""
+            $"""<article>
+<h2>%s{encode message.Subject}</h2>
+<ul>
+%s{files}
+</ul>
+</article>"""
+        )
+        |> List.rev
+        |> outboxPage
+            "GenPRES stub pharmacy"
+            "Stub pharmacy outbox"
+            "Stands in for the route to the pharmacy: every message the server sent since it started, newest first."
+            "Nothing sent to the pharmacy yet."
 
 
 /// Renders the stub launch page, mints a sealed launch for a chosen patient id and reads and writes the stub identity
@@ -461,10 +547,7 @@ module StubLaunch =
 
 
     open Informedica.GenCore.Lib.Patients
-
-
-    /// Text made safe to put in the page.
-    let encode (s: string) = System.Net.WebUtility.HtmlEncode s
+    open StubHtml
 
 
     /// The columns of a test patient in the patient table: gender, age, gestational age, weight and height.

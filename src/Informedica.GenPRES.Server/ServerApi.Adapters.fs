@@ -293,6 +293,12 @@ module Adapters =
         }
 
 
+    /// The pharmacy port of a server without a route to the pharmacy: every message is refused. Used in production
+    /// until the mail adapter (#2697) exists.
+    let pharmacyDisabled: PharmacyPort =
+        { deliver = fun _ -> async { return Error "this server has no route to the pharmacy" } }
+
+
     /// The messages of a provider that did not load; None when it did.
     let private notLoaded (provider: Resources.IResourceProvider) =
         let info = provider.GetResourceInfo()
@@ -424,6 +430,7 @@ module Adapters =
             requireLoaded = fun () -> notLoaded provider
             patientDataResources = patientDataResourcesOf provider
             today = today
+            pharmacy = pharmacyDisabled
             departments = fun () -> provider.GetDepartments()
             locations = fun () -> provider.GetLocations()
             // The evaluations of both lists log to the order logger, as the order context port does.

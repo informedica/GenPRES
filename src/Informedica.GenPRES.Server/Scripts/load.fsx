@@ -29,6 +29,7 @@
 #load "../LogAnalyzer.fs"
 #load "../ServerApi.Ports.fs"
 #load "../ServerApi.PharmacyPdf.fs"
+#load "../ServerApi.PharmacySending.fs"
 #load "../ServerApi.Mappers.Patient.fs"
 #load "../ServerApi.Mappers.Order.fs"
 #load "../ServerApi.Mappers.OrderContext.fs"
