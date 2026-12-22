@@ -16,6 +16,7 @@
     <Compile Include="LogAnalyzer.fs" />
     <Compile Include="ServerApi.Ports.fs" />
     <Compile Include="ServerApi.PharmacyPdf.fs" />
+    <Compile Include="ServerApi.PharmacySending.fs" />
     <Compile Include="ServerApi.Mappers.Patient.fs" />
     <Compile Include="ServerApi.Mappers.Order.fs" />
     <Compile Include="ServerApi.Mappers.OrderContext.fs" />

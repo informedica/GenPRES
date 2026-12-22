@@ -226,6 +226,41 @@ type Mail =
 type MailPort = { send: Mail -> unit }
 
 
+/// The set of pharmacy documents a ward sends for a signed order plan version.
+[<RequireQualifiedAccess>]
+type PharmacyDocumentSet =
+    /// The NICU set: the parenteral overview, then a preparation protocol for each continuous medication order.
+    | Nicu
+    /// The PICU set: the TPN letter.
+    | Picu
+
+
+/// A PDF file for the pharmacy.
+type PharmacyFile =
+    {
+        /// The file name the pharmacy sees.
+        FileName: string
+        /// The bytes of the PDF.
+        Content: byte[]
+    }
+
+
+/// A message to the pharmacy with the PDF files of a signed order plan version.
+type PharmacyMessage =
+    {
+        /// The document set, from which the adapter chooses the recipient.
+        Set: PharmacyDocumentSet
+        /// The subject, without patient data.
+        Subject: string
+        /// The PDF files, in the order the pharmacy reads them.
+        Files: PharmacyFile list
+    }
+
+
+/// Delivers a message to the pharmacy. Returns the reason as an error when the message is not accepted.
+type PharmacyPort = { deliver: PharmacyMessage -> Async<Result<unit, string>> }
+
+
 /// A stored version this release cannot read: its identity from the plain columns beside the JSON, which are
 /// authoritative, and the reason it cannot be read.
 type UnreadableVersion =
@@ -544,5 +579,7 @@ type AppEnv =
         // The current date in the hospital time zone, used as the measurement date of a weight or height from the
         // client.
         today: unit -> DateTime
+        // The route to the pharmacy.
+        pharmacy: PharmacyPort
         logger: Logger
     }

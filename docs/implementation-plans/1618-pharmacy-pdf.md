@@ -358,15 +358,17 @@ About 160 lines.
 About 170 lines.
 
 - `ServerApi.Ports.fs`: `PharmacyDocumentSet`, `PharmacyFile`, `PharmacyMessage` and `PharmacyPort`.
-- `PharmacySending.send`: makes the files of a set and sends them as one message. A document that cannot be made
-  sends nothing; a refusal of the port is reported.
-- `ServerApi.StubAdapters.fs`: `StubPharmacy`, an outbox in memory. `Server.fs`: the outbox page and its PDF files on
-  development servers only, and the outbox put in the environment with `{ env with pharmacy = ... }`.
-- AppEnv in `ServerApi.Ports.fs` gets the `pharmacy` field. `ServerApi.Adapters.fs` sets it to a port that refuses
-  every send with a reason, so a production server sends nothing until the mail adapter exists. `Server.fs` puts the
-  stub outbox in its place on a server that is not production. The hand-built AppEnv records in `StubAdapterTests.fs`
-  get the field.
-- Tests: `pharmacySendingTests`, the stub adapter tests, and the refusing port: a send returns NotSent with its
+- `ServerApi.PharmacySending.fs`, a new file: `PharmacySending.send` makes the files of a set and sends them as one
+  message. A document that cannot be made sends nothing; a refusal of the port is reported. It takes the identity of
+  the patient and the solution rules for the PICU letter.
+- `ServerApi.StubAdapters.fs`: `StubPharmacy`, an outbox in memory, and `StubHtml`, the page and the HTML encoding that
+  `StubPharmacy` and `StubMail` share. `Server.fs`: the outbox page and its PDF files on development servers only, and
+  the outbox put in the environment with `{ env with pharmacy = ... }`.
+- AppEnv in `ServerApi.Ports.fs` gets the `pharmacy` field. `ServerApi.Adapters.fs` sets it to `pharmacyDisabled`, a
+  port that refuses every send with a reason, so a production server sends nothing until the mail adapter exists.
+  `Server.fs` puts the stub outbox in its place on a server that is not production. The hand-built AppEnv records in
+  `StubAdapterTests.fs` get the field.
+- Tests: `pharmacySendingTests`, `stubPharmacyTests`, and the refusing port: a send returns NotSent with its
   reason. The refusing port is new; the prototype has none.
 
 ### Step 11: the record of sends (server)
