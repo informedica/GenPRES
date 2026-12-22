@@ -218,7 +218,7 @@ lines, and the handling of long texts, added in the review, takes 35. Step 4 clo
   file, with `!` lines in `.gitignore` and `.dockerignore`.
 - `ServerApi.PharmacyPdf.fs`: `EmbeddedFontResolver`, and `PharmacyPdf.render`, which makes the bytes of the PDF from a
   MigraDoc document. The parenteral overview and the PICU letter also call it.
-- `ServerApi.PreparationProtocolPdf.fs`: `PreparationProtocolPdf.render` renders the preparation protocol record that
+- `PreparationProtocolPdf.render` renders the preparation protocol record that
   GenORDER builds: the layout of the NICU print on the 17 columns of the sheet, the weight in gram with the GenCORE
   text of step 2, the steps of the preparation text as a list with a hanging indent, and the labels three across. The
   strength is printed per 1 ml with `ProductUnit`, where the prototype prints it with the unit of the quantity. The
@@ -273,7 +273,7 @@ About 160 lines, without the layout code that moves out of the preparation proto
 - `ServerApi.PharmacyPdf.fs`: the module `PharmacyLayout` holds the layout code that the letters share: the page, the
   table rows, the paragraph formats, the numbers, the weight and the signature. It moves here from
   `PreparationProtocolPdf`, whose print does not change. The PICU letter of step 9 also uses it.
-- `ServerApi.ParenteralOverviewPdf.fs`: `ParenteralOverviewPdf.render`, the layout of the parenteral overview print, with
+- `ParenteralOverviewPdf.render`: the layout of the parenteral overview print, with
   the flushes in the top rows and the volumes in bold Liberation Mono. `medicationSlots` is the number of medication
   blocks the print has at least, which is ten; the unused blocks stay empty.
 - The strength is printed per 1 ml with `ProductUnit`, where the prototype prints it with the unit of the quantity. A row
@@ -338,9 +338,10 @@ About 110 lines.
 
 About 160 lines.
 
-- `ServerApi.PicuTpnPdf.fs`: `PicuTpnPdf.render`: the header with the weight from
-  `WeightValue.toStringKg`, the three blocks with their advice columns, and the questions with their answers over two
-  columns.
+- `ServerApi.PharmacyPdf.fs` holds all pharmacy PDFs, each in its own module. `PreparationProtocolPdf` and
+  `ParenteralOverviewPdf`, which had a file each after steps 4 and 6, move into it in this step.
+- `PicuTpnPdf.render`: the header with the weight from `WeightValue.toStringKg`, the three blocks with their advice
+  columns, and the questions with their answers over two columns.
 - The captions differ from the prototype. The volumes are those of the prepared bag or syringe, so their caption is
   "hoeveelheid in ml" and not "per 24 uur". Each advice prints its own unit, so the caption is "advies" without a unit.
   The captions are the first row of the table, so that every page starts with them.
