@@ -78,39 +78,26 @@ let tests =
         "PharmacyDocument"
         [
             testList
-                "formatDecimal"
-                [
-                    for d, text in [ 0.125m, "0,125"; 1.5m, "1,5"; 2m, "2"; 1.23456m, "1,235"; 1250.5m, "1250,5" ] do
-                        test $"%M{d} is %s{text}" {
-                            PharmacyDocument.formatDecimal d
-                            |> Expect.equal "a decimal comma, at most 3 decimals" text
-                        }
-                ]
-
-            testList
-                "round"
-                [
-                    let cases = [ 1.125m, 2, 1.13m; -1.125m, 2, -1.13m; 1.2346m, 2, 1.23m; 2.5m, 0, 3m ]
-
-                    for d, decimals, rounded in cases do
-                        test $"%M{d} to %i{decimals} decimals is %M{rounded}" {
-                            d
-                            |> PharmacyDocument.round decimals
-                            |> Expect.equal "a half away from zero" rounded
-                        }
-                ]
-
-            testList
                 "toDecimal"
                 [
                     let mg = Units.Mass.milliGram
 
-                    test "a single value is rounded to 3 decimals" {
-                        1234567N / 1000000N
-                        |> ValueUnit.singleWithUnit mg
-                        |> PharmacyDocument.toDecimal
-                        |> Expect.equal "3 decimals" (Some 1.235m)
-                    }
+                    let cases =
+                        [
+                            1N / 10000N, 0.0001m
+                            1252N / 100000N, 0.0125m
+                            1234567N / 1000000N, 1.23m
+                            12345N / 1000N, 12.3m
+                            12346N / 10N, 1235m
+                        ]
+
+                    for v, rounded in cases do
+                        test $"a single value is rounded to %M{rounded}, with 3 significant digits" {
+                            v
+                            |> ValueUnit.singleWithUnit mg
+                            |> PharmacyDocument.toDecimal
+                            |> Expect.equal "3 significant digits" (Some rounded)
+                        }
 
                     test "a value unit without a value has no decimal" {
                         [||]
@@ -792,6 +779,49 @@ let vtgmContentTests =
 
                 match [ sc ] |> VtgmCases.create with
                 | Ok [| doc |] -> (doc |> Vtgm.labelOf).Expiry |> Expect.equal "no expiry" "Exp:"
+                | other -> failtest $"expected one protocol, got %A{other}"
+            }
+
+            // The same preparation of 0,1 mg from a product of 0,5 mg/mL, with the units of the rule and the product
+            // varied.
+            let microg = Units.Mass.microGram
+
+            let strengthCases =
+                [
+                    (1N / 10N, VtgmCases.mg), (1N / 2N, VtgmCases.mg), (0.1m, "mg", 0.5m, "mg")
+                    (1N / 10N, VtgmCases.mg), (500N, microg), (0.1m, "mg", 500m, "microg")
+                    (100N, microg), (1N / 2N, VtgmCases.mg), (100m, "microg", 0.5m, "mg")
+                ]
+
+            for (qty, qtyUnit), (strength, strengthUnit), expected in strengthCases do
+                let _, u1, _, u2 = expected
+
+                test $"a quantity in %s{u1} and a product strength in %s{u2} each keep their own unit" {
+                    let case =
+                        { VtgmCases.cases.Head with
+                            Quantity = qty |> ValueUnit.singleWithUnit qtyUnit
+                            Strength =
+                                strength
+                                |> ValueUnit.singleWithUnit (strengthUnit |> ValueUnit.per VtgmCases.mL)
+                        }
+
+                    match [ VtgmCases.scenarioOf case ] |> VtgmCases.create with
+                    | Ok [| doc |] ->
+                        (doc.Quantity, doc.QuantityUnit, doc.ProductAmount, doc.ProductUnit)
+                        |> Expect.equal "the quantity and the strength with their units" expected
+
+                        doc.ProductVolume |> Expect.equal "the same product volume" 0.2m
+                    | other -> failtest $"expected one protocol, got %A{other}"
+                }
+
+            test "a quantity of 0,0001 g is not rounded to 0, in the document and on the label" {
+                let case =
+                    { VtgmCases.cases.Head with Quantity = (1N / 10000N) |> ValueUnit.singleWithUnit Units.Mass.gram }
+
+                match [ VtgmCases.scenarioOf case ] |> VtgmCases.create with
+                | Ok [| doc |] ->
+                    (doc.Quantity, doc.QuantityUnit, (doc |> Vtgm.labelOf).Substance)
+                    |> Expect.equal "the quantity in gram" (0.0001m, "g", "alprostadil 0,0001 g")
                 | other -> failtest $"expected one protocol, got %A{other}"
             }
 

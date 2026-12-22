@@ -72,12 +72,17 @@ module Vtgm =
             Generic: string
             /// The substance of the order.
             Substance: string
-            /// The quantity of the substance in a single syringe, such as 0,1 for 0,1 mg.
+            /// The quantity of the substance in a single syringe, such as 0,1 for 0,1 mg, rounded to 3 significant
+            /// digits.
             Quantity: decimal
             /// The unit of the quantity of the substance, such as "mg".
             QuantityUnit: string
-            /// The quantity of the substance in 1 mL of the product, such as 0,5 for 0,5 mg/ml.
+            /// The quantity of the substance in 1 mL of the product, such as 0,5 for 0,5 mg/ml, rounded to 3
+            /// significant digits.
             ProductAmount: decimal
+            /// The unit of the quantity of the substance in 1 mL of the product, such as "mg" for 0,5 mg/ml. This unit
+            /// comes from the product and can differ from the unit of the quantity in the syringe.
+            ProductUnit: string
             /// The volume of the product in a single syringe, in mL, rounded to 2 decimals.
             ProductVolume: decimal
             /// The diluent; an empty string for an order without a diluent.
@@ -203,7 +208,8 @@ module Vtgm =
 
     /// Makes the label of a syringe. Without a storage condition, the expiry ends with the time.
     let labelOf doc =
-        let f = PharmacyDocument.formatDecimal
+        // The numbers of the document are already rounded, so they are written in full.
+        let f = Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision -1
 
         {
             Date = doc.PrintedAt |> PharmacyDocument.labelDate
@@ -280,7 +286,11 @@ module Vtgm =
                 itm.ComponentConcentration
                 |> OrderVariable.Concentration.toOrdVar
                 |> PharmacyDocument.singleValue
-                |> Option.bind PharmacyDocument.toDecimal
+                |> require DocumentValue.ProductConcentration
+
+            let! productAmount =
+                concentration
+                |> PharmacyDocument.toDecimal
                 |> require DocumentValue.ProductConcentration
 
             let! doseText = itm |> dose |> PharmacyDocument.textOf |> require DocumentValue.Dose
@@ -303,7 +313,8 @@ module Vtgm =
                     Substance = itm.Name |> VariableName.toString
                     Quantity = quantityValue
                     QuantityUnit = quantity |> firstUnitOf
-                    ProductAmount = concentration
+                    ProductAmount = productAmount
+                    ProductUnit = concentration |> firstUnitOf
                     ProductVolume = productVolume
                     Diluent = diluents |> List.map (_.Name >> VariableName.toString) |> String.concat " + "
                     TotalVolume = total

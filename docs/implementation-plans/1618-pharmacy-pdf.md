@@ -162,9 +162,10 @@ checked library.
 - GenORDER `Types.fs`: `PharmacyDocumentKind` and `PharmacyDocumentError` (no orders of the kind, incomplete
   orders, a missing value).
 - GenORDER `PharmacyDocument.fs`: the selection of the scenarios of a document kind with the refusal of incomplete
-  orders (`Order.isSolved`); the Dutch number and date formats; one rounding rule, a half away from zero; and the
-  single value of an order variable as a decimal in a unit or as text. The werkbrief and the PICU letter also call
-  these.
+  orders (`Order.isSolved`); the Dutch date formats; and the single value of an order variable as a decimal in a
+  unit, rounded to 2 decimals, or as text. A substance quantity and a product strength are rounded to 3 significant
+  digits with `Decimal.fixPrecision`, and numbers are written with the Dutch format of `Utils.Lib`. The werkbrief
+  and the PICU letter also call these.
 - GenORDER `Vtgm.fs`: the helpers that only the VTGM calls: the unit of a quantity, the dose limits as advice text
   with the minimum in the unit of the maximum, and the product name of a component from a lookup of the G-Standaard
   label by GPK, which the caller passes.
@@ -185,6 +186,8 @@ About 160 lines.
 - `Vtgm.create`: one VTGM per continuous medication order, with the quantity, the product strength, the product and
   diluent volumes, the rate, the dose, the dose limits, the number of syringes, the preparation text, the expiry
   with the storage condition and the labels (two spare labels plus one per syringe).
+- `VtgmDocument.ProductUnit`: the unit of the product strength. The strength has the unit of the product and the
+  quantity in the syringe the unit of the solution rule, and these can differ.
 - `Vtgm.preparationParts`: the lines before the first bullet, then a step per bullet.
 - The VTGM record holds the GenCORE patient identity and patient data, not a copy of them.
 - Tests: `vtgmTests` (the four cases of the example prints: alprostadil, adrenaline, milrinone and morphine) without
@@ -202,7 +205,8 @@ About 230 lines; the font files are not counted. The user accepted the size. Ste
 - `EmbeddedFontResolver`.
 - `VtgmPdf.render` in the server renders the VTGM record that GenORDER builds: the layout of the NICU print on the
   17 columns of the sheet, the weight in gram and the gestational age with the GenCORE texts of step 2, the steps of
-  the preparation text as a list with a hanging indent, and the labels three across.
+  the preparation text as a list with a hanging indent, and the labels three across. The strength is printed with
+  `ProductUnit`, where the prototype prints it with the unit of the quantity.
 - Tests: the VTGM cases render to PDF bytes, the render check moved from `vtgmTests`. New, not in the prototype: the
   font resolver finds every face it is asked for.
 - `scripts/CheckDependencyRule.fsx` passes. The font resolver reads embedded resources, which is allowed in the
