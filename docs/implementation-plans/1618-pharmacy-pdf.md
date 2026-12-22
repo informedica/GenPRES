@@ -72,6 +72,11 @@ The user decided these on 2026-12-22.
    take the order plan and the patient as parameters instead of the server's `OrderPlanVersion`. GenORDER sets up
    what is printed, as records; it does not make the PDF. The PDF generation (MigraDoc and the fonts) and the sending
    stay in the server, and GenORDER gets no reference to PDFsharp or MigraDoc.
+
+   In the review of step 2 the user added: GenORDER deals with orders, not with patients. A document record holds
+   the patient as the GenCORE PatientIdentity and PatientData, without a copy of them. The texts of the patient that
+   a letter prints, such as the weight in gram and the gestational age in weeks and days, are GenCORE functions. The
+   server refuses a document for a patient without an identity.
 2. **The pharmacy dialog gets a Client.Core state machine**, with an effect for the API call and its texts as Terms
    with localization rows. This is not in the prototype, so it is written and tested in a script first.
 3. **A production server refuses every send** until the mail adapter of #2697 exists. The preview works in production.
@@ -94,7 +99,7 @@ tests the content only, and the render check of the same cases moves to the PDF 
 | Step | Content | Lines | Closes |
 | --- | --- | --- | --- |
 | 1 | Preparation text, shelf life and storage condition on the order scenario | 85 | |
-| 2 | The patient, the orders and the values of a pharmacy document (GenORDER) | 120 | |
+| 2 | The orders and the values of a pharmacy document (GenORDER), the patient texts (GenCORE) | 120 | |
 | 3 | The VTGM content (GenORDER) | 160 | |
 | 4 | MigraDoc, the fonts and the VTGM PDF | 230 | #1350 |
 | 5 | The werkbrief content (GenORDER) | 190 | |
@@ -135,31 +140,37 @@ About 85 lines.
   - Server: `fixtures/order_plan_v1.json` gets the field, so the SQL snapshot tests read it.
 - `dotnet fsi scripts/CheckCodeStyle.fsx` passes, because GenORDER is a checked library.
 
-### Step 2: the patient, the orders and the values of a pharmacy document (GenORDER)
+### Step 2: the orders and the values of a pharmacy document (GenORDER), the patient texts (GenCORE)
 
 About 120 lines. The generic `PharmacyDocument.create` and `PharmacyPdf` of the prototype, which print the text
 blocks of an order, are not migrated.
 
 The content code of steps 2, 3, 5, 7 and 8 moves from the server file `ServerApi.PharmacyDocument.fs` of the prototype
 to GenORDER. Where the prototype reads the server's `OrderPlanVersion`, the GenORDER code takes what it reads as
-parameters: the order plan with its patient data, the version number, the name of the signing prescriber and the
-signing time. The server passes them from the version. GenORDER builds the records of what is printed; the PDF of
-each record is made in the server (steps 4, 6 and 9). The name and the place of the GenORDER files are decided in the
-review of this step. Each of these steps moves its tests to the GenORDER test project. The prototype tests build the
-server's `OrderPlanVersion` (`versionOf`) and use the server and Shared modules, which the GenORDER test project does
-not reference; their fixtures pass the order plan, the identity, the version number, the signer and the signing time
-as parameters instead. The fixtures from `OrderPlanTests.Fixtures` and `Scenarios` are GenORDER test files and stay
-as they are. In each of these steps
-`dotnet fsi scripts/CheckCodeStyle.fsx` passes, because GenORDER is a checked library.
+parameters: the order plan, the patient identity and the patient data of GenCORE, the version number, the name of the
+signing prescriber and the signing time. The server passes them from the version. The prototype's `PharmacyPatient`
+record, `patientOf` and the refusal of a patient without an identity are not migrated to GenORDER. GenORDER builds the
+records of what is printed; the PDF of each record is made in the server (steps 4, 6 and 9). The review of this step
+placed the types in the module `Types` of GenORDER and each module in a file of its own name, such as
+`PharmacyDocument.fs` and `Vtgm.fs`. Each of these steps moves its tests to the GenORDER test project. The prototype
+tests build the server's `OrderPlanVersion` (`versionOf`) and use the server and Shared modules, which the GenORDER test
+project does not reference; their fixtures pass the order plan, the identity, the version number, the signer and the
+signing time as parameters instead. The fixtures from `OrderPlanTests.Fixtures` and `Scenarios` are GenORDER test files
+and stay as they are. In each of these steps `dotnet fsi scripts/CheckCodeStyle.fsx` passes, because GenORDER is a
+checked library.
 
-- `PharmacyDocumentKind`, `PharmacyPatient` and `PharmacyDocumentError`.
-- `PharmacyDocument.gramText` (whole gram, a half rounded up), `patientOf`, and the selection of the scenarios of a
-  document kind with the refusal of incomplete orders (`Order.isSolved`) and of an anonymous patient.
-- The helpers in module `Vtgm` of the prototype: the Dutch number and date formats and the single value of an order
-  variable as a decimal in a unit, which the werkbrief and the PICU letter also call; the dose limits as advice text
-  and the G-Standaard label of a GPK from the loaded products, which only the VTGM calls.
-- Tests: `gramTextTests` and the number formats. The prototype tests the refusals only through the generic
-  `PharmacyDocument.create`, which is not migrated, so the refusal tests are written anew in step 3.
+- GenORDER `Types.fs`: `PharmacyDocumentKind` and `PharmacyDocumentError` (no orders of the kind, incomplete
+  orders, a missing value).
+- GenORDER `PharmacyDocument.fs`: the selection of the scenarios of a document kind with the refusal of incomplete
+  orders (`Order.isSolved`); the Dutch number and date formats; one rounding rule, a half away from zero; and the
+  single value of an order variable as a decimal in a unit or as text. The werkbrief and the PICU letter also call
+  these.
+- GenORDER `Vtgm.fs`: the helpers that only the VTGM calls: the unit of a quantity, the dose limits as advice text,
+  and the G-Standaard label of a GPK from the loaded products.
+- GenCORE `Patient.fs`: `WeightValue.toStringGram` (whole gram, a half gram away from zero) and
+  `AgeWeeksDays.toStringWeeksDays` (weeks and days without the gestation type, "1 dag" for one day).
+- Tests: the selection and its refusals, the formats, the rounding and the values of an order variable in the GenORDER
+  test project; the two patient texts in the GenCORE test project.
 
 ### Step 3: the VTGM content (GenORDER)
 
@@ -170,10 +181,10 @@ About 160 lines.
   diluent volumes, the rate, the dose, the dose limits, the number of syringes, the preparation text, the expiry
   with the storage condition and the labels (two spare labels plus one per syringe).
 - `Vtgm.preparationParts`: the lines before the first bullet, then a step per bullet.
+- The VTGM record holds the GenCORE patient identity and patient data, not a copy of them.
 - Tests: `vtgmTests` (the four cases of the example prints: alprostadil, adrenaline, milrinone and morphine) without
   the render check, `preparationPartsTests`, and the expiry label with and without a storage condition. New, written
-  against `Vtgm.create`: an anonymous patient, a version without continuous medication and an incomplete order are
-  refused.
+  against `Vtgm.create`: an order plan without continuous medication and an incomplete order are refused.
 
 ### Step 4: MigraDoc, the fonts and the VTGM PDF (server)
 
@@ -185,8 +196,8 @@ About 230 lines; the font files are not counted. The user accepted the size. Ste
   file, with `!` lines in `.gitignore` and `.dockerignore`.
 - `EmbeddedFontResolver`.
 - `VtgmPdf.render` in the server renders the VTGM record that GenORDER builds: the layout of the NICU print on the
-  17 columns of the sheet, the weight in gram, the steps of the
-  preparation text as a list with a hanging indent, and the labels three across.
+  17 columns of the sheet, the weight in gram and the gestational age with the GenCORE texts of step 2, the steps of
+  the preparation text as a list with a hanging indent, and the labels three across.
 - Tests: the VTGM cases render to PDF bytes, the render check moved from `vtgmTests`. New, not in the prototype: the
   font resolver finds every face it is asked for.
 - `scripts/CheckDependencyRule.fsx` passes. The font resolver reads embedded resources, which is allowed in the
@@ -225,8 +236,13 @@ About 150 lines.
 
 - `PicuTpn.fits` and `fill`: a component goes to its row, or to a spare row with its own name. A TPN without a protein
   solution goes to block C. The adult form has two parts in block A.
-- `PicuTpn.weightText` and `volumePerKg`, and `PicuTpn.create`.
-- Tests: the rest of `picuTpnTests` without the render checks, and `picuWeightTests`.
+- `PicuTpn.volumePerKg` and `PicuTpn.create`. The prototype's `PicuTpn.weightText`, the weight in the unit of the
+  patient data, is a patient text: it is not migrated to GenORDER, and the letter uses a GenCORE function for it.
+  GenCORE has `WeightValue.toString`, which writes the weight in its own unit with a decimal point ("10.5 kg"), where
+  the letter prints a decimal comma ("10,5 kg"). This step adds the Dutch text to GenCORE through a script; the user
+  decides in this step whether `WeightValue.toString` changes or a new function is added.
+- Tests: the rest of `picuTpnTests` without the render checks; `picuWeightTests` moves to the GenCORE test project
+  with the GenCORE function.
 
 ### Step 9: the PICU letter PDF (server)
 
@@ -273,11 +289,12 @@ About 160 lines.
 - Shared `Types.fs`: `PharmacySet`, `PharmacyPdf`, `PharmacySendRecord` and `PharmacyRefusal`. Shared `Api.fs`:
   `PharmacyCommand` (preview and send, with a confirmation flag), `PharmacyResponse` and `processPharmacy`.
 - `ServerApi.Commands.fs`: `PharmacyCommand.processCmd` answers only for the signed version that the session in the
-  cookie shows. A second send of a set for a version without the confirmation is refused with the earlier sends.
+  cookie shows, and refuses a version of a patient without an identity. A second send of a set for a version without
+  the confirmation is refused with the earlier sends.
 - AppEnv gets the product labels and the clocks (`productLabel`, `now`, `utcNow`), which `ServerApi.Adapters.fs`
   sets. `ServerApi.CompositionRoot.fs` adds `processPharmacy` to the server API. The hand-built AppEnv records in
   `StubAdapterTests.fs` and in `pharmacyCommandTests` get the fields.
-- Tests: `pharmacyCommandTests`.
+- Tests: `pharmacyCommandTests`, with the refusal of a patient without an identity.
 
 ### Step 13: the state machine of the pharmacy dialog (Client.Core)
 

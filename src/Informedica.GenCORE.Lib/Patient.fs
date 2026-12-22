@@ -1048,6 +1048,13 @@ module WeightValue =
         | Gram v -> $"{v} gram"
 
 
+    /// Writes a weight in whole gram, such as "2400 gram". A weight in kg is rounded to whole gram, a half gram away
+    /// from zero.
+    let toStringGram =
+        map (fun kg -> Math.Round(decimal kg * 1000m, 0, MidpointRounding.AwayFromZero) |> int) int
+        >> fun gram -> $"%i{gram} gram"
+
+
     /// Holds the Dto of a weight value and converts a weight value to and from the Dto. Returns a validation error for
     /// a weight outside the bounds.
     module Dto =
@@ -2126,19 +2133,24 @@ module AgeWeeksDays =
         let dayOptions = [ 0..maxDays ] |> List.map Conversions.dayFromInt
 
 
+    /// Writes an age in weeks and days as Dutch text without the gestation type, such as "30 weken en 2 dagen" or
+    /// "30 weken en 1 dag", or "30 weken" without days.
+    let toStringWeeksDays (awd: AgeWeeksDays) =
+        match int awd.Days with
+        | 0 -> $"%i{int awd.Weeks} weken"
+        | 1 -> $"%i{int awd.Weeks} weken en 1 dag"
+        | days -> $"%i{int awd.Weeks} weken en %i{days} dagen"
+
+
+    /// Writes the gestation type and then the weeks and days, such as "VeryPreterm 30 weken en 2 dagen". Returns an
+    /// empty text for an unknown gestation type.
     let toString awd =
         let s = awd |> toGestation |> GestationType.toString
 
         if s |> String.isNullOrWhiteSpace then
             ""
         else
-            let ds =
-                if awd |> SetGet.getDays = 0<day> then
-                    ""
-                else
-                    $" en {awd.Days} dagen"
-
-            $"{s} {awd.Weeks} weken{ds}"
+            $"%s{s} %s{awd |> toStringWeeksDays}"
 
 
     /// Holds the Dto of an age in weeks and days and converts the age to and from the Dto. Returns a validation error
