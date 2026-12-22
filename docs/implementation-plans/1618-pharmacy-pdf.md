@@ -7,9 +7,9 @@ prototype. Related issues: #1350, #1543 and #1559.
 ## Problem description
 
 The pharmacy needs the prescription for continuous medication on the NICU and the TPN prescription on the PICU as PDF
-files. GenPRES has no PDF generation and no way to send anything to the pharmacy. The documents must have the layout
-of the prints of the AfsprakenProgramma that the pharmacy uses today: the VTGM protocol per continuous medication, the
-NICU werkbrief and the PICU TPN letter on the five BAXA forms.
+files. GenPRES has no PDF generation and no way to send anything to the pharmacy. The documents must have the layout of
+the prints of the AfsprakenProgramma that the pharmacy uses today: the preparation protocol per continuous medication,
+the NICU parenteral overview and the PICU TPN letter on the five BAXA forms.
 
 ## Requirements
 
@@ -31,9 +31,9 @@ Option 2. The decisions are the user's, from the prototype:
 - **The fonts**: Liberation Sans and Liberation Mono (SIL Open Font License) as files in the repository, embedded in
   the server.
 - **The content is data first**: each document is a record built from a signed order plan version, then rendered.
-- **The documents**: the NICU set is the werkbrief and one VTGM protocol per continuous medication order. The PICU set
-  is the TPN letter.
-- **The product name** on the VTGM is the G-Standaard label of the GPK.
+- **The documents**: the NICU set is the parenteral overview and one preparation protocol per continuous medication
+  order. The PICU set is the TPN letter.
+- **The product name** on the preparation protocol is the G-Standaard label of the GPK.
 - **Numbers**: the dose with the significant digits of GenORDER, the strength per 1 ml, the pump rate of the GenPRES
   order.
 - **Quantities per bag**: every letter prints the component quantities of the prepared solution, never volumes per
@@ -44,8 +44,8 @@ Option 2. The decisions are the user's, from the prototype:
   solution rule. The storage condition is part of the content the solution rule ids are computed from.
 - **The preparation text** of the solution rule is printed as it is, with each bulleted step as a list item.
 - **Double preparation** needs no code: the solution rule gives the doubled syringe.
-- **The werkbrief**: all flush orders in the top rows, no fixed arterial line row, no enteral feeding, no free-text
-  rows. TPN rows come from the components of the order.
+- **The parenteral overview**: all flush orders in the top rows, no fixed arterial line row, no enteral feeding, no
+  free-text rows. TPN rows come from the components of the order.
 - **The PICU letter**: a copy of the five BAXA forms with their advice columns; the form follows from the protein
   solution of the TPN, otherwise from the weight. No day column is marked.
 - **An incomplete order** refuses the whole set.
@@ -55,8 +55,8 @@ Option 2. The decisions are the user's, from the prototype:
 - **The transport** is secure mail with no patient data in the subject. Only the port and a stub are in this
   implementation plan.
 
-Not in the prototype: the red dose warnings on the VTGM and the bed from the EHR, which are steps 15 and 16 of this
-implementation plan, and the mail adapter, which is #2697.
+Not in the prototype: the red dose warnings on the preparation protocol and the bed from the EHR, which are steps 15
+and 16 of this implementation plan, and the mail adapter, which is #2697.
 
 ## Confidence
 
@@ -64,14 +64,24 @@ Medium. The code runs in the prototype with 2,763 passing server tests, 2,336 Ge
 and the user checked the dialog and the documents in the browser. The layout was compared by eye with the example
 prints; there is no automatic check of the layout.
 
+## Names
+
+The code and this implementation plan use English names for the documents; the prototype uses the Dutch names.
+
+- **Preparation protocol** (`PreparationProtocol`): the VTGM protocol, short for voor toediening gereed maken.
+- **Parenteral overview** (`ParenteralOverview`): the werkbrief.
+
+Every text a user sees keeps the names VTGM and Werkbrief: the prints, the titles and file names of the PDFs, and the
+pharmacy dialog.
+
 ## Decisions on the open points
 
 The user decided these on 2026-12-22.
 
-1. **The content lives in GenORDER**: the records and builders of the VTGM, the werkbrief and the PICU letter. They
-   take the order plan and the patient as parameters instead of the server's `OrderPlanVersion`. GenORDER sets up
-   what is printed, as records; it does not make the PDF. The PDF generation (MigraDoc and the fonts) and the sending
-   stay in the server, and GenORDER gets no reference to PDFsharp or MigraDoc.
+1. **The content lives in GenORDER**: the records and builders of the preparation protocol, the parenteral overview and
+   the PICU letter. They take the order plan and the patient as parameters instead of the server's `OrderPlanVersion`.
+   GenORDER sets up what is printed, as records; it does not make the PDF. The PDF generation (MigraDoc and the fonts)
+   and the sending stay in the server, and GenORDER gets no reference to PDFsharp or MigraDoc.
 
    In the review of step 2 the user added: GenORDER deals with orders, not with patients. A document record holds
    the patient as the GenCORE PatientIdentity and PatientData, without a copy of them. The texts of the patient that
@@ -88,10 +98,11 @@ The user decided these on 2026-12-22.
 
 ## Steps
 
-Each step is one pull request with its tests, and a step starts after the pull request of the step before it is
-merged. The line counts are the added and changed lines of shipped code under `src/`, without comments, taken from the
-prototype; steps 13, 15 and 16 are not in the prototype and are estimated after their script. The code is ported by hand, edit by edit; the prototype is read, never merged or copied. `dotnet run
-servertests` runs in full before each pull request.
+Each step is one pull request with its tests, and a step starts after the pull request of the step before it is merged.
+The line counts are the added and changed lines of shipped code under `src/`, without comments, taken from the
+prototype; steps 13, 15 and 16 are not in the prototype and are estimated after their script. The code is ported by
+hand, edit by edit; the prototype is read, never merged or copied. `dotnet run servertests` runs in full before each
+pull request.
 
 The content tests of the prototype also render the PDF of their document. In this implementation plan a content step
 tests the content only, and the render check of the same cases moves to the PDF step of that document.
@@ -100,10 +111,10 @@ tests the content only, and the render check of the same cases moves to the PDF 
 | --- | --- | --- | --- |
 | 1 | Preparation text, shelf life and storage condition on the order scenario | 85 | |
 | 2 | The orders and the values of a pharmacy document (GenORDER), the patient texts (GenCORE) | 120 | |
-| 3 | The VTGM content (GenORDER) | 160 | |
-| 4 | MigraDoc, the fonts and the VTGM PDF | 309 | #1350 |
-| 5 | The werkbrief content (GenORDER) | 190 | |
-| 6 | The werkbrief PDF | 180 | |
+| 3 | The preparation protocol content (GenORDER) | 160 | |
+| 4 | MigraDoc, the fonts and the preparation protocol PDF | 309 | #1350 |
+| 5 | The parenteral overview content (GenORDER) | 230 | |
+| 6 | The parenteral overview PDF | 180 | |
 | 7 | The PICU forms (GenORDER) | 160 | |
 | 8 | The PICU letter content (GenORDER) | 150 | |
 | 9 | The PICU letter PDF | 160 | #1543 |
@@ -112,7 +123,7 @@ tests the content only, and the render check of the same cases moves to the PDF 
 | 12 | The pharmacy commands of the API | 160 | |
 | 13 | The state machine of the pharmacy dialog (Client.Core) | after the script | |
 | 14 | The pharmacy dialog | after step 13 | #1559 |
-| 15 | The dose warnings on the VTGM | after the script | |
+| 15 | The dose warnings on the preparation protocol | after the script | |
 | 16 | The bed from the EHR | after the prototype | #1618 |
 
 ### Step 1: preparation text, shelf life and storage condition on the order scenario (GenFORM, GenORDER, Shared)
@@ -152,49 +163,49 @@ signing prescriber and the signing time. The server passes them from the version
 record, `patientOf` and the refusal of a patient without an identity are not migrated to GenORDER. GenORDER builds the
 records of what is printed; the PDF of each record is made in the server (steps 4, 6 and 9). The review of this step
 placed the types in the module `Types` of GenORDER and each module in a file of its own name, such as
-`PharmacyDocument.fs` and `Vtgm.fs`. Each of these steps moves its tests to the GenORDER test project. The prototype
-tests build the server's `OrderPlanVersion` (`versionOf`) and use the server and Shared modules, which the GenORDER test
-project does not reference; their fixtures pass the order plan, the identity, the version number, the signer and the
-signing time as parameters instead. The fixtures from `OrderPlanTests.Fixtures` and `Scenarios` are GenORDER test files
-and stay as they are. In each of these steps `dotnet fsi scripts/CheckCodeStyle.fsx` passes, because GenORDER is a
-checked library.
+`PharmacyDocument.fs` and `PreparationProtocol.fs`. Each of these steps moves its tests to the GenORDER test project.
+The prototype tests build the server's `OrderPlanVersion` (`versionOf`) and use the server and Shared modules, which
+the GenORDER test project does not reference; their fixtures pass the order plan, the identity, the version number, the
+signer and the signing time as parameters instead. The fixtures from `OrderPlanTests.Fixtures` and `Scenarios` are
+GenORDER test files and stay as they are. In each of these steps `dotnet fsi scripts/CheckCodeStyle.fsx` passes,
+because GenORDER is a checked library.
 
 - GenORDER `Types.fs`: `PharmacyDocumentKind` and `PharmacyDocumentError` (no orders of the kind, incomplete
   orders, a missing value).
 - GenORDER `PharmacyDocument.fs`: the selection of the scenarios of a document kind with the refusal of incomplete
-  orders (`Order.isSolved`); the Dutch date formats; and the single value of an order variable as a decimal in a
-  unit, rounded to 2 decimals, or as text. A substance quantity and a product strength are rounded to 3 significant
-  digits with `Decimal.fixPrecision`, and numbers are written with the Dutch format of `Utils.Lib`. The werkbrief
+  orders (`Order.isSolved`); the Dutch date formats; and the single value of an order variable as a decimal in a unit,
+  rounded to 2 decimals, or as text. A substance quantity and a product strength are rounded to 3 significant digits
+  with `Decimal.fixPrecision`, and numbers are written with the Dutch format of `Utils.Lib`. The parenteral overview
   and the PICU letter also call these.
-- GenORDER `Vtgm.fs`: the helpers that only the VTGM calls: the unit of a quantity, the dose limits as advice text
-  with the minimum in the unit of the maximum, and the product name of a component from a lookup of the G-Standaard
-  label by GPK, which the caller passes.
+- GenORDER `PreparationProtocol.fs`: the helpers that only the preparation protocol calls: the unit of a quantity, the
+  dose limits as advice text with the minimum in the unit of the maximum, and the product name of a component from a
+  lookup of the G-Standaard label by GPK, which the caller passes.
 - GenCORE `Patient.fs`: `WeightValue.toStringGram` (whole gram, a half gram away from zero) and
   `AgeWeeksDays.toStringWeeksDays` (weeks and days without the gestation type, "1 dag" for one day).
 - Tests: the selection and its refusals, the formats, the rounding and the values of an order variable in the GenORDER
   test project; the two patient texts in the GenCORE test project.
 
-### Step 3: the VTGM content (GenORDER)
+### Step 3: the preparation protocol content (GenORDER)
 
 About 160 lines.
 
-- `PreparationPart`, `VtgmLabel` and `VtgmDocument`, at the top of the module `Vtgm` and not in the module `Types`:
-  `Types` is opened automatically, so a field such as `VtgmDocument.Rate` would take over the record type inference of
-  `dos.Rate` in `Order.fs`.
+- `PreparationPart`, `SyringeLabel` and `ProtocolDocument`, at the top of the module `PreparationProtocol` and not in
+  the module `Types`: `Types` is opened automatically, so a field such as `ProtocolDocument.Rate` would take over the
+  record type inference of `dos.Rate` in `Order.fs`.
 - `DocumentValue` in `Types`: the values a document can miss, as the second field of `MissingValue` instead of a
   text.
-- `Vtgm.create`: one VTGM per continuous medication order, with the quantity, the product strength, the product and
-  diluent volumes, the rate, the dose, the dose limits, the number of syringes, the preparation text, the expiry
-  with the storage condition and the labels (two spare labels plus one per syringe).
-- `VtgmDocument.ProductUnit`: the unit of the product strength. The strength has the unit of the product and the
+- `PreparationProtocol.create`: one preparation protocol per continuous medication order, with the quantity, the
+  product strength, the product and diluent volumes, the rate, the dose, the dose limits, the number of syringes, the
+  preparation text, the expiry with the storage condition and the labels (two spare labels plus one per syringe).
+- `ProtocolDocument.ProductUnit`: the unit of the product strength. The strength has the unit of the product and the
   quantity in the syringe the unit of the solution rule, and these can differ.
-- `Vtgm.preparationParts`: the lines before the first bullet, then a step per bullet.
-- The VTGM record holds the GenCORE patient identity and patient data, not a copy of them.
-- Tests: `vtgmTests` (the four cases of the example prints: alprostadil, adrenaline, milrinone and morphine) without
+- `PreparationProtocol.preparationParts`: the lines before the first bullet, then a step per bullet.
+- The preparation protocol record holds the GenCORE patient identity and patient data, not a copy of them.
+- Tests: `protocolTests` (the four cases of the example prints: alprostadil, adrenaline, milrinone and morphine) without
   the render check, `preparationPartsTests`, and the expiry label with and without a storage condition. New, written
-  against `Vtgm.create`: an order plan without continuous medication and an incomplete order are refused.
+  against `PreparationProtocol.create`: an order plan without continuous medication and an incomplete order are refused.
 
-### Step 4: MigraDoc, the fonts and the VTGM PDF (server)
+### Step 4: MigraDoc, the fonts and the preparation protocol PDF (server)
 
 309 lines; the font files are not counted. The user accepted an estimate of 230 lines. The migrated step had 274
 lines, and the handling of long texts, added in the review, takes 35. Step 4 closes #1350.
@@ -204,18 +215,20 @@ lines, and the handling of long texts, added in the review, takes 35. Step 4 clo
 - The font files and their licence in `src/Informedica.GenPRES.Server/fonts`, embedded through the server project
   file, with `!` lines in `.gitignore` and `.dockerignore`.
 - `ServerApi.PharmacyPdf.fs`: `EmbeddedFontResolver`, and `PharmacyPdf.render`, which makes the bytes of the PDF from a
-  MigraDoc document. The werkbrief and the PICU letter also call it.
-- `ServerApi.VtgmPdf.fs`: `VtgmPdf.render` renders the VTGM record that GenORDER builds: the layout of the NICU print on
-  the 17 columns of the sheet, the weight in gram with the GenCORE text of step 2, the steps of the preparation text as
-  a list with a hanging indent, and the labels three across. The strength is printed per 1 ml with `ProductUnit`, where
-  the prototype prints it with the unit of the quantity. The VTGM does not print the gestational age.
+  MigraDoc document. The parenteral overview and the PICU letter also call it.
+- `ServerApi.PreparationProtocolPdf.fs`: `PreparationProtocolPdf.render` renders the preparation protocol record that
+  GenORDER builds: the layout of the NICU print on the 17 columns of the sheet, the weight in gram with the GenCORE
+  text of step 2, the steps of the preparation text as a list with a hanging indent, and the labels three across. The
+  strength is printed per 1 ml with `ProductUnit`, where the prototype prints it with the unit of the quantity. The
+  preparation protocol does not print the gestational age.
 - The syringe labels are printed on stickers, so they keep an exact place on the page. A page has room for 6 labels; the
   labels of an order with 5 or more syringes continue on a next page, where the prototype loses them. A text that is
   too wide for a label is printed in a smaller font.
 - Long texts on the rest of the page: the rows of the header, the composition block and the product table grow. The
-  preparation text is printed in a smaller font, from 9,3 to 5 points, so that it ends above the labels. A text that does
-  not fit in 5 points continues on a next page.
-- Tests: the VTGM cases render to PDF bytes, the render check moved from `vtgmTests`. New, not in the prototype:
+  preparation text is printed in a smaller font, from 9,3 to 5 points, so that it ends above the labels. A text that
+  does not fit in 5 points continues on a next page.
+- Tests: the preparation protocol cases render to PDF bytes, the render check moved from `protocolTests`. New, not in
+  the prototype:
   - the volumes of each case, and the rate, the dose, the diluent, the advice and the preparation text of a case;
   - the header and the product table of a case;
   - the strength in the unit of the product, the weight, and a volume in two parts;
@@ -225,24 +238,39 @@ lines, and the handling of long texts, added in the review, takes 35. Step 4 clo
 - `scripts/CheckDependencyRule.fsx` passes. The font resolver reads embedded resources, which is allowed in the
   server, a project of the Presentation ring.
 
-### Step 5: the werkbrief content (GenORDER)
+### Step 5: the parenteral overview content (GenORDER)
 
-About 190 lines.
+230 lines, of which 30 are the rename of the VTGM code in the preparation protocol and its PDF.
 
-- `WerkbriefComponent`, `WerkbriefSolution`, `WerkbriefFlush`, `WerkbriefPart` and `WerkbriefDocument`.
-- `Werkbrief.create`: the TPN, electrolyte and glucose orders, the lipid orders, all continuous medication and all
-  flush orders, with the component quantities per bag and the rate of the order rounded up to 0,1. Enteral feeding is
-  left out. The total fluid intake per 24 hours is the solutions, the lipids and 24 times the rate of each medication,
-  without the flushes.
-- Tests: `werkbriefTests` without the render check, with the flush cases (an arterial line and a peripheral line).
+- GenORDER `Types.fs`: `PharmacyDocumentKind.ParenteralOverview`, so that a refused overview names its own kind, and
+  `DocumentValue.ComponentVolume` and `DocumentValue.VolumePerDay`.
+- GenORDER `PharmacyDocument.fs`: `ordersOf` returns the orders of a document kind with their category. `scenariosOf`
+  calls it, so the preparation protocol and the parenteral overview share the selection and the refusal of incomplete
+  orders. `require` gives the error for a missing value. `mL`, `mLPerHour` and `PatientIdentity` move here from the
+  module of the preparation protocol.
+- The VTGM code of steps 3 and 4 is renamed, see the section Names. The prints do not change.
+- GenORDER `ParenteralOverview.fs`: `OverviewComponent`, `OverviewSolution`, `OverviewFlush` and `OverviewDocument`. The
+  `WerkbriefPart` of the prototype is not migrated, because the category of the order gives its place.
+- `ParenteralOverview.create`: the TPN, electrolyte and glucose orders, the lipid orders, all continuous medication and
+  all flush orders, with the component quantities per bag and the rate of the order rounded up to 0,1. Enteral feeding
+  is left out. The total fluid intake per 24 hours is the solutions, the lipids and 24 times the rate of each
+  medication, without the flushes.
+- Only a continuous order runs all day, so only its rate gives the volume per 24 hours. Every other order uses its dose
+  per time, and an order that is given once is refused.
+- The exact rate is rounded up, where the prototype first rounds it to 2 decimals. A solution or a continuous flush
+  without a rate is refused, where the prototype prints the volume per day divided by 24.
+- Tests: `overviewTests` without the render check, with the flush cases (an arterial line and a peripheral line). New,
+  not in the prototype: a continuous electrolyte and glucose order, the rounding of the rate, the orders that are left
+  out, and the refusal of an incomplete order, of an order without a rate and of an order that is given once.
 
-### Step 6: the werkbrief PDF (server)
+### Step 6: the parenteral overview PDF (server)
 
 About 180 lines.
 
-- `WerkbriefPdf.render`: the layout of the werkbrief print, the flushes in the top rows, the volumes in bold
-  Liberation Mono, ten medication blocks of which the unused ones stay empty.
-- Tests: the werkbrief cases render to PDF bytes, the render check moved from `werkbriefTests`.
+- `medicationSlots`: the ten medication blocks the print has at least, which step 5 leaves out.
+- `ParenteralOverviewPdf.render`: the layout of the parenteral overview print, the flushes in the top rows, the volumes
+  in bold Liberation Mono, ten medication blocks of which the unused ones stay empty.
+- Tests: the parenteral overview cases render to PDF bytes, the render check moved from `overviewTests`.
 
 ### Step 7: the PICU forms (GenORDER)
 
@@ -273,8 +301,8 @@ About 160 lines.
 - `PicuTpnPdf.render`: the header, the three blocks with their advice columns, and the footer with answers over two
   columns.
 - Tests: each form renders to PDF bytes, the render checks moved from `picuTpnTests`.
-- Step 9 closes #1543: with it, the content tests of the VTGM, the werkbrief and the PICU letter are the scenarios
-  that #1543 asks for.
+- Step 9 closes #1543: with it, the content tests of the preparation protocol, the parenteral overview and the PICU
+  letter are the scenarios that #1543 asks for.
 
 ### Step 10: the pharmacy port, the stub outbox and sending a set (server)
 
@@ -287,8 +315,8 @@ About 170 lines.
   development servers only, and the outbox put in the environment with `{ env with pharmacy = ... }`.
 - AppEnv in `ServerApi.Ports.fs` gets the `pharmacy` field. `ServerApi.Adapters.fs` sets it to a port that refuses
   every send with a reason, so a production server sends nothing until the mail adapter exists. `Server.fs` puts the
-  stub outbox in its place on a server that is not production. The hand-built AppEnv records in `StubAdapterTests.fs` get the
-  field.
+  stub outbox in its place on a server that is not production. The hand-built AppEnv records in `StubAdapterTests.fs`
+  get the field.
 - Tests: `pharmacySendingTests`, the stub adapter tests, and the refusing port: a send returns NotSent with its
   reason. The refusing port is new; the prototype has none.
 
@@ -347,12 +375,12 @@ prints it.
   view each PDF; send a set, see it on the stub outbox page, send it again and confirm; change the order plan without
   signing and see the warning.
 
-### Step 15: the dose warnings on the VTGM (GenORDER, server)
+### Step 15: the dose warnings on the preparation protocol (GenORDER, server)
 
 Size estimated after the script. Not in the prototype.
 
-- The notice of the GenPRES order on the VTGM, printed in red bold next to "Aantal spuiten", as the AfsprakenProgramma
-  does.
+- The notice of the GenPRES order on the preparation protocol, printed in red bold next to "Aantal spuiten", as the
+  AfsprakenProgramma does.
 - Written and tested in a script first, and migrated after the user's review.
 
 ### Step 16: the bed from the EHR

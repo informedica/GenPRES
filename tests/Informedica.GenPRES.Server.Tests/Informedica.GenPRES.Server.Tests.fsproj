@@ -61,7 +61,7 @@
     <Compile Include="EntraIdAdapterTests.fs" />
     <Compile Include="SourceAdaptersTests.fs" />
     <Compile Include="LoggingTests.fs" />
-    <Compile Include="VtgmPdfTests.fs" />
+    <Compile Include="PreparationProtocolPdfTests.fs" />
     <Compile Include="Program.fs" />
     <Content Include="fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Scripts/load.fsx" />

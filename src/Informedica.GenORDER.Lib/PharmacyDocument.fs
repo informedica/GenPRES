@@ -3,6 +3,7 @@ namespace Informedica.GenOrder.Lib
 // The orders and the values of a pharmacy document.
 
 open System
+open FsToolkit.ErrorHandling
 open Informedica.Utils.Lib.BCL
 open Informedica.GenUnits.Lib
 open Informedica.GenForm.Lib
@@ -11,6 +12,10 @@ open Informedica.GenForm.Lib
 /// Selects the orders of a pharmacy document from an order plan, and formats the values the documents print.
 [<RequireQualifiedAccess>]
 module PharmacyDocument =
+
+    /// The id, the name and the birth date of an identified patient, from GenCORE.
+    type PatientIdentity = Informedica.GenCore.Lib.Patients.PatientIdentity
+
 
     /// The Dutch culture, with a decimal comma.
     let dutch = Globalization.CultureInfo "nl-NL"
@@ -42,33 +47,52 @@ module PharmacyDocument =
     let labelDate (d: DateTime) = $"%i{d.Day}-%i{d.Month}-%i{d.Year}"
 
 
-    /// Returns whether the order of the scenario in the plan context belongs on a document of the kind: a
-    /// continuous medication order, or a TPN order.
+    /// Returns whether the order of the scenario belongs on a document of the kind. The parenteral overview has the
+    /// continuous medication and all nutrition orders that are not enteral.
     let isOfKind kind (pc: PlanContext) (sc: OrderScenario) =
         match kind, pc.Category with
-        | PharmacyDocumentKind.ContinuousMedication, OrderCategory.Medication ->
+        | PharmacyDocumentKind.ContinuousMedication, OrderCategory.Medication
+        | PharmacyDocumentKind.ParenteralOverview, OrderCategory.Medication ->
             sc.Order.Schedule |> Order.Schedule.isContinuous
-        | PharmacyDocumentKind.Tpn, OrderCategory.Nutrition NutritionCategory.TPN -> true
+        | PharmacyDocumentKind.Tpn, OrderCategory.Nutrition NutritionCategory.TPN
+        | PharmacyDocumentKind.ParenteralOverview, OrderCategory.Nutrition NutritionCategory.TPN
+        | PharmacyDocumentKind.ParenteralOverview, OrderCategory.Nutrition NutritionCategory.ElectrolyteGlucose
+        | PharmacyDocumentKind.ParenteralOverview, OrderCategory.Nutrition NutritionCategory.Lipid
+        | PharmacyDocumentKind.ParenteralOverview, OrderCategory.Nutrition NutritionCategory.ContinuousFlush
+        | PharmacyDocumentKind.ParenteralOverview, OrderCategory.Nutrition NutritionCategory.DiscontinuousFlush -> true
         | _ -> false
 
 
-    /// Returns the scenarios of the orders of the kind in the plan. Refused with NoOrders when the plan has no order
-    /// of the kind, and with IncompleteOrders when one of the orders is not solved.
-    let scenariosOf kind (plan: OrderPlan) =
-        let scenarios =
+    /// Returns the orders of the kind in the plan, each as its category and its scenario. Refused with NoOrders when
+    /// the plan has no order of the kind, and with IncompleteOrders when one of the orders is not solved.
+    let ordersOf kind (plan: OrderPlan) =
+        let orders =
             plan.Contexts
             |> Array.choose (fun pc -> pc |> PlanContext.contribution |> Option.map (fun sc -> pc, sc))
             |> Array.filter (fun (pc, sc) -> isOfKind kind pc sc)
+            |> Array.map (fun (pc, sc) -> pc.Category, sc)
+
+        let incomplete =
+            orders
             |> Array.map snd
+            |> Array.filter (_.Order >> Order.isSolved >> not)
+            |> Array.map _.Name
 
-        let incomplete = scenarios |> Array.filter (_.Order >> Order.isSolved >> not) |> Array.map _.Name
-
-        if scenarios |> Array.isEmpty then
+        if orders |> Array.isEmpty then
             kind |> PharmacyDocumentError.NoOrders |> Error
         elif incomplete |> Array.isEmpty |> not then
             incomplete |> PharmacyDocumentError.IncompleteOrders |> Error
         else
-            scenarios |> Ok
+            orders |> Ok
+
+
+    /// Returns the scenarios of the orders of the kind in the plan. Gives the same errors as ordersOf.
+    let scenariosOf kind plan = plan |> ordersOf kind |> Result.map (Array.map snd)
+
+
+    /// Returns the value of an option. Returns the error MissingValue for None.
+    let require generic what =
+        Result.requireSome (PharmacyDocumentError.MissingValue(generic, what))
 
 
     /// Returns the value of an order variable when the variable has a single value, otherwise None.
@@ -89,6 +113,14 @@ module PharmacyDocument =
     /// Returns the value of a value unit with a single value as a decimal rounded to 3 significant digits, such as
     /// 0,0125 for 0,01252; None for a value unit without a value or with more than one value.
     let toDecimal vu = vu |> decimalOf |> Option.map (Decimal.fixPrecision 3)
+
+
+    /// The unit mL.
+    let mL = Units.Volume.milliLiter
+
+
+    /// The unit mL per hour.
+    let mLPerHour = mL |> ValueUnit.per Units.Time.hour
 
 
     /// Returns the single value of an order variable in the unit u as a decimal rounded to 2 decimals; None when

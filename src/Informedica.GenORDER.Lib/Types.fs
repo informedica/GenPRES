@@ -1251,6 +1251,8 @@ module Types =
         | ContinuousMedication
         /// All TPN orders of the order plan together.
         | Tpn
+        /// All flushes, parenteral solutions, lipids and continuous medication of the order plan together.
+        | ParenteralOverview
 
 
     /// A value of an order that a pharmacy document prints.
@@ -1264,8 +1266,12 @@ module Types =
         | Volume
         /// The rate of the order.
         | Rate
+        /// The volume the patient gets in 24 hours.
+        | VolumePerDay
         /// The volume of the product in the order.
         | ProductVolume
+        /// The volume of a component in the order.
+        | ComponentVolume
         /// The quantity of the substance in the order.
         | SubstanceQuantity
         /// The concentration of the substance in the product.
