@@ -57,8 +57,8 @@ Option 2. The decisions are the user's, from the prototype:
 - **The transport** is secure mail with no patient data in the subject. Only the port and a stub are in this
   implementation plan.
 
-Not in the prototype: the red dose warnings on the preparation protocol and the bed from the EHR, which are steps 15
-and 16 of this implementation plan, and the mail adapter, which is #2697.
+Not in the prototype: the red dose warnings on the preparation protocol and the bed from the EHR, which are steps 16
+and 17 of this implementation plan, and the mail adapter, which is #2697.
 
 ## Confidence
 
@@ -94,7 +94,7 @@ The user decided these on 2026-12-22.
 3. **A production server refuses every send** until the mail adapter of #2697 exists. The preview works in production.
 4. **The red dose warnings and the bed from the EHR are later steps** of this implementation plan. The mail adapter
    is #2697.
-5. **Closing the issues**: step 4 closes #1350, step 9 closes #1543, step 14 closes #1559 and the last step closes
+5. **Closing the issues**: step 4 closes #1350, step 9 closes #1543, step 15 closes #1559 and the last step closes
    #1618.
 6. **Step 4 stays one step**, over the limit of 200 lines.
 
@@ -102,7 +102,7 @@ The user decided these on 2026-12-22.
 
 Each step is one pull request with its tests, and a step starts after the pull request of the step before it is merged.
 The line counts are the added and changed lines of shipped code under `src/`, without comments, taken from the
-prototype; steps 13, 15 and 16 are not in the prototype and are estimated after their script. The code is ported by
+prototype; steps 13, 14, 16 and 17 are not in the prototype and are estimated after their script. The code is ported by
 hand, edit by edit; the prototype is read, never merged or copied. `dotnet run servertests` runs in full before each
 pull request.
 
@@ -123,10 +123,11 @@ tests the content only, and the render check of the same cases moves to the PDF 
 | 10 | The pharmacy port, the stub outbox and sending a set | 170 | |
 | 11 | The record of sends | 120 | |
 | 12 | The pharmacy commands of the API | 160 | |
-| 13 | The state machine of the pharmacy dialog (Client.Core) | after the script | |
-| 14 | The pharmacy dialog | after step 13 | #1559 |
-| 15 | The dose warnings on the preparation protocol | after the script | |
-| 16 | The bed from the EHR | after the prototype | #1618 |
+| 13 | The state machine of the pharmacy dialog (Client.Core) | 315 | |
+| 14 | The pharmacy machine in the lanes, the client and the trail (Client.Core) | after the script | |
+| 15 | The pharmacy dialog | after step 13 | #1559 |
+| 16 | The dose warnings on the preparation protocol | after the script | |
+| 17 | The bed from the EHR | after the prototype | #1618 |
 
 ### Step 1: preparation text, shelf life and storage condition on the order scenario (GenFORM, GenORDER, Shared)
 
@@ -415,19 +416,42 @@ About 200 lines.
 
 ### Step 13: the state machine of the pharmacy dialog (Client.Core)
 
-Size estimated after the script. Not in the prototype: the prototype keeps the state of the dialog as React state in
-the view.
+About 315 lines. Not in the prototype: the prototype keeps the state of the dialog as React state in the view.
 
-- A Client.Core state machine for the dialog: the chosen set, the preview, the send, the refusals, the earlier sends
-  and the confirmation of a second send, with an effect for the call to `processPharmacy`. Its states and messages are
-  decided in the review of the script.
-- The texts of the dialog as Terms, with their rows in `localization.tsv`.
-- Written and tested in a script in the `Scratch/` folder of Client.Core first, and migrated after the user's review.
-  The tests move to the Client.Core test project.
+- `StateMachines/PharmacyMachine.fs`: the chosen set, the preview, the document on screen, the send, the refusals, the
+  earlier sends and the confirmation of a second send, with effects for the two calls to `processPharmacy`. An answer is
+  used only for the request it names.
+- The server decides whether a send needs a confirmation. Only the send that answers the question of the dialog is
+  confirmed. After a lost answer the documents can be sent again without a confirmation, so that the server refuses
+  when it recorded the lost send.
+- During a send the dialog cannot be closed and no other set can be chosen. When the session ends during a send, the
+  dialog closes and the user is told how the send ended.
+- `MachinePolicies/PharmacyPolicy.fs`: the texts, the send button, the version the dialog opens for, and the notice for
+  the session when another tab has it.
+- The texts of the dialog as Terms, with their rows in `localization.tsv`, and `TextFormat.dateTime` for the time of an
+  earlier send.
+- `Scripts/load.fsx` of Client.Core loads the new files, and the two files of the hand-over between tabs that it
+  lacked.
+- Tests: `PharmacyMachineTests.fs` and `PharmacyPolicyTests.fs`, with their shared values in `PharmacyFixtures.fs`.
 
-### Step 14: the pharmacy dialog (client)
+### Step 14: the pharmacy machine in the lanes, the client and the trail (Client.Core)
 
-Size estimated after step 13. Step 14 closes #1559: the preview shows each PDF in a frame, from which the browser
+Size estimated after the script. Not in the prototype.
+
+- `Lanes.fs`: the state, the messages and the effects of the pharmacy machine next to those of the signing machine. The
+  end of an open session tells the pharmacy machine that the session ended. When an answer says that another tab has
+  the session, the notice of `PharmacyPolicy.notice` goes to the session machine as `NoticeReceived`.
+- `Client.fs`: what the dialog reads, and an alert that tells how a send ended after the session ended, with its case in
+  `Helpers/Alert.fs` and its text in `Views/AlertText.fs` of the client.
+- `Trail.fs`: the messages, the states and the effects of the machine for the readable trail, without the content of the
+  PDFs, the names of the users and the session token.
+- `ARCHITECTURE.md`: the row of the entry files names the pharmacy machine.
+- Written and tested in a script first, and migrated after the user's review. The tests move to `LanesTests.fs`,
+  `ClientTests.fs` and `TrailTests.fs`.
+
+### Step 15: the pharmacy dialog (client)
+
+Size estimated after step 13. Step 15 closes #1559: the preview shows each PDF in a frame, from which the browser
 prints it.
 
 - `Views/PharmacyDialog.fs`: renders the state of step 13: the choice of NICU or PICU, a button per PDF, the PDF in a
@@ -441,7 +465,7 @@ prints it.
   view each PDF; send a set, see it on the stub outbox page, send it again and confirm; change the order plan without
   signing and see the warning.
 
-### Step 15: the dose warnings on the preparation protocol (GenORDER, server)
+### Step 16: the dose warnings on the preparation protocol (GenORDER, server)
 
 Size estimated after the script. Not in the prototype.
 
@@ -449,9 +473,9 @@ Size estimated after the script. Not in the prototype.
   AfsprakenProgramma does.
 - Written and tested in a script first, and migrated after the user's review.
 
-### Step 16: the bed from the EHR
+### Step 17: the bed from the EHR
 
-Size estimated after the prototype. Not in the prototype. Step 16 closes #1618.
+Size estimated after the prototype. Not in the prototype. Step 17 closes #1618.
 
 - The bed of the patient read from the EHR at launch, added to the patient data, and printed on the letters, where the
   bed is empty today.

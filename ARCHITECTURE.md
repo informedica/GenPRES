@@ -138,7 +138,7 @@ flowchart TB
     subgraph CORE["③ Policy · Decision · Behaviour · State transitions · Informedica.GenPRES.Client.Core"]
         direction LR
         Entry["Entry files<br/>Client · Lanes · Trail"]
-        Machines["StateMachines<br/>Patient · Session · Signing · OrderPlan<br/>OrderContext · CarryOver · Loader · Admin · Shell"]
+        Machines["StateMachines<br/>Patient · Session · Signing · OrderPlan<br/>OrderContext · CarryOver · Loader · Admin · Shell<br/>Pharmacy"]
         MPolicies["MachinePolicies<br/>SessionGatePolicy · SigningPolicy<br/>OutPolicy · StartupPolicy …"]
         Policies["Policies<br/>PickPolicy · FieldOpenPolicy · IntakePolicy<br/>QuantityModePolicy · BusyPolicy …"]
         Helpers["Helpers<br/>Deferred · Loads · Url<br/>FilterSeed · TermText …"]
