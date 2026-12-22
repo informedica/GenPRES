@@ -84,7 +84,7 @@ The user decided these on 2026-12-22.
    is #2697.
 5. **Closing the issues**: step 4 closes #1350, step 9 closes #1543, step 14 closes #1559 and the last step closes
    #1618.
-6. **Step 4 stays one step**, about 30 lines over the limit.
+6. **Step 4 stays one step**, over the limit of 200 lines.
 
 ## Steps
 
@@ -101,7 +101,7 @@ tests the content only, and the render check of the same cases moves to the PDF 
 | 1 | Preparation text, shelf life and storage condition on the order scenario | 85 | |
 | 2 | The orders and the values of a pharmacy document (GenORDER), the patient texts (GenCORE) | 120 | |
 | 3 | The VTGM content (GenORDER) | 160 | |
-| 4 | MigraDoc, the fonts and the VTGM PDF | 230 | #1350 |
+| 4 | MigraDoc, the fonts and the VTGM PDF | 309 | #1350 |
 | 5 | The werkbrief content (GenORDER) | 190 | |
 | 6 | The werkbrief PDF | 180 | |
 | 7 | The PICU forms (GenORDER) | 160 | |
@@ -196,19 +196,32 @@ About 160 lines.
 
 ### Step 4: MigraDoc, the fonts and the VTGM PDF (server)
 
-About 230 lines; the font files are not counted. The user accepted the size. Step 4 closes #1350.
+309 lines; the font files are not counted. The user accepted an estimate of 230 lines. The migrated step had 274
+lines, and the handling of long texts, added in the review, takes 35. Step 4 closes #1350.
 
 - `paket.dependencies`, `paket.lock` and the server `paket.references`: PDFsharp and PDFsharp-MigraDoc 6.2.4, with a
   comment on the licence. CONTRIBUTING.md notes the new dependency.
 - The font files and their licence in `src/Informedica.GenPRES.Server/fonts`, embedded through the server project
   file, with `!` lines in `.gitignore` and `.dockerignore`.
-- `EmbeddedFontResolver`.
-- `VtgmPdf.render` in the server renders the VTGM record that GenORDER builds: the layout of the NICU print on the
-  17 columns of the sheet, the weight in gram and the gestational age with the GenCORE texts of step 2, the steps of
-  the preparation text as a list with a hanging indent, and the labels three across. The strength is printed with
-  `ProductUnit`, where the prototype prints it with the unit of the quantity.
-- Tests: the VTGM cases render to PDF bytes, the render check moved from `vtgmTests`. New, not in the prototype: the
-  font resolver finds every face it is asked for.
+- `ServerApi.PharmacyPdf.fs`: `EmbeddedFontResolver`, and `PharmacyPdf.render`, which makes the bytes of the PDF from a
+  MigraDoc document. The werkbrief and the PICU letter also call it.
+- `ServerApi.VtgmPdf.fs`: `VtgmPdf.render` renders the VTGM record that GenORDER builds: the layout of the NICU print on
+  the 17 columns of the sheet, the weight in gram with the GenCORE text of step 2, the steps of the preparation text as
+  a list with a hanging indent, and the labels three across. The strength is printed per 1 ml with `ProductUnit`, where
+  the prototype prints it with the unit of the quantity. The VTGM does not print the gestational age.
+- The syringe labels are printed on stickers, so they keep an exact place on the page. A page has room for 6 labels; the
+  labels of an order with 5 or more syringes continue on a next page, where the prototype loses them. A text that is
+  too wide for a label is printed in a smaller font.
+- Long texts on the rest of the page: the rows of the header, the composition block and the product table grow. The
+  preparation text is printed in a smaller font, from 9,3 to 5 points, so that it ends above the labels. A text that does
+  not fit in 5 points continues on a next page.
+- Tests: the VTGM cases render to PDF bytes, the render check moved from `vtgmTests`. New, not in the prototype:
+  - the volumes of each case, and the rate, the dose, the diluent, the advice and the preparation text of a case;
+  - the header and the product table of a case;
+  - the strength in the unit of the product, the weight, and a volume in two parts;
+  - the text of the labels, and the number of labels and pages for a number of syringes;
+  - a long name on the labels, the rows that grow and the rows that do not, and a long preparation text;
+  - the font resolver gives the right embedded font for each family and style.
 - `scripts/CheckDependencyRule.fsx` passes. The font resolver reads embedded resources, which is allowed in the
   server, a project of the Presentation ring.
 

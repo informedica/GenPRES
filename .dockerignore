@@ -33,6 +33,10 @@
 # Add the SQL schemas the server embeds as resources
 !/src/Informedica.GenPRES.Server/Sql/**/*.sql
 
+# Add the fonts of the pharmacy PDF files, which the server embeds as resources, with their licence
+!/src/Informedica.GenPRES.Server/fonts/*.ttf
+!/src/Informedica.GenPRES.Server/fonts/LICENSE
+
 # Add the files of the client that npm and Vite read
 !/src/Informedica.GenPRES.Client/package.json
 !/src/Informedica.GenPRES.Client/package-lock.json
