@@ -65,10 +65,20 @@ let textOf (p: Paragraph) =
     |> String.concat ""
 
 
+/// Returns the rows of the table with the index.
+let rowsOf index document =
+    (document |> tablesOf |> List.item index).Rows |> Seq.cast<Row> |> Seq.toList
+
+
 /// Returns the rows of the header or, with the index 1, of the table with the orders.
-let rowsAt index doc =
-    (doc |> ParenteralOverviewPdf.toMigraDoc |> tablesOf |> List.item index).Rows
-    |> Seq.cast<Row>
+let rowsAt index doc = doc |> ParenteralOverviewPdf.toMigraDoc |> rowsOf index
+
+
+/// Returns the texts of the paragraphs of a page header.
+let headerTextsOf (header: HeaderFooter) =
+    header.Elements
+    |> Seq.cast<obj>
+    |> Seq.map (fun p -> p :?> Paragraph |> textOf)
     |> Seq.toList
 
 
@@ -146,21 +156,16 @@ let overviewPdfTests =
                 document |> PharmacyPdf.pageCount |> Expect.equal "the pages" 2
 
                 let section = document.LastSection
-                let textsAt (header: HeaderFooter) =
-                    header.Elements
-                    |> Seq.cast<obj>
-                    |> Seq.map (fun p -> p :?> Paragraph |> textOf)
-                    |> Seq.toList
 
                 section.PageSetup.DifferentFirstPageHeaderFooter
                 |> Expect.isTrue "the first page has a header of its own"
 
                 section.Headers.FirstPage
-                |> textsAt
+                |> headerTextsOf
                 |> Expect.equal "the first page" [ "GenPRES" ]
 
                 section.Headers.Primary
-                |> textsAt
+                |> headerTextsOf
                 |> Expect.equal "the next pages" [ "GenPRES - Patient: Test, Baby - Nummer: 1234567" ]
 
                 (document |> tablesOf |> List.last).Rows
