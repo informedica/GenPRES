@@ -1,5 +1,5 @@
 ---
-last_commit_released: 41e699630a2555dc3a29295783fe7240afc8f77a
+last_commit_released: 44bdab1897a76599b7be2283ffcfc9dacbc32c2a
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,35 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.82 - 2026-12-22
+
+### 🚀 Features
+
+* *(api)* Preview and send pharmacy documents ([b14bf7fc](https://github.com/informedica/GenPRES/commit/b14bf7fc844443d69504efdc41f6173d90a826e9))
+* *(client)* Add the pharmacy dialog machine ([7cc1d510](https://github.com/informedica/GenPRES/commit/7cc1d51005bac22c74e9330c8be41a0392126e68))
+* *(client)* Connect the pharmacy machine ([bd168be8](https://github.com/informedica/GenPRES/commit/bd168be826273e023684f98bf25b8b6dbd6f731d))
+* *(client)* Add the pharmacy dialog ([a9519a09](https://github.com/informedica/GenPRES/commit/a9519a09e4ec207d57a9ea09dce673054721edc7))
+* *(genorder)* Add preparation data to scenarios ([76c1b830](https://github.com/informedica/GenPRES/commit/76c1b830e2a2de34f6ba3e8a3a6d380f0e5ee4b0))
+* *(genorder)* Add pharmacy document values ([73ce5f0e](https://github.com/informedica/GenPRES/commit/73ce5f0efe4c56f3a4ccb6f730c0fd564c9e6c51))
+* *(genorder)* Add the VTGM content of an order plan ([b4b4d12f](https://github.com/informedica/GenPRES/commit/b4b4d12fc656bddfd4f0435e373a4a88836aab91))
+* *(genorder)* Add the parenteral overview ([f5f2ff73](https://github.com/informedica/GenPRES/commit/f5f2ff737149342ae80e600711b522c4506cdf44))
+* *(genorder)* Add the PICU TPN letter forms ([e00d00ef](https://github.com/informedica/GenPRES/commit/e00d00ef60feedcfe7768b94cd2edc4bfb4e0573))
+* *(genorder)* Add the PICU TPN letter content ([92c7a2ae](https://github.com/informedica/GenPRES/commit/92c7a2ae30167dcb723011de910eb9d4cc0cd7a6))
+* *(server)* Render a VTGM protocol to a PDF ([de862e49](https://github.com/informedica/GenPRES/commit/de862e49d60801fed50745856c55eacf76036622))
+* *(server)* Render the parenteral overview to a PDF ([82439e60](https://github.com/informedica/GenPRES/commit/82439e60527bea57d6424bbdd06c35c0edf50cdd))
+* *(server)* Render the PICU TPN letter to a PDF ([4943aef1](https://github.com/informedica/GenPRES/commit/4943aef12ad15c3656ec1e9eef3234ff6dfe1c87))
+* *(server)* Send a set of pharmacy documents ([e2905b54](https://github.com/informedica/GenPRES/commit/e2905b54457280cc8d4671fa1d716d423e51a197))
+* *(server)* Record the sends to the pharmacy ([ce8296d1](https://github.com/informedica/GenPRES/commit/ce8296d129108e75108e9339877e5503fd74e364))
+
+### 🐞 Bug Fixes
+
+* *(api)* Guard pharmacy sends per tab and set ([b83a1368](https://github.com/informedica/GenPRES/commit/b83a13684c15266a2a44e4360f057ee1d3c56ae5))
+* *(genorder)* Convert the dose advice minimum unit ([1656c9d2](https://github.com/informedica/GenPRES/commit/1656c9d2646ad15acf3cb13e68c8ae5c39a98023))
+* *(genorder)* Correct VTGM strength unit and rounding ([731e03e5](https://github.com/informedica/GenPRES/commit/731e03e54499139eca87df0d7733997dbc349658))
+* *(server)* Make one pharmacy PDF at a time ([bec5ec1b](https://github.com/informedica/GenPRES/commit/bec5ec1b6d588c738fb7f9c36f65876396d14b63))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/41e699630a2555dc3a29295783fe7240afc8f77a..44bdab1897a76599b7be2283ffcfc9dacbc32c2a)</small></strong>
 
 ## 0.1.2-alpha.81 - 2026-12-21
 
