@@ -145,6 +145,7 @@ module SolutionRule =
                         MinConc = get "MinConc" |> toBrOpt
                         MaxConc = get "MaxConc" |> toBrOpt
                         ShelfLife = get "ShelfLife" |> toBrOpt
+                        ShelfTemp = get "ShelfTemp"
                         MinPh = get "MinPh" |> toPhOpt
                         MaxPh = get "MaxPh" |> toPhOpt
                         CombY = get "CombY" |> names
@@ -235,6 +236,7 @@ module SolutionRule =
             r.MinPerc |> optBrToStr
             r.MaxPerc |> optBrToStr
             r.ShelfLife |> optBrToStr
+            r.ShelfTemp
             r.MinPh |> optToStr string
             r.MaxPh |> optToStr string
             r.CombY |> String.concat "|"
@@ -423,6 +425,7 @@ module SolutionRule =
             "MinConc"
             "MaxConc"
             "ShelfLife"
+            "ShelfTemp"
             "MinPh"
             "MaxPh"
             "CombY"
@@ -495,6 +498,7 @@ module SolutionRule =
                 r.MinConc |> brOptToString
                 r.MaxConc |> brOptToString
                 r.ShelfLife |> brOptToString
+                r.ShelfTemp
                 r.MinPh |> phToString
                 r.MaxPh |> phToString
                 r.CombY |> String.concat "|"
@@ -676,6 +680,7 @@ module SolutionRule =
                     }
                 DilutionLimits = [||]
                 ShelfLife = r.ShelfLife |> Option.map (ValueUnit.singleWithUnit Units.Time.minute)
+                StorageCondition = r.ShelfTemp
                 MinPh = r.MinPh
                 MaxPh = r.MaxPh
                 SameLine = r.CombY |> List.toArray

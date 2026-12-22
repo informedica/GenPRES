@@ -191,6 +191,28 @@ let tests =
                     |> Expect.equal "the same access" access
                 }
 
+            test "the preparation text, the shelf life and the storage condition go to the Dto and back" {
+                { scenario with
+                    PreparationText = "Los op in 10 ml."
+                    ShelfLifeMinutes = Some 1440
+                    StorageCondition = "koelkast"
+                }
+                |> OrderContextMapper.scenario 0
+                |> OrderContextMapper.scenarioBack
+                |> fun sc -> sc.PreparationText, sc.ShelfLifeMinutes, sc.StorageCondition
+                |> Expect.equal
+                    "the same text, shelf life and storage condition"
+                    ("Los op in 10 ml.", Some 1440, "koelkast")
+            }
+
+            test "the shelf life goes to the Dto in minutes" {
+                { scenario with ShelfLifeMinutes = Some 1440 }
+                |> OrderContextMapper.scenario 0
+                |> _.ShelfLife
+                |> Option.bind ValueUnit.Dto.fromDto
+                |> Expect.equal "1440 minutes" (Some(ValueUnit.singleWithUnit Units.Time.minute 1440N))
+            }
+
             test "the mark of an order that fits only without the Divisible goes to the Dto and back" {
                 for fitsOnlyWithoutDivisible in [ true; false ] do
                     { scenario with FitsOnlyWithoutDivisible = fitsOnlyWithoutDivisible }

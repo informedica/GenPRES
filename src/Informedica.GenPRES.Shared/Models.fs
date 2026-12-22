@@ -506,6 +506,9 @@ module Models =
                 Access = acc
                 Reconstitution = None
                 Predilution = None
+                PreparationText = ""
+                ShelfLifeMinutes = None
+                StorageCondition = ""
             }
 
 

@@ -954,6 +954,15 @@ module Types =
             /// The access device the solution rule of the scenario prepares for; AnyAccess when the rule
             /// names none or there is no solution rule. This is never the access device of the patient.
             Access: Informedica.GenForm.Lib.Types.AccessDevice
+            /// The preparation instructions of the solution rule the order is made with; an empty string
+            /// without a solution rule
+            PreparationText: string
+            /// How long the prepared solution can be kept, from the solution rule the order is made with; None
+            /// without a solution rule or without a shelf life
+            ShelfLife: ValueUnit option
+            /// How the prepared solution is stored, such as "KT" or "koelkast", from the solution rule the order is
+            /// made with; an empty string without a solution rule or without a storage condition
+            StorageCondition: string
         }
 
 

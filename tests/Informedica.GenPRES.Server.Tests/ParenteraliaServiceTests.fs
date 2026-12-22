@@ -26,6 +26,7 @@ let morfine dep : SolutionRule =
         GPKs = [||]
         HPKs = [||]
         ShelfLife = None
+        StorageCondition = ""
         MinPh = None
         MaxPh = None
         SameLine = [||]

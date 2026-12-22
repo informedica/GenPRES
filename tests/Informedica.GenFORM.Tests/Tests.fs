@@ -1870,6 +1870,7 @@ module DoseRuleToDataTests =
                     "MinConc"
                     "MaxConc"
                     "ShelfLife"
+                    "ShelfTemp"
                     "MinPh"
                     "MaxPh"
                     "CombY"
@@ -5337,6 +5338,7 @@ module Tests =
                                 GPKs = [||]
                                 HPKs = [||]
                                 ShelfLife = None
+                                StorageCondition = ""
                                 MinPh = None
                                 MaxPh = None
                                 SameLine = [||]
@@ -9026,6 +9028,7 @@ module Tests =
                 HPKs = [||]
                 SourceText = ""
                 ShelfLife = None
+                ShelfTemp = ""
                 MinPh = None
                 MaxPh = None
                 CombY = []
@@ -9342,6 +9345,7 @@ module Tests =
                 GPKs = [||]
                 HPKs = [||]
                 ShelfLife = None
+                StorageCondition = ""
                 MinPh = None
                 MaxPh = None
                 SameLine = [||]
@@ -9517,6 +9521,7 @@ module Tests =
                 GPKs = [||]
                 HPKs = [||]
                 ShelfLife = None
+                StorageCondition = ""
                 MinPh = None
                 MaxPh = None
                 SameLine = [||]
@@ -11451,6 +11456,7 @@ module Tests =
                 GPKs = [||]
                 HPKs = [||]
                 ShelfLife = None
+                StorageCondition = ""
                 MinPh = None
                 MaxPh = None
                 SameLine = [||]
@@ -12115,6 +12121,7 @@ module Tests =
                 GPKs = [||]
                 HPKs = [||]
                 ShelfLife = None
+                StorageCondition = ""
                 MinPh = None
                 MaxPh = None
                 SameLine = [||]
@@ -12290,6 +12297,7 @@ module Tests =
                 HPKs = [||]
                 SourceText = ""
                 ShelfLife = None
+                ShelfTemp = ""
                 MinPh = None
                 MaxPh = None
                 CombY = []
@@ -18111,6 +18119,18 @@ module Tests =
                                     (Ok [| ([||], "", None, None, None), ([], [], "", "", "") |])
                             }
 
+                            test "reads the cell of the column ShelfTemp without the spaces around it" {
+                                parse [ ("ShelfTemp", " koelkast ") ]
+                                |> Result.map (Array.map _.ShelfTemp)
+                                |> Expect.equal "the storage condition" (Ok [| "koelkast" |])
+                            }
+
+                            test "an empty cell of the column ShelfTemp gives no storage condition" {
+                                parse []
+                                |> Result.map (Array.map _.ShelfTemp)
+                                |> Expect.equal "empty" (Ok [| "" |])
+                            }
+
                             test "an empty cell of the column Diluents gives no diluents" {
                                 parse []
                                 |> Result.map (Array.map _.Diluents)
@@ -18196,6 +18216,21 @@ module Tests =
 
                                 (solRule.MinPh, solRule.MaxPh)
                                 |> Expect.equal "the lowest and the highest pH" (Some 3m<pH>, Some 7m<pH>)
+                            }
+
+                            test "a rule has the storage condition of its rows" {
+                                [| { row with ShelfTemp = "KT" } |]
+                                |> rules
+                                |> Array.exactlyOne
+                                |> _.StorageCondition
+                                |> Expect.equal "the storage condition" "KT"
+                            }
+
+                            test "another storage condition gives another rule id and row id" {
+                                let ids r =
+                                    [| r |] |> SolutionRule.setDataHashIds |> Array.map (fun r -> r.RuleId, r.RowId)
+
+                                { row with ShelfTemp = "KT" } |> ids |> Expect.notEqual "other ids" (ids row)
                             }
 
                             test "a rule without a shelf life and a pH has none" {
@@ -18852,6 +18887,7 @@ module Tests =
                                     Location = Some "UMCU"
                                     Department = Some "NEO"
                                     SourceText = "bron"
+                                    ShelfTemp = "koelkast"
                                     CVL = "x"
                                     MinAge = Some 28N
                                     MaxAge = Some 365N
@@ -19772,6 +19808,7 @@ module Tests =
                     GPKs = [||]
                     HPKs = [||]
                     ShelfLife = None
+                    StorageCondition = ""
                     MinPh = None
                     MaxPh = None
                     SameLine = [||]
