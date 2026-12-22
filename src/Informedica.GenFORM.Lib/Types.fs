@@ -672,6 +672,9 @@ module Types =
             DilutionLimits: DilutionLimit[]
             /// The time the prepared solution can be kept
             ShelfLife: ValueUnit option
+            /// How the prepared solution is stored, such as "KT" or "koelkast"; an empty string without a storage
+            /// condition
+            StorageCondition: string
             /// The lowest pH of the prepared solution
             MinPh: decimal<pH> option
             /// The highest pH of the prepared solution
@@ -1534,6 +1537,9 @@ module Types =
                 // are the same, so every row of a rule repeats them.
                 /// the shelf life of the prepared solution in minutes
                 ShelfLife: BigRational option
+                /// sheet column "ShelfTemp": how the prepared solution is stored, such as "KT" or "koelkast", as
+                /// written; empty without a storage condition
+                ShelfTemp: string
                 /// the lowest pH of the prepared solution
                 MinPh: decimal<pH> option
                 /// the highest pH of the prepared solution

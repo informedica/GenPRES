@@ -52,6 +52,8 @@ module OrderScenario =
     open Informedica.GenForm.Lib
     open Informedica.GenOrder.Lib
 
+    module ValueUnitDto = Informedica.GenUnits.Lib.ValueUnit.Dto
+
 
     let replace (tb: TextBlock) =
         match tb with
@@ -103,6 +105,9 @@ module OrderScenario =
             DoseChangedToFitTime = false
             ProductsIds = ids
             Access = AnyAccess
+            PreparationText = ""
+            ShelfLife = None
+            StorageCondition = ""
         }
 
 
@@ -113,6 +118,28 @@ module OrderScenario =
             [| AnyAccess |]
         else
             pr.SolutionRules |> Array.map _.PatientCategory.Access
+
+
+    /// One solution rule per medication that Medication.fromRule makes from the rule, in the same order: the
+    /// solution rule itself, or a single None when the rule has none.
+    let solutionRuleOfRule pr =
+        if pr.SolutionRules |> Array.isEmpty then
+            [| None |]
+        else
+            pr.SolutionRules |> Array.map Some
+
+
+    /// Sets the preparation text, the shelf life and the storage condition of the solution rule the order of the
+    /// scenario is made with; leaves the scenario as it is without a solution rule.
+    let setSolutionRule (solutionRule: SolutionRule option) sc =
+        match solutionRule with
+        | None -> sc
+        | Some sr ->
+            { sc with
+                PreparationText = sr.PrepText
+                ShelfLife = sr.ShelfLife
+                StorageCondition = sr.StorageCondition
+            }
 
 
     /// Returns why an order has no preparation: NotPreparable for an order with a Divisible but no maximum,
@@ -234,6 +261,12 @@ module OrderScenario =
                 NotRecalculated: bool
                 ProductsIds: string[]
                 Access: string
+                /// The preparation instructions of the solution rule; null in a Dto stored without them.
+                PreparationText: string
+                /// How long the prepared solution can be kept; None without a shelf life.
+                ShelfLife: ValueUnitDto.Dto option
+                /// How the prepared solution is stored; null in a Dto stored without it.
+                StorageCondition: string
             }
 
 
@@ -283,6 +316,9 @@ module OrderScenario =
                 NotRecalculated = sc.NotRecalculated
                 ProductsIds = sc.ProductsIds
                 Access = sc.Access |> AccessDevice.toString
+                PreparationText = sc.PreparationText
+                ShelfLife = sc.ShelfLife |> Option.map ValueUnitDto.toDtoDutchShort
+                StorageCondition = sc.StorageCondition
             }
 
 
@@ -356,6 +392,11 @@ module OrderScenario =
                                     |> Option.ofObj
                                     |> Option.bind AccessDevice.tryFromString
                                     |> Option.defaultValue AnyAccess
+                                // an empty text, no shelf life and an empty storage condition when the
+                                // fields are missing from the Dto
+                                PreparationText = dto.PreparationText |> Option.ofObj |> Option.defaultValue ""
+                                ShelfLife = dto.ShelfLife |> Option.bind ValueUnitDto.fromDto
+                                StorageCondition = dto.StorageCondition |> Option.ofObj |> Option.defaultValue ""
                             }
                     | errors, _, _, _, _, _ -> Error errors
                 )
@@ -672,19 +713,21 @@ module OrderContext =
         /// <param name="start">The start of the orders in UTC.</param>
         /// <param name="logger">The logger.</param>
         /// <param name="prs">The prescription rules.</param>
-        /// <returns>Only the Ok results: each order with its rule and access device.</returns>
+        /// <returns>Only the Ok results: each order with its rule, its access device and its solution rule.</returns>
         let evaluateRules (start: System.DateTime) (logger: Logger) prs =
             // Flatten all orders from all prescription rules upfront
             let ords =
                 prs
                 |> Array.collect (fun pr ->
-                    // one access device per medication; zip throws when the two differ in length
+                    // one access device and one solution rule per medication; zip throws when the arrays differ
+                    // in length
                     pr
-                    |> OrderScenario.accessOfRule
+                    |> OrderScenario.solutionRuleOfRule
+                    |> Array.zip (pr |> OrderScenario.accessOfRule)
                     |> Array.zip (pr |> Medication.fromRule logger)
-                    |> Array.choose (fun (med, access) ->
+                    |> Array.choose (fun (med, (access, solutionRule)) ->
                         match med |> Medication.toOrder start with
-                        | Ok ord -> Some(ord, pr, access)
+                        | Ok ord -> Some(ord, pr, (access, solutionRule))
                         // log the medication that cannot become an order, so it is not left
                         // out of the scenarios unnoticed
                         | Error msg ->
@@ -702,8 +745,9 @@ module OrderContext =
             else
                 // Evaluate all orders in parallel using Array.Parallel for better performance
                 ords
-                |> Array.Parallel.map (fun (ord, pr, access) ->
-                    evaluateOrder logger pr ord |> Result.map (fun (ord, pr) -> ord, pr, access)
+                |> Array.Parallel.map (fun (ord, pr, accessAndRule) ->
+                    evaluateOrder logger pr ord
+                    |> Result.map (fun (ord, pr) -> ord, pr, accessAndRule)
                 )
                 |> Array.filter Result.isOk
 
@@ -713,8 +757,9 @@ module OrderContext =
             |> Array.mapi (fun i r -> i, r)
             |> Array.choose (
                 function
-                | i, Ok(ord, pr, access) ->
+                | i, Ok(ord, pr, (access, solutionRule)) ->
                     { OrderScenario.fromRule isAdditive fitsOnlyWithoutDivisible i pr ord with Access = access }
+                    |> OrderScenario.setSolutionRule solutionRule
                     |> Some
                 | _, Error(ord, ctx, errs) ->
                     // TODO: this never gets written!! (evaluateRules already filters to Ok

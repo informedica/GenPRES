@@ -80,6 +80,9 @@ module Fixtures =
             DoseChangedToFitTime = false
             ProductsIds = [||]
             Access = AnyAccess
+            PreparationText = ""
+            ShelfLife = None
+            StorageCondition = ""
         }
 
 
@@ -626,6 +629,9 @@ module EvaluateFixtures =
             DoseChangedToFitTime = false
             ProductsIds = [||]
             Access = AnyAccess
+            PreparationText = ""
+            ShelfLife = None
+            StorageCondition = ""
         }
 
     let pcmContext: OrderContext =
@@ -1289,6 +1295,7 @@ type UndilutedVancomycin() =
             GPKs = [||]
             HPKs = [||]
             ShelfLife = None
+            StorageCondition = ""
             MinPh = None
             MaxPh = None
             SameLine = [||]
@@ -1401,6 +1408,7 @@ module Electrolytes =
             GPKs = [||]
             HPKs = [||]
             ShelfLife = None
+            StorageCondition = ""
             MinPh = None
             MaxPh = None
             SameLine = [||]
@@ -2058,6 +2066,7 @@ let scenarioAccessTests =
             GPKs = [||]
             HPKs = [||]
             ShelfLife = None
+            StorageCondition = ""
             MinPh = None
             MaxPh = None
             SameLine = [||]
@@ -2128,6 +2137,35 @@ let scenarioAccessTests =
                     |> OrderContext.Helpers.processEvaluationResults (fun _ -> false) false
                     |> Array.map _.Access
                     |> Expect.equal "the access of each rule, in the order of the rules" expected
+                }
+
+            for accesses in [ [||]; [| CVL; PVL |] ] do
+                test $"evaluated, the scenarios of %i{accesses.Length} solution rules hold the texts of their rule" {
+                    let pr = rule accesses
+
+                    let pr =
+                        { pr with
+                            SolutionRules =
+                                pr.SolutionRules
+                                |> Array.mapi (fun i sr ->
+                                    { sr with
+                                        PrepText = $"bereiding %i{i}"
+                                        StorageCondition = $"bewaring %i{i}"
+                                    }
+                                )
+                        }
+
+                    let expected =
+                        if accesses |> Array.isEmpty then
+                            [| ("", "") |]
+                        else
+                            [| ("bereiding 0", "bewaring 0"); ("bereiding 1", "bewaring 1") |]
+
+                    [| pr |]
+                    |> OrderContext.Helpers.evaluateRules (System.DateTime(2026, 1, 1)) OrderLogging.noOp
+                    |> OrderContext.Helpers.processEvaluationResults (fun _ -> false) false
+                    |> Array.map (fun sc -> sc.PreparationText, sc.StorageCondition)
+                    |> Expect.equal "the preparation text and the storage condition of each rule" expected
                 }
         ]
 

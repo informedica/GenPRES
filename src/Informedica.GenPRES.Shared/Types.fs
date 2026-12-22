@@ -621,6 +621,14 @@ module Types =
             /// The predilution of the product of the first component as text, such as "3 mL verdund met 7 mL
             /// gluc 5%"; none when that product is not pre-diluted.
             Predilution: string option
+            /// The preparation instructions of the solution rule the order is made with; an empty string without
+            /// a solution rule.
+            PreparationText: string
+            /// How long the prepared solution can be kept, in minutes; none without a shelf life.
+            ShelfLifeMinutes: int option
+            /// How the prepared solution is stored, such as "KT" or "koelkast"; an empty string without a storage
+            /// condition.
+            StorageCondition: string
         }
 
 

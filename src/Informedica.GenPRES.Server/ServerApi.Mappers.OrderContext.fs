@@ -20,6 +20,8 @@ module OrderContextMapper =
     module GenOrderTypes = Informedica.GenOrder.Lib.Types
     module GenFormTypes = Informedica.GenForm.Lib.Types
     module SharedScenario = Informedica.GenPRES.Shared.Models.OrderScenario
+    module ValueUnit = Informedica.GenUnits.Lib.ValueUnit
+    module Units = Informedica.GenUnits.Lib.Units
 
 
     /// Writes text items as marked-up text, with bold text between # characters and italic text between | characters.
@@ -181,6 +183,23 @@ module OrderContextMapper =
         }
 
 
+    /// Maps a shelf life in minutes to the value unit Dto of GenORDER.
+    let shelfLifeDto minutes =
+        minutes
+        |> BigRational.FromInt
+        |> ValueUnit.singleWithUnit Units.Time.minute
+        |> ValueUnit.Dto.toDtoDutchShort
+
+
+    /// Maps the value unit Dto of a shelf life to whole minutes, rounded; None when the Dto cannot be read or holds
+    /// no value.
+    let shelfLifeMinutes dto =
+        dto
+        |> ValueUnit.Dto.fromDto
+        |> Option.bind (ValueUnit.convertTo Units.Time.minute >> ValueUnit.getValue >> Array.tryHead)
+        |> Option.map (BigRational.toFloat >> round >> int)
+
+
     /// Maps a scenario to the scenario Dto with number no. The order is not checked here;
     /// OrderScenario.Dto.fromDto returns OrderNotCreated for an invalid order.
     let scenario no (sc: OrderScenario) : ScenarioDto.Dto =
@@ -213,6 +232,9 @@ module OrderContextMapper =
                 |> Option.map Patient.access
                 |> Option.defaultValue AnyAccess
                 |> AccessDevice.toString
+            PreparationText = sc.PreparationText
+            ShelfLife = sc.ShelfLifeMinutes |> Option.map shelfLifeDto
+            StorageCondition = sc.StorageCondition
         }
 
 
@@ -281,11 +303,15 @@ module OrderContextMapper =
              |> Option.ofObj
              |> Option.bind AccessDevice.tryFromString
              |> Option.bind Patient.accessBack)
-        // the scenario Dto stores neither the reconstitution nor the predilution, so both come from the order
+        // the scenario Dto stores neither the reconstitution nor the predilution, so both come from the order; the
+        // preparation text, the shelf life and the storage condition come from the Dto, empty when it has none
         |> fun sc ->
             { sc with
                 Reconstitution = ord |> Option.bind Order.reconstitutionText
                 Predilution = ord |> Option.bind Order.predilutionText
+                PreparationText = dto.PreparationText |> Option.ofObj |> Option.defaultValue ""
+                ShelfLifeMinutes = dto.ShelfLife |> Option.bind shelfLifeMinutes
+                StorageCondition = dto.StorageCondition |> Option.ofObj |> Option.defaultValue ""
             }
 
 

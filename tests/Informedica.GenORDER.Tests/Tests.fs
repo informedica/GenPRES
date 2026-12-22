@@ -131,6 +131,7 @@ module TestOrder =
             GPKs = [||]
             HPKs = [||]
             ShelfLife = None
+            StorageCondition = ""
             MinPh = None
             MaxPh = None
             SameLine = [||]
@@ -5359,6 +5360,9 @@ module DtoTests =
                 DoseChangedToFitTime = false
                 ProductsIds = [| "gpk-1" |]
                 Access = AnyAccess
+                PreparationText = ""
+                ShelfLife = None
+                StorageCondition = ""
             }
 
 
@@ -5452,6 +5456,62 @@ module DtoTests =
                                 |> Result.map _.Access
                                 |> Expect.equal "the same access" (Ok access)
                             }
+
+                        test "the preparation text, the shelf life and the storage condition go to the Dto and back" {
+                            let sc =
+                                { Fixtures.scenario (snd Fixtures.orders[0]) with
+                                    PreparationText = "Trek 1 ml op in een spuit van 50 ml."
+                                    ShelfLife = 1440N |> ValueUnit.singleWithUnit Units.Time.minute |> Some
+                                    StorageCondition = "koelkast"
+                                }
+
+                            sc
+                            |> OrderScenario.Dto.toDto
+                            |> OrderScenario.Dto.fromDto
+                            |> Result.map (fun sc -> sc.PreparationText, sc.ShelfLife, sc.StorageCondition)
+                            |> Expect.equal
+                                "the same text, shelf life and storage condition"
+                                (Ok(
+                                    "Trek 1 ml op in een spuit van 50 ml.",
+                                    Some(ValueUnit.singleWithUnit Units.Time.minute 1440N),
+                                    "koelkast"
+                                ))
+                        }
+
+                        test "a scenario stored without the solution rule fields reads with an empty text and none" {
+                            let dto = Fixtures.scenario (snd Fixtures.orders[0]) |> OrderScenario.Dto.toDto
+
+                            { dto with
+                                PreparationText = null
+                                ShelfLife = None
+                                StorageCondition = null
+                            }
+                            |> OrderScenario.Dto.fromDto
+                            |> Result.map (fun sc -> sc.PreparationText, sc.ShelfLife, sc.StorageCondition)
+                            |> Expect.equal "an empty text, no shelf life and an empty condition" (Ok("", None, ""))
+                        }
+
+                        test "the solution rule sets the preparation text, the shelf life and the storage condition" {
+                            let rule =
+                                { TestOrder.solutionRule SolutionRule.SolutionLimit.empty with
+                                    PrepText = "Los op in 10 ml."
+                                    ShelfLife = 60N |> ValueUnit.singleWithUnit Units.Time.minute |> Some
+                                    StorageCondition = "KT"
+                                }
+
+                            Fixtures.scenario (snd Fixtures.orders[0])
+                            |> OrderScenario.setSolutionRule (Some rule)
+                            |> fun sc -> sc.PreparationText, sc.ShelfLife, sc.StorageCondition
+                            |> Expect.equal
+                                "the fields of the rule"
+                                ("Los op in 10 ml.", Some(ValueUnit.singleWithUnit Units.Time.minute 60N), "KT")
+                        }
+
+                        test "without a solution rule the scenario keeps its fields" {
+                            let sc = { Fixtures.scenario (snd Fixtures.orders[0]) with StorageCondition = "koelkast" }
+
+                            sc |> OrderScenario.setSolutionRule None |> Expect.equal "the same scenario" sc
+                        }
 
                         for name, stored in [ "no", null; "an empty", ""; "an unknown", "arterial" ] do
                             test $"%s{name} stored access reads as any access" {
@@ -5685,6 +5745,9 @@ module OrderPlanDtoTests =
                 DoseChangedToFitTime = false
                 ProductsIds = [| "gpk-1" |]
                 Access = AnyAccess
+                PreparationText = ""
+                ShelfLife = None
+                StorageCondition = ""
             }
 
         let context: OrderContext =
