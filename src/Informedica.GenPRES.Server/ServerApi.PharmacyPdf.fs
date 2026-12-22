@@ -62,33 +62,48 @@ module PharmacyPdf =
     let private fontResolver = lazy (GlobalFontSettings.FontResolver <- EmbeddedFontResolver())
 
 
+    // PDFsharp and MigraDoc share state between documents: used at the same time, they change font sizes and positions.
+    let private gate = obj ()
+
+
+    /// Runs a function that uses PDFsharp or MigraDoc, one at a time.
+    let private locked f =
+        lock
+            gate
+            (fun () ->
+                fontResolver.Force()
+                f ()
+            )
+
+
     /// Returns the width in points of a text on a single line in Liberation Sans, in the font style and size.
     let textWidth style size (text: string) =
-        fontResolver.Force()
+        locked (fun () ->
+            use graphics = XGraphics.CreateMeasureContext(XSize(), XGraphicsUnit.Point, XPageDirection.Downwards)
 
-        use graphics = XGraphics.CreateMeasureContext(XSize(), XGraphicsUnit.Point, XPageDirection.Downwards)
-
-        graphics.MeasureString(text, XFont("Liberation Sans", size, style)).Width
+            graphics.MeasureString(text, XFont("Liberation Sans", size, style)).Width
+        )
 
 
     /// Returns the number of pages a MigraDoc document takes.
     let pageCount (document: Document) =
-        fontResolver.Force()
-        let renderer = DocumentRenderer document
-        renderer.PrepareDocument()
-        renderer.FormattedDocument.PageCount
+        locked (fun () ->
+            let renderer = DocumentRenderer document
+            renderer.PrepareDocument()
+            renderer.FormattedDocument.PageCount
+        )
 
 
     /// Renders a MigraDoc document to the bytes of a PDF.
     let render (document: Document) =
-        fontResolver.Force()
+        locked (fun () ->
+            let renderer = PdfDocumentRenderer(Document = document)
+            renderer.RenderDocument()
 
-        let renderer = PdfDocumentRenderer(Document = document)
-        renderer.RenderDocument()
-
-        use stream = new MemoryStream()
-        renderer.PdfDocument.Save(stream, false)
-        stream.ToArray()
+            use stream = new MemoryStream()
+            renderer.PdfDocument.Save(stream, false)
+            stream.ToArray()
+        )
 
 
 /// The parts of the layout that the pharmacy PDFs share: the page, the table rows, the paragraph formats and the texts.
