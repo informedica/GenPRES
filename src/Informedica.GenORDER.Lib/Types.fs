@@ -1253,6 +1253,27 @@ module Types =
         | Tpn
 
 
+    /// A value of an order that a pharmacy document prints.
+    [<RequireQualifiedAccess>]
+    type DocumentValue =
+        /// The component that holds the substance.
+        | Component
+        /// The substance of the order.
+        | Substance
+        /// The volume of the order.
+        | Volume
+        /// The rate of the order.
+        | Rate
+        /// The volume of the product in the order.
+        | ProductVolume
+        /// The quantity of the substance in the order.
+        | SubstanceQuantity
+        /// The concentration of the substance in the product.
+        | ProductConcentration
+        /// The dose of the substance.
+        | Dose
+
+
     /// Why no pharmacy document can be made.
     [<RequireQualifiedAccess>]
     type PharmacyDocumentError =
@@ -1261,7 +1282,7 @@ module Types =
         /// The orders with these generics are not solved, so they cannot be prepared.
         | IncompleteOrders of generics: string[]
         /// The order with the generic has no single value for what the document needs, such as the rate.
-        | MissingValue of generic: string * value: string
+        | MissingValue of generic: string * value: DocumentValue
 
 
     /// Why a Dto does not parse to its domain value.

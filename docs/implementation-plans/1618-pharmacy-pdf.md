@@ -177,7 +177,11 @@ checked library.
 
 About 160 lines.
 
-- `PreparationPart`, `VtgmLabel` and `VtgmDocument`.
+- `PreparationPart`, `VtgmLabel` and `VtgmDocument`, at the top of the module `Vtgm` and not in the module `Types`:
+  `Types` is opened automatically, so a field such as `VtgmDocument.Rate` would take over the record type inference of
+  `dos.Rate` in `Order.fs`.
+- `DocumentValue` in `Types`: the values a document can miss, as the second field of `MissingValue` instead of a
+  text.
 - `Vtgm.create`: one VTGM per continuous medication order, with the quantity, the product strength, the product and
   diluent volumes, the rate, the dose, the dose limits, the number of syringes, the preparation text, the expiry
   with the storage condition and the labels (two spare labels plus one per syringe).
