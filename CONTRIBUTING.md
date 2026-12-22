@@ -156,6 +156,10 @@ A new package is noted here with the library that takes it and what for.
   `postgres:17` service next to the server; see DEVELOPMENT.md.
 - **Microsoft.Data.SqlClient** (6.1.8, Main group), in Informedica.DataServices.Lib: the driver that reads the
   patient data from the SQL Server database of the hospital patient data provider.
+- **PDFsharp** and **PDFsharp-MigraDoc** (6.2.4, Main group), in the server: they make the PDF files for the
+  pharmacy. 6.2.4 is the last release under the MIT licence; later releases are AGPL-3.0-only, so do not update them.
+- **Liberation Sans and Liberation Mono** (2.1.5, SIL Open Font License), in the server: the font files in
+  `src/Informedica.GenPRES.Server/fonts`, embedded in the server for the PDF files, with their licence.
 
 ## Code Formatting (Pre-Commit Hook)
 

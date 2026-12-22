@@ -7,6 +7,8 @@
 #r "nuget: Serilog.Sinks.Console, 6.1.1"
 #r "nuget: Serilog.Sinks.File, 7.0.0"
 #r "nuget: Serilog.Sinks.Async, 2.1.0"
+// the PDF files for the pharmacy
+#r "nuget: PDFsharp-MigraDoc, 6.2.4"
 
 
 #r "../../Informedica.Utils.Lib/bin/Debug/net10.0/Informedica.Utils.Lib.dll"
@@ -26,6 +28,8 @@
 #load "../Logging.fs"
 #load "../LogAnalyzer.fs"
 #load "../ServerApi.Ports.fs"
+#load "../ServerApi.PharmacyPdf.fs"
+#load "../ServerApi.VtgmPdf.fs"
 #load "../ServerApi.Mappers.Patient.fs"
 #load "../ServerApi.Mappers.Order.fs"
 #load "../ServerApi.Mappers.OrderContext.fs"

@@ -267,6 +267,8 @@
 !/src/Informedica.GenPRES.Server/Sql/sqlite/*.sql
 !/src/Informedica.GenPRES.Server/Sql/postgres/
 !/src/Informedica.GenPRES.Server/Sql/postgres/*.sql
+!/src/Informedica.GenPRES.Server/fonts/
+!/src/Informedica.GenPRES.Server/fonts/*.ttf
 # Informedica.GenPRES.Client
 !/src/Informedica.GenPRES.Client/
 !/src/Informedica.GenPRES.Client/Scripts/

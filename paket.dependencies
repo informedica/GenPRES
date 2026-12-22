@@ -68,6 +68,11 @@ nuget Microsoft.Data.SqlClient ~> 6
 // of the tenant's OpenID configuration.
 nuget Microsoft.IdentityModel.Protocols.OpenIdConnect ~> 8
 
+// The PDF files for the pharmacy (#1618). 6.2.4 is the last release under the MIT licence; later releases are
+// AGPL-3.0-only, so both packages stay on this version.
+nuget PDFsharp 6.2.4
+nuget PDFsharp-MigraDoc 6.2.4
+
 // Serilog: the sink technology behind the Logger/Event/Level/IMessage port (#416). Referenced
 // only by the composition roots (Informedica.GenPRES.Server, Informedica.MCP.Server,
 // Informedica.MCP.Lib) — no core or adapter library references Serilog.

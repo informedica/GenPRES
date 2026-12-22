@@ -15,6 +15,8 @@
     <Compile Include="Logging.fs" />
     <Compile Include="LogAnalyzer.fs" />
     <Compile Include="ServerApi.Ports.fs" />
+    <Compile Include="ServerApi.PharmacyPdf.fs" />
+    <Compile Include="ServerApi.VtgmPdf.fs" />
     <Compile Include="ServerApi.Mappers.Patient.fs" />
     <Compile Include="ServerApi.Mappers.Order.fs" />
     <Compile Include="ServerApi.Mappers.OrderContext.fs" />
@@ -32,6 +34,8 @@
     <Compile Include="Server.fs" />
     <EmbeddedResource Include="Sql\sqlite\*.sql" LogicalName="Sql/sqlite/%(Filename)%(Extension)" />
     <EmbeddedResource Include="Sql\postgres\*.sql" LogicalName="Sql/postgres/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="fonts\*.ttf" LogicalName="fonts/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="fonts\LICENSE" LogicalName="fonts/LICENSE" />
     <None Include="Scripts\load.fsx" />
     <None Include="Scripts\ScenarioReplay.fsx" />
   </ItemGroup>

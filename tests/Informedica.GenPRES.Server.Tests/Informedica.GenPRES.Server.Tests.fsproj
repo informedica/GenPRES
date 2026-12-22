@@ -21,6 +21,7 @@
     <Compile Include="../Informedica.GenORDER.Tests/FilterFixtures.fs" />
     <Compile Include="../Informedica.GenORDER.Tests/OrderPlanTests.fs" />
     <Compile Include="../Informedica.GenORDER.Tests/OrderContextRuleTests.fs" />
+    <Compile Include="../Informedica.GenORDER.Tests/PharmacyDocumentTests.fs" />
     <Compile Include="StubAdapterTests.fs" />
     <Compile Include="StubTestPatientsTests.fs" />
     <Compile Include="DoseCheckTests.fs" />
@@ -60,6 +61,7 @@
     <Compile Include="EntraIdAdapterTests.fs" />
     <Compile Include="SourceAdaptersTests.fs" />
     <Compile Include="LoggingTests.fs" />
+    <Compile Include="VtgmPdfTests.fs" />
     <Compile Include="Program.fs" />
     <Content Include="fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Scripts/load.fsx" />
