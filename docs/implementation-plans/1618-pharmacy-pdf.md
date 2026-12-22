@@ -165,8 +165,9 @@ checked library.
   orders (`Order.isSolved`); the Dutch number and date formats; one rounding rule, a half away from zero; and the
   single value of an order variable as a decimal in a unit or as text. The werkbrief and the PICU letter also call
   these.
-- GenORDER `Vtgm.fs`: the helpers that only the VTGM calls: the unit of a quantity, the dose limits as advice text,
-  and the G-Standaard label of a GPK from the loaded products.
+- GenORDER `Vtgm.fs`: the helpers that only the VTGM calls: the unit of a quantity, the dose limits as advice text
+  with the minimum in the unit of the maximum, and the product name of a component from a lookup of the G-Standaard
+  label by GPK, which the caller passes.
 - GenCORE `Patient.fs`: `WeightValue.toStringGram` (whole gram, a half gram away from zero) and
   `AgeWeeksDays.toStringWeeksDays` (weeks and days without the gestation type, "1 dag" for one day).
 - Tests: the selection and its refusals, the formats, the rounding and the values of an order variable in the GenORDER
@@ -291,9 +292,10 @@ About 160 lines.
 - `ServerApi.Commands.fs`: `PharmacyCommand.processCmd` answers only for the signed version that the session in the
   cookie shows, and refuses a version of a patient without an identity. A second send of a set for a version without
   the confirmation is refused with the earlier sends.
-- AppEnv gets the product labels and the clocks (`productLabel`, `now`, `utcNow`), which `ServerApi.Adapters.fs`
-  sets. `ServerApi.CompositionRoot.fs` adds `processPharmacy` to the server API. The hand-built AppEnv records in
-  `StubAdapterTests.fs` and in `pharmacyCommandTests` get the fields.
+- AppEnv gets the product labels and the clocks (`productLabel`, `now`, `utcNow`), which `ServerApi.Adapters.fs` sets.
+  `productLabel` looks up the G-Standaard label of a GPK in ZIndex, not the label of the GenFORM product, which is the
+  hospital name when that differs from the G-Standaard name. `ServerApi.CompositionRoot.fs` adds `processPharmacy` to
+  the server API. The hand-built AppEnv records in `StubAdapterTests.fs` and in `pharmacyCommandTests` get the fields.
 - Tests: `pharmacyCommandTests`, with the refusal of a patient without an identity.
 
 ### Step 13: the state machine of the pharmacy dialog (Client.Core)

@@ -29,7 +29,7 @@ module Vtgm =
 
 
     /// Writes the dose limits of the constraints as "min - max unit", "vanaf min unit" or "tot max unit"; an empty
-    /// string without limits.
+    /// string without limits. With both limits, the minimum is written in the unit of the maximum.
     let adviceOf cs =
         let text = PharmacyDocument.valueUnitText
         let valueOnly = text >> fun s -> s.Split(' ', 2)[0]
@@ -38,16 +38,13 @@ module Vtgm =
             cs |> Constraints.getMin |> Option.map Minimum.toValueUnit,
             cs |> Constraints.getMax |> Option.map Maximum.toValueUnit
         with
-        | Some min, Some max -> $"%s{valueOnly min} - %s{text max}"
+        | Some min, Some max ->
+            // The minimum and the maximum can be set from different limits, so in different units.
+            let min = min |> ValueUnit.convertTo (max |> ValueUnit.getUnit)
+            $"%s{valueOnly min} - %s{text max}"
         | Some min, None -> $"vanaf %s{text min}"
         | None, Some max -> $"tot %s{text max}"
         | None, None -> ""
-
-
-    /// Returns a lookup of the G-Standaard label of a product by its GPK.
-    let productLabels (products: ProductComponent seq) =
-        let labels = products |> Seq.map (fun p -> p.GPK, p.Label) |> Map.ofSeq
-        fun gpk -> labels |> Map.tryFind gpk
 
 
     /// Returns the G-Standaard name of the product of a component: the labels of the products that apply to the

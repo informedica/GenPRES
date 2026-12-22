@@ -320,25 +320,21 @@ let vtgmTests =
                         |> Vtgm.adviceOf
                         |> Expect.equal "to the maximum" "tot 0,5 mg/kg/dag"
                     }
-                ]
 
-            testList
-                "productLabels"
-                [
-                    let label =
-                        [
-                            { Product.create "morfine" "injectievloeistof" "INTRAVENEUS" [| "morfin" |] with
-                                GPK = "12345"
-                                Label = "MORFINE 1MG/ML INJVLST"
-                            }
-                        ]
-                        |> Vtgm.productLabels
+                    test "a minimum in microgram is written in the mg of the maximum" {
+                        let perKgHour u =
+                            u |> ValueUnit.per Units.Weight.kiloGram |> ValueUnit.per Units.Time.hour
 
-                    test "the label of a known GPK" {
-                        "12345" |> label |> Expect.equal "the label" (Some "MORFINE 1MG/ML INJVLST")
+                        none
+                        |> Constraints.setMin
+                            true
+                            (100N |> ValueUnit.singleWithUnit (perKgHour Units.Mass.microGram) |> Some)
+                        |> Constraints.setMax
+                            true
+                            (1N |> ValueUnit.singleWithUnit (perKgHour Units.Mass.milliGram) |> Some)
+                        |> Vtgm.adviceOf
+                        |> Expect.equal "the minimum converted" "0,1 - 1 mg/kg/uur"
                     }
-
-                    test "no label for an unknown GPK" { "99999" |> label |> Expect.isNone "unknown GPK" }
                 ]
 
             test "productNameOf without a label of the product gives the component name and form" {
