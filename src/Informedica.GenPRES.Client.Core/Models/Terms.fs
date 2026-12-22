@@ -499,3 +499,48 @@ type Terms =
     | ``Formulary Dose Check``
     // the caption of a scenario with a renal dose adjustment, with {0} the renal rule
     | ``Prescribe Renal Adjustment``
+    // the pharmacy dialog: the button that opens it, the title with {0} the version and {1} the signer, and the
+    // warning about unsigned changes with {0} the signed version
+    | ``Pharmacy Open``
+    | ``Pharmacy Title``
+    | ``Pharmacy Unsigned Changes``
+    // the two sets of documents to choose from
+    | ``Pharmacy Set Nicu``
+    | ``Pharmacy Set Picu``
+    // what the dialog says while the documents are chosen, made and sent
+    | ``Pharmacy Choose``
+    | ``Pharmacy Making``
+    | ``Pharmacy Preview Failed``
+    | ``Pharmacy Sending``
+    | ``Pharmacy Sent``
+    | ``Pharmacy Send Failed``
+    // the buttons that send the documents, and the question before a second send
+    | ``Pharmacy Send``
+    | ``Pharmacy Send Again``
+    | ``Pharmacy Send Again Question``
+    // the earlier sends of the version: the heading, and a line with {0} the documents, {1} the sender and {2} the time
+    | ``Pharmacy Earlier Sends``
+    | ``Pharmacy Earlier Send``
+    // One sentence per refusal of the pharmacy documents. {0} is the earlier sends, the orders, the order or the
+    // reason; in the missing value sentence {1} is the value.
+    | ``Pharmacy Refusal Not Loaded``
+    | ``Pharmacy Refusal No Signed Version``
+    | ``Pharmacy Refusal Not Shown Version``
+    | ``Pharmacy Refusal No Patient Identity``
+    | ``Pharmacy Refusal No Weight``
+    | ``Pharmacy Refusal No Orders``
+    | ``Pharmacy Refusal Incomplete Orders``
+    | ``Pharmacy Refusal Missing Value``
+    | ``Pharmacy Refusal Already Sent``
+    | ``Pharmacy Refusal Not Sent``
+    // the value of an order that a pharmacy document cannot print, named in the missing value sentence
+    | ``Pharmacy Value Component``
+    | ``Pharmacy Value Substance``
+    | ``Pharmacy Value Volume``
+    | ``Pharmacy Value Rate``
+    | ``Pharmacy Value Volume Per Day``
+    | ``Pharmacy Value Product Volume``
+    | ``Pharmacy Value Component Volume``
+    | ``Pharmacy Value Substance Quantity``
+    | ``Pharmacy Value Product Concentration``
+    | ``Pharmacy Value Dose``

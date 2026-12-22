@@ -1,11 +1,12 @@
 namespace Informedica.GenPRES.Client.Core.Tests.Helpers
 
 
-/// The break points a value of the order plan gets after its slashes.
+/// The local date and time of a moment, and the break points a value of the order plan gets after its slashes.
 module TextFormatTests =
 
     open Informedica.GenPRES.Client.Core.Helpers
 
+    open System
     open Expecto
     open Expecto.Flip
 
@@ -15,6 +16,12 @@ module TextFormatTests =
         testList
             "TextFormat"
             [
+                test "a moment is written with the local date and time" {
+                    DateTime(2026, 2, 3, 4, 5, 0, DateTimeKind.Local).ToUniversalTime()
+                    |> TextFormat.dateTime
+                    |> Expect.equal "day before month" "03-02-2026 04:05"
+                }
+
                 testList
                     "breakAfterSlash"
                     [

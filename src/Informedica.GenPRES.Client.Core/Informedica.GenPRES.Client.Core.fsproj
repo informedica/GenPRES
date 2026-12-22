@@ -81,6 +81,7 @@
     <Compile Include="StateMachines/LoaderMachine.fs" />
     <Compile Include="StateMachines/AdminMachine.fs" />
     <Compile Include="StateMachines/ShellMachine.fs" />
+    <Compile Include="StateMachines/PharmacyMachine.fs" />
 
     <!-- policies over the machines -->
     <Compile Include="MachinePolicies/SessionGatePolicy.fs" />
@@ -91,6 +92,7 @@
     <Compile Include="MachinePolicies/OutPolicy.fs" />
     <Compile Include="MachinePolicies/StartupPolicy.fs" />
     <Compile Include="MachinePolicies/CarryOverPolicy.fs" />
+    <Compile Include="MachinePolicies/PharmacyPolicy.fs" />
 
     <!-- the entry files, at the root: the wiring between the machines, and their readable
          trail for development -->
