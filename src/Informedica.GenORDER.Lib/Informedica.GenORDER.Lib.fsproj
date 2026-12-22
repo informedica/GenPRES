@@ -28,6 +28,7 @@
     <Compile Include="PharmacyDocument.fs" />
     <Compile Include="PreparationProtocol.fs" />
     <Compile Include="ParenteralOverview.fs" />
+    <Compile Include="PicuTpn.fs" />
     <Compile Include="StandardOrder.fs" />
     <None Include="Scripts\load.fsx" />
     <None Include="Scripts\MedicationYaml.fsx" />

@@ -47,7 +47,9 @@ Option 2. The decisions are the user's, from the prototype:
 - **The parenteral overview**: all flush orders in the top rows, no fixed arterial line row, no enteral feeding, no
   free-text rows. TPN rows come from the components of the order.
 - **The PICU letter**: a copy of the five BAXA forms with their advice columns; the form follows from the protein
-  solution of the TPN, otherwise from the weight. No day column is marked.
+  solution of the TPN, otherwise from the weight. No day column is marked. In the review of step 7 the user decided
+  that the glucose rows and the advice come from the solution rules, because the letter is a preparation form. The
+  prototype has them as fixed texts.
 - **An incomplete order** refuses the whole set.
 - **The send button** is always available on a signed version, with a preview, and the user picks the set in the
   dialog. The dialog warns about unsigned changes, which are not sent.
@@ -115,7 +117,7 @@ tests the content only, and the render check of the same cases moves to the PDF 
 | 4 | MigraDoc, the fonts and the preparation protocol PDF | 309 | #1350 |
 | 5 | The parenteral overview content (GenORDER) | 230 | |
 | 6 | The parenteral overview PDF | 160 | |
-| 7 | The PICU forms (GenORDER) | 160 | |
+| 7 | The PICU forms (GenORDER) | 220 | |
 | 8 | The PICU letter content (GenORDER) | 150 | |
 | 9 | The PICU letter PDF | 160 | #1543 |
 | 10 | The pharmacy port, the stub outbox and sending a set | 170 | |
@@ -288,18 +290,33 @@ About 160 lines, without the layout code that moves out of the preparation proto
 
 ### Step 7: the PICU forms (GenORDER)
 
-About 160 lines.
+220 lines, over the limit of 200; the user waived the limit.
 
-- `PicuForm`, `PicuAdvice`, `PicuRow`, `PicuPart`, `PicuTpnDocument`, `PicuRowTemplate` and `PicuPartTemplate`.
-- `PicuTpn.formOfProtein`, `formOfWeight`, `title`, and the row templates of the five forms with the advice columns.
-- Tests: the form of each protein solution and of each weight band.
+- GenORDER `PicuTpn.fs`: `PicuForm`, `PicuAdvice`, `PicuRow`, `PicuPart`, `PicuTpnDocument`, `PicuRowTemplate` and
+  `PicuPartTemplate`, at the top of the module `PicuTpn`.
+- `PicuTpnDocument` holds the GenCORE patient identity and patient data, so the fields of the prototype for the weight
+  and the weight in kg are not migrated.
+- `PicuTpn.formOfProtein`, `formOfWeight`, `title`, and the row templates of the three blocks. The rows of the
+  electrolytes, the protein solution, the vitamins and the lipids are fixed.
+- Not in the prototype, written in a script first: `nutritionTemplate` and `lipidTemplate` take the solution rules for
+  the patient. The advice for a day is the quantity per kg, and the quantity that does not depend on the weight, in the
+  solution rule with the dose text of the day. A quantity per kg always has the unit "ml/kg". A range from 10% below to
+  10% above a value is printed as the value, any other range as the range. The glucose row of a day is the first
+  diluent of the solution rule for the day. A row without a solution rule has no advice.
+- The glucose 10% rows of block C and of the adult form are fixed rows. On the adult form the advice of the row comes
+  from the solution rules, in block C the row has no advice.
+- Tests: the form of each protein solution and of each weight band. New, not in the prototype: the titles, the fixed
+  rows of each form with the names of their components and the number of spare rows, the text of a range and of a
+  limit, the solution rules of a day, and the advice and the glucose rows from solution rules.
 
 ### Step 8: the PICU letter content (GenORDER)
 
 About 150 lines.
 
-- `PicuTpn.fits` and `fill`: a component goes to its row, or to a spare row with its own name. A TPN without a protein
-  solution goes to block C. The adult form has two parts in block A.
+- `PicuTpn.fill`: a component goes to its row, or to a spare row with its own name. The weight range of a row in the
+  prototype (`fits`) is not migrated, because the solution rules are already selected for the weight. `create` takes
+  the solution rules for the patient as a parameter. A TPN without a protein solution goes to block C. The adult
+  form has two parts in block A.
 - `PicuTpn.volumePerKg` and `PicuTpn.create`. The prototype's `PicuTpn.weightText`, the weight in the unit of the
   patient data, is a patient text: it is not migrated to GenORDER, and the letter uses a GenCORE function for it.
   GenCORE has `WeightValue.toString`, which writes the weight in its own unit with a decimal point ("10.5 kg"), where
@@ -355,6 +372,8 @@ About 160 lines.
 - `ServerApi.Commands.fs`: `PharmacyCommand.processCmd` answers only for the signed version that the session in the
   cookie shows, and refuses a version of a patient without an identity. A second send of a set for a version without
   the confirmation is refused with the earlier sends.
+- The server passes the solution rules that apply to the patient of the version to the PICU letter, with
+  `Api.filterSolutionRules` of GenFORM.
 - AppEnv gets the product labels and the clocks (`productLabel`, `now`, `utcNow`), which `ServerApi.Adapters.fs` sets.
   `productLabel` looks up the G-Standaard label of a GPK in ZIndex, not the label of the GenFORM product, which is the
   hospital name when that differs from the G-Standaard name. `ServerApi.CompositionRoot.fs` adds `processPharmacy` to
