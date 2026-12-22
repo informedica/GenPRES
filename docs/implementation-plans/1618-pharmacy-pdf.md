@@ -38,8 +38,8 @@ Option 2. The decisions are the user's, from the prototype:
   order.
 - **Quantities per bag**: every letter prints the component quantities of the prepared solution, never volumes per
   day. The total fluid intake in the header is per 24 hours.
-- **The weight**: the NICU letters print whole gram; the PICU letter prints the weight in the unit of the patient
-  data.
+- **The weight**: the NICU letters print whole gram; the PICU letter prints the weight as the GenPRES UI shows it, in
+  kg with at least 3 significant digits.
 - **Expiry**: the print time plus the shelf life of the solution rule, followed by the storage condition of the
   solution rule. The storage condition is part of the content the solution rule ids are computed from.
 - **The preparation text** of the solution rule is printed as it is, with each bulleted step as a list item.
@@ -118,7 +118,7 @@ tests the content only, and the render check of the same cases moves to the PDF 
 | 5 | The parenteral overview content (GenORDER) | 230 | |
 | 6 | The parenteral overview PDF | 160 | |
 | 7 | The PICU forms (GenORDER) | 220 | |
-| 8 | The PICU letter content (GenORDER) | 150 | |
+| 8 | The PICU letter content (GenORDER, GenCORE) | 110 | |
 | 9 | The PICU letter PDF | 160 | #1543 |
 | 10 | The pharmacy port, the stub outbox and sending a set | 170 | |
 | 11 | The record of sends | 120 | |
@@ -252,7 +252,8 @@ lines, and the handling of long texts, added in the review, takes 35. Step 4 clo
   module of the preparation protocol.
 - The VTGM code of steps 3 and 4 is renamed, see the section Names. The prints do not change.
 - GenORDER `ParenteralOverview.fs`: `OverviewComponent`, `OverviewSolution`, `OverviewFlush` and `OverviewDocument`. The
-  `WerkbriefPart` of the prototype is not migrated, because the category of the order gives its place.
+  `WerkbriefPart` of the prototype is not migrated, because the category of the order gives its place. Step 8 moves the
+  first two to `PharmacyDocument.fs` under the names `SolutionComponent` and `ParenteralSolution`.
 - `ParenteralOverview.create`: the TPN, electrolyte and glucose orders, the lipid orders, all continuous medication and
   all flush orders, with the component quantities per bag and the rate of the order rounded up to 0,1. Enteral feeding
   is left out. The total fluid intake per 24 hours is the solutions, the lipids and 24 times the rate of each
@@ -309,28 +310,36 @@ About 160 lines, without the layout code that moves out of the preparation proto
   rows of each form with the names of their components and the number of spare rows, the text of a range and of a
   limit, the solution rules of a day, and the advice and the glucose rows from solution rules.
 
-### Step 8: the PICU letter content (GenORDER)
+### Step 8: the PICU letter content (GenORDER, GenCORE)
 
-About 150 lines.
+About 110 lines.
 
-- `PicuTpn.fill`: a component goes to its row, or to a spare row with its own name. The weight range of a row in the
-  prototype (`fits`) is not migrated, because the solution rules are already selected for the weight. `create` takes
-  the solution rules for the patient as a parameter. A TPN without a protein solution goes to block C. The adult
-  form has two parts in block A.
+- `PicuTpn.fill` and `PicuTpn.block`: a component goes to its row, or to a spare row of the first part with its own
+  name. Each order of a block has its own parts, with its own rate and total; the prototype adds the orders of a block
+  together and prints the rate of the first. The weight range of a row in the prototype (`fits`) is not migrated,
+  because the solution rules are already selected for the weight. `create` takes the solution rules for the patient as
+  a parameter. A TPN without a protein solution goes to block C. The adult form has two parts in block A, which both
+  print the rate of the order.
+- The parenteral overview and the PICU letter share the solutions: `OverviewComponent`, `OverviewSolution`,
+  `mLPerDay`, `rateRoundedUp`, `volumeOf` and `solutionOf` move from `ParenteralOverview` to `PharmacyDocument`, and the
+  two types become `SolutionComponent` and `ParenteralSolution`.
+- `PharmacyDocumentKind.Tpn` also selects the lipid and the electrolyte and glucose orders.
+- `PharmacyDocumentError.NoWeight`: a patient without a weight is refused when the order plan has no TPN with a
+  protein solution, because the form then follows from the weight. The prototype uses the form for 2 to 6 kg.
 - `PicuTpn.volumePerKg` and `PicuTpn.create`. The prototype's `PicuTpn.weightText`, the weight in the unit of the
-  patient data, is a patient text: it is not migrated to GenORDER, and the letter uses a GenCORE function for it.
-  GenCORE has `WeightValue.toString`, which writes the weight in its own unit with a decimal point ("10.5 kg"), where
-  the letter prints a decimal comma ("10,5 kg"). This step adds the Dutch text to GenCORE through a script; the user
-  decides in this step whether `WeightValue.toString` changes or a new function is added.
-- Tests: the rest of `picuTpnTests` without the render checks; `picuWeightTests` moves to the GenCORE test project
-  with the GenCORE function.
+  patient data, is not migrated. The letter prints the weight as the GenPRES UI does (`PatientText.weightText` of
+  Client.Core), with the new GenCORE function `WeightValue.toStringKg`: kg with a decimal comma and at least 3
+  significant digits, such as "10,5 kg", also for a weight in gram.
+- Tests: the rest of `picuTpnTests` without the render checks. New, not in the prototype: two orders in a block, a
+  block without an order, a component without a free spare row, a patient without a weight and an order that is not
+  solved. The tests of `WeightValue.toStringKg` are in the GenCORE test project and replace `picuWeightTests`.
 
 ### Step 9: the PICU letter PDF (server)
 
 About 160 lines.
 
-- `PicuTpnPdf.render`: the header, the three blocks with their advice columns, and the footer with answers over two
-  columns.
+- `PicuTpnPdf.render`: the header with the weight from `WeightValue.toStringKg`, the three blocks with their advice
+  columns, and the footer with answers over two columns.
 - Tests: each form renders to PDF bytes, the render checks moved from `picuTpnTests`.
 - Step 9 closes #1543: with it, the content tests of the preparation protocol, the parenteral overview and the PICU
   letter are the scenarios that #1543 asks for.

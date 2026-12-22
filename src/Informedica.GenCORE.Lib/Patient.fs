@@ -1055,6 +1055,16 @@ module WeightValue =
         >> fun gram -> $"%i{gram} gram"
 
 
+    /// Writes a weight in kg with a decimal comma and at least 3 significant digits, such as "10,5 kg". A weight in
+    /// gram is converted to kg.
+    let toStringKg weight =
+        weight
+        |> getWeightInKg
+        |> decimal
+        |> Decimal.toStringNumberNLWithoutTrailingZeros
+        |> fun kg -> $"%s{kg} kg"
+
+
     /// Holds the Dto of a weight value and converts a weight value to and from the Dto. Returns a validation error for
     /// a weight outside the bounds.
     module Dto =

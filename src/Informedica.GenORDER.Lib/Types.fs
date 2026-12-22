@@ -1249,7 +1249,7 @@ module Types =
     type PharmacyDocumentKind =
         /// A single continuous medication order, prepared in a syringe.
         | ContinuousMedication
-        /// All TPN orders of the order plan together.
+        /// All TPN, lipid and electrolyte and glucose orders of the order plan together.
         | Tpn
         /// All flushes, parenteral solutions, lipids and continuous medication of the order plan together.
         | ParenteralOverview
@@ -1289,6 +1289,8 @@ module Types =
         | IncompleteOrders of generics: string[]
         /// The order with the generic has no single value for what the document needs, such as the rate.
         | MissingValue of generic: string * value: DocumentValue
+        /// The patient has no weight, and the form of the document follows from the weight.
+        | NoWeight
 
 
     /// Why a Dto does not parse to its domain value.

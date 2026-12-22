@@ -114,7 +114,7 @@ module ParenteralOverviewPdf =
 
 
     /// Adds the rows of a solution: a row for each component, with the rate in the first row, and the total.
-    let addSolution table (solution: ParenteralOverview.OverviewSolution) =
+    let addSolution table (solution: PharmacyDocument.ParenteralSolution) =
         solution.Components
         |> List.iteri (fun i cmp ->
             let row = table |> addLinedRow
@@ -132,7 +132,7 @@ module ParenteralOverviewPdf =
 
 
     /// Adds the row of lipids: the rate, the names of the components and the volume.
-    let addLipid table (lipid: ParenteralOverview.OverviewSolution) =
+    let addLipid table (lipid: PharmacyDocument.ParenteralSolution) =
         let row = table |> addLinedRow
         row |> writeRate lipid.Rate
         row
