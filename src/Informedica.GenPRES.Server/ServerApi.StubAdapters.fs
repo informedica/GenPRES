@@ -523,6 +523,20 @@ module StubPharmacy =
             "Nothing sent to the pharmacy yet."
 
 
+/// Provides a record of the sends to the pharmacy in memory, for a server without a session store.
+module MemoryPharmacySends =
+
+    /// Makes an empty record.
+    let make () : PharmacySendLog =
+        let gate = obj ()
+        let mutable sends: PharmacySend list = []
+
+        {
+            record = fun send -> async { lock gate (fun () -> sends <- sends @ [ send ]) }
+            sendsOf = fun id -> async { return lock gate (fun () -> sends) |> List.filter (_.VersionId >> (=) id) }
+        }
+
+
 /// Renders the stub launch page, mints a sealed launch for a chosen patient id and reads and writes the stub identity
 /// cookie.
 module StubLaunch =

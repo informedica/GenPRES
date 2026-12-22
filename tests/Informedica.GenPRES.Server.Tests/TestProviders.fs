@@ -87,8 +87,9 @@ module Adapters =
     open ServerApi
 
 
-    /// Makes an environment with its own launch key and stub directory; demo unless GENPRES_PROD is 1.
-    let makeAppEnv provider =
+    /// Makes an environment over the session store with its own launch key and stub directory; demo unless
+    /// GENPRES_PROD is 1. Without a store the state is kept in memory.
+    let makeAppEnvOver store provider =
         let demo =
             Env.getItem "GENPRES_PROD"
             |> Option.map (fun v -> v <> "1")
@@ -101,10 +102,14 @@ module Adapters =
             demo
             // no default location
             None
-            None
+            store
             (LocalDate.defaultZone ())
             Session.defaultIdleLifetime
             (LaunchSeal.newKey RandomNumberGenerator.GetBytes)
             (StubDirectory.make (fun () -> DateTime.UtcNow) PublicKey.randomId)
             (StubMail.make ()).port
             provider
+
+
+    /// Makes an environment without a session store.
+    let makeAppEnv provider = makeAppEnvOver None provider

@@ -200,17 +200,28 @@ let insertVersion db (versionId: string) (no: int64) =
     |> ignore
 
 
-/// True when the database refuses what f writes.
-let refusedBy (f: unit -> unit) =
+/// True when the database refuses what f writes with an error that isExpected accepts.
+let refusedWith isExpected (f: unit -> unit) =
     try
         f ()
         false
-    with :? DbException ->
-        true
+    with :? DbException as e ->
+        isExpected e
+
+
+/// True when the database refuses what f writes, whatever the error.
+let refusedBy f = f |> refusedWith (fun _ -> true)
 
 
 /// True when the database refuses the statement.
 let refuses db sql = refusedBy (fun () -> run db sql [] |> ignore)
+
+
+/// True when the append-only rule of the table refuses the statement. A refusal by a foreign key, or by the rule of
+/// another table, does not count.
+let refusesAsAppendOnly db (table: string) sql =
+    (fun () -> run db sql [] |> ignore)
+    |> refusedWith _.Message.Contains($"%s{table} is append-only")
 
 
 /// True when the exception is a broken constraint: a reference, a check, a not null or a unique key.
@@ -258,6 +269,7 @@ let tests engine =
                             "challenge_spent"
                             "submission_answer"
                             "audit_entry"
+                            "pharmacy_send"
                         ] do
                         tables |> Expect.contains $"the table %s{table}" table
                 )
@@ -431,16 +443,28 @@ let tests engine =
                         []
                     |> ignore
 
+                    run
+                        db
+                        """
+                        insert into pharmacy_send
+                            (version_id, document_set, sent_by_user_id, sent_by_display_name, sent_at)
+                        values ('plan-1', 'nicu', 'u', 'U', 0)
+                        """
+                        []
+                    |> ignore
+
                     for table, column in
                         [
                             ("order_plan", "plan")
                             ("audit_entry", "outcome")
                             ("credential_event", "event")
+                            ("pharmacy_send", "sent_by_display_name")
                         ] do
-                        refuses db $"update %s{table} set %s{column} = 'x'"
+                        refusesAsAppendOnly db table $"update %s{table} set %s{column} = 'x'"
                         |> Expect.isTrue $"an update of %s{table}"
 
-                        refuses db $"delete from %s{table}" |> Expect.isTrue $"a delete from %s{table}"
+                        refusesAsAppendOnly db table $"delete from %s{table}"
+                        |> Expect.isTrue $"a delete from %s{table}"
 
                     scalar db "select plan from order_plan" |> Expect.equal "unchanged" (box "{}")
                 )
@@ -497,7 +521,11 @@ let tests engine =
                         SqlSchema.apply db |> ignore
                         insertVersion db "plan-1" 1L
 
-                        refuses db "truncate order_plan cascade" |> Expect.isTrue "a truncate"
+                        refusesAsAppendOnly db "order_plan" "truncate order_plan cascade"
+                        |> Expect.isTrue "a truncate"
+
+                        refusesAsAppendOnly db "pharmacy_send" "truncate pharmacy_send"
+                        |> Expect.isTrue "a truncate of the sends"
                     )
             }
 

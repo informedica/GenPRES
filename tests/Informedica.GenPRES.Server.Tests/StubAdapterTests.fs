@@ -195,6 +195,7 @@ module StubAdapters =
             patientDataResources = fun () -> None
             today = fun () -> readAt
             pharmacy = Adapters.pharmacyDisabled
+            pharmacySends = MemoryPharmacySends.make ()
             // the tests run as the demo server does
             session = sessionNone
             demo = true
@@ -232,6 +233,7 @@ module StubAdapters =
             patientDataResources = fun () -> None
             today = fun () -> readAt
             pharmacy = Adapters.pharmacyDisabled
+            pharmacySends = MemoryPharmacySends.make ()
             // the tests run as the demo server does
             session = sessionNone
             demo = true

@@ -2071,3 +2071,81 @@ module SqlSessions =
     /// Makes the session port that keeps its state in the database.
     let makeSessionPort warn db zone now =
         StubDatabase.makeSessionPortWith (store warn db zone now) warn zone
+
+
+/// Records the sends to the pharmacy in the pharmacy_send table of the session store database.
+module SqlPharmacySends =
+
+    open System
+    open SqlSchema
+    open SqlSessions
+
+    /// Returns the word a document set is stored under.
+    let setWord =
+        function
+        | PharmacyDocumentSet.Nicu -> "nicu"
+        | PharmacyDocumentSet.Picu -> "picu"
+
+
+    /// Returns the document set stored under the word. Raises FormatException for an unknown word, because a
+    /// send that is left out would look like a send that never happened.
+    let setOf word =
+        match word with
+        | "nicu" -> PharmacyDocumentSet.Nicu
+        | "picu" -> PharmacyDocumentSet.Picu
+        | _ -> raise (FormatException $"%s{word} is not a set of pharmacy documents")
+
+
+    /// Makes the record of the sends over the database, which has the migrations applied.
+    let make db : PharmacySendLog =
+        let withConnection f =
+            async {
+                use conn = Database.connect db
+                conn.Open()
+                return f conn
+            }
+
+        {
+            record =
+                fun send ->
+                    withConnection (fun conn ->
+                        exec
+                            conn
+                            null
+                            """
+                            insert into pharmacy_send
+                                (version_id, document_set, sent_by_user_id, sent_by_display_name, sent_at)
+                            values (@version, @set, @user, @name, @at)
+                            """
+                            [
+                                "@version", box send.VersionId
+                                "@set", box (setWord send.DocumentSet)
+                                "@user", box send.SentBy.UserId
+                                "@name", box send.SentBy.DisplayName
+                                "@at", box (ms send.SentAt)
+                            ]
+                    )
+            sendsOf =
+                fun id ->
+                    withConnection (fun conn ->
+                        rows
+                            conn
+                            """
+                            select document_set, sent_by_user_id, sent_by_display_name, sent_at
+                            from pharmacy_send where version_id = @version order by id
+                            """
+                            [ ("@version", box id) ]
+                            (fun r ->
+                                {
+                                    VersionId = id
+                                    DocumentSet = r.GetString 0 |> setOf
+                                    SentBy =
+                                        {
+                                            UserId = r.GetString 1
+                                            DisplayName = r.GetString 2
+                                        }
+                                    SentAt = r.GetInt64 3 |> at
+                                }
+                            )
+                    )
+        }
