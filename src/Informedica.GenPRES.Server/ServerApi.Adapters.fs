@@ -16,6 +16,7 @@ module Adapters =
     open Informedica.DataServices.Lib
 
     module ConsoleWriter = Informedica.Utils.Lib.ConsoleWriter.NewLineTime
+    module GenPresProduct = Informedica.ZIndex.Lib.GenPresProduct
 
 
     let private interactionJsonCache =
@@ -317,6 +318,26 @@ module Adapters =
         | Some _ -> None
 
 
+    /// Returns the solution rules of the provider that apply to the patient.
+    let solutionRulesOf provider pat =
+        Api.getSolutionRules provider
+        |> Api.filterSolutionRules provider { Filter.solutionFilter with PatientData = pat }
+
+
+    /// Returns the G-Standaard label of the product with the GPK. None when the text is not a GPK of the G-Standaard,
+    /// such as the id of a product that only the hospital has.
+    let productLabel gpk =
+        gpk
+        |> Int32.tryParse
+        |> Option.bind (fun id ->
+            id
+            |> GenPresProduct.findByGPK
+            |> Array.collect _.GenericProducts
+            |> Array.tryFind (_.Id >> (=) id)
+        )
+        |> Option.map _.Label
+
+
     /// Prepares the session store before anything is hosted: applies the migrations and, on a demo server, seeds
     /// the demo credentials. Returns an error instead of raising, so a store that cannot be written stops the start
     /// with a message and an exit code. Does nothing when there is no store setting.
@@ -441,6 +462,10 @@ module Adapters =
                 match store with
                 | None -> MemoryPharmacySends.make ()
                 | Some db -> SqlPharmacySends.make db
+            solutionRules = solutionRulesOf provider
+            productLabel = productLabel
+            utcNow = fun () -> DateTime.UtcNow
+            localTime = LocalDate.localTime zone
             departments = fun () -> provider.GetDepartments()
             locations = fun () -> provider.GetLocations()
             // The evaluations of both lists log to the order logger, as the order context port does.

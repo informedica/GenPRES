@@ -869,6 +869,78 @@ module Types =
         }
 
 
+    /// The set of pharmacy documents the user sends for a signed version of the order plan.
+    [<RequireQualifiedAccess>]
+    type PharmacySet =
+        /// The NICU set: the werkbrief, then a VTGM protocol for each continuous medication order.
+        | Nicu
+        /// The PICU set: the TPN letter.
+        | Picu
+
+
+    /// A pharmacy document as a PDF file.
+    type PharmacyPdf =
+        {
+            /// The file name the pharmacy sees.
+            FileName: string
+            /// The bytes of the PDF.
+            Content: byte[]
+        }
+
+
+    /// An earlier send of a set of pharmacy documents for a signed version.
+    type PharmacySendRecord =
+        {
+            Set: PharmacySet
+            /// The name of the user who sent the documents.
+            SentBy: string
+            /// The time the documents were sent, in UTC.
+            SentAt: DateTime
+        }
+
+
+    /// A value of an order that a pharmacy document prints. The cases match the DocumentValue type of GenORDER.
+    [<RequireQualifiedAccess>]
+    type PharmacyValue =
+        | Component
+        | Substance
+        | Volume
+        | Rate
+        | VolumePerDay
+        | ProductVolume
+        | ComponentVolume
+        | SubstanceQuantity
+        | ProductConcentration
+        | Dose
+
+
+    /// Why the pharmacy documents were not shown or not sent.
+    [<RequireQualifiedAccess>]
+    type PharmacyRefusal =
+        /// The server has not loaded the rules and the products.
+        | NotLoaded
+        /// The token of the command is not the token of the Session: another tab has the Session.
+        | InactiveTab
+        /// There is no Session, or the Session shows no signed version that can be read.
+        | NoSignedVersion
+        /// The version of the command is not the signed version the Session shows.
+        | NotTheShownVersion
+        /// The version has no name and birth date of the patient, which every document prints.
+        | NoPatientIdentity
+        /// The patient has no weight, and the form of the TPN letter follows from the weight.
+        | NoWeight
+        /// The version has no order for the documents of the set.
+        | NoOrders
+        /// The orders with these generics are not complete.
+        | IncompleteOrders of generics: string[]
+        /// The order with the generic has no single value for what the document prints.
+        | MissingValue of generic: string * value: PharmacyValue
+        /// The set was sent before for the version, and the user did not confirm a second send.
+        | AlreadySent of PharmacySendRecord[]
+        /// The pharmacy did not accept the documents, with the reason.
+        | NotSent of reason: string
+
+
     /// What the client receives when a Session opens. There is no SessionId: the id is in the cookie, a
     /// bearer credential that scripts cannot read. Head is the signed version the Session opened with:
     /// its orders start the plan, and a Submission is refused when a newer version exists. Head is None

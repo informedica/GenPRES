@@ -196,6 +196,10 @@ module StubAdapters =
             today = fun () -> readAt
             pharmacy = Adapters.pharmacyDisabled
             pharmacySends = MemoryPharmacySends.make ()
+            solutionRules = fun _ -> [||]
+            productLabel = fun _ -> None
+            utcNow = fun () -> readAt
+            localTime = id
             // the tests run as the demo server does
             session = sessionNone
             demo = true
@@ -234,6 +238,10 @@ module StubAdapters =
             today = fun () -> readAt
             pharmacy = Adapters.pharmacyDisabled
             pharmacySends = MemoryPharmacySends.make ()
+            solutionRules = fun _ -> [||]
+            productLabel = fun _ -> None
+            utcNow = fun () -> readAt
+            localTime = id
             // the tests run as the demo server does
             session = sessionNone
             demo = true

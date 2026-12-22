@@ -365,6 +365,27 @@ module Api =
         | Submit of Submission
 
 
+    /// The pharmacy commands. They are authenticated by the session cookie, like the session commands, and refused when
+    /// the token of the tab is not the token of the session.
+    [<RequireQualifiedAccess>]
+    type PharmacyCommand =
+        // Makes the documents of the set for the signed version with the id, without sending them.
+        | Preview of versionId: string * PharmacySet * OpenedToken option
+        // Makes the documents of the set for the signed version with the id and sends them to the pharmacy. A set
+        // that was sent before for the version is sent again only when confirmed is true.
+        | Send of versionId: string * PharmacySet * confirmed: bool * OpenedToken option
+
+
+    [<RequireQualifiedAccess>]
+    type PharmacyResponse =
+        // The documents in the order the pharmacy reads them, and the earlier sends of the version, of both sets, in
+        // the order they were recorded.
+        | Preview of PharmacyPdf[] * earlier: PharmacySendRecord[]
+        // The pharmacy accepted the documents.
+        | Sent
+        | Refused of PharmacyRefusal
+
+
     /// Returns the name of a launch command for the log, without the launch token or the public key.
     module LaunchCommand =
 
@@ -396,6 +417,15 @@ module Api =
             match cmd with
             | SigningCommand.RequestSignChallenge _ -> "RequestSignChallenge"
             | SigningCommand.Submit _ -> "Submit"
+
+
+    /// Returns the name of a pharmacy command for the log.
+    module PharmacyCommand =
+
+        let toString cmd =
+            match cmd with
+            | PharmacyCommand.Preview _ -> "Preview"
+            | PharmacyCommand.Send _ -> "Send"
 
 
     /// The admin commands. ValidatePassword returns a token and the other commands need that token.
@@ -638,6 +668,8 @@ module Api =
             processLaunch: LaunchCommand -> Async<LaunchOutcome>
             processSession: SessionCommand -> Async<SessionResponse>
             processSigning: SigningCommand -> Async<SigningResponse>
+            // Shows or sends the pharmacy documents of the signed version the Session shows.
+            processPharmacy: PharmacyCommand -> Async<PharmacyResponse>
             // Takes no Request and returns no Reply: an admin request has no OpenedToken to send and no
             // notice to receive.
             processAdmin: AdminCommand -> Async<Result<AdminResponse, string[]>>

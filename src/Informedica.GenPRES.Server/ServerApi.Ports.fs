@@ -5,6 +5,7 @@ open Informedica.GenPRES.Shared.Types
 open Informedica.GenPRES.Shared.Api
 
 // Aliases for the domain modules that some ports take; the unqualified names below come from the contract model.
+module GenForm = Informedica.GenForm.Lib.Types
 module GenOrder = Informedica.GenOrder.Lib.Types
 module GenOrderContext = Informedica.GenOrder.Lib.OrderContext
 
@@ -257,7 +258,8 @@ type PharmacyMessage =
     }
 
 
-/// Delivers a message to the pharmacy. Returns the reason as an error when the message is not accepted.
+/// Delivers a message to the pharmacy. Returns the reason as an error when the message is not accepted. Must return
+/// within a limited time, because a later send of the same documents waits for it.
 type PharmacyPort = { deliver: PharmacyMessage -> Async<Result<unit, string>> }
 
 
@@ -608,5 +610,13 @@ type AppEnv =
         pharmacy: PharmacyPort
         // The record of the sends to the pharmacy.
         pharmacySends: PharmacySendLog
+        // The solution rules that apply to the patient.
+        solutionRules: CorePatientData -> GenForm.SolutionRule[]
+        // The G-Standaard label of the product with the GPK; None when the G-Standaard has no such product.
+        productLabel: string -> string option
+        // The current time in UTC.
+        utcNow: unit -> DateTime
+        // The time in the hospital time zone of a time in UTC.
+        localTime: DateTime -> DateTime
         logger: Logger
     }
