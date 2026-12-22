@@ -182,8 +182,28 @@ let tests =
 
                 let versionToOpen = PharmacyPolicy.versionToOpen
 
-                versionToOpen (SessionView.Open session) PharmacyState.Closed
-                |> Expect.equal "signed" (Some head)
+                // the dialog opens, makes the documents of a set, sends them and closes; the version stays the same,
+                // so that the page with the button does not change
+                let states =
+                    [
+                        PharmacyMsg.Open head
+                        PharmacyMsg.Choose(PharmacySet.Nicu, "r-1")
+                        PharmacyMsg.Answered("r-1", Ok(PharmacyResponse.Preview(files, [| sentBefore |])))
+                        PharmacyMsg.Send "r-2"
+                        PharmacyMsg.Answered("r-2", Ok PharmacyResponse.Sent)
+                        PharmacyMsg.Close
+                    ]
+                    |> List.scan (fun state msg -> state |> transition msg |> fst) PharmacyState.Closed
+
+                states
+                |> List.distinct
+                |> List.length
+                |> Expect.equal "every message changes the state" 6
+
+                for state in states do
+                    state
+                    |> versionToOpen (SessionView.Open session)
+                    |> Expect.equal $"%A{state}" (Some head)
 
                 versionToOpen (SessionView.Open { session with Head = None }) PharmacyState.Closed
                 |> Expect.isNone "nothing signed"

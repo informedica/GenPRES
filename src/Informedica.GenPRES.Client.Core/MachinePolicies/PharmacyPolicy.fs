@@ -192,11 +192,13 @@ module PharmacyPolicy =
         | _ -> None
 
 
-    /// Returns the signed version the dialog can be opened for: the version of the open session, while the dialog is
-    /// closed. None without a session or a signed version.
+    /// Returns the signed version the pharmacy button opens the dialog for: the version of the open session. It stays
+    /// the same while the dialog is open. None without a session or a signed version, and while a send of an ended
+    /// session is under way.
     let versionToOpen session state =
         match session, state with
-        | SessionView.Open opened, PharmacyState.Closed -> opened.Head |> Option.map _.Head
+        | SessionView.Open _, PharmacyState.SendingAfterSessionEnd _ -> None
+        | SessionView.Open opened, _ -> opened.Head |> Option.map _.Head
         | _ -> None
 
 

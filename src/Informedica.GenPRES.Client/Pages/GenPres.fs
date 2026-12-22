@@ -287,6 +287,7 @@ module GenPres =
                 )
 
         let pageBusy = AppEnv.asEnv<AppEnv.IPageBusy> props.appEnv
+        let pharmacy = AppEnv.asEnv<AppEnv.IPharmacy> props.appEnv
 
         let pageView =
             match props.page with
@@ -317,17 +318,20 @@ module GenPres =
                     ]
                     (fun () -> Views.Nutrition.View appEnvProps)
             | Global.Pages.OrderPlan ->
-                // The Order Plan page reads IOrderPlan, ISession, ISigning, ILocalization, IBusy for a button that
-                // waits for any request, IPatient for the patient notice and the busy value of its own page.
+                // The Order Plan page reads IOrderPlan, ISession, ISigning, ILocalization, IPatient for the patient notice
+                // and the busy value of its own page. It reads IBusy only for the button of the bar that tells of a newer
+                // version, and of IPharmacy only the version its button opens. So a request that leaves the page as it
+                // is, such as a send to the pharmacy, does not render the page again.
                 Components.Memo.View
                     [
                         planEnv.Deps
                         session.Deps
                         (AppEnv.asEnv<AppEnv.ISigning> props.appEnv).Deps
                         localization.Deps
-                        (AppEnv.asEnv<AppEnv.IBusy> props.appEnv).Deps
+                        if session.NewerPlan.IsSome then
+                            (AppEnv.asEnv<AppEnv.IBusy> props.appEnv).Deps
                         (AppEnv.asEnv<AppEnv.IPatient> props.appEnv).Deps
-                        [| box (pageBusy.Page Global.Pages.OrderPlan) |]
+                        [| box pharmacy.Version; box (pageBusy.Page Global.Pages.OrderPlan) |]
                     ]
                     (fun () -> Views.OrderPlan.View appEnvProps)
             | Global.Pages.Interactions -> Views.Interactions.View appEnvProps
@@ -647,6 +651,16 @@ module GenPres =
                     children = sessionGateView
                 |}
 
+        // The pharmacy dialog reads IPharmacy, IOrderPlan for the unsigned changes, and ILocalization. It lies outside
+        // the memo of the Order Plan page, so that a message of the dialog renders the dialog alone.
+        let pharmacyDialog =
+            if props.page = Global.Pages.OrderPlan then
+                Components.Memo.View
+                    [ pharmacy.Deps; planEnv.Deps; localization.Deps ]
+                    (fun () -> Views.PharmacyDialog.View appEnvProps)
+            else
+                null
+
         JSX.jsx
             $"""
         import {{ ThemeProvider }} from '@mui/material/styles';
@@ -675,5 +689,6 @@ module GenPres =
             {totalsView}
             {disclaimerDialog}
             {sessionGateDialog}
+            {pharmacyDialog}
         </Box>
         """

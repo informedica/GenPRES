@@ -664,7 +664,8 @@ module Client =
     let pharmacy (state: ClientState) = state.Lanes.Pharmacy
 
 
-    /// The signed version the pharmacy dialog can be opened for; None when it cannot be opened.
+    /// The signed version the pharmacy button opens the dialog for; the same while the dialog is open. None when the
+    /// dialog cannot be opened.
     let pharmacyVersion (state: ClientState) = pharmacy state |> PharmacyPolicy.versionToOpen (session state)
 
 

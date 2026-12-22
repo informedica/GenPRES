@@ -211,6 +211,7 @@ module OrderPlan =
         let orderPlan = envOrderPlan.OrderPlan
         let session = AppEnv.asEnv<AppEnv.ISession> props.appEnv
         let signing = AppEnv.asEnv<AppEnv.ISigning> props.appEnv
+        let pharmacy = AppEnv.asEnv<AppEnv.IPharmacy> props.appEnv
 
         // Finds the context whose scenario contributes the order with this id.
         let contextOf (tp: OrderPlan) (orderId: string) =
@@ -825,7 +826,23 @@ module OrderPlan =
                 |}
             )
 
-        // The actions in one row: remove, open the last signed plan, and sign.
+        // Opens the pharmacy dialog. Shown only when the session has a signed version.
+        let pharmacyAction =
+            pharmacy.Version
+            |> Option.map (fun head ->
+                {|
+                    label =
+                        Terms.``Pharmacy Open``
+                        |> getTerm (PharmacyPolicy.english Terms.``Pharmacy Open``)
+                    kind = Components.ActionBar.Kind.Secondary
+                    onClick = fun () -> pharmacy.Open head
+                    disabled = false
+                    icon = Some Mui.Icons.LocalPharmacy
+                    testId = Some "order-plan-pharmacy"
+                |}
+            )
+
+        // The actions in one row: remove, open the last signed plan, open the pharmacy dialog, and sign.
         let actionBar =
             match orderPlan with
             | OrderPlanView.Settled(tp, _)
@@ -836,6 +853,7 @@ module OrderPlan =
                             [|
                                 deleteAction
                                 yield! openLastSignedAction |> Option.toArray
+                                yield! pharmacyAction |> Option.toArray
                                 if
                                     SigningPolicy.canSign session.Session (envOrderPlan.PlanDifferences tp) tp
                                     && not envOrderPlan.PlanBehind
