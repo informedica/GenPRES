@@ -375,13 +375,15 @@ About 170 lines.
 
 About 120 lines; SQL counts as shipped code.
 
-- `ServerApi.Ports.fs`: `PharmacySend` and `PharmacySendLog`.
+- `ServerApi.Ports.fs`: `PharmacySend` and `PharmacySendLog`. Both functions of the log raise an exception when the
+  store fails.
 - A log in memory (`MemoryPharmacySends`), and an append-only `pharmacy_send` table in both `001-schema.sql` files
-  with `SqlPharmacySends`.
+  with `SqlPharmacySends`. The table refuses a send of a version that is not in the store and an unknown document set.
+- `scripts/SchemaDiagram.fsx` draws the table as a part of its own in the diagrams of `ARCHITECTURE.md`.
 - AppEnv gets the `pharmacySends` field, and `ServerApi.Adapters.fs` sets it to the memory log without a store and to
   the SQL log with one. The hand-built AppEnv records in `StubAdapterTests.fs` get the field.
-- Tests: the memory log, `sqlPharmacySendsTests` and the schema tests. The PostgreSQL tests run only with
-  `GENPRES_TEST_PG`.
+- Tests: `PharmacySendLogTests.fs`, a new file, for both logs and the AppEnv, and the schema tests. The PostgreSQL
+  tests run only with `GENPRES_TEST_PG`.
 
 ### Step 12: the pharmacy commands of the API (Shared, server)
 
@@ -391,7 +393,8 @@ About 160 lines.
   `PharmacyCommand` (preview and send, with a confirmation flag), `PharmacyResponse` and `processPharmacy`.
 - `ServerApi.Commands.fs`: `PharmacyCommand.processCmd` answers only for the signed version that the session in the
   cookie shows, and refuses a version of a patient without an identity. A second send of a set for a version without
-  the confirmation is refused with the earlier sends.
+  the confirmation is refused with the earlier sends. A send that the pharmacy accepted but that cannot be recorded is
+  logged, and the user still gets the answer that the documents were sent.
 - The server passes the solution rules that apply to the patient of the version to the PICU letter, with
   `Api.filterSolutionRules` of GenFORM.
 - AppEnv gets the product labels and the clocks (`productLabel`, `now`, `utcNow`), which `ServerApi.Adapters.fs` sets.

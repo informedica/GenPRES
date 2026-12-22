@@ -261,6 +261,31 @@ type PharmacyMessage =
 type PharmacyPort = { deliver: PharmacyMessage -> Async<Result<unit, string>> }
 
 
+/// A send of a set of pharmacy documents of a signed order plan version that the pharmacy accepted.
+type PharmacySend =
+    {
+        /// The id of the version the documents were made from.
+        VersionId: string
+        /// The set of documents.
+        DocumentSet: PharmacyDocumentSet
+        /// The user who sent the documents.
+        SentBy: Signer
+        /// The time the documents were sent, in UTC.
+        SentAt: DateTime
+    }
+
+
+/// The record of the sends to the pharmacy. A recorded send is never changed or removed. Both functions raise an
+/// exception when the store fails.
+type PharmacySendLog =
+    {
+        /// Records a send.
+        record: PharmacySend -> Async<unit>
+        /// Returns the sends of the version with the id, in the order they were recorded.
+        sendsOf: string -> Async<PharmacySend list>
+    }
+
+
 /// A stored version this release cannot read: its identity from the plain columns beside the JSON, which are
 /// authoritative, and the reason it cannot be read.
 type UnreadableVersion =
@@ -581,5 +606,7 @@ type AppEnv =
         today: unit -> DateTime
         // The route to the pharmacy.
         pharmacy: PharmacyPort
+        // The record of the sends to the pharmacy.
+        pharmacySends: PharmacySendLog
         logger: Logger
     }

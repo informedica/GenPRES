@@ -259,6 +259,12 @@ let parts =
             Joins = [ join "submission_answer" "}o--o|" "order_plan" [ "version_id" ] ]
         }
         {
+            Title = "The sends to the pharmacy"
+            Tables = [ "pharmacy_send" ]
+            Stubs = [ ("order_plan", [ "version_id" ]) ]
+            Joins = []
+        }
+        {
             Title = "Launch, credentials and enrolment"
             Tables =
                 [

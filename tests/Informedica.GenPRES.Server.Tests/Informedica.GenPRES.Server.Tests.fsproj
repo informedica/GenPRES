@@ -65,6 +65,7 @@
     <Compile Include="ParenteralOverviewPdfTests.fs" />
     <Compile Include="PicuTpnPdfTests.fs" />
     <Compile Include="PharmacySendingTests.fs" />
+    <Compile Include="PharmacySendLogTests.fs" />
     <Compile Include="Program.fs" />
     <Content Include="fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
     <None Include="Scripts/load.fsx" />

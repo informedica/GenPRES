@@ -1,7 +1,8 @@
 -- The session store schema for SQLite. Every table is append-only: no row is ever updated. The
--- kept tables (order plan, sessions, credentials, audit) refuse a delete as well; the launch rows
--- and the rows in flight (notices, challenges, answers) may be deleted by a sweep. The triggers at
--- the end hold that rule. Times are unix ms; JSON is text under its own structure version.
+-- kept tables (order plan, sessions, credentials, audit, pharmacy sends) refuse a delete as well;
+-- the launch rows and the rows in flight (notices, challenges, answers) may be deleted by a sweep.
+-- The triggers at the end hold that rule. Times are unix ms; JSON is text under its own structure
+-- version.
 
 
 -- The clinical store: every order plan version, never changed. The identity columns are
@@ -269,6 +270,19 @@ create index ix_audit_session on audit_entry (session_id, id);
 create index ix_audit_at on audit_entry (at);
 
 
+-- The sends of pharmacy documents that the pharmacy accepted: a row for each send of a document
+-- set of a version.
+create table pharmacy_send (
+    id                   integer primary key,
+    version_id           text not null references order_plan (version_id),
+    document_set         text not null check (document_set in ('nicu', 'picu')),
+    sent_by_user_id      text not null,
+    sent_by_display_name text not null,
+    sent_at              integer not null  -- unix ms
+);
+create index ix_pharmacy_send_version on pharmacy_send (version_id, id);
+
+
 -- The append-only rule, held by the database.
 
 create trigger order_plan_no_update before update on order_plan
@@ -335,6 +349,11 @@ create trigger audit_entry_no_update before update on audit_entry
 begin select raise(abort, 'audit_entry is append-only: UPDATE refused'); end;
 create trigger audit_entry_no_delete before delete on audit_entry
 begin select raise(abort, 'audit_entry is append-only: DELETE refused'); end;
+
+create trigger pharmacy_send_no_update before update on pharmacy_send
+begin select raise(abort, 'pharmacy_send is append-only: UPDATE refused'); end;
+create trigger pharmacy_send_no_delete before delete on pharmacy_send
+begin select raise(abort, 'pharmacy_send is append-only: DELETE refused'); end;
 
 create trigger launch_record_no_update before update on launch_record
 begin select raise(abort, 'launch_record is append-only: UPDATE refused'); end;

@@ -348,8 +348,9 @@ module Adapters =
 
     /// Makes the server environment. patientData is the source of the hospital patient data provider with its
     /// mapping; None reads the stub EHR patients. userRegistry is the source of the user registry with the mapping;
-    /// None uses the registry of the stub directory. store is the database of the session store: when set, the session
-    /// port runs over the record in that database; when unset, over a record in memory.
+    /// None uses the registry of the stub directory. store is the database of the session store: when set, the
+    /// sessions, the order plan versions and the sends to the pharmacy are kept in that database; when unset, in
+    /// memory.
     let makeAppEnvWithSources
         (patientData: (PatientDataSource * Mapping.Settings) option)
         (userRegistry: (PatientDataSource * Mapping.Settings) option)
@@ -369,6 +370,10 @@ module Adapters =
         let orderPlanLogger = Logging.getLogger Logging.OrderPlanLogger
         let parenteraliaLogger = Logging.getLogger Logging.ParenteraliaLogger
         let today () = DateTime.UtcNow |> LocalDate.ofUtc zone
+
+        let store =
+            store
+            |> Option.map (SqlDatabase.rooted (Informedica.Utils.Lib.AppPath.rootPath ()))
 
         {
             formulary = makeFormularyPort parenteraliaLogger today provider
@@ -431,6 +436,11 @@ module Adapters =
             patientDataResources = patientDataResourcesOf provider
             today = today
             pharmacy = pharmacyDisabled
+            // In the database when store is set, otherwise in memory for as long as this AppEnv lives.
+            pharmacySends =
+                match store with
+                | None -> MemoryPharmacySends.make ()
+                | Some db -> SqlPharmacySends.make db
             departments = fun () -> provider.GetDepartments()
             locations = fun () -> provider.GetLocations()
             // The evaluations of both lists log to the order logger, as the order context port does.
@@ -452,9 +462,7 @@ module Adapters =
                 let makeSessionPort =
                     match store with
                     | None -> StubDatabase.makeSessionPort warn zone
-                    | Some db ->
-                        let db = db |> SqlDatabase.rooted (Informedica.Utils.Lib.AppPath.rootPath ())
-                        SqlSessions.makeSessionPort warn db zone (fun () -> DateTime.UtcNow)
+                    | Some db -> SqlSessions.makeSessionPort warn db zone (fun () -> DateTime.UtcNow)
 
                 makeSessionPort
                     sessionIdle

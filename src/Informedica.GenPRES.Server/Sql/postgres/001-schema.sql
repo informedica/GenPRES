@@ -1,8 +1,8 @@
 -- The session store schema for PostgreSQL. Every table is append-only: no row is ever updated.
--- The kept tables (order plan, sessions, credentials, audit) refuse a delete as well; the launch
--- rows and the rows in flight (notices, challenges, answers) may be deleted by a sweep. The
--- triggers at the end hold that rule. Times are unix ms; JSON is text under its own structure
--- version.
+-- The kept tables (order plan, sessions, credentials, audit, pharmacy sends) refuse a delete as
+-- well; the launch rows and the rows in flight (notices, challenges, answers) may be deleted by a
+-- sweep. The triggers at the end hold that rule. Times are unix ms; JSON is text under its own
+-- structure version.
 
 
 -- The clinical store: every order plan version, never changed. The identity columns are
@@ -270,6 +270,19 @@ create index ix_audit_session on audit_entry (session_id, id);
 create index ix_audit_at on audit_entry (at);
 
 
+-- The sends of pharmacy documents that the pharmacy accepted: a row for each send of a document
+-- set of a version.
+create table pharmacy_send (
+    id                   bigint generated always as identity primary key,
+    version_id           text not null references order_plan (version_id),
+    document_set         text not null check (document_set in ('nicu', 'picu')),
+    sent_by_user_id      text not null,
+    sent_by_display_name text not null,
+    sent_at              bigint not null  -- unix ms
+);
+create index ix_pharmacy_send_version on pharmacy_send (version_id, id);
+
+
 -- The append-only rule, held by the database.
 create function refuse_change() returns trigger language plpgsql as $$
 begin
@@ -341,6 +354,11 @@ create trigger enrolment_dropped_no_truncate before truncate on enrolment_droppe
 create trigger audit_entry_no_change before update or delete on audit_entry
     for each row execute function refuse_change();
 create trigger audit_entry_no_truncate before truncate on audit_entry
+    for each statement execute function refuse_change();
+
+create trigger pharmacy_send_no_change before update or delete on pharmacy_send
+    for each row execute function refuse_change();
+create trigger pharmacy_send_no_truncate before truncate on pharmacy_send
     for each statement execute function refuse_change();
 
 create trigger launch_record_no_update before update on launch_record
