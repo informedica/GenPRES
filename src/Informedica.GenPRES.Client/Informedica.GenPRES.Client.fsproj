@@ -77,6 +77,7 @@
     <Compile Include="./Views/ParenteralNutrition.fs" />
     <Compile Include="./Views/Nutrition.fs" />
     <Compile Include="./Views/SignDialog.fs" />
+    <Compile Include="./Views/PharmacyDialog.fs" />
     <Compile Include="./Views/OrderPlan.fs" />
     <Compile Include="./Views/Formulary.fs" />
     <Compile Include="./Views/Parenteralia.fs" />

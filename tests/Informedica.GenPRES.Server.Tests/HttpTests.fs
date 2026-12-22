@@ -1,9 +1,11 @@
 module Informedica.GenPRES.Server.Tests.HttpTests
 
 open System
+open System.Threading.Tasks
 open Expecto
 open Expecto.Flip
 open Microsoft.AspNetCore.Http
+open Microsoft.AspNetCore.Http.Features
 open Microsoft.Extensions.Logging
 
 
@@ -41,6 +43,51 @@ let cacheControlTests =
                     |> Server.Http.cacheControlFor status
                     |> Expect.equal $"%i{status} %A{path} should get {expected}" expected
                 }
+        ]
+
+
+/// A response that keeps the callbacks for its start, so that a test can start the response. The response of a bare
+/// HttpContext ignores them.
+type StartableResponse() =
+    inherit HttpResponseFeature()
+
+    let callbacks = ResizeArray<unit -> Task>()
+
+    override _.OnStarting(callback, state) = callbacks.Add(fun () -> callback.Invoke state)
+
+    /// Runs the callbacks, as the server does before it sends the headers.
+    member _.Start() =
+        task {
+            for callback in callbacks do
+                do! callback ()
+        }
+
+
+/// The security headers of a response.
+let securityHeaderTests =
+    testList
+        "securityHeadersMiddleware"
+        [
+            testTask "a frame shows only a blob url, such as a PDF of the pharmacy dialog, and scripts stay limited" {
+                let response = StartableResponse()
+                let ctx = DefaultHttpContext()
+                ctx.Features.Set<IHttpResponseFeature> response
+
+                do! Server.Http.securityHeadersMiddleware ctx (Func<Task>(fun () -> Task.CompletedTask))
+                do! response.Start()
+
+                let directives =
+                    ctx.Response.Headers.ContentSecurityPolicy.ToString().Split ';'
+                    |> Array.map (_.Trim() >> _.Split(' ', 2))
+                    |> Array.map (fun directive -> directive[0], directive |> Array.last)
+                    |> Map.ofArray
+
+                directives |> Map.tryFind "frame-src" |> Expect.equal "frames" (Some "blob:")
+                directives |> Map.tryFind "script-src" |> Expect.equal "scripts" (Some "'self'")
+                directives
+                |> Map.tryFind "default-src"
+                |> Expect.equal "default" (Some "'self'")
+            }
         ]
 
 
@@ -289,6 +336,7 @@ let tests =
         "Http Tests"
         [
             cacheControlTests
+            securityHeaderTests
             sessionCookieTests
             launchStateCookieTests
             enrolmentCookieTests

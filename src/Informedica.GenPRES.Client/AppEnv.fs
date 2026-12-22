@@ -281,6 +281,27 @@ type ISigning =
     abstract Deps: obj[]
 
 
+/// The pharmacy dialog of the open Session and the actions it offers.
+/// Mangled because one object implements this and the other interfaces with a member Deps.
+[<Interface; Mangle>]
+type IPharmacy =
+    abstract Pharmacy: PharmacyMachine.PharmacyState
+    /// The signed version the button opens the dialog for; the same while the dialog is open. None when the dialog
+    /// cannot be opened.
+    abstract Version: OrderPlanHead option
+    /// Opens the dialog for the signed version.
+    abstract Open: OrderPlanHead -> unit
+    /// Makes the documents of the set and shows them.
+    abstract Choose: PharmacySet -> unit
+    /// Shows the document with this index.
+    abstract Show: int -> unit
+    /// Sends the documents on screen. While the dialog asks for a confirmation, this confirms the second send.
+    abstract Send: unit -> unit
+    abstract Close: unit -> unit
+    /// The values the other members read; a memo renders a view again only when one of them changed.
+    abstract Deps: obj[]
+
+
 /// The admin authentication state and its commands.
 /// Mangled because one object implements this and the other interfaces with a member Deps.
 [<Interface; Mangle>]

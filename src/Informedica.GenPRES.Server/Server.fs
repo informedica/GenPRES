@@ -936,7 +936,8 @@ module Http =
     /// through Response.OnStarting. Cache-Control is set here because Saturn's use_static offers no hook for it.
     /// The content security policy allows styles and fonts from the own origin only, and the Sheet fetches from
     /// docs.google.com. Inline styles are allowed because MUI injects style tags at run time; scripts
-    /// stay limited to the own origin, so an injection cannot run code. X-Powered-By is removed.
+    /// stay limited to the own origin, so an injection cannot run code. A frame shows only a file that the client
+    /// made itself, with a blob url: the PDF of the pharmacy dialog. X-Powered-By is removed.
     let securityHeadersMiddleware (ctx: HttpContext) (next: System.Func<Task>) : Task =
         ctx.Response.OnStarting(fun () ->
             let h = ctx.Response.Headers
@@ -954,6 +955,7 @@ module Http =
                  font-src 'self'; \
                  img-src 'self' data:; \
                  connect-src 'self' https://docs.google.com; \
+                 frame-src blob:; \
                  frame-ancestors 'none'"
 
             h.Remove "X-Powered-By" |> ignore

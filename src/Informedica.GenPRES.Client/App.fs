@@ -27,6 +27,7 @@ open OrderPlanMachine
 open OrderContextMachine
 open PatientMachine
 open CarryOverMachine
+open PharmacyMachine
 open Informedica.GenPRES.Client.Core.Lanes
 
 module Client = Informedica.GenPRES.Client.Core.Client
@@ -39,7 +40,7 @@ type private State = Client.ClientState
 type private Msg = Client.ClientMsg
 
 
-/// Wraps a message for the state machine of one lane: session, signing, workbench, plan or nutrition slot.
+/// Wraps a message for the state machine of one lane: session, signing, workbench, plan, pharmacy or nutrition slot.
 module private Messages =
 
 
@@ -48,6 +49,7 @@ module private Messages =
     let signing m = Msg.Lanes(LanesMsg.Signing m)
     let workbench m = Msg.Lanes(LanesMsg.Workbench m)
     let plan m = Msg.Lanes(LanesMsg.Plan m)
+    let pharmacy m = Msg.Lanes(LanesMsg.Pharmacy m)
     let slot id m = Msg.Lanes(LanesMsg.Slot(id, m))
 
 
@@ -428,6 +430,31 @@ module private Effects =
         | _ -> Cmd.none
 
 
+    /// Carries out a pharmacy effect with the OpenedToken of the open Session. The answer carries the request id, so
+    /// the machine can drop an answer to an earlier request. A transport failure is an Error answer.
+    let pharmacy (effect: PharmacyEffect) opened : Cmd<Msg> =
+        let call cmd request =
+            async {
+                try
+                    let! answer = serverApi.processPharmacy cmd
+                    return Ok answer |> pharmacyAnswer request opened |> Msg.Lanes
+                with ex ->
+                    return Error ex.Message |> pharmacyAnswer request opened |> Msg.Lanes
+            }
+            |> Cmd.fromAsync
+
+        match effect with
+        | PharmacyEffect.CallPreview(versionId, set, request) ->
+            call (Api.PharmacyCommand.Preview(versionId, set, opened)) request
+        | PharmacyEffect.CallSend(versionId, set, confirmed, request) ->
+            call (Api.PharmacyCommand.Send(versionId, set, confirmed, opened)) request
+        | PharmacyEffect.LogError reason ->
+            Logging.error "the pharmacy request failed" reason
+            Cmd.none
+        // the client shows the outcome as an alert
+        | PharmacyEffect.TellOutcome _ -> Cmd.none
+
+
     /// Carries out an order plan effect. An answer carries the request id it answers, so the machine can
     /// drop an answer to an earlier request; the notice in the reply goes to the Session. A transport
     /// failure is an Error answer, never an exception.
@@ -493,6 +520,7 @@ module private Effects =
         | Client.ClientEffect.Lanes(LanesEffect.Slot(id, e)) ->
             opened |> orderContext (fun m -> LanesMsg.Slot(id, m)) "nutrition slot" e
         | Client.ClientEffect.Lanes(LanesEffect.Plan e) -> opened |> plan e
+        | Client.ClientEffect.Lanes(LanesEffect.Pharmacy e) -> opened |> pharmacy e
         | Client.ClientEffect.Lanes(LanesEffect.Session e) -> session e
         | Client.ClientEffect.Lanes(LanesEffect.CarryOver(CarryOverEffect.Post m)) ->
             Cmd.ofEffect (fun _ -> TabChannel.post m)
@@ -833,6 +861,25 @@ type private Projection(state: State, dispatch: Msg -> unit, latest: unit -> Sta
             Messages.signing (SigningMsg.ConfirmPin(pin, Elmish.newRequest ())) |> dispatch
 
         member _.Cancel() = Messages.signing SigningMsg.Cancel |> dispatch
+
+    interface AppEnv.IPharmacy with
+        member _.Deps = [| box (Client.pharmacy state); box (Client.pharmacyVersion state) |]
+
+        member _.Pharmacy = Client.pharmacy state
+
+        member _.Version = Client.pharmacyVersion state
+
+        member _.Open head = Messages.pharmacy (PharmacyMsg.Open head) |> dispatch
+
+        member _.Choose set =
+            Messages.pharmacy (PharmacyMsg.Choose(set, Elmish.newRequest ())) |> dispatch
+
+        member _.Show index = Messages.pharmacy (PharmacyMsg.Show index) |> dispatch
+
+        member _.Send() =
+            Messages.pharmacy (PharmacyMsg.Send(Elmish.newRequest ())) |> dispatch
+
+        member _.Close() = Messages.pharmacy PharmacyMsg.Close |> dispatch
 
     interface AppEnv.IAuthentication with
         member _.Deps = [| box (Client.isAuthenticated state) |]

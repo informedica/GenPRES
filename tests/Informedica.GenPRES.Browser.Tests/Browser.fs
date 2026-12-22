@@ -1234,6 +1234,72 @@ module OrderPlan =
         }
 
 
+    /// Deletes every order of the plan table, if it has any, and waits until the client is ready.
+    let deleteAll (page: IPage) =
+        task {
+            let! orders = page |> orderCount
+
+            if orders > 0 then
+                for i in 0 .. orders - 1 do
+                    do! (page |> rowCheckboxes).Nth(i).CheckAsync()
+
+                do! page |> delete
+                do! page |> confirmDelete
+                do! page |> Browser.waitUntilReady
+        }
+
+
+    /// Counts in window.tableRenders how often React renders the plan table. React calls the hook of its developer
+    /// tools after every commit; the script visits the components of the commit and skips the parts React left as they
+    /// were. Flag 1 marks a component that rendered.
+    let countRendersScript =
+        """
+        window.tableRenders = 0;
+        const nameOf = t => t && (t.name || (t.render && t.render.name) || nameOf(t.type));
+        const visit = fiber => {
+            if ((fiber.flags & 1) && nameOf(fiber.type) === 'GridVirtualScroller') window.tableRenders++;
+            if (fiber.alternate && fiber.alternate.child === fiber.child) return;
+            for (let child = fiber.child; child; child = child.sibling) visit(child);
+        };
+        window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+            renderers: new Map(), supportsFiber: true, isDisabled: false, inject: () => 1,
+            onScheduleFiberRoot() {}, onCommitFiberUnmount() {}, onPostCommitFiberRoot() {},
+            onCommitFiberRoot: (_, root) => visit(root.current)
+        };
+        """
+
+
+    /// Counts the renders of the plan table in every page the context opens from now on.
+    let countRenders (ctx: IBrowserContext) =
+        task {
+            let! _ = ctx.AddInitScriptAsync countRendersScript
+            ()
+        }
+
+
+    /// Waits until the plan table has not rendered for half a second, and returns how often it rendered since the page
+    /// loaded. The context counts the renders, see countRenders. An answer that the table waits for, such as the totals
+    /// of the checked orders, can land after the client is ready.
+    let renders (page: IPage) =
+        task {
+            let steady =
+                """
+                () => {
+                    const last = window.lastRenders;
+                    if (!last || last.count !== window.tableRenders) {
+                        window.lastRenders = { count: window.tableRenders, at: performance.now() };
+                        return false;
+                    }
+                    return performance.now() - last.at > 500;
+                }
+                """
+
+            let! _ = page.EvaluateAsync "() => { window.lastRenders = undefined; }"
+            let! _ = page.WaitForFunctionAsync steady
+            return! page.EvaluateAsync<int> "() => window.tableRenders"
+        }
+
+
 /// Works the slots of the Nutrition page.
 module Nutrition =
 
@@ -1245,19 +1311,26 @@ module Nutrition =
     let tpnProtein = "TPN Protein"
 
 
-    /// Opens the Nutrition page, starts the TPN Protein slot and narrows it to the composition Samenstelling D on
-    /// day 1, so the slot shows the fields of its order, and waits until the client is ready. The first TPN Protein
-    /// button folds out the section, the last starts the slot.
-    let startProteinSlot (page: IPage) =
+    /// Starts the TPN Protein slot of the Nutrition page and narrows it to the composition on day 1, so the slot shows
+    /// the fields of its order, and waits until the client is ready. The first TPN Protein button folds out the
+    /// section, the last starts the slot.
+    let startComposition composition (page: IPage) =
         task {
-            do! page |> Browser.openClient (Browser.patientRoute "nu")
             do! (page |> Ui.pageButton tpnProtein).First.ClickAsync()
             do! (page |> Ui.pageButton tpnProtein).Last.ClickAsync()
             do! page |> Browser.waitUntilReady
-            do! page |> Ui.pick (page |> Ui.pageField "Composition") "Samenstelling D"
+            do! page |> Ui.pick (page |> Ui.pageField "Composition") composition
             do! page |> Browser.waitUntilReady
             do! page |> Ui.pick (page |> Ui.pageField "Dose type") "dag 1"
             do! page |> Browser.waitUntilReady
+        }
+
+
+    /// Opens the Nutrition page and starts the TPN Protein slot with the composition Samenstelling D on day 1.
+    let startProteinSlot (page: IPage) =
+        task {
+            do! page |> Browser.openClient (Browser.patientRoute "nu")
+            do! page |> startComposition "Samenstelling D"
         }
 
 
@@ -1344,6 +1417,94 @@ module Signing =
         task {
             do! page.Locator(sessionMenuButton).ClickAsync()
             do! page.GetByTestId(Launch.sessionClose).ClickAsync()
+        }
+
+
+/// Works the pharmacy dialog of the Order Plan page.
+module Pharmacy =
+
+
+    open Microsoft.Playwright
+
+
+    /// The names of the two sets of documents, as their buttons in the dialog show them.
+    let nicu = "NICU: Werkbrief and VTGM"
+    let picu = "PICU: TPN letter"
+
+
+    /// The dialog, found by the start of its title.
+    let dialog (page: IPage) =
+        page.GetByRole(AriaRole.Dialog, PageGetByRoleOptions(Name = "Send to the pharmacy"))
+
+
+    /// The button above the order plan table that opens the dialog.
+    let openButton (page: IPage) = page.GetByTestId "order-plan-pharmacy"
+
+
+    /// The button of the dialog that sends the documents.
+    let sendButton (page: IPage) = page.GetByTestId "pharmacy-send"
+
+
+    /// The frame with the PDF on screen.
+    let pdfFrame (page: IPage) = page.GetByTestId "pharmacy-pdf"
+
+
+    /// Launches the ICK toddler of the stub launch page as prescriber and prescribes the TPN Samenstelling C on day 1,
+    /// which completes by itself. Returns the tab on the Order Plan page. The patients with an id of their own are too
+    /// heavy for a composition of the PICU letter. The server keeps the signed order plan of the toddler, so the orders
+    /// that an earlier test signed are deleted first, and the order plan has the TPN alone.
+    let launchWithTpn (ctx: IBrowserContext) =
+        task {
+            let pickToddler (form: IPage) =
+                form.Locator("input[name=patient][value='ick-toddler']").CheckAsync()
+            let! app = ctx |> Launch.launchWith pickToddler "prescriber"
+            do! app |> Launch.showPage "op"
+            do! app |> OrderPlan.deleteAll
+            do! app |> Launch.showPage "nu"
+            do! app |> Nutrition.startComposition "Samenstelling C"
+            do! app.GetByRole(AriaRole.Button, PageGetByRoleOptions(Name = "prescribe")).Last.ClickAsync()
+            do! app |> Browser.waitUntilReady
+            do! app |> Launch.showPage "op"
+            return app
+        }
+
+
+    /// Opens the dialog.
+    let openDialog (page: IPage) = task { do! (page |> openButton).ClickAsync() }
+
+
+    /// Clicks the button of the set, which makes its documents.
+    let choose (set: string) (page: IPage) =
+        task {
+            let button =
+                (page |> dialog).GetByRole(AriaRole.Button, LocatorGetByRoleOptions(Name = set, Exact = true))
+
+            do! button.ClickAsync()
+        }
+
+
+    /// Clicks the send button of the dialog.
+    let send (page: IPage) = task { do! (page |> sendButton).ClickAsync() }
+
+
+    /// Clicks the button of the dialog that closes it.
+    let close (page: IPage) = task { do! page.GetByTestId("pharmacy-close").ClickAsync() }
+
+
+    /// Waits until the dialog shows the text.
+    let waitForText (text: string) (page: IPage) =
+        task { do! (page |> dialog).GetByText(text).First.WaitForAsync() }
+
+
+    /// Returns the first bytes of the PDF in the frame as text. Headless Chromium has no viewer for a PDF, so a test
+    /// reads the file behind the frame.
+    let pdfStart (page: IPage) =
+        task {
+            do! (page |> pdfFrame).WaitForAsync()
+
+            return!
+                (page |> pdfFrame)
+                    .EvaluateAsync<string>("async f => (await (await fetch(f.src)).text()).substring(0, 5)")
         }
 
 

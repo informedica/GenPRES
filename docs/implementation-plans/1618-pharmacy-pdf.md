@@ -124,8 +124,8 @@ tests the content only, and the render check of the same cases moves to the PDF 
 | 11 | The record of sends | 120 | |
 | 12 | The pharmacy commands of the API | 160 | |
 | 13 | The state machine of the pharmacy dialog (Client.Core) | 315 | |
-| 14 | The pharmacy machine in the lanes, the client and the trail (Client.Core) | after the script | |
-| 15 | The pharmacy dialog | after step 13 | #1559 |
+| 14 | The pharmacy machine in the lanes, the client and the trail (Client.Core) | 130 | |
+| 15 | The pharmacy dialog | 270 | #1559 |
 | 16 | The dose warnings on the preparation protocol | after the script | |
 | 17 | The bed from the EHR | after the prototype | #1618 |
 
@@ -457,20 +457,35 @@ About 130 lines. Not in the prototype.
 
 ### Step 15: the pharmacy dialog (client)
 
-Size estimated after step 13. Step 15 closes #1559: the preview shows each PDF in a frame, from which the browser
-prints it.
+About 270 lines, of which 200 in the new view. Step 15 closes #1559: the preview shows each PDF in a frame, from which
+the browser prints it.
 
 - `Views/PharmacyDialog.fs`: renders the state of step 13: the choice of NICU or PICU, a button per PDF, the PDF in a
   frame, the send button, the refusals, the warning about unsigned changes, the earlier sends and the confirmation of
-  a second send.
-- `Views/OrderPlan.fs`: the pharmacy action in the order plan action bar when the session has a signed version, and
-  whether the order plan on screen has unsigned changes, from the differences of the sign dialog (`PlanDifferences`).
-- The client project file, the `Pharmacy` member of `ISession` in the client `AppEnv.fs`, and its implementation in
-  `App.fs`, which also carries out the effects of the pharmacy machine: the two calls to `processPharmacy` with the
-  session token, answered through `pharmacyAnswer` of `Lanes.fs`, and the log of a failed request.
+  a second send. The unsigned changes are the differences between the order plan on screen and the signed version
+  (`PlanDifferences`), compared only while the dialog is open.
+- `Views/OrderPlan.fs`: the pharmacy action in the order plan action bar when the session has a signed version.
+- `AppEnv.fs` of the client: the interface `IPharmacy`, next to `ISigning`, with its implementation in `App.fs`, which
+  also carries out the effects of the pharmacy machine: the two calls to `processPharmacy` with the session token,
+  answered through `pharmacyAnswer` of `Lanes.fs`, and the log of a failed request.
+- `Pages/GenPres.fs` renders the dialog next to the Order Plan page, each in its own memo, so that a message of the
+  dialog does not render the page and its table again. Of the pharmacy state the page reads only the version that its
+  button opens. The page depends on `IBusy` only while it shows the bar that tells of a newer version, so that a send
+  does not render the page either.
+- `PharmacyPolicy.versionToOpen` gives the same version while the dialog is open, so that opening and closing the
+  dialog do not render the page. Written and tested in a script first, and migrated after the user's review.
+- `Server.fs`: the content security policy allows a frame with a `blob:` url. Without it the browser refuses the PDF when
+  the server serves the client. The browser tests cannot show this, because they open the client on the Vite
+  development server, which does not send the policy.
+- Browser tests in `PharmacyTests.fs`: the PDF of each set, a send and the confirmation of a second send, the warning
+  about unsigned changes, a preview and a send without an answer, a set without orders, and that the order plan table
+  does not render while the dialog opens, sends and closes. The rules of the browser tests have no diluents, so no
+  order has a VTGM there: the buttons that switch between the PDFs are checked in the app.
 - In the app: pick the hospital and the department, sign an order plan, open the pharmacy dialog, choose each set and
   view each PDF; send a set, see it on the stub outbox page, send it again and confirm; change the order plan without
   signing and see the warning.
+- With the built client served by the server, in Chrome and in Edge: choose the NICU set of an order plan with a
+  continuous medication, see both PDFs and print one.
 
 ### Step 16: the dose warnings on the preparation protocol (GenORDER, server)
 
