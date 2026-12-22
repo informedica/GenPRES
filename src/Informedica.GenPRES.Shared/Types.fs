@@ -919,6 +919,8 @@ module Types =
     type PharmacyRefusal =
         /// The server has not loaded the rules and the products.
         | NotLoaded
+        /// The token of the command is not the token of the Session: another tab has the Session.
+        | InactiveTab
         /// There is no Session, or the Session shows no signed version that can be read.
         | NoSignedVersion
         /// The version of the command is not the signed version the Session shows.

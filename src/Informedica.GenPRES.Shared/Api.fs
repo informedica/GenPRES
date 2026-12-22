@@ -365,14 +365,15 @@ module Api =
         | Submit of Submission
 
 
-    /// The pharmacy commands. They are authenticated by the session cookie, like the session commands.
+    /// The pharmacy commands. They are authenticated by the session cookie, like the session commands, and refused when
+    /// the token of the tab is not the token of the session.
     [<RequireQualifiedAccess>]
     type PharmacyCommand =
         // Makes the documents of the set for the signed version with the id, without sending them.
-        | Preview of versionId: string * PharmacySet
+        | Preview of versionId: string * PharmacySet * OpenedToken option
         // Makes the documents of the set for the signed version with the id and sends them to the pharmacy. A set
         // that was sent before for the version is sent again only when confirmed is true.
-        | Send of versionId: string * PharmacySet * confirmed: bool
+        | Send of versionId: string * PharmacySet * confirmed: bool * OpenedToken option
 
 
     [<RequireQualifiedAccess>]

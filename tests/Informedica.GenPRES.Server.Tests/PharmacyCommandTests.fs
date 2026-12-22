@@ -2,6 +2,7 @@
 module Informedica.GenPRES.Server.Tests.PharmacyCommandTests
 
 open System
+open System.Threading.Tasks
 open Expecto
 open Expecto.Flip
 open Informedica.Logging.Lib
@@ -20,6 +21,14 @@ module StubAdapters = StubAdapterTests.StubAdapters
 let user = AgeOnRequestTests.prescriber
 
 
+/// The time after which a test fails when a send still waits for another send. A send takes less than a second.
+let timeLimit = TimeSpan.FromSeconds 10.0
+
+
+/// The token of the tab that has the session.
+let token = Some(OpenedToken "opened-1")
+
+
 /// The answer of the session port for an open session of the user, None for an anonymous session, on the head.
 let foundFor user head =
     SessionLookup.Found
@@ -27,7 +36,7 @@ let foundFor user head =
             User = user
             PatientId = Some ProtocolCases.identity.Id
             EhrPatient = None
-            OpenedToken = None
+            OpenedToken = token
             KeyThumbprint = None
             Head = head
             Act = SessionAct.Signed
@@ -66,22 +75,23 @@ let envOf lookup =
     }
 
 
-/// Runs the command for a browser with the session id in its cookie, or without a cookie for None.
+/// Runs the command for a browser with the session id in its cookie, or without a cookie for None. Raises a
+/// TimeoutException after the time limit.
 let runWith id env cmd =
-    cmd
-    |> PharmacyCommand.processCmd env (StubAdapterTests.BoundTests.cookieOf id)
-    |> Async.RunSynchronously
+    let answer = cmd |> PharmacyCommand.processCmd env (StubAdapterTests.BoundTests.cookieOf id)
+
+    Async.RunSynchronously(answer, timeout = int timeLimit.TotalMilliseconds)
 
 
 /// Runs the command for the browser with the session cookie.
 let run env cmd = runWith (Some "s-1") env cmd
 
 
-let preview set = PharmacyCommand.Preview("plan-3", set)
+let preview set = PharmacyCommand.Preview("plan-3", set, token)
 
-let send set = PharmacyCommand.Send("plan-3", set, false)
+let send set = PharmacyCommand.Send("plan-3", set, false, token)
 
-let sendAgain set = PharmacyCommand.Send("plan-3", set, true)
+let sendAgain set = PharmacyCommand.Send("plan-3", set, true, token)
 
 
 /// The record of a send by the user at the time of the environment.
@@ -245,6 +255,69 @@ let pharmacyCommandTests =
                 outbox.sent () |> Expect.hasLength "two messages" 2
             }
 
+            testTask "of two sends of the same set at the same time, one is sent and the other is refused" {
+                // An id of its own, so that no other test uses the same lock.
+                let id = "plan-overlap"
+                let outbox, env = { picuVersion.Value with Id = id } |> showing |> envOf
+                let accept = TaskCompletionSource TaskCreationOptions.RunContinuationsAsynchronously
+
+                let env =
+                    { env with
+                        pharmacy =
+                            {
+                                deliver =
+                                    fun message ->
+                                        async {
+                                            do! accept.Task |> Async.AwaitTask
+                                            return! outbox.port.deliver message
+                                        }
+                            }
+                    }
+
+                // Runs on this thread until the send has to wait, for the pharmacy or for the other send.
+                let start () =
+                    PharmacyCommand.Send(id, PharmacySet.Picu, false, token)
+                    |> PharmacyCommand.processCmd env (StubAdapterTests.BoundTests.cookieOf (Some "s-1"))
+                    |> Async.StartImmediateAsTask
+
+                let first = start ()
+                let second = start ()
+                accept.SetResult()
+
+                let! (answers: PharmacyResponse[]) = (Task.WhenAll [| first; second |]).WaitAsync timeLimit
+
+                answers
+                |> Expect.equal
+                    "sent, refused"
+                    [|
+                        PharmacyResponse.Sent
+                        [| recordOf PharmacySet.Picu |]
+                        |> PharmacyRefusal.AlreadySent
+                        |> PharmacyResponse.Refused
+                    |]
+
+                outbox.sent () |> Expect.hasLength "one message" 1
+            }
+
+            test "a send can follow a send that raised an exception" {
+                let id = "plan-raised"
+                let outbox, env = { picuVersion.Value with Id = id } |> showing |> envOf
+
+                let sendWith env =
+                    PharmacyCommand.Send(id, PharmacySet.Picu, false, token) |> run env
+
+                let failing =
+                    { env with
+                        pharmacy = { deliver = fun _ -> async { return raise (InvalidOperationException "no route") } }
+                    }
+
+                (fun () -> sendWith failing |> ignore)
+                |> Expect.throwsT<InvalidOperationException> "raised"
+
+                sendWith env |> Expect.equal "sent" PharmacyResponse.Sent
+                outbox.sent () |> Expect.hasLength "one message" 1
+            }
+
             test "a send of the other set needs no confirmation, and a preview shows the sends of both sets" {
                 let _, env = nicuVersion.Value |> showing |> envOf
 
@@ -349,6 +422,31 @@ let pharmacyCommandTests =
                 ] do
                 test $"nothing is shown or sent %s{name}" {
                     envOf lookup |> refusesBoth PharmacyRefusal.NoSignedVersion PharmacySet.Picu
+                }
+
+            let signed = picuVersion.Value |> showing
+
+            for name, lookup, opened in
+                [
+                    "with the token of another tab", signed, Some(OpenedToken "opened-0")
+                    "without a token", signed, None
+                    "when another tab has a session without a signed version",
+                    foundWith None,
+                    Some(OpenedToken "opened-0")
+                ] do
+                test $"nothing is shown or sent for a tab %s{name}" {
+                    let outbox, env = envOf lookup
+
+                    [
+                        PharmacyCommand.Preview("plan-3", PharmacySet.Picu, opened)
+                        PharmacyCommand.Send("plan-3", PharmacySet.Picu, true, opened)
+                    ]
+                    |> List.map (run env)
+                    |> Expect.equal
+                        "both refused"
+                        (PharmacyRefusal.InactiveTab |> PharmacyResponse.Refused |> List.replicate 2)
+
+                    outbox.sent () |> Expect.isEmpty "nothing sent"
                 }
 
             test "another version than the session shows is refused" {

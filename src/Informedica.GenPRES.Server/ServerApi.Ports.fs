@@ -258,7 +258,8 @@ type PharmacyMessage =
     }
 
 
-/// Delivers a message to the pharmacy. Returns the reason as an error when the message is not accepted.
+/// Delivers a message to the pharmacy. Returns the reason as an error when the message is not accepted. Must return
+/// within a limited time, because a later send of the same documents waits for it.
 type PharmacyPort = { deliver: PharmacyMessage -> Async<Result<unit, string>> }
 
 

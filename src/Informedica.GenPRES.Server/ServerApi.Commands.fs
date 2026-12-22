@@ -1001,8 +1001,10 @@ module SigningCommand =
 /// shows.
 module PharmacyCommand =
 
+    open System.Threading
     open FsToolkit.ErrorHandling
     open Logging
+    open Informedica.Utils.Lib
     open Informedica.Logging.Lib
     open Informedica.GenOrder.Lib.Types
     // Opened last, so an unqualified case name refers to the contract case.
@@ -1062,13 +1064,16 @@ module PharmacyCommand =
 
 
     /// Returns the user, the patient identity and the signed version of the session in the cookie. Refused when the
-    /// session does not show the version with the id, or when the version has no patient identity.
-    let shownVersion (env: AppEnv) (cookie: SessionCookie) id =
+    /// token is not the token of the session, when the session does not show the version with the id, or when the
+    /// version has no patient identity.
+    let shownVersion (env: AppEnv) (cookie: SessionCookie) opened id =
         async {
             match cookie.read () with
             | None -> return Error PharmacyRefusal.NoSignedVersion
             | Some sid ->
                 match! env.session.find sid with
+                | SessionLookup.Found session when session.OpenedToken <> opened ->
+                    return Error PharmacyRefusal.InactiveTab
                 | SessionLookup.Found {
                                           User = Some user
                                           Head = Some(StoredVersion.Readable(version, identity))
@@ -1108,6 +1113,25 @@ module PharmacyCommand =
         }
 
 
+    /// Returns the lock for the sends of a version and a document set. Equal arguments get the same lock.
+    let sendLock = Memoization.memoize (fun (_: string * PharmacyDocumentSet) -> new SemaphoreSlim(1, 1))
+
+
+    /// Runs a send of the document set of the version after the running send of the same set and version has ended.
+    /// Sends on another server that uses the same database are not waited for.
+    let oneAtATime versionId set send =
+        async {
+            let gate = sendLock (versionId, set)
+            let! ct = Async.CancellationToken
+            do! gate.WaitAsync ct |> Async.AwaitTask
+
+            try
+                return! send
+            finally
+                gate.Release() |> ignore
+        }
+
+
     /// Runs a pharmacy command for the session in the cookie. A preview returns the documents and the earlier sends of
     /// the version. A send that the pharmacy accepts is recorded; the answer is Sent, also when it cannot be recorded.
     /// Raises an exception when the earlier sends cannot be read; nothing is sent then.
@@ -1115,13 +1139,12 @@ module PharmacyCommand =
         asyncResult {
             do! env.requireLoaded () |> Result.requireNone PharmacyRefusal.NotLoaded
 
-            let versionId, set =
+            let versionId, set, opened =
                 match cmd with
-                | PharmacyCommand.Preview(id, set)
-                | PharmacyCommand.Send(id, set, _) -> id, set |> toDocumentSet
+                | PharmacyCommand.Preview(id, set, opened)
+                | PharmacyCommand.Send(id, set, _, opened) -> id, set |> toDocumentSet, opened
 
-            let! user, identity, version = versionId |> shownVersion env cookie
-            let! sends = env.pharmacySends.sendsOf versionId
+            let! user, identity, version = versionId |> shownVersion env cookie opened
 
             let rules = version.Plan.PatientData |> env.solutionRules
             let printedAt = env.utcNow () |> env.localTime
@@ -1145,24 +1168,32 @@ module PharmacyCommand =
                     )
                     |> List.toArray
 
+                let! sends = env.pharmacySends.sendsOf versionId
                 return PharmacyResponse.Preview(pdfs, sends |> toRecords)
-            | PharmacyCommand.Send(_, _, confirmed) ->
-                let earlier = sends |> List.filter (_.DocumentSet >> (=) set)
-
+            | PharmacyCommand.Send(confirmed = confirmed) ->
                 do!
-                    (confirmed || earlier |> List.isEmpty)
-                    |> Result.requireTrue (earlier |> toRecords |> PharmacyRefusal.AlreadySent)
+                    asyncResult {
+                        let! sends = env.pharmacySends.sendsOf versionId
+                        let earlier = sends |> List.filter (_.DocumentSet >> (=) set)
 
-                do!
-                    printed
-                    |> PharmacySending.send env.pharmacy env.productLabel rules printedAt identity set
-                    |> AsyncResult.mapError (fun error ->
-                        match error with
-                        | PharmacySending.SendError.NotCreated error -> error |> toRefusal
-                        | PharmacySending.SendError.NotSent reason -> PharmacyRefusal.NotSent reason
-                    )
+                        do!
+                            (confirmed || earlier |> List.isEmpty)
+                            |> Result.requireTrue (earlier |> toRecords |> PharmacyRefusal.AlreadySent)
 
-                do! versionId |> recordSend env user set
+                        do!
+                            printed
+                            |> PharmacySending.send env.pharmacy env.productLabel rules printedAt identity set
+                            |> AsyncResult.mapError (fun error ->
+                                match error with
+                                | PharmacySending.SendError.NotCreated error -> error |> toRefusal
+                                | PharmacySending.SendError.NotSent reason -> PharmacyRefusal.NotSent reason
+                            )
+
+                        do! versionId |> recordSend env user set
+                    }
+                    // A second send that arrives during the first must find the first in the earlier sends.
+                    |> oneAtATime versionId set
+
                 return PharmacyResponse.Sent
         }
         |> AsyncResult.foldResult id PharmacyResponse.Refused

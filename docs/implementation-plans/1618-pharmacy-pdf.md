@@ -397,6 +397,11 @@ About 200 lines.
   the confirmation is refused with the earlier sends. A send that the pharmacy accepted but that cannot be recorded is
   logged, and the user still gets the answer that the documents were sent. While the rules are not loaded, both
   commands are refused, because the PICU letter would be printed without its advice.
+- Both commands carry the `OpenedToken` of the tab, like the session commands. When another tab has the session, both
+  are refused with `InactiveTab`, so that a send is never recorded under the name of the user of another tab.
+- Sends of the same set and version run one at a time within one server, so that of two sends at the same time the
+  second is refused with the first as an earlier send. Two servers that use the same database do not wait for each
+  other.
 - A Reader may preview and send, like a prescriber: only signing is limited to prescribers, and only a signed version
   can be sent. The user decided this in the review of this step.
 - The server passes the solution rules that apply to the patient of the version to the PICU letter, with
