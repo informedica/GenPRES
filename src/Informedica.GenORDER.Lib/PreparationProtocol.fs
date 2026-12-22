@@ -1,6 +1,6 @@
 namespace Informedica.GenOrder.Lib
 
-// The VTGM protocol of a continuous medication order.
+// The preparation protocol of a continuous medication order.
 
 open System
 open FsToolkit.ErrorHandling
@@ -8,21 +8,18 @@ open Informedica.Utils.Lib.BCL
 open Informedica.GenUnits.Lib
 
 
-/// Makes the VTGM protocols of an order plan, one for each continuous medication order. VTGM is short for voor
-/// toediening gereed maken: the instructions to prepare a continuous medication order for administration.
+/// Makes the preparation protocols of an order plan, one for each continuous medication order: the instructions to
+/// prepare the order in a syringe. The pharmacy calls the print a VTGM protocol, short for voor toediening gereed
+/// maken.
 [<RequireQualifiedAccess>]
-module Vtgm =
+module PreparationProtocol =
 
     module VariableName = Informedica.GenSolver.Lib.Variable.Name
     module Minimum = Informedica.GenSolver.Lib.Variable.ValueRange.Minimum
     module Maximum = Informedica.GenSolver.Lib.Variable.ValueRange.Maximum
 
 
-    /// The id, the name and the birth date of an identified patient, from GenCORE.
-    type PatientIdentity = Informedica.GenCore.Lib.Patients.PatientIdentity
-
-
-    /// A part of a preparation text on the VTGM: a line of text, or a step of the bulleted list.
+    /// A part of a preparation text on the preparation protocol: a line of text, or a step of the bulleted list.
     [<RequireQualifiedAccess>]
     type PreparationPart =
         /// A line of text before the first bullet.
@@ -31,8 +28,8 @@ module Vtgm =
         | Step of string
 
 
-    /// A syringe label of the VTGM protocol, in the parts the label prints.
-    type VtgmLabel =
+    /// A syringe label of the preparation protocol, in the parts the label prints.
+    type SyringeLabel =
         {
             /// The date the label is printed, such as "17-9-2026".
             Date: string
@@ -51,11 +48,12 @@ module Vtgm =
         }
 
 
-    /// The content of a NICU VTGM protocol: the preparation of a single continuous medication order in a syringe.
-    type VtgmDocument =
+    /// The content of a NICU preparation protocol: the preparation of a single continuous medication order in a
+    /// syringe.
+    type ProtocolDocument =
         {
             /// The patient of the order plan.
-            Identity: PatientIdentity
+            Identity: PharmacyDocument.PatientIdentity
             /// The patient data the order plan is calculated with.
             PatientData: PatientData
             /// The bed of the patient; an empty string without a bed.
@@ -156,14 +154,6 @@ module Vtgm =
             | labels -> labels |> String.concat " / "
 
 
-    /// The unit mL.
-    let mL = Units.Volume.milliLiter
-
-
-    /// The unit mL per hour.
-    let mLPerHour = mL |> ValueUnit.per Units.Time.hour
-
-
     /// Returns the number of syringes of the volume that the rate needs for 24 hours, rounded up and at least 1.
     /// None when the rate or the volume has no single value, or when the volume is 0.
     let syringesOf rate volume =
@@ -172,7 +162,7 @@ module Vtgm =
             | [| v |] -> Some v
             | _ -> None
 
-        match rate |> valueIn mLPerHour, volume |> valueIn mL with
+        match rate |> valueIn PharmacyDocument.mLPerHour, volume |> valueIn PharmacyDocument.mL with
         | Some r, Some v when v > 0N ->
             24N * r / v
             |> BigRational.toMinMultipleOf 1N
@@ -231,12 +221,11 @@ module Vtgm =
     let labelsOf doc = doc |> labelOf |> List.replicate (2 + doc.Syringes)
 
 
-    /// Makes the VTGM protocol of a solved continuous medication order. The first component holds the substance,
-    /// the other components are the diluent. Refused with MissingValue for the first value the order lacks.
+    /// Makes the preparation protocol of a solved continuous medication order. The first component holds the
+    /// substance, the other components are the diluent. Refused with MissingValue for the first value the order lacks.
     let ofScenario productLabel printedAt identity patientData versionNo prescriber signedAt (sc: OrderScenario) =
         let ord = sc.Order
-        let require what =
-            Result.requireSome (PharmacyDocumentError.MissingValue(sc.Name, what))
+        let require what = PharmacyDocument.require sc.Name what
 
         let dose (itm: Item) =
             if sc.UseAdjust then
@@ -259,8 +248,14 @@ module Vtgm =
             let totalVar = ord.Orderable.OrderableQuantity |> OrderVariable.Quantity.toOrdVar
             let rateVar = ord.Orderable.Dose.Rate |> OrderVariable.Rate.toOrdVar
 
-            let! total = totalVar |> PharmacyDocument.decimalIn mL |> require DocumentValue.Volume
-            let! rate = rateVar |> PharmacyDocument.decimalIn mLPerHour |> require DocumentValue.Rate
+            let! total =
+                totalVar
+                |> PharmacyDocument.decimalIn PharmacyDocument.mL
+                |> require DocumentValue.Volume
+            let! rate =
+                rateVar
+                |> PharmacyDocument.decimalIn PharmacyDocument.mLPerHour
+                |> require DocumentValue.Rate
 
             let! syringes =
                 Option.map2
@@ -273,7 +268,7 @@ module Vtgm =
             let! productVolume =
                 product.OrderableQuantity
                 |> OrderVariable.Quantity.toOrdVar
-                |> PharmacyDocument.decimalIn mL
+                |> PharmacyDocument.decimalIn PharmacyDocument.mL
                 |> require DocumentValue.ProductVolume
 
             let! quantity =
@@ -335,10 +330,10 @@ module Vtgm =
         }
 
 
-    /// Makes the VTGM protocols of an order plan at the time printedAt, one for each continuous medication order,
-    /// for the patient with the identity and the version with the number versionNo, signed by the prescriber at
-    /// signedAt. The productLabel lookup gives the G-Standaard name of a product by its GPK. Refused with NoOrders
-    /// for a plan without continuous medication, with IncompleteOrders for an order that is not solved, and with
+    /// Makes the preparation protocols of an order plan at the time printedAt, one for each continuous medication
+    /// order, for the patient with the identity and the version with the number versionNo, signed by the prescriber at
+    /// signedAt. The productLabel lookup gives the G-Standaard name of a product by its GPK. Refused with NoOrders for
+    /// a plan without continuous medication, with IncompleteOrders for an order that is not solved, and with
     /// MissingValue for an order without a value the protocol needs.
     let create productLabel printedAt identity versionNo prescriber signedAt (plan: OrderPlan) =
         let ofScenario =

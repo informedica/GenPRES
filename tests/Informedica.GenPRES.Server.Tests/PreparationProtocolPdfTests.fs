@@ -1,5 +1,5 @@
-/// The PDF of a VTGM protocol and the fonts it is written with. The orders are the cases of the GenORDER tests.
-module Informedica.GenPRES.Server.Tests.VtgmPdfTests
+/// The PDF of a preparation protocol and the fonts it is written with. The orders are the cases of the GenORDER tests.
+module Informedica.GenPRES.Server.Tests.PreparationProtocolPdfTests
 
 open System
 open System.IO
@@ -21,16 +21,16 @@ open PharmacyDocumentTests
 open ServerApi
 
 
-/// Makes the VTGM protocol of a case for a patient of 2,5 kg.
+/// Makes the preparation protocol of a case for a patient of 2,5 kg.
 let documentOf case =
-    match [ VtgmCases.scenarioOf case ] |> VtgmCases.create with
+    match [ ProtocolCases.scenarioOf case ] |> ProtocolCases.create with
     | Ok [| doc |] -> { doc with PatientData = doc.PatientData |> SamplePatients.withWeightInKg 2.5m }
     | other -> failtest $"expected one protocol, got %A{other}"
 
 
-/// Returns the lines of the MigraDoc text of a VTGM protocol. A text in a cell is a line of its own.
+/// Returns the lines of the MigraDoc text of a preparation protocol. A text in a cell is a line of its own.
 let linesOf doc =
-    (doc |> VtgmPdf.toMigraDoc |> DdlWriter.WriteToString).Split '\n'
+    (doc |> PreparationProtocolPdf.toMigraDoc |> DdlWriter.WriteToString).Split '\n'
     |> Array.map _.Trim()
     |> Array.toList
 
@@ -53,7 +53,7 @@ let volumesOf doc =
 
 
 /// The alprostadil protocol for a patient of 2,5 kg.
-let alprostadil = lazy (documentOf VtgmCases.cases.Head)
+let alprostadil = lazy (documentOf ProtocolCases.cases.Head)
 
 
 /// Returns the table of the syringe labels on the first page.
@@ -76,13 +76,13 @@ let nameSizeOf start labels = (labels |> nameOf start).Format.Font.Size.Point
 
 
 [<Tests>]
-let vtgmPdfTests =
+let protocolPdfTests =
     testList
-        "VtgmPdf"
+        "PreparationProtocolPdf"
         [
-            for case in VtgmCases.cases do
+            for case in ProtocolCases.cases do
                 test $"%s{case.Generic} with %s{case.DoseText} renders to a PDF" {
-                    let pdf = case |> documentOf |> VtgmPdf.render
+                    let pdf = case |> documentOf |> PreparationProtocolPdf.render
                     pdf[..3] |> Encoding.ASCII.GetString |> Expect.equal "a PDF" "%PDF"
                 }
 
@@ -93,7 +93,7 @@ let vtgmPdfTests =
                     |> Expect.equal
                         "product, diluent, total"
                         ([ case.ProductVolume; case.DiluentVolume; decimal case.Volume ]
-                         |> List.map VtgmPdf.splitVolume)
+                         |> List.map PreparationProtocolPdf.splitVolume)
                 }
 
             test "alprostadil prints the rate, the dose, the diluent, the advice and the preparation" {
@@ -160,7 +160,7 @@ let vtgmPdfTests =
                 |> onlyTexts texts
                 |> Expect.equal "each text three times" (texts |> List.collect (List.replicate 3))
 
-                let labels = alprostadil.Value |> VtgmPdf.toMigraDoc |> labelTableOf
+                let labels = alprostadil.Value |> PreparationProtocolPdf.toMigraDoc |> labelTableOf
 
                 [ 0; 6; 12 ]
                 |> List.map (fun start -> ((labels |> nameOf start).Elements[0] :?> Text).Content)
@@ -178,7 +178,7 @@ let vtgmPdfTests =
                     |> List.length
                     |> Expect.equal "the labels" (syringes + 2)
 
-                    use stream = new MemoryStream(doc |> VtgmPdf.render)
+                    use stream = new MemoryStream(doc |> PreparationProtocolPdf.render)
                     use document = PdfReader.Open(stream, PdfDocumentOpenMode.Import)
                     document.PageCount |> Expect.equal "the pages" pages
                 }
@@ -186,10 +186,10 @@ let vtgmPdfTests =
             test "the product strength is printed per 1 ml in the unit of the product" {
                 let strength = [ "500"; "microg = 1 ml" ]
 
-                { VtgmCases.cases.Head with
+                { ProtocolCases.cases.Head with
                     Strength =
                         500N
-                        |> ValueUnit.singleWithUnit (Units.Mass.microGram |> ValueUnit.per VtgmCases.mL)
+                        |> ValueUnit.singleWithUnit (Units.Mass.microGram |> ValueUnit.per ProtocolCases.mL)
                 }
                 |> documentOf
                 |> linesOf
@@ -202,7 +202,9 @@ let vtgmPdfTests =
             }
 
             test "a patient without a weight gives an empty weight" {
-                PatientData.unknown |> VtgmPdf.weightText |> Expect.equal "no weight" ""
+                PatientData.unknown
+                |> PreparationProtocolPdf.weightText
+                |> Expect.equal "no weight" ""
             }
 
             for volume, expected in
@@ -213,7 +215,9 @@ let vtgmPdfTests =
                     (24m, ("24", "00"))
                 ] do
                 test $"a volume of %M{volume} mL is split in whole mL and hundredths" {
-                    volume |> VtgmPdf.splitVolume |> Expect.equal "the two parts" expected
+                    volume
+                    |> PreparationProtocolPdf.splitVolume
+                    |> Expect.equal "the two parts" expected
                 }
         ]
 
@@ -252,10 +256,10 @@ let rulesOf (table: Table) =
 [<Tests>]
 let longTextTests =
     testList
-        "VtgmPdf long texts"
+        "PreparationProtocolPdf long texts"
         [
             test "the rows of the page grow with a long text, the rows of the labels do not" {
-                let document = alprostadil.Value |> VtgmPdf.toMigraDoc
+                let document = alprostadil.Value |> PreparationProtocolPdf.toMigraDoc
 
                 document
                 |> tablesOf
@@ -276,13 +280,17 @@ let longTextTests =
                 test $"the name %s{name} fits with the number on a single line of each label" {
                     let labels =
                         { alprostadil.Value with Identity.Name = name }
-                        |> VtgmPdf.toMigraDoc
+                        |> PreparationProtocolPdf.toMigraDoc
                         |> labelTableOf
 
                     for start in [ 0; 6; 12 ] do
-                        let columns = VtgmPdf.columns |> Array.skip start |> Array.truncate 6 |> Array.sum
+                        let columns =
+                            PreparationProtocolPdf.columns
+                            |> Array.skip start
+                            |> Array.truncate 6
+                            |> Array.sum
                         // The cells lose 0,5 mm on both sides.
-                        let width = (VtgmPdf.mm (columns - 1.0)).Point
+                        let width = (PreparationProtocolPdf.mm (columns - 1.0)).Point
 
                         let nameWidth =
                             $"%s{name} 1234567"
@@ -292,7 +300,7 @@ let longTextTests =
                 }
 
             test "a short name keeps the normal font size on the labels" {
-                let labels = alprostadil.Value |> VtgmPdf.toMigraDoc |> labelTableOf
+                let labels = alprostadil.Value |> PreparationProtocolPdf.toMigraDoc |> labelTableOf
 
                 [ 0; 6; 12 ]
                 |> List.map (fun start -> Math.Round(labels |> nameSizeOf start, 2))
@@ -300,35 +308,43 @@ let longTextTests =
             }
 
             test "the preparation text of the print keeps its font size" {
-                alprostadil.Value |> VtgmPdf.textSizeOf |> Expect.equal "9,3 points" 9.3
+                alprostadil.Value
+                |> PreparationProtocolPdf.textSizeOf
+                |> Expect.equal "9,3 points" 9.3
             }
 
             for count, textSize in [ (16, 9.3); (20, 7.2); (25, 7.2) ] do
                 test $"a preparation text of %i{count} long steps ends above the labels on a single page" {
                     let doc = withSteps count
-                    doc |> VtgmPdf.textSizeOf |> Expect.equal "the font size" textSize
+                    doc
+                    |> PreparationProtocolPdf.textSizeOf
+                    |> Expect.equal "the font size" textSize
 
                     // The labels start at 222 mm on a page of 297 mm.
-                    let margin = (doc |> VtgmPdf.toMigraDoc).LastSection.PageSetup.BottomMargin.Millimeter
+                    let margin =
+                        (doc |> PreparationProtocolPdf.toMigraDoc).LastSection.PageSetup.BottomMargin.Millimeter
                     Expect.isGreaterThanOrEqual "the space for the labels" (margin, 75.0)
 
                     doc
-                    |> VtgmPdf.textSizeOf
-                    |> VtgmPdf.withoutLabels doc
+                    |> PreparationProtocolPdf.textSizeOf
+                    |> PreparationProtocolPdf.withoutLabels doc
                     |> PharmacyPdf.pageCount
                     |> Expect.equal "the text" 1
 
                     doc
-                    |> VtgmPdf.toMigraDoc
+                    |> PreparationProtocolPdf.toMigraDoc
                     |> PharmacyPdf.pageCount
                     |> Expect.equal "the text and the labels" 1
                 }
 
             test "a text that is too long in the smallest font size continues on a next page" {
                 let doc = withSteps 80
-                doc |> VtgmPdf.textSizeOf |> Expect.equal "the smallest size" 5.0
+                doc |> PreparationProtocolPdf.textSizeOf |> Expect.equal "the smallest size" 5.0
 
-                doc |> VtgmPdf.toMigraDoc |> PharmacyPdf.pageCount |> Expect.equal "the pages" 2
+                doc
+                |> PreparationProtocolPdf.toMigraDoc
+                |> PharmacyPdf.pageCount
+                |> Expect.equal "the pages" 2
             }
         ]
 

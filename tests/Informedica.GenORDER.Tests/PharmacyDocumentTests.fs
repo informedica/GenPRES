@@ -32,24 +32,32 @@ let morphineProduct gpk : ComponentProduct =
     }
 
 
+/// Processes an order with a command. Fails the test when the order cannot be solved.
+let run cmd ord =
+    ord
+    |> cmd
+    |> OrderProcessor.processPipeline OrderLogging.noOp
+    |> Result.defaultWith (fun (_, msgs) -> failtest $"not solved: %A{msgs}")
+
+
+/// Makes the order of a medication and calculates its values.
+let calculatedOrder med =
+    med
+    |> Medication.toOrder Scenarios.testStart
+    |> Result.defaultWith (fun e -> failtest $"no order: %A{e}")
+    |> run CalcMinMax
+    |> run CalcValues
+
+
 /// The morphine infusion with the products for the morphine component and its values solved: the concentration of
 /// 1 mg/mL and the median dose rate picked. For the patient of 14 kg the rate is 1,8 mL/hour.
 let solvedInfusionWith products =
-    let run cmd ord =
-        ord
-        |> cmd
-        |> OrderProcessor.processPipeline OrderLogging.noOp
-        |> Result.defaultWith (fun (_, msgs) -> failtest $"not solved: %A{msgs}")
-
     { Scenarios.morfCont with
         Components =
             Scenarios.morfCont.Components
             |> List.mapi (fun i c -> if i = 0 then { c with Products = products } else c)
     }
-    |> Medication.toOrder Scenarios.testStart
-    |> Result.defaultWith (fun e -> failtest $"no order: %A{e}")
-    |> run CalcMinMax
-    |> run CalcValues
+    |> calculatedOrder
     |> run (fun o -> ChangeProperty(o, SetNthItemComponentConcentration("morfine", "morfin", 0)))
     |> run (fun o -> ChangeProperty(o, SetMedianOrderableDoseRate))
     |> fun ord ->
@@ -252,21 +260,21 @@ let tests =
 
 
 [<Tests>]
-let vtgmTests =
+let protocolTests =
     testList
-        "Vtgm"
+        "PreparationProtocol"
         [
             test "firstUnitOf gives the unit before the slash" {
                 2N
                 |> ValueUnit.singleWithUnit (Units.Mass.milliGram |> ValueUnit.per Units.Volume.milliLiter)
-                |> Vtgm.firstUnitOf
+                |> PreparationProtocol.firstUnitOf
                 |> Expect.equal "the mass unit" "mg"
             }
 
             test "firstUnitOf of a single unit gives that unit" {
                 2N
                 |> ValueUnit.singleWithUnit Units.Mass.milliGram
-                |> Vtgm.firstUnitOf
+                |> PreparationProtocol.firstUnitOf
                 |> Expect.equal "mg" "mg"
             }
 
@@ -284,27 +292,29 @@ let vtgmTests =
 
                     let none = Constraints.create None None None None
 
-                    test "no limits give an empty text" { none |> Vtgm.adviceOf |> Expect.equal "no advice" "" }
+                    test "no limits give an empty text" {
+                        none |> PreparationProtocol.adviceOf |> Expect.equal "no advice" ""
+                    }
 
                     test "a minimum and a maximum give min - max unit" {
                         none
                         |> Constraints.setMin true (limit (1N / 10N))
                         |> Constraints.setMax true (limit (1N / 2N))
-                        |> Vtgm.adviceOf
+                        |> PreparationProtocol.adviceOf
                         |> Expect.equal "the range" "0,1 - 0,5 mg/kg/dag"
                     }
 
                     test "a minimum alone gives vanaf min unit" {
                         none
                         |> Constraints.setMin true (limit (1N / 10N))
-                        |> Vtgm.adviceOf
+                        |> PreparationProtocol.adviceOf
                         |> Expect.equal "from the minimum" "vanaf 0,1 mg/kg/dag"
                     }
 
                     test "a maximum alone gives tot max unit" {
                         none
                         |> Constraints.setMax true (limit (1N / 2N))
-                        |> Vtgm.adviceOf
+                        |> PreparationProtocol.adviceOf
                         |> Expect.equal "to the maximum" "tot 0,5 mg/kg/dag"
                     }
 
@@ -319,7 +329,7 @@ let vtgmTests =
                         |> Constraints.setMax
                             true
                             (1N |> ValueUnit.singleWithUnit (perKgHour Units.Mass.milliGram) |> Some)
-                        |> Vtgm.adviceOf
+                        |> PreparationProtocol.adviceOf
                         |> Expect.equal "the minimum converted" "0,1 - 1 mg/kg/uur"
                     }
                 ]
@@ -327,7 +337,7 @@ let vtgmTests =
             test "productNameOf without a label of the product gives the component name and form" {
                 solvedInfusion.Value.Order.Orderable.Components
                 |> List.head
-                |> Vtgm.productNameOf (fun _ -> None)
+                |> PreparationProtocol.productNameOf (fun _ -> None)
                 |> Expect.equal "name and form" "morfine injectievloeistof"
             }
 
@@ -342,7 +352,7 @@ let vtgmTests =
 
                     test "two labels are joined by a slash" {
                         morphine.Value
-                        |> Vtgm.productNameOf (
+                        |> PreparationProtocol.productNameOf (
                             function
                             | "12345" -> Some "MORFINE 1MG/ML INJVLST"
                             | "67890" -> Some "MORFINE HCL 1MG/ML INJVLST"
@@ -353,7 +363,7 @@ let vtgmTests =
 
                     test "the same label is written once" {
                         morphine.Value
-                        |> Vtgm.productNameOf (fun _ -> Some "MORFINE 1MG/ML INJVLST")
+                        |> PreparationProtocol.productNameOf (fun _ -> Some "MORFINE 1MG/ML INJVLST")
                         |> Expect.equal "one label" "MORFINE 1MG/ML INJVLST"
                     }
                 ]
@@ -361,7 +371,7 @@ let vtgmTests =
             test "productNameOf gives the label of the product that applies" {
                 solvedInfusion.Value.Order.Orderable.Components
                 |> List.head
-                |> Vtgm.productNameOf (fun gpk ->
+                |> PreparationProtocol.productNameOf (fun gpk ->
                     if gpk = "12345" then
                         Some "MORFINE 1MG/ML INJVLST"
                     else
@@ -372,9 +382,9 @@ let vtgmTests =
         ]
 
 
-/// The four continuous medication orders of the VTGM example prints, for a patient of 2,5 kg, with a syringe of
-/// glucose 10% as the diluent.
-module VtgmCases =
+/// The four continuous medication orders of the preparation protocol example prints, for a patient of 2,5 kg, with a
+/// syringe of glucose 10% as the diluent.
+module ProtocolCases =
 
     open Informedica.GenCore.Lib.Ranges
 
@@ -644,18 +654,9 @@ module VtgmCases =
 
     /// The scenario of a case with its order calculated, the preparation text and a shelf life of 1 day.
     let scenarioOf case =
-        let run cmd ord =
-            ord
-            |> cmd
-            |> OrderProcessor.processPipeline OrderLogging.noOp
-            |> Result.defaultWith (fun (_, msgs) -> failtest $"not solved: %A{msgs}")
-
         case
         |> medicationOf
-        |> Medication.toOrder Scenarios.testStart
-        |> Result.defaultWith (fun e -> failtest $"no order: %A{e}")
-        |> run CalcMinMax
-        |> run CalcValues
+        |> calculatedOrder
         |> fun ord ->
             { Fixtures.scenario case.Generic with
                 Route = "INTRAVENEUS"
@@ -685,27 +686,31 @@ module VtgmCases =
         |> PatientIdentity.create "1234567" "Test, Baby"
 
 
-    /// Makes the VTGM protocols of the order plan with the scenarios as medication orders.
+    /// Makes the preparation protocols of the order plan with the scenarios as medication orders.
     let create scenarios =
         scenarios
         |> List.map (fun sc -> OrderCategory.Medication, sc)
         |> planOf
-        |> Vtgm.create productLabel printedAt identity 1 "Dr. Test" signedAt
+        |> PreparationProtocol.create productLabel printedAt identity 1 "Dr. Test" signedAt
 
 
 [<Tests>]
-let vtgmContentTests =
+let protocolContentTests =
     testList
-        "Vtgm.create"
+        "PreparationProtocol.create"
         [
-            for case in VtgmCases.cases do
+            for case in ProtocolCases.cases do
                 test $"%s{case.Generic} with %s{case.DoseText} gives the volumes, the rate, the dose and the products" {
-                    let sc = VtgmCases.scenarioOf case
+                    let sc = ProtocolCases.scenarioOf case
                     sc.Order |> Order.isSolved |> Expect.isTrue "the order is solved"
 
-                    match [ sc ] |> VtgmCases.create with
+                    match [ sc ] |> ProtocolCases.create with
                     | Ok [| doc |] ->
-                        (doc.ProductVolume, doc |> Vtgm.preparedDiluentVolume, doc.TotalVolume, doc.Rate, doc.Syringes)
+                        (doc.ProductVolume,
+                         doc |> PreparationProtocol.preparedDiluentVolume,
+                         doc.TotalVolume,
+                         doc.Rate,
+                         doc.Syringes)
                         |> Expect.equal
                             "product, diluent, total, rate, syringes"
                             (case.ProductVolume, case.DiluentVolume, decimal case.Volume, case.Rate, case.Syringes)
@@ -716,21 +721,26 @@ let vtgmContentTests =
                         |> Expect.equal "the G-Standaard labels" (snd case.Gpk, "GLUCOSE 10% INFVLST")
 
                         doc.ExpiresAt
-                        |> Expect.equal "a day later" (Some(VtgmCases.printedAt.AddDays 1.0))
+                        |> Expect.equal "a day later" (Some(ProtocolCases.printedAt.AddDays 1.0))
                         doc
-                        |> Vtgm.labelsOf
+                        |> PreparationProtocol.labelsOf
                         |> List.length
                         |> Expect.equal "two spare labels and one for each syringe" (2 + case.Syringes)
                     | other -> failtest $"expected one protocol, got %A{other}"
                 }
 
             test "alprostadil gives the patient, the version, the substance and the texts of the print" {
-                match [ VtgmCases.scenarioOf VtgmCases.cases.Head ] |> VtgmCases.create with
+                match [ ProtocolCases.scenarioOf ProtocolCases.cases.Head ] |> ProtocolCases.create with
                 | Ok [| doc |] ->
                     (doc.Identity, doc.PatientData, doc.Prescriber, doc.PrintedAt, doc.VersionNo, doc.SignedAt)
                     |> Expect.equal
                         "the patient and the version"
-                        (VtgmCases.identity, PatientData.unknown, "Dr. Test", VtgmCases.printedAt, 1, VtgmCases.signedAt)
+                        (ProtocolCases.identity,
+                         PatientData.unknown,
+                         "Dr. Test",
+                         ProtocolCases.printedAt,
+                         1,
+                         ProtocolCases.signedAt)
 
                     (doc.Generic, doc.Substance, doc.Quantity, doc.QuantityUnit, doc.ProductAmount, doc.ProductVolume)
                     |> Expect.equal
@@ -742,15 +752,15 @@ let vtgmContentTests =
                     (doc.Diluent, doc.Advice, doc.PreparationText)
                     |> Expect.equal
                         "the diluent, the advice and the preparation text"
-                        ("glucose 10%", "12,5 - 15,3 nanog/kg/min", VtgmCases.preparationText)
+                        ("glucose 10%", "12,5 - 15,3 nanog/kg/min", ProtocolCases.preparationText)
                 | other -> failtest $"expected one protocol, got %A{other}"
             }
 
             test "alprostadil gives the label of the print" {
-                match [ VtgmCases.scenarioOf VtgmCases.cases.Head ] |> VtgmCases.create with
+                match [ ProtocolCases.scenarioOf ProtocolCases.cases.Head ] |> ProtocolCases.create with
                 | Ok [| doc |] ->
                     doc
-                    |> Vtgm.labelOf
+                    |> PreparationProtocol.labelOf
                     |> Expect.equal
                         "the label"
                         {
@@ -767,18 +777,18 @@ let vtgmContentTests =
 
             for storage, expiry in [ "KT", "Exp: 18-09-26 17:50 KT"; "", "Exp: 18-09-26 17:50" ] do
                 test $"the label prints the storage condition \"%s{storage}\" after the expiry" {
-                    let sc = { VtgmCases.scenarioOf VtgmCases.cases.Head with StorageCondition = storage }
+                    let sc = { ProtocolCases.scenarioOf ProtocolCases.cases.Head with StorageCondition = storage }
 
-                    match [ sc ] |> VtgmCases.create with
-                    | Ok [| doc |] -> (doc |> Vtgm.labelOf).Expiry |> Expect.equal "the expiry" expiry
+                    match [ sc ] |> ProtocolCases.create with
+                    | Ok [| doc |] -> (doc |> PreparationProtocol.labelOf).Expiry |> Expect.equal "the expiry" expiry
                     | other -> failtest $"expected one protocol, got %A{other}"
                 }
 
             test "the label without a shelf life prints Exp: only" {
-                let sc = { VtgmCases.scenarioOf VtgmCases.cases.Head with ShelfLife = None }
+                let sc = { ProtocolCases.scenarioOf ProtocolCases.cases.Head with ShelfLife = None }
 
-                match [ sc ] |> VtgmCases.create with
-                | Ok [| doc |] -> (doc |> Vtgm.labelOf).Expiry |> Expect.equal "no expiry" "Exp:"
+                match [ sc ] |> ProtocolCases.create with
+                | Ok [| doc |] -> (doc |> PreparationProtocol.labelOf).Expiry |> Expect.equal "no expiry" "Exp:"
                 | other -> failtest $"expected one protocol, got %A{other}"
             }
 
@@ -788,9 +798,9 @@ let vtgmContentTests =
 
             let strengthCases =
                 [
-                    (1N / 10N, VtgmCases.mg), (1N / 2N, VtgmCases.mg), (0.1m, "mg", 0.5m, "mg")
-                    (1N / 10N, VtgmCases.mg), (500N, microg), (0.1m, "mg", 500m, "microg")
-                    (100N, microg), (1N / 2N, VtgmCases.mg), (100m, "microg", 0.5m, "mg")
+                    (1N / 10N, ProtocolCases.mg), (1N / 2N, ProtocolCases.mg), (0.1m, "mg", 0.5m, "mg")
+                    (1N / 10N, ProtocolCases.mg), (500N, microg), (0.1m, "mg", 500m, "microg")
+                    (100N, microg), (1N / 2N, ProtocolCases.mg), (100m, "microg", 0.5m, "mg")
                 ]
 
             for (qty, qtyUnit), (strength, strengthUnit), expected in strengthCases do
@@ -798,14 +808,14 @@ let vtgmContentTests =
 
                 test $"a quantity in %s{u1} and a product strength in %s{u2} each keep their own unit" {
                     let case =
-                        { VtgmCases.cases.Head with
+                        { ProtocolCases.cases.Head with
                             Quantity = qty |> ValueUnit.singleWithUnit qtyUnit
                             Strength =
                                 strength
-                                |> ValueUnit.singleWithUnit (strengthUnit |> ValueUnit.per VtgmCases.mL)
+                                |> ValueUnit.singleWithUnit (strengthUnit |> ValueUnit.per ProtocolCases.mL)
                         }
 
-                    match [ VtgmCases.scenarioOf case ] |> VtgmCases.create with
+                    match [ ProtocolCases.scenarioOf case ] |> ProtocolCases.create with
                     | Ok [| doc |] ->
                         (doc.Quantity, doc.QuantityUnit, doc.ProductAmount, doc.ProductUnit)
                         |> Expect.equal "the quantity and the strength with their units" expected
@@ -816,18 +826,20 @@ let vtgmContentTests =
 
             test "a quantity of 0,0001 g is not rounded to 0, in the document and on the label" {
                 let case =
-                    { VtgmCases.cases.Head with Quantity = (1N / 10000N) |> ValueUnit.singleWithUnit Units.Mass.gram }
+                    { ProtocolCases.cases.Head with
+                        Quantity = (1N / 10000N) |> ValueUnit.singleWithUnit Units.Mass.gram
+                    }
 
-                match [ VtgmCases.scenarioOf case ] |> VtgmCases.create with
+                match [ ProtocolCases.scenarioOf case ] |> ProtocolCases.create with
                 | Ok [| doc |] ->
-                    (doc.Quantity, doc.QuantityUnit, (doc |> Vtgm.labelOf).Substance)
+                    (doc.Quantity, doc.QuantityUnit, (doc |> PreparationProtocol.labelOf).Substance)
                     |> Expect.equal "the quantity in gram" (0.0001m, "g", "alprostadil 0,0001 g")
                 | other -> failtest $"expected one protocol, got %A{other}"
             }
 
             test "an order plan without continuous medication is refused" {
                 []
-                |> VtgmCases.create
+                |> ProtocolCases.create
                 |> Expect.equal
                     "no orders"
                     (PharmacyDocumentError.NoOrders PharmacyDocumentKind.ContinuousMedication
@@ -836,7 +848,7 @@ let vtgmContentTests =
 
             test "an incomplete order is refused" {
                 [ Fixtures.infusion.Value ]
-                |> VtgmCases.create
+                |> ProtocolCases.create
                 |> Expect.equal
                     "the incomplete order"
                     (PharmacyDocumentError.IncompleteOrders [| Fixtures.infusion.Value.Name |]
@@ -847,15 +859,15 @@ let vtgmContentTests =
 
 [<Tests>]
 let preparationPartsTests =
-    let line = Vtgm.PreparationPart.Line
-    let step = Vtgm.PreparationPart.Step
+    let line = PreparationProtocol.PreparationPart.Line
+    let step = PreparationProtocol.PreparationPart.Step
 
     testList
-        "Vtgm.preparationParts"
+        "PreparationProtocol.preparationParts"
         [
             test "a text with the bullets inline gives the first line and a step for each bullet" {
                 "WERK ASEPTISCH met achtergrond klasse D • Trek de morfine op. • Vul aan met glucose 10% • Meng."
-                |> Vtgm.preparationParts
+                |> PreparationProtocol.preparationParts
                 |> Expect.equal
                     "a line and three steps"
                     [
@@ -868,7 +880,7 @@ let preparationPartsTests =
 
             test "a text with line breaks gives a line for each line before the first bullet" {
                 "WERK ASEPTISCH\r\nLINE CLEARANCE? JA/NEE\n• Trek op\nin een spuit.\n• Meng"
-                |> Vtgm.preparationParts
+                |> PreparationProtocol.preparationParts
                 |> Expect.equal
                     "two lines and two steps"
                     [
@@ -881,11 +893,13 @@ let preparationPartsTests =
 
             test "a text without bullets gives lines only" {
                 "Trek op\nMeng"
-                |> Vtgm.preparationParts
+                |> PreparationProtocol.preparationParts
                 |> Expect.equal "lines" [ line "Trek op"; line "Meng" ]
             }
 
-            test "an empty text gives nothing" { "" |> Vtgm.preparationParts |> Expect.isEmpty "nothing" }
+            test "an empty text gives nothing" {
+                "" |> PreparationProtocol.preparationParts |> Expect.isEmpty "nothing"
+            }
         ]
 
 
@@ -896,23 +910,25 @@ let syringesOfTests =
     let volume v = v |> ValueUnit.singleWithUnit Units.Volume.milliLiter
 
     testList
-        "Vtgm.syringesOf"
+        "PreparationProtocol.syringesOf"
         [
             test "0,5 mL/hour in 12 mL gives 1 syringe" {
-                Vtgm.syringesOf (rate (1N / 2N)) (volume 12N) |> Expect.equal "one" (Some 1)
+                PreparationProtocol.syringesOf (rate (1N / 2N)) (volume 12N)
+                |> Expect.equal "one" (Some 1)
             }
 
             test "2 mL/hour in 12 mL gives 4 syringes" {
-                Vtgm.syringesOf (rate 2N) (volume 12N) |> Expect.equal "four" (Some 4)
+                PreparationProtocol.syringesOf (rate 2N) (volume 12N)
+                |> Expect.equal "four" (Some 4)
             }
 
             test "a rate just above 0,5 mL/hour in 12 mL gives 2 syringes" {
-                Vtgm.syringesOf (rate (501N / 1000N)) (volume 12N)
+                PreparationProtocol.syringesOf (rate (501N / 1000N)) (volume 12N)
                 |> Expect.equal "two" (Some 2)
             }
 
             test "a rate in mL/day is converted to mL/hour" {
-                Vtgm.syringesOf
+                PreparationProtocol.syringesOf
                     (48N
                      |> ValueUnit.singleWithUnit (Units.Volume.milliLiter |> ValueUnit.per Units.Time.day))
                     (volume 12N)
@@ -920,13 +936,342 @@ let syringesOfTests =
             }
 
             test "a rate of 0 gives at least 1 syringe" {
-                Vtgm.syringesOf (rate 0N) (volume 12N) |> Expect.equal "one" (Some 1)
+                PreparationProtocol.syringesOf (rate 0N) (volume 12N)
+                |> Expect.equal "one" (Some 1)
             }
 
-            test "a volume of 0 gives None" { Vtgm.syringesOf (rate 2N) (volume 0N) |> Expect.isNone "none" }
+            test "a volume of 0 gives None" {
+                PreparationProtocol.syringesOf (rate 2N) (volume 0N) |> Expect.isNone "none"
+            }
 
             test "a rate with two values gives None" {
-                Vtgm.syringesOf ([| 1N; 2N |] |> ValueUnit.withUnit mLPerHour) (volume 12N)
+                PreparationProtocol.syringesOf ([| 1N; 2N |] |> ValueUnit.withUnit mLPerHour) (volume 12N)
                 |> Expect.isNone "none"
+            }
+        ]
+
+
+/// The parenteral solutions and the flushes of the parenteral overview example print of 17-9-2026, for a patient of
+/// 2,5 kg.
+module OverviewCases =
+
+    open Informedica.GenCore.Lib.Ranges
+
+
+    let mL = Units.Volume.milliLiter
+
+
+    /// A solution given once a day in 20 to 24 hours at the rate in mL per hour, each component with its exact
+    /// volume per day in mL.
+    let solution name rate components =
+        { Medication.template with
+            Id = name
+            Name = name
+            Route = "INTRAVENEUS"
+            OrderType = TimedOrder
+            Adjust = (5N / 2N) |> ValueUnit.singleWithUnit Units.Weight.kiloGram |> Some
+            Frequencies =
+                1N
+                |> ValueUnit.singleWithUnit (Units.Count.times |> ValueUnit.per Units.Time.day)
+                |> Some
+            Time =
+                { MinMax.empty with
+                    Min = 20N |> ValueUnit.singleWithUnit Units.Time.hour |> Limit.inclusive |> Some
+                    Max = 24N |> ValueUnit.singleWithUnit Units.Time.hour |> Limit.inclusive |> Some
+                }
+            Dose =
+                { DoseLimit.limit with
+                    DoseLimitTarget = OrderableLimitTarget
+                    AdjustUnit = None
+                    Rate =
+                        rate
+                        |> ValueUnit.singleWithUnit (mL |> ValueUnit.per Units.Time.hour)
+                        |> MinMax.createExact
+                }
+                |> Some
+            DoseCount = 1N |> ValueUnit.singleWithUnit Units.Count.times |> MinMax.createExact
+            Components =
+                [
+                    for cmp, volume in components do
+                        { Medication.productComponent with
+                            Name = cmp
+                            Form = "vloeistof"
+                            Quantities = 1N |> ValueUnit.singleWithUnit mL |> Some
+                            Divisible = Some 100N
+                            Dose =
+                                { DoseLimit.limit with
+                                    DoseLimitTarget = cmp |> ComponentLimitTarget
+                                    Quantity = volume |> ValueUnit.singleWithUnit mL |> MinMax.createExact
+                                }
+                                |> Some
+                        }
+                ]
+        }
+
+
+    /// The scenario of a solution with its order calculated.
+    let scenarioOf (med: Medication) =
+        med
+        |> calculatedOrder
+        |> fun ord ->
+            { Fixtures.scenario med.Name with
+                Route = "INTRAVENEUS"
+                Order = ord
+            }
+
+
+    /// TPN composition 2.
+    let tpn =
+        lazy
+            ([
+                "NaCl 3%", 4N
+                "Kacetaat", 2N
+                "Primene", 5N
+                "Samenstelling B", 50N
+                "glucose 10%", 234N
+             ]
+             |> solution "samenstelling 2" (123N / 10N)
+             |> scenarioOf)
+
+
+    let lipid =
+        lazy
+            ([ "SMOF 20% (incl vitintra)", 32N ]
+             |> solution "SMOF 20%" (14N / 10N)
+             |> scenarioOf)
+
+
+    /// The arterial line: 12 mL at 0,5 mL/hour.
+    let arterial =
+        lazy
+            ([ "NaCl 0,45% met heparine", 12N ]
+             |> solution "arteriele lijn" (1N / 2N)
+             |> scenarioOf)
+
+
+    /// A flush of two components, 6 mL a day.
+    let peripheral =
+        lazy
+            ([ "NaCl 0,9%", 5N; "heparine", 1N ]
+             |> solution "perifere lijn" (3N / 10N)
+             |> scenarioOf)
+
+
+    /// A solution of 30 mL at 30 mL/hour.
+    let glucose = [ "glucose 10%", 30N ] |> solution "glucose" 30N
+
+
+    /// The solution of 30 mL given once a day without a rate.
+    let withoutRate =
+        lazy
+            ({ glucose with
+                OrderType = DiscontinuousOrder
+                Time = MinMax.empty
+                Dose = glucose.Dose |> Option.map (fun limit -> { limit with Rate = MinMax.empty })
+             }
+             |> scenarioOf)
+
+
+    /// The solution of 30 mL at 30 mL/hour, given once.
+    let givenOnce =
+        lazy
+            ({ glucose with
+                OrderType = OnceTimedOrder
+                Frequencies = None
+                Time =
+                    { MinMax.empty with
+                        Min = (1N / 2N) |> ValueUnit.singleWithUnit Units.Time.hour |> Limit.inclusive |> Some
+                        Max = 2N |> ValueUnit.singleWithUnit Units.Time.hour |> Limit.inclusive |> Some
+                    }
+             }
+             |> scenarioOf)
+
+
+    let nutrition category (sc: Lazy<OrderScenario>) = OrderCategory.Nutrition category, sc.Value
+
+
+    /// Makes the parenteral overview of the order plan with the scenarios, each in its category.
+    let create scenarios =
+        scenarios
+        |> planOf
+        |> ParenteralOverview.create
+            ProtocolCases.productLabel
+            ProtocolCases.printedAt
+            ProtocolCases.identity
+            1
+            "Dr. Test"
+            ProtocolCases.signedAt
+
+
+[<Tests>]
+let overviewTests =
+    let nutrition = OverviewCases.nutrition
+
+    testList
+        "ParenteralOverview.create"
+        [
+            test "the example gives the volumes and the rates of the print" {
+                match
+                    [
+                        nutrition NutritionCategory.ContinuousFlush OverviewCases.arterial
+                        nutrition NutritionCategory.TPN OverviewCases.tpn
+                        nutrition NutritionCategory.Lipid OverviewCases.lipid
+                        for case in ProtocolCases.cases |> List.take 4 do
+                            OrderCategory.Medication, ProtocolCases.scenarioOf case
+                    ]
+                    |> OverviewCases.create
+                with
+                | Ok doc ->
+                    doc.Solutions
+                    |> Expect.equal
+                        "TPN at 12,3 mL/hour, 295 mL"
+                        [
+                            {
+                                Name = "samenstelling 2"
+                                Rate = 12.3m
+                                Components =
+                                    [
+                                        {
+                                            Name = "NaCl 3%"
+                                            Volume = 4m
+                                        }
+                                        {
+                                            Name = "Kacetaat"
+                                            Volume = 2m
+                                        }
+                                        {
+                                            Name = "Primene"
+                                            Volume = 5m
+                                        }
+                                        {
+                                            Name = "Samenstelling B"
+                                            Volume = 50m
+                                        }
+                                        {
+                                            Name = "glucose 10%"
+                                            Volume = 234m
+                                        }
+                                    ]
+                                Total = 295m
+                                PerDay = 295m
+                            }
+                        ]
+
+                    doc.Lipids
+                    |> List.map (fun l -> l.Name, l.Rate, l.Total, l.PerDay)
+                    |> Expect.equal "SMOF at 1,4 mL/hour, 32 mL" [ "SMOF 20%", 1.4m, 32m, 32m ]
+
+                    doc.Medication
+                    |> List.map (fun m -> m.Substance, m.ProductVolume, m.TotalVolume, m.Rate)
+                    |> Expect.equal
+                        "a syringe of each medication"
+                        [
+                            "alprostadil", 0.2m, 24m, 0.5m
+                            "adrenaline", 3.6m, 12m, 0.5m
+                            "milrinone", 1.1m, 12m, 0.5m
+                            "morfine", 0.5m, 12m, 0.5m
+                        ]
+
+                    doc.TotalVolume
+                    |> Expect.equal "295 + 32 + 4 x 24 x 0,5 mL, without the 12 mL of the flush" 375m
+
+                    (doc.Identity, doc.PatientData, doc.Prescriber, doc.PrintedAt, doc.VersionNo, doc.SignedAt)
+                    |> Expect.equal
+                        "the patient and the version"
+                        (ProtocolCases.identity,
+                         PatientData.unknown,
+                         "Dr. Test",
+                         ProtocolCases.printedAt,
+                         1,
+                         ProtocolCases.signedAt)
+                | Error e -> failtest $"expected a parenteral overview, got %A{e}"
+            }
+
+            test "every flush is on the parenteral overview, with the rate for a continuous flush only" {
+                [
+                    nutrition NutritionCategory.ContinuousFlush OverviewCases.arterial
+                    nutrition NutritionCategory.DiscontinuousFlush OverviewCases.peripheral
+                ]
+                |> OverviewCases.create
+                |> Result.map (fun doc -> doc.Flushes |> List.map (fun f -> f.Name, f.Rate, f.Volume), doc.TotalVolume)
+                |> Expect.equal
+                    "the flushes, and no fluid intake"
+                    (Ok([ "NaCl 0,45% met heparine", Some 0.5m, 12m; "NaCl 0,9% + heparine", None, 6m ], 0m))
+            }
+
+            test "a continuous electrolyte and glucose order is a solution with 24 times its rate per day" {
+                [ nutrition NutritionCategory.ElectrolyteGlucose solvedInfusion ]
+                |> OverviewCases.create
+                |> Result.map (fun doc -> doc.Solutions |> List.map (fun s -> s.Rate, s.PerDay), doc.TotalVolume)
+                |> Expect.equal "1,8 mL/hour is 43,2 mL per day" (Ok([ 1.8m, 43.2m ], 43.2m))
+            }
+
+            test "a rate just above 1,3 mL/hour is rounded up to 1,4" {
+                let sc =
+                    lazy
+                        ([ "glucose 10%", 30N ]
+                         |> OverviewCases.solution "glucose" (1301N / 1000N)
+                         |> OverviewCases.scenarioOf)
+
+                [ nutrition NutritionCategory.ElectrolyteGlucose sc ]
+                |> OverviewCases.create
+                |> Result.map (_.Solutions >> List.map _.Rate)
+                |> Expect.equal "rounded up" (Ok [ 1.4m ])
+            }
+
+            test "enteral orders and a discontinuous medication order are left out, also when they are not solved" {
+                [
+                    nutrition NutritionCategory.Lipid OverviewCases.lipid
+                    nutrition NutritionCategory.EnteralFeeding Fixtures.infusion
+                    nutrition NutritionCategory.EnteralSupplement Fixtures.infusion
+                    OrderCategory.Medication, Fixtures.scenario "o-pcm"
+                ]
+                |> OverviewCases.create
+                |> Result.map (fun doc ->
+                    doc.Flushes, doc.Solutions, doc.Lipids |> List.map _.Name, doc.Medication, doc.TotalVolume
+                )
+                |> Expect.equal "the lipids only" (Ok([], [], [ "SMOF 20%" ], [], 32m))
+            }
+
+            for name, category, sc, missing in
+                [
+                    "a solution without a rate",
+                    NutritionCategory.ElectrolyteGlucose,
+                    OverviewCases.withoutRate,
+                    DocumentValue.Rate
+                    "a continuous flush without a rate",
+                    NutritionCategory.ContinuousFlush,
+                    OverviewCases.withoutRate,
+                    DocumentValue.Rate
+                    "a solution given once",
+                    NutritionCategory.ElectrolyteGlucose,
+                    OverviewCases.givenOnce,
+                    DocumentValue.VolumePerDay
+                ] do
+                test $"%s{name} is refused" {
+                    sc.Value.Order |> Order.isSolved |> Expect.isTrue "the order is solved"
+
+                    [ nutrition category sc ]
+                    |> OverviewCases.create
+                    |> Expect.equal "the missing value" (Error(PharmacyDocumentError.MissingValue("glucose", missing)))
+                }
+
+            test "a plan with enteral feeding only is refused" {
+                [ nutrition NutritionCategory.EnteralFeeding OverviewCases.tpn ]
+                |> OverviewCases.create
+                |> Expect.equal
+                    "no orders"
+                    (Error(PharmacyDocumentError.NoOrders PharmacyDocumentKind.ParenteralOverview))
+            }
+
+            test "an incomplete order refuses the parenteral overview" {
+                [
+                    nutrition NutritionCategory.Lipid OverviewCases.lipid
+                    OrderCategory.Medication, Fixtures.infusion.Value
+                ]
+                |> OverviewCases.create
+                |> Expect.equal
+                    "the incomplete order"
+                    (Error(PharmacyDocumentError.IncompleteOrders [| Fixtures.infusion.Value.Name |]))
             }
         ]

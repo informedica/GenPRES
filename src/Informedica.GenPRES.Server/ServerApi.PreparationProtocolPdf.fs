@@ -1,6 +1,6 @@
 namespace ServerApi
 
-// The PDF of a VTGM protocol.
+// The PDF of a preparation protocol.
 
 open MigraDoc.DocumentObjectModel
 open MigraDoc.DocumentObjectModel.Shapes
@@ -11,10 +11,10 @@ open Informedica.GenCore.Lib.Patients
 open Informedica.GenOrder.Lib
 
 
-/// Renders a VTGM protocol as a PDF, in the layout of the NICU print of the AfsprakenProgramma. That print is a sheet
-/// with the columns A to Q, printed at 77%.
+/// Renders a preparation protocol as a PDF, in the layout of the NICU print of the AfsprakenProgramma. That print is a
+/// sheet with the columns A to Q, printed at 77%.
 [<RequireQualifiedAccess>]
-module VtgmPdf =
+module PreparationProtocolPdf =
 
     /// The widths in mm of the columns A to Q.
     let columns =
@@ -133,7 +133,7 @@ module VtgmPdf =
 
     /// Adds the header: the patient, the date and time of the print, the prescriber and the weight. The bed and the
     /// pager stay empty when they are not known.
-    let addHeader (doc: Vtgm.VtgmDocument) section =
+    let addHeader (doc: PreparationProtocol.ProtocolDocument) section =
         let table = section |> addTable
 
         let row1 = table |> addRow rowHeight
@@ -176,7 +176,7 @@ module VtgmPdf =
 
     /// Adds the composition block on green: the substance with the product strength, the diluent and the total, each
     /// with its volume.
-    let addComposition (doc: Vtgm.VtgmDocument) section =
+    let addComposition (doc: PreparationProtocol.ProtocolDocument) section =
         let table = section |> addTable
         table.Shading.Color <- green
 
@@ -191,7 +191,7 @@ module VtgmPdf =
             row
 
         let substance = addRow ()
-        substance |> write 'D' 4 bold (doc |> Vtgm.labelOf).Substance
+        substance |> write 'D' 4 bold (doc |> PreparationProtocol.labelOf).Substance
         // The strength is a quantity per 1 mL of the product, in the unit of the product.
         substance |> write 'I' 0 right (number doc.ProductAmount)
         substance |> write 'J' 2 plain $"%s{doc.ProductUnit} = 1 ml"
@@ -202,7 +202,7 @@ module VtgmPdf =
         diluent |> write 'F' 2 plain doc.Dose
         diluent |> write 'I' 0 plain "in"
         diluent |> write 'J' 2 bold doc.Diluent
-        diluent |> writeVolume (doc |> Vtgm.preparedDiluentVolume)
+        diluent |> writeVolume (doc |> PreparationProtocol.preparedDiluentVolume)
 
         let advice (p: Paragraph) =
             p.Format.Font.Italic <- true
@@ -224,7 +224,7 @@ module VtgmPdf =
 
 
     /// Adds the table of the product and the diluent, with empty cells to write the batch number and the initials in.
-    let addProducts (doc: Vtgm.VtgmDocument) section =
+    let addProducts (doc: PreparationProtocol.ProtocolDocument) section =
         let table = section |> addTable
         table.Borders.Width <- 0.5
 
@@ -260,7 +260,7 @@ module VtgmPdf =
 
 
     /// Adds the number of syringes, the preparation text in the font size textSize, and the signature.
-    let addPreparation textSize (doc: Vtgm.VtgmDocument) section =
+    let addPreparation textSize (doc: PreparationProtocol.ProtocolDocument) section =
         // The second line of a step starts below the text of the first line, not below the bullet.
         let step (p: Paragraph) =
             size textSize p
@@ -271,10 +271,10 @@ module VtgmPdf =
         section |> addLine bold 3.0 $"Aantal spuiten: %i{doc.Syringes}"
         section |> addLine bold 1.5 "Bereidingstekst"
 
-        for part in doc.PreparationText |> Vtgm.preparationParts do
+        for part in doc.PreparationText |> PreparationProtocol.preparationParts do
             match part with
-            | Vtgm.PreparationPart.Line text -> section |> addLine (size textSize) 0.0 text
-            | Vtgm.PreparationPart.Step text -> section |> addLine step 0.0 $"•\t%s{text}"
+            | PreparationProtocol.PreparationPart.Line text -> section |> addLine (size textSize) 0.0 text
+            | PreparationProtocol.PreparationPart.Step text -> section |> addLine step 0.0 $"•\t%s{text}"
 
         let signedAt = doc.SignedAt.ToString("dd-MM-yyyy HH:mm", PharmacyDocument.dutch)
 
@@ -312,7 +312,7 @@ module VtgmPdf =
 
 
     /// Adds at most 6 syringe labels at the bottom of the page, three in a row. There is no room for a third row.
-    let addLabels (labels: Vtgm.VtgmLabel list) (section: Section) =
+    let addLabels (labels: PreparationProtocol.SyringeLabel list) (section: Section) =
         let frame = section.AddTextFrame()
         frame.RelativeVertical <- RelativeVertical.Page
         frame.RelativeHorizontal <- RelativeHorizontal.Margin
@@ -344,8 +344,8 @@ module VtgmPdf =
             table |> addLabelRow 26.0 |> ignore
 
 
-    /// Adds the syringe labels: the first 6 on the page of the protocol, and each next 6 on a page of their own, at the
-    /// same place.
+    /// Adds the syringe labels: the first 6 on the page of the protocol, and each next 6 on a page of their own, at
+    /// the same place.
     let addLabelPages labels (section: Section) =
         labels
         |> List.chunkBySize 6
@@ -357,9 +357,9 @@ module VtgmPdf =
         )
 
 
-    /// Makes the MigraDoc document of a VTGM protocol without the syringe labels, with the preparation text in the font
-    /// size textSize. The text ends above the place of the labels.
-    let withoutLabels (doc: Vtgm.VtgmDocument) textSize =
+    /// Makes the MigraDoc document of a preparation protocol without the syringe labels, with the preparation text in
+    /// the font size textSize. The text ends above the place of the labels.
+    let withoutLabels (doc: PreparationProtocol.ProtocolDocument) textSize =
         let document = Document()
         document.Info.Title <- $"VTGM %s{doc.Generic} %s{doc.Identity.Id}"
 
@@ -402,13 +402,13 @@ module VtgmPdf =
         |> Option.defaultValue (textSizes |> List.last)
 
 
-    /// Makes the MigraDoc document of a VTGM protocol. A preparation text that does not fit in the smallest font size
-    /// continues on a next page, and the labels are on the last page of the text.
+    /// Makes the MigraDoc document of a preparation protocol. A preparation text that does not fit in the smallest
+    /// font size continues on a next page, and the labels are on the last page of the text.
     let toMigraDoc doc =
         let document = doc |> textSizeOf |> withoutLabels doc
-        document.LastSection |> addLabelPages (doc |> Vtgm.labelsOf)
+        document.LastSection |> addLabelPages (doc |> PreparationProtocol.labelsOf)
         document
 
 
-    /// Renders a VTGM protocol to the bytes of a PDF.
+    /// Renders a preparation protocol to the bytes of a PDF.
     let render doc = doc |> toMigraDoc |> PharmacyPdf.render
