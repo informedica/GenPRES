@@ -30,6 +30,7 @@
 #load "../ServerApi.Ports.fs"
 #load "../ServerApi.PharmacyPdf.fs"
 #load "../ServerApi.PreparationProtocolPdf.fs"
+#load "../ServerApi.ParenteralOverviewPdf.fs"
 #load "../ServerApi.Mappers.Patient.fs"
 #load "../ServerApi.Mappers.Order.fs"
 #load "../ServerApi.Mappers.OrderContext.fs"

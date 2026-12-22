@@ -43,6 +43,10 @@ module PharmacyDocument =
     let headerDate (d: DateTime) = $"%i{d.Day}-%s{months[d.Month - 1]}-%i{d.Year}"
 
 
+    /// Formats a date with the short name of the month and the year in two digits, such as 17-sep-26.
+    let shortDate (d: DateTime) = $"%i{d.Day}-%s{months[d.Month - 1]}-%02i{d.Year % 100}"
+
+
     /// Formats a date with the number of the month, such as 17-9-2026.
     let labelDate (d: DateTime) = $"%i{d.Day}-%i{d.Month}-%i{d.Year}"
 

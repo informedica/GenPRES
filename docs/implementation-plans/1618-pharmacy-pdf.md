@@ -114,7 +114,7 @@ tests the content only, and the render check of the same cases moves to the PDF 
 | 3 | The preparation protocol content (GenORDER) | 160 | |
 | 4 | MigraDoc, the fonts and the preparation protocol PDF | 309 | #1350 |
 | 5 | The parenteral overview content (GenORDER) | 230 | |
-| 6 | The parenteral overview PDF | 180 | |
+| 6 | The parenteral overview PDF | 160 | |
 | 7 | The PICU forms (GenORDER) | 160 | |
 | 8 | The PICU letter content (GenORDER) | 150 | |
 | 9 | The PICU letter PDF | 160 | #1543 |
@@ -263,14 +263,28 @@ lines, and the handling of long texts, added in the review, takes 35. Step 4 clo
   not in the prototype: a continuous electrolyte and glucose order, the rounding of the rate, the orders that are left
   out, and the refusal of an incomplete order, of an order without a rate and of an order that is given once.
 
-### Step 6: the parenteral overview PDF (server)
+### Step 6: the parenteral overview PDF (server, GenORDER)
 
-About 180 lines.
+About 160 lines, without the layout code that moves out of the preparation protocol PDF.
 
-- `medicationSlots`: the ten medication blocks the print has at least, which step 5 leaves out.
-- `ParenteralOverviewPdf.render`: the layout of the parenteral overview print, the flushes in the top rows, the volumes
-  in bold Liberation Mono, ten medication blocks of which the unused ones stay empty.
-- Tests: the parenteral overview cases render to PDF bytes, the render check moved from `overviewTests`.
+- `ServerApi.PharmacyPdf.fs`: the module `PharmacyLayout` holds the layout code that the letters share: the page, the
+  table rows, the paragraph formats, the numbers, the weight and the signature. It moves here from
+  `PreparationProtocolPdf`, whose print does not change. The PICU letter of step 9 also uses it.
+- `ServerApi.ParenteralOverviewPdf.fs`: `ParenteralOverviewPdf.render`, the layout of the parenteral overview print, with
+  the flushes in the top rows and the volumes in bold Liberation Mono. `medicationSlots` is the number of medication
+  blocks the print has at least, which is ten; the unused blocks stay empty.
+- The strength is printed per 1 ml with `ProductUnit`, where the prototype prints it with the unit of the quantity. A row
+  grows with a long text, where the prototype cuts the text off. The total fluid intake is rounded half up to whole mL.
+- An order plan with many rows takes more than one page. Every page after the first has the name and the number of the
+  patient and the captions of the columns at the top, where the prototype prints only "GenPRES". The three rows of a
+  medication block stay on the same page, where the prototype can split them. The bottom margin is 10 mm, where the
+  prototype has the default of 25 mm, so that more rows fit on the first page.
+- GenORDER `PharmacyDocument.fs`: `shortDate`, the date of the header with the year in two digits.
+- Tests: the parenteral overview cases render to PDF bytes, the render check moved from `overviewTests`. New, not in
+  the prototype: the texts of the header, of the rows of each part and of a medication block, the strength in the unit
+  of the product, the number of empty blocks, the font of the volumes, the rounding of the total fluid intake, the patient
+  and the captions at the top of a next page, the rows of a block that stay together, lipids with two components, and
+  the number of components that fit on a single page.
 
 ### Step 7: the PICU forms (GenORDER)
 

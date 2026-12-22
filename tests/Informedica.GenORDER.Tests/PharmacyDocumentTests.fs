@@ -135,6 +135,13 @@ let tests =
                 |> Expect.equal "day-month-year" "17-sep-2026"
             }
 
+            for year, expected in [ (2026, "17-sep-26"); (2009, "17-sep-09") ] do
+                test $"shortDate writes the year %i{year} in two digits" {
+                    DateTime(year, 9, 17)
+                    |> PharmacyDocument.shortDate
+                    |> Expect.equal "day-month-year" expected
+                }
+
             test "labelDate writes the number of the month" {
                 DateTime(2026, 9, 17)
                 |> PharmacyDocument.labelDate

@@ -28,11 +28,15 @@ let documentOf case =
     | other -> failtest $"expected one protocol, got %A{other}"
 
 
-/// Returns the lines of the MigraDoc text of a preparation protocol. A text in a cell is a line of its own.
-let linesOf doc =
-    (doc |> PreparationProtocolPdf.toMigraDoc |> DdlWriter.WriteToString).Split '\n'
+/// Returns the lines of the MigraDoc text of a document. A text in a cell is a line of its own.
+let documentLines (document: Document) =
+    (document |> DdlWriter.WriteToString).Split '\n'
     |> Array.map _.Trim()
     |> Array.toList
+
+
+/// Returns the lines of the MigraDoc text of a preparation protocol.
+let linesOf doc = doc |> PreparationProtocolPdf.toMigraDoc |> documentLines
 
 
 /// Returns the lines that are one of the texts, in the order they are printed.
@@ -93,7 +97,7 @@ let protocolPdfTests =
                     |> Expect.equal
                         "product, diluent, total"
                         ([ case.ProductVolume; case.DiluentVolume; decimal case.Volume ]
-                         |> List.map PreparationProtocolPdf.splitVolume)
+                         |> List.map PharmacyLayout.splitVolume)
                 }
 
             test "alprostadil prints the rate, the dose, the diluent, the advice and the preparation" {
@@ -202,9 +206,7 @@ let protocolPdfTests =
             }
 
             test "a patient without a weight gives an empty weight" {
-                PatientData.unknown
-                |> PreparationProtocolPdf.weightText
-                |> Expect.equal "no weight" ""
+                PatientData.unknown |> PharmacyLayout.weightText |> Expect.equal "no weight" ""
             }
 
             for volume, expected in
@@ -215,9 +217,7 @@ let protocolPdfTests =
                     (24m, ("24", "00"))
                 ] do
                 test $"a volume of %M{volume} mL is split in whole mL and hundredths" {
-                    volume
-                    |> PreparationProtocolPdf.splitVolume
-                    |> Expect.equal "the two parts" expected
+                    volume |> PharmacyLayout.splitVolume |> Expect.equal "the two parts" expected
                 }
         ]
 
@@ -232,7 +232,7 @@ let withSteps count =
     { alprostadil.Value with PreparationText = List.init count step |> String.concat "\n" }
 
 
-/// Returns the tables of the page above the labels: the header, the composition block and the products.
+/// Returns the tables of the last section of a document, in the order they are printed.
 let tablesOf (document: Document) =
     document.LastSection.Elements
     |> Seq.cast<obj>
@@ -290,7 +290,7 @@ let longTextTests =
                             |> Array.truncate 6
                             |> Array.sum
                         // The cells lose 0,5 mm on both sides.
-                        let width = (PreparationProtocolPdf.mm (columns - 1.0)).Point
+                        let width = (PharmacyLayout.mm (columns - 1.0)).Point
 
                         let nameWidth =
                             $"%s{name} 1234567"

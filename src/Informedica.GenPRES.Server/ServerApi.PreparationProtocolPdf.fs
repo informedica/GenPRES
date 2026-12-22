@@ -6,8 +6,6 @@ open MigraDoc.DocumentObjectModel
 open MigraDoc.DocumentObjectModel.Shapes
 open MigraDoc.DocumentObjectModel.Tables
 open PdfSharp.Drawing
-open Informedica.Utils.Lib.BCL
-open Informedica.GenCore.Lib.Patients
 open Informedica.GenOrder.Lib
 
 
@@ -15,6 +13,9 @@ open Informedica.GenOrder.Lib
 /// sheet with the columns A to Q, printed at 77%.
 [<RequireQualifiedAccess>]
 module PreparationProtocolPdf =
+
+    open PharmacyLayout
+
 
     /// The widths in mm of the columns A to Q.
     let columns =
@@ -51,84 +52,20 @@ module PreparationProtocolPdf =
     let green = Color(0xCCuy, 0xFFuy, 0xCCuy)
 
 
-    /// Returns the length of a number of mm.
-    let mm (length: float) = Unit.FromMillimeter length
-
-
     /// Returns the index of a column letter in a table that starts at column B.
     let indexOf (column: char) = int column - int 'B'
-
-
-    /// Adds a column to the table for each of the widths in mm.
-    let addColumns widths (table: Table) =
-        widths |> Array.iter (mm >> table.AddColumn >> ignore)
-        table.LeftPadding <- mm 0.5
-        table.RightPadding <- mm 0.5
 
 
     /// Adds a table with the columns B to P to the page.
     let addTable (section: Section) =
         let table = section.AddTable()
-        table |> addColumns columns[1..15]
+        table |> addColumns 0.5 columns[1..15]
         table.Rows.LeftIndent <- mm columns[0]
         table
 
 
-    /// Adds a row to the table with at least the height in mm. A text that takes more lines makes the row higher.
-    let addRow height (table: Table) =
-        let row = table.AddRow()
-        row.Height <- mm height
-        row.HeightRule <- RowHeightRule.AtLeast
-        row.VerticalAlignment <- VerticalAlignment.Center
-        row
-
-
-    /// Writes a text with the format in the cell with the index. The cell also takes the next cells, as many as extra
-    /// says, up to the end of the row.
-    let writeAt index extra format (text: string) (row: Row) =
-        let cell = row.Cells[index]
-        cell.MergeRight <- min extra (row.Table.Columns.Count - 1 - index)
-        let p = cell.AddParagraph()
-        format p
-        p.AddText text |> ignore
-
-
     /// Writes a text at a column letter in a row of a table that starts at column B.
     let write column = writeAt (indexOf column)
-
-
-    /// Leaves a paragraph in the format of the document.
-    let plain (_: Paragraph) = ()
-
-
-    /// Makes a paragraph bold.
-    let bold (p: Paragraph) = p.Format.Font.Bold <- true
-
-
-    /// Aligns a paragraph to the right.
-    let right (p: Paragraph) = p.Format.Alignment <- ParagraphAlignment.Right
-
-
-    /// Sets the font size of a paragraph in points.
-    let size points (p: Paragraph) = p.Format.Font.Size <- Unit.FromPoint points
-
-
-    /// Writes a number in full with a decimal comma. The numbers of the document are already rounded.
-    let number = Decimal.toStringNumberNLWithoutTrailingZerosFixPrecision -1
-
-
-    /// Splits a volume with at most 2 decimals into the whole mL and the hundredths of a mL in two digits: 0,2 mL
-    /// gives "0" and "20".
-    let splitVolume (volume: decimal) =
-        let whole = truncate volume
-        $"%M{whole}", $"%02i{int ((volume - whole) * 100m)}"
-
-
-    /// Returns the weight the orders are calculated with, in whole gram; an empty string without a weight.
-    let weightText (data: PatientData) =
-        data.Weight.Calculation
-        |> Option.map (Source.value >> _.Weight >> WeightValue.toStringGram)
-        |> Option.defaultValue ""
 
 
     /// Adds the header: the patient, the date and time of the print, the prescriber and the weight. The bed and the
@@ -165,8 +102,7 @@ module PreparationProtocolPdf =
         let whole, hundredths = volume |> splitVolume
 
         let format p =
-            bold p
-            right p
+            boldRight p
             size 9.3 p
 
         row |> write 'N' 0 format whole
@@ -211,15 +147,7 @@ module PreparationProtocolPdf =
         let total = addRow ()
         total |> write 'D' 1 plain "advies:"
         total |> write 'F' 2 advice doc.Advice
-        total
-        |> write
-            'K'
-            0
-            (fun p ->
-                bold p
-                right p
-            )
-            "Totaal"
+        total |> write 'K' 0 boldRight "Totaal"
         total |> writeVolume doc.TotalVolume
 
 
@@ -276,10 +204,8 @@ module PreparationProtocolPdf =
             | PreparationProtocol.PreparationPart.Line text -> section |> addLine (size textSize) 0.0 text
             | PreparationProtocol.PreparationPart.Step text -> section |> addLine step 0.0 $"•\t%s{text}"
 
-        let signedAt = doc.SignedAt.ToString("dd-MM-yyyy HH:mm", PharmacyDocument.dutch)
-
         section
-        |> addLine (size 6.0) 3.0 $"Versie %i{doc.VersionNo}, getekend door %s{doc.Prescriber} op %s{signedAt}"
+        |> addLine (size 6.0) 3.0 (signatureText doc.VersionNo doc.Prescriber doc.SignedAt)
 
 
     /// The distance in mm from the top of the page to the syringe labels.
@@ -321,7 +247,7 @@ module PreparationProtocolPdf =
         frame.Height <- mm 70.0
 
         let table = frame.AddTable()
-        table |> addColumns columns
+        table |> addColumns 0.5 columns
 
         for labels in labels |> List.chunkBySize 3 do
             let rows = Array.init 6 (fun _ -> table |> addLabelRow rowHeight)
@@ -360,18 +286,9 @@ module PreparationProtocolPdf =
     /// Makes the MigraDoc document of a preparation protocol without the syringe labels, with the preparation text in
     /// the font size textSize. The text ends above the place of the labels.
     let withoutLabels (doc: PreparationProtocol.ProtocolDocument) textSize =
-        let document = Document()
-        document.Info.Title <- $"VTGM %s{doc.Generic} %s{doc.Identity.Id}"
+        let document = newDocument $"VTGM %s{doc.Generic} %s{doc.Identity.Id}" normalSize 10.0
 
-        let normal = document.Styles[StyleNames.Normal]
-        normal.Font.Name <- "Liberation Sans"
-        normal.Font.Size <- Unit.FromPoint normalSize
-
-        let section = document.AddSection()
-        section.PageSetup.PageFormat <- PageFormat.A4
-        section.PageSetup.LeftMargin <- mm 10.0
-        section.PageSetup.RightMargin <- mm 10.0
-        section.PageSetup.TopMargin <- mm 20.0
+        let section = document.LastSection
         section.PageSetup.HeaderDistance <- mm 5.0
         // An A4 page is 297 mm high; 2 mm stay free above the labels.
         section.PageSetup.BottomMargin <- mm (297.0 - labelsTop + 2.0)
