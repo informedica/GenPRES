@@ -25,6 +25,8 @@
     <Compile Include="OrderLogging.fs" />
     <Compile Include="OrderContext.fs" />
     <Compile Include="OrderPlan.fs" />
+    <Compile Include="PharmacyDocument.fs" />
+    <Compile Include="Vtgm.fs" />
     <Compile Include="StandardOrder.fs" />
     <None Include="Scripts\load.fsx" />
     <None Include="Scripts\MedicationYaml.fsx" />

@@ -2,7 +2,7 @@ namespace Informedica.GenOrder.Lib
 
 
 /// Holds the domain types of the order library: order variables, orders, medications, order commands, actions and
-/// effects, scenarios, filters, order contexts, totals, order plans and standard orders.
+/// effects, scenarios, filters, order contexts, totals, order plans, pharmacy documents and standard orders.
 [<AutoOpen>]
 module Types =
 
@@ -1242,6 +1242,26 @@ module Types =
         | BrokenLink of LinkError
         /// The plan refuses one order of a group add, named by its generic, for the reason given
         | OrderRefused of generic: string * OrderPlanError
+
+
+    /// What a pharmacy document is made for.
+    [<RequireQualifiedAccess>]
+    type PharmacyDocumentKind =
+        /// A single continuous medication order, prepared in a syringe.
+        | ContinuousMedication
+        /// All TPN orders of the order plan together.
+        | Tpn
+
+
+    /// Why no pharmacy document can be made.
+    [<RequireQualifiedAccess>]
+    type PharmacyDocumentError =
+        /// The order plan has no order of the kind of the document.
+        | NoOrders of PharmacyDocumentKind
+        /// The orders with these generics are not solved, so they cannot be prepared.
+        | IncompleteOrders of generics: string[]
+        /// The order with the generic has no single value for what the document needs, such as the rate.
+        | MissingValue of generic: string * value: string
 
 
     /// Why a Dto does not parse to its domain value.

@@ -2321,6 +2321,33 @@ module Tests =
                 testList
                     "Weight"
                     [
+                        testList
+                            "toStringGram"
+                            [
+                                for kg, text in
+                                    [
+                                        2.4m, "2400 gram"
+                                        0.85m, "850 gram"
+                                        2.4004m, "2400 gram"
+                                        1.0005m, "1001 gram"
+                                    ] do
+                                    test $"%M{kg} kg is %s{text}" {
+                                        kg
+                                        |> Conversions.kgFromDecimal
+                                        |> WeightValue.Kilogram
+                                        |> WeightValue.toStringGram
+                                        |> Expect.equal "whole gram, a half gram away from zero" text
+                                    }
+
+                                test "a weight in gram is written as it is" {
+                                    2400
+                                    |> Conversions.gramFromInt
+                                    |> WeightValue.Gram
+                                    |> WeightValue.toStringGram
+                                    |> Expect.equal "the gram" "2400 gram"
+                                }
+                            ]
+
 
                         test "value cannot exceed 300 kg" {
                             let dto = WeightValue.Dto.dto ()
@@ -2736,6 +2763,40 @@ module Tests =
                 testList
                     "AgeWeekDays"
                     [
+                        testList
+                            "toStringWeeksDays"
+                            [
+                                for weeks, days, text in
+                                    [
+                                        30, 2, "30 weken en 2 dagen"
+                                        37, 0, "37 weken"
+                                        32, 1, "32 weken en 1 dag"
+                                        24, 6, "24 weken en 6 dagen"
+                                    ] do
+                                    test $"%i{weeks} weeks and %i{days} days is %s{text}" {
+                                        AgeWeeksDays.create
+                                            (Conversions.weekFromInt weeks)
+                                            (Conversions.dayFromInt days)
+                                        |> AgeWeeksDays.toStringWeeksDays
+                                        |> Expect.equal "weeks and days without the gestation type" text
+                                    }
+
+                                test "toString writes the gestation type, toStringWeeksDays does not" {
+                                    let awd = AgeWeeksDays.create 30<week> 2<day>
+
+                                    (awd |> AgeWeeksDays.toString, awd |> AgeWeeksDays.toStringWeeksDays)
+                                    |> Expect.equal
+                                        "the gestation type only in toString"
+                                        ("VeryPreterm 30 weken en 2 dagen", "30 weken en 2 dagen")
+                                }
+
+                                test "toString writes 1 dag for one day" {
+                                    AgeWeeksDays.create 30<week> 1<day>
+                                    |> AgeWeeksDays.toString
+                                    |> Expect.equal "one day in the singular" "VeryPreterm 30 weken en 1 dag"
+                                }
+                            ]
+
                         test "weeks cannot exceed 52" {
                             let dto = AgeWeeksDays.Dto.dto ()
 
