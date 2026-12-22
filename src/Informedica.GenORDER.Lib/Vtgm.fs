@@ -3,7 +3,6 @@ namespace Informedica.GenOrder.Lib
 // The values of the VTGM protocol of a continuous medication order.
 
 open Informedica.GenUnits.Lib
-open Informedica.GenForm.Lib
 
 
 /// The values only the VTGM protocol prints: the unit of the quantity, the dose limits and the product names. VTGM
