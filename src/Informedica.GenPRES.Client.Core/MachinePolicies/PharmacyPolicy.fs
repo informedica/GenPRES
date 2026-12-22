@@ -29,6 +29,8 @@ module PharmacyPolicy =
         | Terms.``Pharmacy Sent`` -> "The documents were sent to the pharmacy."
         | Terms.``Pharmacy Send Failed`` ->
             "It is not known whether the documents were sent. Send them again: if they were sent before, you are asked to confirm first."
+        | Terms.``Pharmacy Outcome Unknown`` ->
+            "The session has ended. It is not known whether the documents were sent to the pharmacy. Open the patient again and send them again: if they were sent before, you are asked to confirm first."
         | Terms.``Pharmacy Send`` -> "Send"
         | Terms.``Pharmacy Send Again`` -> "Send again"
         | Terms.``Pharmacy Send Again Question`` -> "Send them again?"

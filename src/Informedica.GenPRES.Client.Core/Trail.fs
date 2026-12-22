@@ -89,6 +89,22 @@ module Trail =
             | OrderContextRefusal.NoDoseFitsTime -> "NoDoseFitsTime"
 
 
+        /// Why the server refused a pharmacy command; never the reason of the pharmacy.
+        let pharmacyRefusal (r: PharmacyRefusal) =
+            match r with
+            | PharmacyRefusal.NotLoaded -> "NotLoaded"
+            | PharmacyRefusal.InactiveTab -> "InactiveTab"
+            | PharmacyRefusal.NoSignedVersion -> "NoSignedVersion"
+            | PharmacyRefusal.NotTheShownVersion -> "NotTheShownVersion"
+            | PharmacyRefusal.NoPatientIdentity -> "NoPatientIdentity"
+            | PharmacyRefusal.NoWeight -> "NoWeight"
+            | PharmacyRefusal.NoOrders -> "NoOrders"
+            | PharmacyRefusal.IncompleteOrders generics -> $"IncompleteOrders %i{generics.Length}"
+            | PharmacyRefusal.MissingValue(generic, _) -> $"MissingValue %s{generic}"
+            | PharmacyRefusal.AlreadySent earlier -> $"AlreadySent %i{earlier.Length} earlier"
+            | PharmacyRefusal.NotSent _ -> "NotSent"
+
+
         /// The case name of a snackbar alert.
         let alert (a: Alert.Alert) =
             match a with
@@ -111,6 +127,9 @@ module Trail =
             | Alert.Alert.ChangeNotApplied r -> $"ChangeNotApplied %s{contextRefusal r}"
             | Alert.Alert.PatientDataChanged summary ->
                 $"PatientDataChanged %i{summary.Orders} orders %i{summary.Marked} marked"
+            | Alert.Alert.PharmacySent -> "PharmacySent"
+            | Alert.Alert.PharmacyRefused r -> $"PharmacyRefused %s{pharmacyRefusal r}"
+            | Alert.Alert.PharmacyOutcomeUnknown -> "PharmacyOutcomeUnknown"
 
 
         /// Describes the value, or returns none when there is no value.
@@ -1205,6 +1224,83 @@ module Trail =
             | None -> "no offer"
 
 
+    /// Describes the messages, the effects and the state of the pharmacy machine.
+    [<RequireQualifiedAccess>]
+    module Pharmacy =
+
+        open PharmacyMachine
+
+
+        /// The name of a set of documents.
+        let set (set: PharmacySet) =
+            match set with
+            | PharmacySet.Nicu -> "Nicu"
+            | PharmacySet.Picu -> "Picu"
+
+
+        /// Describes a pharmacy response by its numbers; never the content of a document or the user who sent it.
+        let response (r: PharmacyResponse) =
+            match r with
+            | PharmacyResponse.Preview(files, earlier) ->
+                $"Preview %i{files.Length} documents %i{earlier.Length} earlier"
+            | PharmacyResponse.Sent -> "Sent"
+            | PharmacyResponse.Refused r -> $"Refused %s{Part.pharmacyRefusal r}"
+
+
+        /// Describes a pharmacy message.
+        let msg (msg: PharmacyMsg) =
+            match msg with
+            | PharmacyMsg.Open h -> $"Open %s{Part.head h}"
+            | PharmacyMsg.Choose(s, request) -> $"Choose %s{set s} %s{Part.shortId request}"
+            | PharmacyMsg.Show index -> $"Show %i{index}"
+            | PharmacyMsg.Send request -> $"Send %s{Part.shortId request}"
+            | PharmacyMsg.Close -> "Close"
+            | PharmacyMsg.Answered(request, r) -> $"Answered %s{Part.shortId request} %s{r |> Part.result response}"
+            | PharmacyMsg.SessionEnded -> "SessionEnded"
+
+
+        /// Describes how far the documents are sent; never the user of an earlier send.
+        let sending (sending: PharmacySending) =
+            match sending with
+            | PharmacySending.NotSent -> "NotSent"
+            | PharmacySending.Sending request -> $"Sending %s{Part.shortId request}"
+            | PharmacySending.AskingConfirmation earlier -> $"AskingConfirmation %i{earlier.Length} earlier"
+            | PharmacySending.Sent -> "Sent"
+            | PharmacySending.Refused r -> $"Refused %s{Part.pharmacyRefusal r}"
+            | PharmacySending.OutcomeUnknown -> "OutcomeUnknown"
+
+
+        /// Describes a pharmacy effect; never the error text.
+        let effect (effect: PharmacyEffect) =
+            match effect with
+            | PharmacyEffect.CallPreview(versionId, s, request) ->
+                $"CallPreview %s{Part.shortId versionId} %s{set s} %s{Part.shortId request}"
+            | PharmacyEffect.CallSend(versionId, s, confirmed, request) ->
+                let asConfirmed = if confirmed then " confirmed" else ""
+                $"CallSend %s{Part.shortId versionId} %s{set s}%s{asConfirmed} %s{Part.shortId request}"
+            | PharmacyEffect.TellOutcome outcome -> $"TellOutcome %s{sending outcome}"
+            | PharmacyEffect.LogError _ -> "LogError"
+
+
+        /// Describes what the open dialog shows, with a document by its index.
+        let phase (phase: PharmacyPhase) =
+            match phase with
+            | PharmacyPhase.Choosing -> "Choosing"
+            | PharmacyPhase.Making(s, request) -> $"Making %s{set s} %s{Part.shortId request}"
+            | PharmacyPhase.NotMade(s, r) -> $"NotMade %s{set s} %s{Part.pharmacyRefusal r}"
+            | PharmacyPhase.MakingFailed s -> $"MakingFailed %s{set s}"
+            | PharmacyPhase.Made(d, s) ->
+                $"Made %s{set d.Set} %i{d.Files.Length} documents shown %i{d.Shown} %s{sending s}"
+
+
+        /// Describes the state of the pharmacy dialog.
+        let state (state: PharmacyState) =
+            match state with
+            | PharmacyState.Closed -> "Closed"
+            | PharmacyState.Open(h, p) -> $"Open %s{Part.head h} %s{phase p}"
+            | PharmacyState.SendingAfterSessionEnd request -> $"SendingAfterSessionEnd %s{Part.shortId request}"
+
+
     /// Describes one step of a machine with the describe functions of that machine.
     let step machine describeMsg describeEffect describeState (no: int) (at: DateTime) msg (state, effects) =
         {
@@ -1244,6 +1340,9 @@ module Trail =
     /// A step of the signing machine.
     let signing = step "Signing" Signing.msg Signing.effect Signing.state
 
+    /// A step of the pharmacy machine.
+    let pharmacy = step "Pharmacy" Pharmacy.msg Pharmacy.effect Pharmacy.state
+
     /// A step of the order plan machine.
     let orderPlan = step "OrderPlan" OrderPlan.msg OrderPlan.effect OrderPlan.state
 
@@ -1277,6 +1376,7 @@ module Trail =
         | Lanes.LanesStep.Workbench(msg, state, effects) -> orderContext no at msg (state, effects)
         | Lanes.LanesStep.Slot(id, msg, state, effects) -> slot id no at msg (state, effects)
         | Lanes.LanesStep.CarryOver(msg, state, effects) -> carryOver no at msg (state, effects)
+        | Lanes.LanesStep.Pharmacy(msg, state, effects) -> pharmacy no at msg (state, effects)
         | Lanes.LanesStep.SlotRemoved id ->
             {
                 No = no

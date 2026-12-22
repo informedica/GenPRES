@@ -1,11 +1,11 @@
 namespace Informedica.GenPRES.Client.Core
 
 /// Combines four parts into one transition: the connected state machines of the patient, the order contexts, the order
-/// plan, the session and the signing; the data loader; the admin login; and the state around the pages. A message runs
-/// the part it is for, or becomes messages for the parts, using the current state. An effect of one part that another
-/// part acts on becomes a message for that part in the same transition, in one direction only, so a transition always
-/// ends. Every effect is also returned, in the order the parts emitted them, and the App carries out the effects that
-/// leave the client.
+/// plan, the session, the signing and the pharmacy dialog; the data loader; the admin login; and the state around the
+/// pages. A message runs the part it is for, or becomes messages for the parts, using the current state. An effect of
+/// one part that another part acts on becomes a message for that part in the same transition, in one direction only, so
+/// a transition always ends. Every effect is also returned, in the order the parts emitted them, and the App carries
+/// out the effects that leave the client.
 module Client =
 
     open Informedica.GenPRES.Client.Core.Helpers
@@ -26,6 +26,7 @@ module Client =
     open AdminMachine
     open ShellMachine
     open CarryOverMachine
+    open PharmacyMachine
 
     module Models = Informedica.GenPRES.Shared.Models
 
@@ -33,7 +34,7 @@ module Client =
     /// The states of the four parts.
     type ClientState =
         {
-            /// The patient, the workbench, the plan, the Session and the signing.
+            /// The patient, the workbench, the plan, the Session, the signing and the pharmacy dialog.
             Lanes: LanesState
             /// The start-up loads and the pages that follow the workbench filter.
             Loader: LoaderState
@@ -659,6 +660,14 @@ module Client =
     let planDifferences (state: ClientState) plan = state.Lanes.OrderPlan |> OrderPlanState.differences plan
 
 
+    /// The pharmacy dialog as the page shows it.
+    let pharmacy (state: ClientState) = state.Lanes.Pharmacy
+
+
+    /// The signed version the pharmacy dialog can be opened for; None when it cannot be opened.
+    let pharmacyVersion (state: ClientState) = pharmacy state |> PharmacyPolicy.versionToOpen (session state)
+
+
     /// The page shown.
     let page (state: ClientState) = state.Shell.Page
 
@@ -946,6 +955,12 @@ module Client =
         | ClientEffect.Lanes(LanesEffect.Session(SessionEffect.TellNewerSignedPlan head)) ->
             alert (Alert.Alert.NewerSignedPlan head)
         | ClientEffect.Lanes(LanesEffect.Session(SessionEffect.Alert a)) -> alert a
+        | ClientEffect.Lanes(LanesEffect.Pharmacy(PharmacyEffect.TellOutcome PharmacySending.Sent)) ->
+            alert Alert.Alert.PharmacySent
+        | ClientEffect.Lanes(LanesEffect.Pharmacy(PharmacyEffect.TellOutcome(PharmacySending.Refused refusal))) ->
+            alert (Alert.Alert.PharmacyRefused refusal)
+        | ClientEffect.Lanes(LanesEffect.Pharmacy(PharmacyEffect.TellOutcome PharmacySending.OutcomeUnknown)) ->
+            alert Alert.Alert.PharmacyOutcomeUnknown
         // The hospital a patient answer names becomes the hospital shown, so the lists and the calculations agree.
         | ClientEffect.Lanes(LanesEffect.Patient(PatientEffect.SetPatientData pat)) ->
             [

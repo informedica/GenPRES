@@ -14,6 +14,7 @@ open SessionMachine
 open SigningMachine
 open OrderPlanMachine
 open OrderContextMachine
+open PharmacyMachine
 
 module Lanes = Informedica.GenPRES.Client.Core.Lanes
 module Client = Informedica.GenPRES.Client.Core.Client
@@ -783,3 +784,161 @@ module ScenarioLine =
                     |> Expect.isFalse "no text"
                 }
             ]
+
+
+[<Tests>]
+let pharmacyTests =
+    testList
+        "Trail pharmacy"
+        [
+            test "a preview, a refused send and its confirmation read as lines" {
+                [
+                    PharmacyMsg.Open PharmacyFixtures.head
+                    PharmacyMsg.Choose(PharmacySet.Nicu, "r-1")
+                    PharmacyMsg.Answered(
+                        "r-1",
+                        Ok(PharmacyResponse.Preview(PharmacyFixtures.files, [| PharmacyFixtures.sentBefore |]))
+                    )
+                    PharmacyMsg.Show 1
+                    PharmacyMsg.Send "r-2"
+                    PharmacyMsg.Answered(
+                        "r-2",
+                        PharmacyFixtures.refused (PharmacyRefusal.AlreadySent [| PharmacyFixtures.sentBefore |])
+                    )
+                    PharmacyMsg.Send "r-3"
+                    PharmacyMsg.SessionEnded
+                    PharmacyMsg.Answered("r-3", Error "down")
+                ]
+                |> List.mapFold
+                    (fun state msg ->
+                        let next, effects = PharmacyState.transition msg state
+
+                        Lanes.LanesStep.Pharmacy(msg, next, effects) |> Trail.lanes 1 at |> Trail.format, next
+                    )
+                    PharmacyState.Closed
+                |> fst
+                |> List.map (fun line -> line.Replace("#1 10:41:07.311 Pharmacy ", ""))
+                |> Expect.equal
+                    "the lines"
+                    [
+                        "Open v2 -> none | Open v2 Choosing"
+                        "Choose Nicu r-1 -> CallPreview plan-2 Nicu r-1 | Open v2 Making Nicu r-1"
+                        "Answered r-1 Ok Preview 2 documents 1 earlier -> none | Open v2 Made Nicu 2 documents shown 0 NotSent"
+                        "Show 1 -> none | Open v2 Made Nicu 2 documents shown 1 NotSent"
+                        "Send r-2 -> CallSend plan-2 Nicu r-2 | Open v2 Made Nicu 2 documents shown 1 Sending r-2"
+                        "Answered r-2 Ok Refused AlreadySent 1 earlier -> none | Open v2 Made Nicu 2 documents shown 1 AskingConfirmation 1 earlier"
+                        "Send r-3 -> CallSend plan-2 Nicu confirmed r-3 | Open v2 Made Nicu 2 documents shown 1 Sending r-3"
+                        "SessionEnded -> none | SendingAfterSessionEnd r-3"
+                        "Answered r-3 Error -> TellOutcome OutcomeUnknown, LogError | Closed"
+                    ]
+            }
+
+            test "no line shows a user, the content of a document or an error text" {
+                let record = { PharmacyFixtures.sentBefore with SentBy = "Dr. Bakker" }
+                let earlier = PharmacyRefusal.AlreadySent [| record |]
+                let notSent = PharmacyRefusal.NotSent "Dr. Bakker"
+
+                let head = { PharmacyFixtures.head with By = { PharmacyFixtures.user with DisplayName = "Dr. Bakker" } }
+
+                let files =
+                    [|
+                        {
+                            PharmacyPdf.FileName = "Dr. Bakker.pdf"
+                            Content = [| 77uy |]
+                        }
+                    |]
+
+                let documents =
+                    {
+                        Set = PharmacySet.Picu
+                        Files = files
+                        Shown = 0
+                        Earlier = [| record |]
+                    }
+
+                [
+                    Trail.Pharmacy.msg (PharmacyMsg.Open head)
+                    Trail.Pharmacy.msg (PharmacyMsg.Answered("r-1", Ok(PharmacyResponse.Preview(files, [| record |]))))
+                    Trail.Pharmacy.msg (PharmacyMsg.Answered("r-1", Error "Dr. Bakker"))
+                    Trail.Pharmacy.effect (PharmacyEffect.LogError "Dr. Bakker")
+                    Trail.Pharmacy.effect (PharmacyEffect.TellOutcome(PharmacySending.Refused notSent))
+                    Trail.Pharmacy.state (PharmacyState.Open(head, PharmacyPhase.NotMade(PharmacySet.Picu, notSent)))
+                    Trail.Pharmacy.state (
+                        PharmacyState.Open(
+                            head,
+                            PharmacyPhase.Made(documents, PharmacySending.AskingConfirmation [| record |])
+                        )
+                    )
+                    Trail.Part.alert (Alert.Alert.PharmacyRefused earlier)
+                    Trail.Part.alert (Alert.Alert.PharmacyRefused notSent)
+                ]
+                |> List.filter (fun line -> line.Contains "Bakker" || line.Contains "77")
+                |> Expect.isEmpty "no such line"
+            }
+
+            test "every phase, outcome and alert has its own description" {
+                let documents = { PharmacyFixtures.documents with Set = PharmacySet.Picu }
+                let made sending = PharmacyPhase.Made(documents, sending) |> Trail.Pharmacy.phase
+
+                [
+                    Trail.Pharmacy.msg PharmacyMsg.Close
+                    PharmacyPhase.NotMade(PharmacySet.Picu, PharmacyRefusal.NoOrders)
+                    |> Trail.Pharmacy.phase
+                    PharmacyPhase.MakingFailed PharmacySet.Picu |> Trail.Pharmacy.phase
+                    made PharmacySending.Sent
+                    PharmacyRefusal.NoOrders |> PharmacySending.Refused |> made
+                    made PharmacySending.OutcomeUnknown
+                    Trail.Part.alert Alert.Alert.PharmacySent
+                    Trail.Part.alert (Alert.Alert.PharmacyRefused PharmacyRefusal.NoOrders)
+                    Trail.Part.alert Alert.Alert.PharmacyOutcomeUnknown
+                ]
+                |> Expect.equal
+                    "the descriptions"
+                    [
+                        "Close"
+                        "NotMade Picu NoOrders"
+                        "MakingFailed Picu"
+                        "Made Picu 2 documents shown 0 Sent"
+                        "Made Picu 2 documents shown 0 Refused NoOrders"
+                        "Made Picu 2 documents shown 0 OutcomeUnknown"
+                        "PharmacySent"
+                        "PharmacyRefused NoOrders"
+                        "PharmacyOutcomeUnknown"
+                    ]
+            }
+
+            test "every refusal has its own description" {
+                let refusals =
+                    [
+                        PharmacyRefusal.NotLoaded
+                        PharmacyRefusal.InactiveTab
+                        PharmacyRefusal.NoSignedVersion
+                        PharmacyRefusal.NotTheShownVersion
+                        PharmacyRefusal.NoPatientIdentity
+                        PharmacyRefusal.NoWeight
+                        PharmacyRefusal.NoOrders
+                        PharmacyRefusal.IncompleteOrders [| "a"; "b" |]
+                        PharmacyRefusal.MissingValue("morfine", PharmacyValue.Rate)
+                        PharmacyRefusal.AlreadySent [| PharmacyFixtures.sentBefore |]
+                        PharmacyRefusal.NotSent "down"
+                    ]
+
+                refusals
+                |> List.map Trail.Part.pharmacyRefusal
+                |> Expect.equal
+                    "the descriptions"
+                    [
+                        "NotLoaded"
+                        "InactiveTab"
+                        "NoSignedVersion"
+                        "NotTheShownVersion"
+                        "NoPatientIdentity"
+                        "NoWeight"
+                        "NoOrders"
+                        "IncompleteOrders 2"
+                        "MissingValue morfine"
+                        "AlreadySent 1 earlier"
+                        "NotSent"
+                    ]
+            }
+        ]

@@ -58,6 +58,9 @@ module Loads =
         | Session
         /// A signature, from the sign click until it is answered or cancelled.
         | Signature
+        /// A send to the pharmacy while the dialog is open, so that the user stays on the page that shows the outcome.
+        /// It disables no page.
+        | PharmacySend
         /// A quantity field that counts step clicks, from the first click until it sends them, so that
         /// no other request runs at the same time as the request with the clicks.
         | Counting

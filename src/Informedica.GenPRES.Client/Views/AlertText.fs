@@ -15,8 +15,9 @@ module AlertText =
     /// Returns the text of an alert. The terms function gives the localized text of a term, or the given
     /// default when the term has no translation.
     let text (terms: string -> Terms -> string) alert =
-        // a term of the signing vocabulary falls back to the English the policy gives
+        // a term of the signing or the pharmacy vocabulary falls back to the English its policy gives
         let signing term = terms (SigningPolicy.english term) term
+        let pharmacy term = terms (PharmacyPolicy.english term) term
         let alertTerm term = terms (Alert.english term) term
 
         match alert with
@@ -50,6 +51,9 @@ module AlertText =
         | Alert.Alert.PatientDataChanged summary ->
             terms PatientDataSummaryPolicy.english Terms.``Patient Data Changed``
             |> PatientDataSummaryPolicy.sentence summary
+        | Alert.Alert.PharmacySent -> pharmacy Terms.``Pharmacy Sent``
+        | Alert.Alert.PharmacyRefused refusal -> PharmacyPolicy.refusalSentence pharmacy refusal
+        | Alert.Alert.PharmacyOutcomeUnknown -> pharmacy Terms.``Pharmacy Outcome Unknown``
 
 
     /// The severity as the snackbar names it.

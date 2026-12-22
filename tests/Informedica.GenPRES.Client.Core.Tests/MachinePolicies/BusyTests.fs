@@ -135,6 +135,19 @@ let tests =
                         out |> BusyPolicy.page p |> Expect.isTrue $"%s{name}: %A{p}"
             }
 
+            test "a send to the pharmacy is a request only while the dialog is open, and disables no page" {
+                let out pharmacy = Lanes.out false { idleLanes with Pharmacy = pharmacy } []
+
+                out PharmacyFixtures.sending |> Expect.equal "the send" [ Request.PharmacySend ]
+                Request.PharmacySend |> disabled |> Expect.isEmpty "every page is free"
+
+                for state in
+                    PharmacyMachine.PharmacyState.Closed
+                    :: PharmacyMachine.PharmacyState.SendingAfterSessionEnd "r-1"
+                    :: PharmacyFixtures.idleStates do
+                    out state |> Expect.isEmpty $"no request: %A{state}"
+            }
+
             test "a workbench or a plan request disables the page that would send the next command or change" {
                 let workbench =
                     Lanes.out false { idleLanes with OrderContext = OrderContextState.opening patient "w-1" } []
@@ -236,6 +249,7 @@ let tests =
                         Request.Plan
                         Request.Session
                         Request.Signature
+                        Request.PharmacySend
                         Request.Counting
                     ]
                     @ (allLoads |> List.map Request.Load)
