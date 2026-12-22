@@ -1,9 +1,9 @@
 namespace Informedica.GenPRES.Client.Core
 
 /// Connects the state machines of the patient, the order contexts of the prescribing workbench and the nutrition page,
-/// the order plan, the session and the signing. A message runs the state machine it is for, and an effect meant for
-/// another state machine becomes a message for that state machine in the same transition, not in a later update. Every
-/// effect is also returned, so that the App can carry out the part that leaves the client.
+/// the order plan, the session, the signing and the pharmacy dialog. A message runs the state machine it is for, and an
+/// effect meant for another state machine becomes a message for that state machine in the same transition, not in a
+/// later update. Every effect is also returned, so that the App can carry out the part that leaves the client.
 module Lanes =
 
     open Informedica.GenPRES.Client.Core.Helpers
@@ -17,6 +17,7 @@ module Lanes =
     open OrderPlanMachine
     open OrderContextMachine
     open CarryOverMachine
+    open PharmacyMachine
 
     module SharedOrderContext = Informedica.GenPRES.Shared.Models.OrderContext
     module OrderDisplay = Informedica.GenPRES.Client.Core.Models.OrderDisplay
@@ -39,6 +40,8 @@ module Lanes =
             Signing: SigningState
             /// The hand-over of unsigned orders between the tabs of one browser profile.
             CarryOver: CarryOverState
+            /// The pharmacy dialog. Without an open Session it is Closed, or waits for the outcome of a send.
+            Pharmacy: PharmacyState
         }
 
 
@@ -77,6 +80,8 @@ module Lanes =
         | StartOver of draft: PatientData option
         /// A message of the hand-over of unsigned orders between the tabs.
         | CarryOver of CarryOverMsg
+        /// A message of the pharmacy dialog.
+        | Pharmacy of PharmacyMsg
 
 
     /// An effect of one of the state machines, or of the lanes.
@@ -96,6 +101,8 @@ module Lanes =
         | PatientExpected
         /// An effect of the hand-over of unsigned orders between the tabs.
         | CarryOver of CarryOverEffect
+        /// An effect of the pharmacy dialog.
+        | Pharmacy of PharmacyEffect
 
 
     /// A step of a transition, for the trail: a message of a machine with its new state and effects, a
@@ -112,6 +119,8 @@ module Lanes =
         | Session of SessionMsg * SessionState * SessionEffect list
         /// A step of the hand-over of unsigned orders between the tabs.
         | CarryOver of CarryOverMsg * CarryOverState * CarryOverEffect list
+        /// A step of the pharmacy dialog.
+        | Pharmacy of PharmacyMsg * PharmacyState * PharmacyEffect list
         /// The patient, the workbench, the slots, the plan and the signing set back to their initial state
         /// by a start-over, not by a message of their own machine.
         | StartedOver of LanesState
@@ -178,11 +187,19 @@ module Lanes =
             Session = SessionState.anonymous
             Signing = SigningState.idle
             CarryOver = CarryOverState.initial
+            Pharmacy = PharmacyState.Closed
         }
 
 
+    /// Returns the message for the answer to the pharmacy request with this id, sent with this session token. When
+    /// another tab has the session, the message also carries the notice for the session.
+    let pharmacyAnswer request from answer =
+        LanesMsg.Answer(LanesMsg.Pharmacy(PharmacyMsg.Answered(request, answer)), from, answer |> PharmacyPolicy.notice)
+
+
     /// Runs one message on its machine and returns the new lanes, the effects and the steps. When a
-    /// session message ends an open session, also tells the signing machine that the session ended.
+    /// session message ends an open session, also tells the signing machine and the pharmacy machine that the
+    /// session ended.
     let rec step msg (lanes: LanesState) =
         // Sends the change to the plan. Without a slot, the plan page opens when the plan request was sent.
         let addToPlan slotId change request lanes =
@@ -212,11 +229,12 @@ module Lanes =
         | LanesMsg.Session m ->
             let next, effects = SessionState.transition m lanes.Session
             let before = SessionState.view lanes.Session
+            let nextView = SessionState.view next
 
             // A session that opens while the page has patient data clears that data first, so that no
             // version opens on the data of the previous patient.
             let opensOverPatient =
-                match before, SessionState.view next with
+                match before, nextView with
                 | SessionView.Open _, _ -> false
                 | _, SessionView.Open _ -> (lanes.Patient |> PatientState.draft).IsSome
                 | _ -> false
@@ -232,7 +250,7 @@ module Lanes =
             let taken = clearing @ [ LanesStep.Session(m, next, effects) ]
 
             let expected =
-                match SessionState.view next with
+                match nextView with
                 | SessionView.Open opened when
                     opensOverPatient && (opened.PatientContext |> Option.bind _.PatientData).IsSome
                     ->
@@ -241,25 +259,27 @@ module Lanes =
 
             let effects = expected @ cleared @ (effects |> List.map LanesEffect.Session)
 
-            // A signature belongs to an open session. The step that ends the open session tells the signing
-            // machine once; a pending submission still reports its outcome. The orders in the plan stay,
-            // unsigned.
+            let andThen (lanes, effects, taken) msg =
+                let lanes, told, toldTaken = step msg lanes
+                lanes, effects @ told, taken @ toldTaken
+
+            let sessionEnded = before.IsOpen && not nextView.IsOpen
+
+            // A signature and the pharmacy dialog belong to an open session. The step that ends the open session
+            // tells their machines once; a pending submission or send still reports its outcome. The orders in
+            // the plan stay, unsigned.
             let lanes, effects, taken =
-                match before, SessionState.view next, SigningState.view lanes.Signing with
-                | SessionView.Open _, SessionView.Open _, _
-                | _, _, SigningView.Idle -> lanes, effects, taken
-                | SessionView.Open _, _, _ ->
-                    let lanes, told, toldTaken = step (LanesMsg.Signing SigningMsg.SessionEnded) lanes
-                    lanes, effects @ told, taken @ toldTaken
-                | _ -> lanes, effects, taken
+                [
+                    if sessionEnded && not (SigningState.view lanes.Signing).IsIdle then
+                        LanesMsg.Signing SigningMsg.SessionEnded
+                    if sessionEnded && not lanes.Pharmacy.IsClosed then
+                        LanesMsg.Pharmacy PharmacyMsg.SessionEnded
+                ]
+                |> List.fold andThen (lanes, effects, taken)
 
             // A Session that opens for another user or patient asks the other tabs for their unsigned orders. A
             // Session that ends makes the tab forget them, except when another tab took the Session over.
-            let carryOver msg =
-                let lanes, carried, carriedTaken = step (LanesMsg.CarryOver msg) lanes
-                lanes, effects @ carried, taken @ carriedTaken
-
-            let nextView = SessionState.view next
+            let carryOver msg = LanesMsg.CarryOver msg |> andThen (lanes, effects, taken)
 
             match CarryOverPolicy.ownerOf before, CarryOverPolicy.ownerOf nextView, nextView with
             | earlier, Some owner, _ when earlier <> Some owner -> carryOver (CarryOverMsg.OwnerOpened owner)
@@ -273,6 +293,11 @@ module Lanes =
             { lanes with CarryOver = next },
             effects |> List.map LanesEffect.CarryOver,
             [ LanesStep.CarryOver(m, next, effects) ]
+        | LanesMsg.Pharmacy m ->
+            let next, effects = PharmacyState.transition m lanes.Pharmacy
+            { lanes with Pharmacy = next },
+            effects |> List.map LanesEffect.Pharmacy,
+            [ LanesStep.Pharmacy(m, next, effects) ]
         | LanesMsg.Patient m ->
             let next, effects = PatientState.transition m lanes.Patient
             { lanes with Patient = next },
@@ -346,11 +371,13 @@ module Lanes =
         | LanesMsg.StartOver draft ->
             let carrying = OrderPlanState.carrying lanes.OrderPlan
 
-            // The tab keeps its id and its part in a hand-over; only a reload starts them again.
+            // The tab keeps its id and its part in a hand-over; only a reload starts them again. The end of the
+            // session closes the pharmacy dialog, and a send under way still reports its outcome.
             let reset =
                 { initial draft with
                     Session = lanes.Session
                     CarryOver = lanes.CarryOver
+                    Pharmacy = lanes.Pharmacy
                 }
 
             let lanes, effects, taken = step (LanesMsg.Session SessionMsg.UrlMovedOn) reset
@@ -475,5 +502,8 @@ module Lanes =
                 Loads.Request.Session
             if lanes.Signing |> SigningState.view |> SigningPolicy.underWay then
                 Loads.Request.Signature
+            match lanes.Pharmacy with
+            | PharmacyState.Open(_, phase) when phase |> PharmacyPolicy.isSending -> Loads.Request.PharmacySend
+            | _ -> ()
             yield! loads |> List.map Loads.Request.Load
         ]

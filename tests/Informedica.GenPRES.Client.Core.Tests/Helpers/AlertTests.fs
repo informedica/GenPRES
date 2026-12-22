@@ -7,6 +7,8 @@ module AlertTests =
     open Informedica.GenPRES.Client.Core.Models
     open Informedica.GenPRES.Client.Core.Helpers
 
+    open Informedica.GenPRES.Shared.Types
+
     open Expecto
     open Expecto.Flip
 
@@ -44,4 +46,16 @@ module AlertTests =
                             |> Expect.equal "should hold the number" "2 interaction(s) found."
                         }
                     ]
+
+                test "only a send that succeeded is shown as a success" {
+                    [
+                        Alert.Alert.PharmacySent
+                        Alert.Alert.PharmacyRefused PharmacyRefusal.NoOrders
+                        Alert.Alert.PharmacyOutcomeUnknown
+                    ]
+                    |> List.map Alert.severity
+                    |> Expect.equal
+                        "the severities"
+                        [ Alert.Severity.Success; Alert.Severity.Error; Alert.Severity.Error ]
+                }
             ]

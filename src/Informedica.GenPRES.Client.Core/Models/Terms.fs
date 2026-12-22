@@ -514,6 +514,7 @@ type Terms =
     | ``Pharmacy Sending``
     | ``Pharmacy Sent``
     | ``Pharmacy Send Failed``
+    | ``Pharmacy Outcome Unknown``
     // the buttons that send the documents, and the question before a second send
     | ``Pharmacy Send``
     | ``Pharmacy Send Again``

@@ -436,18 +436,24 @@ About 315 lines. Not in the prototype: the prototype keeps the state of the dial
 
 ### Step 14: the pharmacy machine in the lanes, the client and the trail (Client.Core)
 
-Size estimated after the script. Not in the prototype.
+About 130 lines. Not in the prototype.
 
 - `Lanes.fs`: the state, the messages and the effects of the pharmacy machine next to those of the signing machine. The
-  end of an open session tells the pharmacy machine that the session ended. When an answer says that another tab has
-  the session, the notice of `PharmacyPolicy.notice` goes to the session machine as `NoticeReceived`.
-- `Client.fs`: what the dialog reads, and an alert that tells how a send ended after the session ended, with its case in
-  `Helpers/Alert.fs` and its text in `Views/AlertText.fs` of the client.
+  end of an open session tells the pharmacy machine that the session ended, also when a new url starts the app over.
+  `pharmacyAnswer` makes the message for an answer of the server. When the answer says that another tab has the session,
+  the message carries the notice of `PharmacyPolicy.notice`, which goes to the session machine as `NoticeReceived`.
+- `Client.fs`: the state of the dialog and the signed version it can be opened for, and an alert that tells how a send
+  ended after the session ended: sent, refused or outcome unknown. The three cases are in `Helpers/Alert.fs`, and their
+  texts in `Views/AlertText.fs` of the client. The alert for an unknown outcome has its own text, which says that the
+  session has ended and that the patient must be opened again.
+- A send in the open dialog counts as a pending request (`Request.PharmacySend` in `Helpers/Loads.fs`): it disables the
+  menu, and a url that only changes the page is put back, so that the user sees the outcome in the dialog. It disables
+  no page. A preview blocks nothing, because it can be made again.
 - `Trail.fs`: the messages, the states and the effects of the machine for the readable trail, without the content of the
   PDFs, the names of the users and the session token.
 - `ARCHITECTURE.md`: the row of the entry files names the pharmacy machine.
-- Written and tested in a script first, and migrated after the user's review. The tests move to `LanesTests.fs`,
-  `ClientTests.fs` and `TrailTests.fs`.
+- Written and tested in a script first, and migrated after the user's review. The tests are in `LanesTests.fs`,
+  `ClientTests.fs`, `TrailTests.fs`, `AlertTests.fs` and `BusyTests.fs`.
 
 ### Step 15: the pharmacy dialog (client)
 
@@ -460,7 +466,8 @@ prints it.
 - `Views/OrderPlan.fs`: the pharmacy action in the order plan action bar when the session has a signed version, and
   whether the order plan on screen has unsigned changes, from the differences of the sign dialog (`PlanDifferences`).
 - The client project file, the `Pharmacy` member of `ISession` in the client `AppEnv.fs`, and its implementation in
-  `App.fs`.
+  `App.fs`, which also carries out the effects of the pharmacy machine: the two calls to `processPharmacy` with the
+  session token, answered through `pharmacyAnswer` of `Lanes.fs`, and the log of a failed request.
 - In the app: pick the hospital and the department, sign an order plan, open the pharmacy dialog, choose each set and
   view each PDF; send a set, see it on the stub outbox page, send it again and confirm; change the order plan without
   signing and see the warning.

@@ -15,6 +15,7 @@ open SigningMachine
 open OrderPlanMachine
 open OrderContextMachine
 open CarryOverMachine
+open PharmacyMachine
 open Informedica.GenPRES.Client.Core.Lanes
 open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 open OrderPlanFixtures
@@ -455,6 +456,7 @@ let tests =
                     | LanesStep.Signing _ -> "Signing"
                     | LanesStep.StartedOver _ -> "Lanes"
                     | LanesStep.CarryOver _ -> "CarryOver"
+                    | LanesStep.Pharmacy _ -> "Pharmacy"
                 )
                 |> Expect.equal
                     "the trail's order: the patient, the workbench, the plan"
@@ -2384,5 +2386,193 @@ let preparationGateTests =
 
                 (effects, steps) |> Expect.equal "nothing is sent and the page stays" ([], [])
                 after |> Expect.equal "the lanes as before" lanes
+            }
+        ]
+
+
+/// Lanes with the pharmacy dialog, and what a transition does with it.
+module PharmacyLaneFixtures =
+
+    /// The pharmacy effects among the effects.
+    let pharmacyEffects effects =
+        effects
+        |> List.choose (
+            function
+            | LanesEffect.Pharmacy e -> Some e
+            | _ -> None
+        )
+
+
+    /// The pharmacy messages that ran in the steps.
+    let pharmacyMsgs steps =
+        steps
+        |> List.choose (
+            function
+            | LanesStep.Pharmacy(msg, _, _) -> Some msg
+            | _ -> None
+        )
+
+
+    /// Lanes with an open Session and this state of the pharmacy dialog.
+    let withPharmacy pharmacy =
+        { Lanes.initial (Some draft) with
+            Session = SessionState.opened SessionMachineTests.full None
+            Pharmacy = pharmacy
+        }
+
+
+    /// Runs a message on the lanes and returns the lanes, the effects and the steps.
+    let run msg lanes = lanes |> Lanes.transition (counter ()) msg
+
+
+open PharmacyLaneFixtures
+
+
+[<Tests>]
+let pharmacyLaneTests =
+    testList
+        "the pharmacy dialog on the lanes"
+        [
+            test "a pharmacy message runs the pharmacy machine alone" {
+                let lanes, effects, steps =
+                    PharmacyFixtures.opened PharmacyPhase.Choosing
+                    |> withPharmacy
+                    |> run (LanesMsg.Pharmacy(PharmacyMsg.Choose(PharmacySet.Nicu, "r-1")))
+
+                let call = PharmacyEffect.CallPreview("plan-2", PharmacySet.Nicu, "r-1")
+
+                lanes.Pharmacy |> Expect.equal "making the documents" PharmacyFixtures.making
+                effects |> Expect.equal "the call alone" [ LanesEffect.Pharmacy call ]
+
+                steps
+                |> Expect.equal
+                    "one step"
+                    [
+                        LanesStep.Pharmacy(
+                            PharmacyMsg.Choose(PharmacySet.Nicu, "r-1"),
+                            PharmacyFixtures.making,
+                            [ call ]
+                        )
+                    ]
+            }
+
+            test "the end of the session closes the dialog" {
+                for state in PharmacyFixtures.idleStates do
+                    let lanes, effects, steps = withPharmacy state |> run (LanesMsg.Session SessionMsg.CloseSession)
+
+                    lanes.Pharmacy |> Expect.equal $"closed from %A{state}" PharmacyState.Closed
+                    effects |> pharmacyEffects |> Expect.isEmpty "nothing to tell"
+                    steps |> pharmacyMsgs |> Expect.equal "told once" [ PharmacyMsg.SessionEnded ]
+            }
+
+            test "the end of the session is not told to a closed dialog" {
+                let _, _, steps =
+                    withPharmacy PharmacyState.Closed
+                    |> run (LanesMsg.Session SessionMsg.CloseSession)
+
+                steps |> pharmacyMsgs |> Expect.isEmpty "no pharmacy step"
+            }
+
+            test "the session ended during a send: the outcome is told when the answer arrives" {
+                let lanes, _, _ =
+                    withPharmacy PharmacyFixtures.sending
+                    |> run (LanesMsg.Session SessionMsg.CloseSession)
+
+                lanes.Pharmacy
+                |> Expect.equal "waits for the answer" (PharmacyState.SendingAfterSessionEnd "r-1")
+
+                let lanes, _, steps = lanes |> run (LanesMsg.Session SessionMsg.SessionClosed)
+                steps |> pharmacyMsgs |> Expect.isEmpty "not told a second time"
+
+                let lanes, effects, _ =
+                    lanes
+                    |> run (Lanes.pharmacyAnswer "r-1" SessionMachineTests.full.OpenedToken (Ok PharmacyResponse.Sent))
+
+                lanes.Pharmacy |> Expect.equal "closed" PharmacyState.Closed
+
+                effects
+                |> Expect.equal
+                    "the outcome alone"
+                    [ LanesEffect.Pharmacy(PharmacyEffect.TellOutcome PharmacySending.Sent) ]
+            }
+
+            test "a start-over during a send: the outcome is still told" {
+                let lanes, _, _ = withPharmacy PharmacyFixtures.sending |> run (LanesMsg.StartOver None)
+
+                let _, effects, _ =
+                    lanes
+                    |> run (Lanes.pharmacyAnswer "r-1" SessionMachineTests.full.OpenedToken (Ok PharmacyResponse.Sent))
+
+                effects
+                |> pharmacyEffects
+                |> Expect.equal "the outcome" [ PharmacyEffect.TellOutcome PharmacySending.Sent ]
+            }
+
+            test "a start-over closes the open dialog" {
+                for state in PharmacyFixtures.idleStates do
+                    let lanes, _, _ = withPharmacy state |> run (LanesMsg.StartOver None)
+                    lanes.Pharmacy |> Expect.equal $"closed from %A{state}" PharmacyState.Closed
+            }
+
+            test "a newer signed version leaves the dialog open" {
+                let state = PharmacyFixtures.made PharmacySending.NotSent
+
+                let notice =
+                    SessionMsg.NoticeReceived(
+                        SessionMachineTests.full.OpenedToken,
+                        RecordNotice.NewerVersion { PharmacyFixtures.head with No = 3 }
+                    )
+
+                let lanes, _, _ = withPharmacy state |> run (LanesMsg.Session notice)
+                lanes.Pharmacy |> Expect.equal "the same dialog" state
+            }
+
+            test "an answer that another tab has the session ends the session and closes the dialog" {
+                for state in [ PharmacyFixtures.making; PharmacyFixtures.sending ] do
+                    let lanes, effects, _ =
+                        withPharmacy state
+                        |> run (
+                            PharmacyFixtures.refused PharmacyRefusal.InactiveTab
+                            |> Lanes.pharmacyAnswer "r-1" SessionMachineTests.full.OpenedToken
+                        )
+
+                    lanes.Session
+                    |> SessionState.view
+                    |> Expect.equal "the session gate" (SessionView.Ended SessionEnding.InactiveTab)
+
+                    lanes.Pharmacy |> Expect.equal "closed" PharmacyState.Closed
+                    effects |> pharmacyEffects |> Expect.isEmpty "the gate tells it"
+            }
+
+            test "an inactive tab answer to a request with an earlier token does not end the session" {
+                let lanes, _, _ =
+                    withPharmacy PharmacyFixtures.making
+                    |> run (
+                        PharmacyFixtures.refused PharmacyRefusal.InactiveTab
+                        |> Lanes.pharmacyAnswer "r-1" (Some(OpenedToken "earlier"))
+                    )
+
+                lanes.Session
+                |> SessionState.view
+                |> Expect.equal "still open" (SessionView.Open SessionMachineTests.full)
+
+                lanes.Pharmacy
+                |> Expect.equal
+                    "the refusal"
+                    (PharmacyPhase.NotMade(PharmacySet.Nicu, PharmacyRefusal.InactiveTab)
+                     |> PharmacyFixtures.opened)
+            }
+
+            test "any other answer carries no notice" {
+                for answer in
+                    [
+                        Ok PharmacyResponse.Sent
+                        PharmacyFixtures.refused PharmacyRefusal.NoOrders
+                        Error "down"
+                    ] do
+                    Lanes.pharmacyAnswer "r-1" None answer
+                    |> Expect.equal
+                        "the answer alone"
+                        (LanesMsg.Answer(LanesMsg.Pharmacy(PharmacyMsg.Answered("r-1", answer)), None, None))
             }
         ]

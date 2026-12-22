@@ -22,6 +22,7 @@ open LoaderMachine
 open AdminMachine
 open ShellMachine
 open CarryOverMachine
+open PharmacyMachine
 open NutritionPartPolicy
 open Informedica.GenPRES.Client.Core.Client
 open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
@@ -29,6 +30,7 @@ open Informedica.GenPRES.Client.Core.Tests.OrderFixtures
 module Lanes = Informedica.GenPRES.Client.Core.Lanes
 module Client = Informedica.GenPRES.Client.Core.Client
 module CompletedOrderPolicyTests = Informedica.GenPRES.Client.Core.Tests.Policies.CompletedOrderPolicyTests
+module PharmacyLane = Informedica.GenPRES.Client.Core.Tests.LanesTests.PharmacyLaneFixtures
 module PreparationGate = Informedica.GenPRES.Client.Core.Tests.LanesTests.PreparationGateFixtures
 
 
@@ -2550,5 +2552,81 @@ let carryOverOfferTests =
                 |> Expect.equal "the tab id" (Some(TabMessage.Closed "new"))
 
                 initial Url.none |> Client.tabClosedMessage |> Expect.isNone "nothing"
+            }
+        ]
+
+
+/// The client with these lanes.
+let clientWith lanes = { initial Url.none with Lanes = lanes }
+
+
+[<Tests>]
+let pharmacyTests =
+    testList
+        "the pharmacy dialog in the client"
+        [
+            for name, answer, expected in
+                [
+                    "sent", Ok PharmacyResponse.Sent, Alert.Alert.PharmacySent
+                    "refused",
+                    PharmacyFixtures.refused PharmacyRefusal.NoOrders,
+                    Alert.Alert.PharmacyRefused PharmacyRefusal.NoOrders
+                    "lost", Error "down", Alert.Alert.PharmacyOutcomeUnknown
+                ] do
+                test $"a send that ends after the session ended shows an alert: %s{name}" {
+                    let state, _, _ =
+                        PharmacyLane.withPharmacy PharmacyFixtures.sending
+                        |> clientWith
+                        |> play
+                            [
+                                ClientMsg.Lanes(LanesMsg.Session SessionMsg.CloseSession)
+                                ClientMsg.Lanes(LanesMsg.Session SessionMsg.SessionClosed)
+                                ClientMsg.Lanes(Lanes.pharmacyAnswer "r-1" None answer)
+                            ]
+
+                    Client.snackbar state |> Expect.equal "the alert" (Some expected)
+                }
+
+            test "a send that ends in the open dialog shows no alert" {
+                let state, _, _ =
+                    PharmacyLane.withPharmacy PharmacyFixtures.sending
+                    |> clientWith
+                    |> play [ ClientMsg.Lanes(Lanes.pharmacyAnswer "r-1" None (Ok PharmacyResponse.Sent)) ]
+
+                Client.snackbar state |> Expect.isNone "no alert"
+
+                Client.pharmacy state
+                |> Expect.equal "the dialog says it" (PharmacyFixtures.made PharmacySending.Sent)
+            }
+
+            test "a url with only a page is put back during a send, not during a preview" {
+                let putBack pharmacy =
+                    PharmacyLane.withPharmacy pharmacy
+                    |> clientWith
+                    |> play [ ClientMsg.UrlChanged([ "formulary" ], Url.parse [ "formulary" ]) ]
+                    |> hasEffect (
+                        function
+                        | ClientEffect.Shell(ShellEffect.PutBackUrl _) -> true
+                        | _ -> false
+                    )
+
+                putBack PharmacyFixtures.sending |> Expect.isTrue "during a send"
+                putBack PharmacyFixtures.making |> Expect.isFalse "during a preview"
+            }
+
+            test "the dialog can be opened for the signed version of the open session" {
+                let session = { SessionMachineTests.full with Head = Some SessionMachineTests.signedVersion }
+
+                let signed =
+                    { PharmacyLane.withPharmacy PharmacyState.Closed with Session = SessionState.opened session None }
+                    |> clientWith
+
+                signed
+                |> Client.pharmacyVersion
+                |> Expect.equal "the version" (Some SessionMachineTests.signedVersion.Head)
+
+                Client.initial Url.none
+                |> Client.pharmacyVersion
+                |> Expect.isNone "none without a session"
             }
         ]

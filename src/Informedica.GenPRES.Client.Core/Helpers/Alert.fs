@@ -68,6 +68,12 @@ module Alert =
         | ChangeNotApplied of OrderContextRefusal
         /// The patient data changed: the orders were updated and the workbench was cleared.
         | PatientDataChanged of PatientDataSummary
+        /// The session ended during a send to the pharmacy, and the documents were sent.
+        | PharmacySent
+        /// The session ended during a send to the pharmacy, and the send was refused.
+        | PharmacyRefused of PharmacyRefusal
+        /// The session ended during a send to the pharmacy, and the answer was lost.
+        | PharmacyOutcomeUnknown
 
 
     /// The severity an alert is shown with.
@@ -77,7 +83,9 @@ module Alert =
         | Alert.CloseFailed
         | Alert.PinNotSent
         | Alert.RequestFailed
-        | Alert.SigningSendFailed -> Severity.Error
+        | Alert.SigningSendFailed
+        | Alert.PharmacyRefused _
+        | Alert.PharmacyOutcomeUnknown -> Severity.Error
         | Alert.DrugNamesNotLoaded
         | Alert.InteractionsFound _
         | Alert.NoPatientForMedication
@@ -91,7 +99,8 @@ module Alert =
         | Alert.PatientDataChanged summary when summary.Marked > 0 -> Severity.Warning
         | Alert.PatientDataChanged _
         | Alert.OrderPlanSigned _
-        | Alert.SignedPlanOpened _ -> Severity.Success
+        | Alert.SignedPlanOpened _
+        | Alert.PharmacySent -> Severity.Success
 
 
     /// Returns the English text of an alert term, used when the sheet has no translation or has not

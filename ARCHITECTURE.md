@@ -191,7 +191,7 @@ table. The entry files sit at the project root, in the root namespace.
 | Policies | pure decisions over the contract, each named `*Policy` | `PickPolicy`, `FieldOpenPolicy`, `BusyPolicy`, `UrlPolicy` |
 | StateMachines | one state, message and effect type per machine, and a transition to a new state and its effects | `PatientMachine`, `OrderContextMachine`, `ShellMachine` |
 | MachinePolicies | decisions that read the state of one or more machines | `SessionGatePolicy`, `SigningPolicy`, `OutPolicy`, `StartupPolicy` |
-| Entry files | `Lanes` wires the patient, workbench, plan, Session, signing and hand-over (`CarryOver`) machines; `Client` wires the lanes with the loader, admin and shell machines into one pure transition; `Trail` describes each step as one line, for development | `Lanes`, `Client`, `Trail` |
+| Entry files | `Lanes` wires the patient, workbench, plan, Session, signing, hand-over (`CarryOver`) and pharmacy machines; `Client` wires the lanes with the loader, admin and shell machines into one pure transition; `Trail` describes each step as one line, for development | `Lanes`, `Client`, `Trail` |
 
 A message runs the part it is for, or becomes a message for a part, and an effect that another part
 acts on is passed on to that part in the same transition. Every effect still comes out, in the
