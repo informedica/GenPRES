@@ -1,0 +1,324 @@
+# Implementation plan for issue #1618: generate the pharmacy PDF and send it to the pharmacy
+
+2026-12-22. Drafted for review. Function names are from `master` at `5a068ef6`. The code was prototyped first in the
+worktree `GenPRES-1618-pharmacy-pdf`, which is based on the same commit. This implementation plan migrates that
+prototype. Related issues: #1350, #1543 and #1559.
+
+## Problem description
+
+The pharmacy needs the prescription for continuous medication on the NICU and the TPN prescription on the PICU as PDF
+files. GenPRES has no PDF generation and no way to send anything to the pharmacy. The documents must have the layout
+of the prints of the AfsprakenProgramma that the pharmacy uses today: the VTGM protocol per continuous medication, the
+NICU werkbrief and the PICU TPN letter on the five BAXA forms.
+
+## Requirements
+
+SSRS_TI_INTERFACE006_001 and SSRS_TI_INTERFACE006_002, from #1543, #1350 and #1559. #1618 names none.
+
+## Approaches considered
+
+1. QuestPDF, as in Zaid Ajaj's branch `zaid/pdf-generation` (commit `4e65193a`). QuestPDF needs a paid licence for
+   organisations above a revenue limit.
+2. PDFsharp and MigraDoc 6.2.4, the last release under the MIT licence. Later releases are AGPL-3.0-only.
+3. HTML printed to PDF by a headless browser. This adds a browser to the server image.
+
+## Chosen approach
+
+Option 2. The decisions are the user's, from the prototype:
+
+- **The library**: PDFsharp and PDFsharp-MigraDoc pinned to 6.2.4 (MIT). Fixes from later releases are not taken. The
+  library is a new SOUP item.
+- **The fonts**: Liberation Sans and Liberation Mono (SIL Open Font License) as files in the repository, embedded in
+  the server.
+- **The content is data first**: each document is a record built from a signed order plan version, then rendered.
+- **The documents**: the NICU set is the werkbrief and one VTGM protocol per continuous medication order. The PICU set
+  is the TPN letter.
+- **The product name** on the VTGM is the G-Standaard label of the GPK.
+- **Numbers**: the dose with the significant digits of GenORDER, the strength per 1 ml, the pump rate of the GenPRES
+  order.
+- **Quantities per bag**: every letter prints the component quantities of the prepared solution, never volumes per
+  day. The total fluid intake in the header is per 24 hours.
+- **The weight**: the NICU letters print whole gram; the PICU letter prints the weight in the unit of the patient
+  data.
+- **Expiry**: the print time plus the shelf life of the solution rule, followed by the storage condition of the
+  solution rule. The storage condition is part of the content the solution rule ids are computed from.
+- **The preparation text** of the solution rule is printed as it is, with each bulleted step as a list item.
+- **Double preparation** needs no code: the solution rule gives the doubled syringe.
+- **The werkbrief**: all flush orders in the top rows, no fixed arterial line row, no enteral feeding, no free-text
+  rows. TPN rows come from the components of the order.
+- **The PICU letter**: a copy of the five BAXA forms with their advice columns; the form follows from the protein
+  solution of the TPN, otherwise from the weight. No day column is marked.
+- **An incomplete order** refuses the whole set.
+- **The send button** is always available on a signed version, with a preview, and the user picks the set in the
+  dialog. The dialog warns about unsigned changes, which are not sent.
+- **Sends are recorded**, and a second send of the same set for a version needs a confirmation.
+- **The transport** is secure mail with no patient data in the subject. Only the port and a stub are in this
+  implementation plan.
+
+Not in the prototype: the red dose warnings on the VTGM and the bed from the EHR, which are steps 15 and 16 of this
+implementation plan, and the mail adapter, which is #2697.
+
+## Confidence
+
+Medium. The code runs in the prototype with 2,763 passing server tests, 2,336 GenFORM tests and 1,971 GenORDER tests,
+and the user checked the dialog and the documents in the browser. The layout was compared by eye with the example
+prints; there is no automatic check of the layout.
+
+## Decisions on the open points
+
+The user decided these on 2026-12-22.
+
+1. **The content lives in GenORDER**: the records and builders of the VTGM, the werkbrief and the PICU letter. They
+   take the order plan and the patient as parameters instead of the server's `OrderPlanVersion`. GenORDER sets up
+   what is printed, as records; it does not make the PDF. The PDF generation (MigraDoc and the fonts) and the sending
+   stay in the server, and GenORDER gets no reference to PDFsharp or MigraDoc.
+2. **The pharmacy dialog gets a Client.Core state machine**, with an effect for the API call and its texts as Terms
+   with localization rows. This is not in the prototype, so it is written and tested in a script first.
+3. **A production server refuses every send** until the mail adapter of #2697 exists. The preview works in production.
+4. **The red dose warnings and the bed from the EHR are later steps** of this implementation plan. The mail adapter
+   is #2697.
+5. **Closing the issues**: step 4 closes #1350, step 9 closes #1543, step 14 closes #1559 and the last step closes
+   #1618.
+6. **Step 4 stays one step**, about 30 lines over the limit.
+
+## Steps
+
+Each step is one pull request with its tests, and a step starts after the pull request of the step before it is
+merged. The line counts are the added and changed lines of shipped code under `src/`, without comments, taken from the
+prototype; steps 13, 15 and 16 are not in the prototype and are estimated after their script. The code is ported by hand, edit by edit; the prototype is read, never merged or copied. `dotnet run
+servertests` runs in full before each pull request.
+
+The content tests of the prototype also render the PDF of their document. In this implementation plan a content step
+tests the content only, and the render check of the same cases moves to the PDF step of that document.
+
+| Step | Content | Lines | Closes |
+| --- | --- | --- | --- |
+| 1 | Preparation text, shelf life and storage condition on the order scenario | 85 | |
+| 2 | The patient, the orders and the values of a pharmacy document (GenORDER) | 120 | |
+| 3 | The VTGM content (GenORDER) | 160 | |
+| 4 | MigraDoc, the fonts and the VTGM PDF | 230 | #1350 |
+| 5 | The werkbrief content (GenORDER) | 190 | |
+| 6 | The werkbrief PDF | 180 | |
+| 7 | The PICU forms (GenORDER) | 160 | |
+| 8 | The PICU letter content (GenORDER) | 150 | |
+| 9 | The PICU letter PDF | 160 | #1543 |
+| 10 | The pharmacy port, the stub outbox and sending a set | 170 | |
+| 11 | The record of sends | 120 | |
+| 12 | The pharmacy commands of the API | 160 | |
+| 13 | The state machine of the pharmacy dialog (Client.Core) | after the script | |
+| 14 | The pharmacy dialog | after step 13 | #1559 |
+| 15 | The dose warnings on the VTGM | after the script | |
+| 16 | The bed from the EHR | after the prototype | #1618 |
+
+### Step 1: preparation text, shelf life and storage condition on the order scenario (GenFORM, GenORDER, Shared)
+
+About 85 lines.
+
+- GenFORM `Types.fs`: `SolutionRuleData.ShelfTemp` (column "ShelfTemp") and `SolutionRule.StorageCondition`, with
+  their `///` field comments.
+- GenFORM `SolutionRule.fs`: the parser reads "ShelfTemp", the headers list and `dataToCsv` write it, and the mapping
+  sets `StorageCondition`. `ruleKeyFields` adds `ShelfTemp` after `ShelfLife`, so every solution rule gets another
+  `RuleId`, `RowId` and `Id`. The ids stored in the rules sheets are then out of date; recomputing them is sheet work,
+  outside this implementation plan.
+- GenORDER `Types.fs`: `OrderScenario.PreparationText`, `ShelfLife` and `StorageCondition`.
+- GenORDER `OrderContext.fs`: the defaults, `OrderScenario.setSolutionRule` sets the three fields, and the scenario Dto
+  carries them. `fromDto` reads a missing text as an empty string.
+- Shared `Types.fs` and `Models.fs`: `PreparationText`, `ShelfLifeMinutes` and `StorageCondition` on the scenario, so
+  the signed order plan from the client keeps them. `ServerApi.Mappers.OrderContext.fs` maps both directions.
+- Tests:
+  - GenFORM: the column-contract list has "ShelfTemp"; the parser reads it and reads an empty cell as an empty string;
+    the rule has its storage condition; another storage condition gives another rule id and row id.
+  - GenORDER: the Dto round trip of the three fields; a Dto without the text reads an empty string;
+    `setSolutionRule` sets them. Hand-built records in `Tests.fs` and `OrderPlanTests.fs` get the new fields.
+  - Hand-built solution rule records get `StorageCondition` or `ShelfTemp`: six in the GenFORM `Tests.fs` and one in
+    the server `ParenteraliaServiceTests.fs`.
+  - Server: `fixtures/order_plan_v1.json` gets the field, so the SQL snapshot tests read it.
+- `dotnet fsi scripts/CheckCodeStyle.fsx` passes, because GenORDER is a checked library.
+
+### Step 2: the patient, the orders and the values of a pharmacy document (GenORDER)
+
+About 120 lines. The generic `PharmacyDocument.create` and `PharmacyPdf` of the prototype, which print the text
+blocks of an order, are not migrated.
+
+The content code of steps 2, 3, 5, 7 and 8 moves from the server file `ServerApi.PharmacyDocument.fs` of the prototype
+to GenORDER. Where the prototype reads the server's `OrderPlanVersion`, the GenORDER code takes what it reads as
+parameters: the order plan with its patient data, the version number, the name of the signing prescriber and the
+signing time. The server passes them from the version. GenORDER builds the records of what is printed; the PDF of
+each record is made in the server (steps 4, 6 and 9). The name and the place of the GenORDER files are decided in the
+review of this step. Each of these steps moves its tests to the GenORDER test project. The prototype tests build the
+server's `OrderPlanVersion` (`versionOf`) and use the server and Shared modules, which the GenORDER test project does
+not reference; their fixtures pass the order plan, the identity, the version number, the signer and the signing time
+as parameters instead. The fixtures from `OrderPlanTests.Fixtures` and `Scenarios` are GenORDER test files and stay
+as they are. In each of these steps
+`dotnet fsi scripts/CheckCodeStyle.fsx` passes, because GenORDER is a checked library.
+
+- `PharmacyDocumentKind`, `PharmacyPatient` and `PharmacyDocumentError`.
+- `PharmacyDocument.gramText` (whole gram, a half rounded up), `patientOf`, and the selection of the scenarios of a
+  document kind with the refusal of incomplete orders (`Order.isSolved`) and of an anonymous patient.
+- The helpers in module `Vtgm` of the prototype: the Dutch number and date formats and the single value of an order
+  variable as a decimal in a unit, which the werkbrief and the PICU letter also call; the dose limits as advice text
+  and the G-Standaard label of a GPK from the loaded products, which only the VTGM calls.
+- Tests: `gramTextTests` and the number formats. The prototype tests the refusals only through the generic
+  `PharmacyDocument.create`, which is not migrated, so the refusal tests are written anew in step 3.
+
+### Step 3: the VTGM content (GenORDER)
+
+About 160 lines.
+
+- `PreparationPart`, `VtgmLabel` and `VtgmDocument`.
+- `Vtgm.create`: one VTGM per continuous medication order, with the quantity, the product strength, the product and
+  diluent volumes, the rate, the dose, the dose limits, the number of syringes, the preparation text, the expiry
+  with the storage condition and the labels (two spare labels plus one per syringe).
+- `Vtgm.preparationParts`: the lines before the first bullet, then a step per bullet.
+- Tests: `vtgmTests` (the four cases of the example prints: alprostadil, adrenaline, milrinone and morphine) without
+  the render check, `preparationPartsTests`, and the expiry label with and without a storage condition. New, written
+  against `Vtgm.create`: an anonymous patient, a version without continuous medication and an incomplete order are
+  refused.
+
+### Step 4: MigraDoc, the fonts and the VTGM PDF (server)
+
+About 230 lines; the font files are not counted. The user accepted the size. Step 4 closes #1350.
+
+- `paket.dependencies`, `paket.lock` and the server `paket.references`: PDFsharp and PDFsharp-MigraDoc 6.2.4, with a
+  comment on the licence. CONTRIBUTING.md notes the new dependency.
+- The font files and their licence in `src/Informedica.GenPRES.Server/fonts`, embedded through the server project
+  file, with `!` lines in `.gitignore` and `.dockerignore`.
+- `EmbeddedFontResolver`.
+- `VtgmPdf.render` in the server renders the VTGM record that GenORDER builds: the layout of the NICU print on the
+  17 columns of the sheet, the weight in gram, the steps of the
+  preparation text as a list with a hanging indent, and the labels three across.
+- Tests: the VTGM cases render to PDF bytes, the render check moved from `vtgmTests`. New, not in the prototype: the
+  font resolver finds every face it is asked for.
+- `scripts/CheckDependencyRule.fsx` passes. The font resolver reads embedded resources, which is allowed in the
+  server, a project of the Presentation ring.
+
+### Step 5: the werkbrief content (GenORDER)
+
+About 190 lines.
+
+- `WerkbriefComponent`, `WerkbriefSolution`, `WerkbriefFlush`, `WerkbriefPart` and `WerkbriefDocument`.
+- `Werkbrief.create`: the TPN, electrolyte and glucose orders, the lipid orders, all continuous medication and all
+  flush orders, with the component quantities per bag and the rate of the order rounded up to 0,1. Enteral feeding is
+  left out. The total fluid intake per 24 hours is the solutions, the lipids and 24 times the rate of each medication,
+  without the flushes.
+- Tests: `werkbriefTests` without the render check, with the flush cases (an arterial line and a peripheral line).
+
+### Step 6: the werkbrief PDF (server)
+
+About 180 lines.
+
+- `WerkbriefPdf.render`: the layout of the werkbrief print, the flushes in the top rows, the volumes in bold
+  Liberation Mono, ten medication blocks of which the unused ones stay empty.
+- Tests: the werkbrief cases render to PDF bytes, the render check moved from `werkbriefTests`.
+
+### Step 7: the PICU forms (GenORDER)
+
+About 160 lines.
+
+- `PicuForm`, `PicuAdvice`, `PicuRow`, `PicuPart`, `PicuTpnDocument`, `PicuRowTemplate` and `PicuPartTemplate`.
+- `PicuTpn.formOfProtein`, `formOfWeight`, `title`, and the row templates of the five forms with the advice columns.
+- Tests: the form of each protein solution and of each weight band.
+
+### Step 8: the PICU letter content (GenORDER)
+
+About 150 lines.
+
+- `PicuTpn.fits` and `fill`: a component goes to its row, or to a spare row with its own name. A TPN without a protein
+  solution goes to block C. The adult form has two parts in block A.
+- `PicuTpn.weightText` and `volumePerKg`, and `PicuTpn.create`.
+- Tests: the rest of `picuTpnTests` without the render checks, and `picuWeightTests`.
+
+### Step 9: the PICU letter PDF (server)
+
+About 160 lines.
+
+- `PicuTpnPdf.render`: the header, the three blocks with their advice columns, and the footer with answers over two
+  columns.
+- Tests: each form renders to PDF bytes, the render checks moved from `picuTpnTests`.
+- Step 9 closes #1543: with it, the content tests of the VTGM, the werkbrief and the PICU letter are the scenarios
+  that #1543 asks for.
+
+### Step 10: the pharmacy port, the stub outbox and sending a set (server)
+
+About 170 lines.
+
+- `ServerApi.Ports.fs`: `PharmacyDocumentSet`, `PharmacyFile`, `PharmacyMessage` and `PharmacyPort`.
+- `PharmacySending.send`: makes the files of a set and sends them as one message. A document that cannot be made
+  sends nothing; a refusal of the port is reported.
+- `ServerApi.StubAdapters.fs`: `StubPharmacy`, an outbox in memory. `Server.fs`: the outbox page and its PDF files on
+  development servers only, and the outbox put in the environment with `{ env with pharmacy = ... }`.
+- AppEnv in `ServerApi.Ports.fs` gets the `pharmacy` field. `ServerApi.Adapters.fs` sets it to a port that refuses
+  every send with a reason, so a production server sends nothing until the mail adapter exists. `Server.fs` puts the
+  stub outbox in its place on a server that is not production. The hand-built AppEnv records in `StubAdapterTests.fs` get the
+  field.
+- Tests: `pharmacySendingTests`, the stub adapter tests, and the refusing port: a send returns NotSent with its
+  reason. The refusing port is new; the prototype has none.
+
+### Step 11: the record of sends (server)
+
+About 120 lines; SQL counts as shipped code.
+
+- `ServerApi.Ports.fs`: `PharmacySend` and `PharmacySendLog`.
+- A log in memory (`MemoryPharmacySends`), and an append-only `pharmacy_send` table in both `001-schema.sql` files
+  with `SqlPharmacySends`.
+- AppEnv gets the `pharmacySends` field, and `ServerApi.Adapters.fs` sets it to the memory log without a store and to
+  the SQL log with one. The hand-built AppEnv records in `StubAdapterTests.fs` get the field.
+- Tests: the memory log, `sqlPharmacySendsTests` and the schema tests. The PostgreSQL tests run only with
+  `GENPRES_TEST_PG`.
+
+### Step 12: the pharmacy commands of the API (Shared, server)
+
+About 160 lines.
+
+- Shared `Types.fs`: `PharmacySet`, `PharmacyPdf`, `PharmacySendRecord` and `PharmacyRefusal`. Shared `Api.fs`:
+  `PharmacyCommand` (preview and send, with a confirmation flag), `PharmacyResponse` and `processPharmacy`.
+- `ServerApi.Commands.fs`: `PharmacyCommand.processCmd` answers only for the signed version that the session in the
+  cookie shows. A second send of a set for a version without the confirmation is refused with the earlier sends.
+- AppEnv gets the product labels and the clocks (`productLabel`, `now`, `utcNow`), which `ServerApi.Adapters.fs`
+  sets. `ServerApi.CompositionRoot.fs` adds `processPharmacy` to the server API. The hand-built AppEnv records in
+  `StubAdapterTests.fs` and in `pharmacyCommandTests` get the fields.
+- Tests: `pharmacyCommandTests`.
+
+### Step 13: the state machine of the pharmacy dialog (Client.Core)
+
+Size estimated after the script. Not in the prototype: the prototype keeps the state of the dialog as React state in
+the view.
+
+- A Client.Core state machine for the dialog: the chosen set, the preview, the send, the refusals, the earlier sends
+  and the confirmation of a second send, with an effect for the call to `processPharmacy`. Its states and messages are
+  decided in the review of the script.
+- The texts of the dialog as Terms, with their rows in `localization.tsv`.
+- Written and tested in a script in the `Scratch/` folder of Client.Core first, and migrated after the user's review.
+  The tests move to the Client.Core test project.
+
+### Step 14: the pharmacy dialog (client)
+
+Size estimated after step 13. Step 14 closes #1559: the preview shows each PDF in a frame, from which the browser
+prints it.
+
+- `Views/PharmacyDialog.fs`: renders the state of step 13: the choice of NICU or PICU, a button per PDF, the PDF in a
+  frame, the send button, the refusals, the warning about unsigned changes, the earlier sends and the confirmation of
+  a second send.
+- `Views/OrderPlan.fs`: the pharmacy action in the order plan action bar when the session has a signed version, and
+  whether the order plan on screen has unsigned changes, from the differences of the sign dialog (`PlanDifferences`).
+- The client project file, the `Pharmacy` member of `ISession` in the client `AppEnv.fs`, and its implementation in
+  `App.fs`.
+- In the app: pick the hospital and the department, sign an order plan, open the pharmacy dialog, choose each set and
+  view each PDF; send a set, see it on the stub outbox page, send it again and confirm; change the order plan without
+  signing and see the warning.
+
+### Step 15: the dose warnings on the VTGM (GenORDER, server)
+
+Size estimated after the script. Not in the prototype.
+
+- The notice of the GenPRES order on the VTGM, printed in red bold next to "Aantal spuiten", as the AfsprakenProgramma
+  does.
+- Written and tested in a script first, and migrated after the user's review.
+
+### Step 16: the bed from the EHR
+
+Size estimated after the prototype. Not in the prototype. Step 16 closes #1618.
+
+- The bed of the patient read from the EHR at launch, added to the patient data, and printed on the letters, where the
+  bed is empty today.
+- Where the bed is kept is decided when this step is prototyped.
