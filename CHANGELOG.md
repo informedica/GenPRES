@@ -1,5 +1,5 @@
 ---
-last_commit_released: 44bdab1897a76599b7be2283ffcfc9dacbc32c2a
+last_commit_released: 1153ea4bbc72da6f98f1400b948122232246ed95
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,15 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.83 - 2026-12-23
+
+### 🚀 Features
+
+* *(genorder)* Add warnings to the VTGM protocol ([4c6b1b77](https://github.com/informedica/GenPRES/commit/4c6b1b77278b048b258c75e3d0761803c5de0f96))
+* *(server)* Print the bed on the pharmacy PDFs ([7ce8101c](https://github.com/informedica/GenPRES/commit/7ce8101cb5891985dca519a082739e35978da712))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/44bdab1897a76599b7be2283ffcfc9dacbc32c2a..1153ea4bbc72da6f98f1400b948122232246ed95)</small></strong>
 
 ## 0.1.2-alpha.82 - 2026-12-22
 
