@@ -5,7 +5,6 @@ namespace Informedica.GenPRES.Browser.Tests
 module UrlTests =
 
 
-    open System
     open System.Threading
     open Expecto
     open Expecto.Flip
@@ -71,7 +70,7 @@ module UrlTests =
                                 let! newFilter = page |> Api.hold "processOrderContext"
                                 do! page |> UrlChange.go (Browser.patientRoute "pr" + "&med=morfine")
                                 do! page |> UrlChange.leave
-                                do! newFilter.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
+                                do! newFilter.Arrived.WaitAsync Browser.hangLimit
                                 filter.Release()
                                 do! page |> Browser.waitForTrailLineSince "paracetamol/RECTAAL" n
                                 newFilter.Release()
@@ -322,7 +321,7 @@ module UrlTests =
                                 let! page = ctx.NewPageAsync()
                                 let! presentation = page |> Api.hold "processLaunch"
                                 let! _ = page.GotoAsync launch
-                                do! presentation.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
+                                do! presentation.Arrived.WaitAsync Browser.hangLimit
                                 do! page |> UrlChange.go (Browser.patientRoute "pr")
                                 presentation.Release()
                                 do! page |> Browser.waitUntilReady

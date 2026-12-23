@@ -10,6 +10,7 @@
   <ItemGroup>
     <!-- Reuse the GenORDER test scenario templates verbatim. -->
     <Compile Include="..\..\tests\Informedica.GenORDER.Tests\Scenarios.fs" />
+    <Compile Include="..\..\tests\Informedica.GenORDER.Tests\OfferedPicks.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
   <ItemGroup>

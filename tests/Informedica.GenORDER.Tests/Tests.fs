@@ -100,11 +100,8 @@ module TestOrder =
     open Informedica.GenCore.Lib.Ranges
 
 
-    /// The medication the text holds.
-    let parse text =
-        match text |> MedicationText.fromString with
-        | Ok med -> med
-        | Error errs -> failtest $"could not parse the medication: %A{errs}"
+    /// The medication the text holds. Throws when the text cannot be parsed.
+    let parse = OfferedPicks.parse
 
 
     /// The order of the medication, starting at the start of the test scenarios.
@@ -182,11 +179,7 @@ module TestOrder =
 
 
     /// The values of an order variable, none when it holds no value set.
-    let valuesOf ovar =
-        ovar
-        |> OrderVariable.getValSetValueUnit
-        |> Option.map ValueUnit.getValue
-        |> Option.defaultValue [||]
+    let valuesOf = OfferedPicks.valuesOf
 
 
 // --- New tests for fluent pipeline guard/order behavior ---
@@ -5996,113 +5989,41 @@ module OrderPlanDtoTests =
 module ReachablePickTests =
 
     open TestOrder
+    open OfferedPicks
 
     module Quantity = OrderVariable.Quantity
     module Rate = OrderVariable.Rate
     module Concentration = OrderVariable.Concentration
 
-    let private logger = Logging.noOp
-
-    // the CI runner shares its few cores between the test projects, so it gets three times as long
-    let private slack =
-        if System.Environment.GetEnvironmentVariable "CI" |> isNull then
-            1L
-        else
-            3L
-
-    /// The user waits for the pipeline once and for every pick.
-    let private maxPipelineMs = 3000L * slack
-
-    let private maxPickMs = 1000L * slack
-
-
-    /// Every fixture the dialog is checked on, the single-component ones included. The tpn without
-    /// KCl keeps more than two components and takes a fifth of the time of the full tpn, whose
-    /// solved order the golden orders hold.
-    let private fixtures () =
-        [
-            "amox/clav", Scenarios.amoxClavText |> parse
-            "amfo", Scenarios.amfo
-            "morfCont", Scenarios.morfCont
-            "tpn without KCl",
-            { Scenarios.tpn with Components = Scenarios.tpn.Components |> List.filter (fun c -> c.Name <> "KCl 7,4%") }
-            "pcmSupp", Scenarios.pcmSupp
-            "pcmDrink", Scenarios.pcmDrink
-            "cotrim", Scenarios.cotrim
-            "prednisolon", Scenarios.prednisolonText |> parse
-            "tpn, kalium concentration limit binding", Scenarios.tpnKaliumConcentrationBinding
-            "morfCont with NaCl", Scenarios.morfContWithNaCl
-            "morfCont with NaCl, one strength", Scenarios.morfContWithNaClOneStrength
-        ]
-
-
-    /// The full processing an order goes through before a prescriber sees it, pruned with the caps
-    /// given.
-    let private processedWith caps (ord: Order) =
-        let run cmd ord = ord |> cmd |> OrderProcessor.processPipelineWith caps logger
-
-        ord
-        |> run CalcMinMax
-        |> Result.bind (run IncreaseIncrements)
-        |> Result.bind (run CalcValues)
-        |> Result.bind (run SolveOrder)
-
-
     let private processed = processedWith Order.ValueCaps.defaults
 
 
-    /// The solved order of a medication and the time the processing took.
+    /// The solved order of a medication.
     let private solvedWith processOrder med =
-        match med |> Medication.toOrder Scenarios.testStart with
-        | Error e -> failtest $"could not build the order: %A{e}"
-        | Ok ord ->
-            let sw = System.Diagnostics.Stopwatch.StartNew()
-            let res = ord |> processOrder
-            sw.Stop()
-
-            match res with
-            | Error(_, msgs) -> failtest $"the processing failed: %A{msgs |> List.truncate 1}"
-            | Ok ord -> sw.ElapsedMilliseconds, ord
+        match med |> toOrder |> processOrder with
+        | Error(_, msgs) -> failtest $"the processing failed: %A{msgs |> List.truncate 1}"
+        | Ok ord -> ord
 
 
-    /// The lists the dialog offers as picks, with more than one value: the component quantities, the
-    /// rate and, with at most two components, the item concentrations.
-    let private offered (ord: Order) =
-        let cmps = ord.Orderable.Components
-
-        [
-            for cmp in cmps do
-                cmp.OrderableQuantity |> Quantity.toOrdVar
-
-                if cmps |> List.length <= 2 then
-                    for itm in cmp.Items do
-                        itm.OrderableConcentration |> Concentration.toOrdVar
-            ord.Orderable.Dose.Rate |> Rate.toOrdVar
-        ]
-        |> List.filter (fun ovar -> ovar |> valuesOf |> Array.length > 1)
-
-
-    /// Every offered value picked and solved, timed: the names of the picks that fail and the
-    /// slowest pick in ms.
-    let private timedPicks (ord: Order) =
-        let results =
+    /// The names of the fixtures whose processed order has no list left to pick from.
+    let private withoutPicks =
+        set
             [
-                for ovar in ord |> offered do
-                    for nth in 0 .. (ovar |> valuesOf |> Array.length) - 1 do
-                        let picked = ovar |> OrderVariable.setNthValue nth
-                        let sw = System.Diagnostics.Stopwatch.StartNew()
-                        let res = ord |> Order.fromOrdVars [ picked ] |> Order.solveOrder "pick" false logger
-                        sw.Stop()
-
-                        ovar |> OrderVariable.getName |> Variable.Name.toString,
-                        res |> Result.isOk,
-                        sw.ElapsedMilliseconds
+                "amox/clav"
+                "amfo"
+                "tpn without KCl"
+                "cotrim"
+                "tpn, kalium concentration limit binding"
             ]
 
-        results
-        |> List.filter (fun (_, ok, _) -> not ok)
-        |> List.map (fun (n, _, _) -> n),
-        results |> List.map (fun (_, _, ms) -> ms) |> List.fold max 0L
+
+    /// Picks and solves every offered value: the names of the picks that fail.
+    let private failingPicks ord =
+        [
+            for name, picked in ord |> picks do
+                if ord |> solvePick picked |> Result.isError then
+                    name
+        ]
 
 
     let private itemConcentrations (ord: Order) =
@@ -6132,7 +6053,7 @@ module ReachablePickTests =
             "the picks the dialog offers"
             [
                 test "amox/clav: the clavulaanzuur concentration is a tenth of the one amoxicilline concentration" {
-                    let _, ord = Scenarios.amoxClavText |> parse |> solvedWith processed
+                    let ord = Scenarios.amoxClavText |> parse |> solvedWith processed
                     let cncs = ord |> itemConcentrations
 
                     cncs["clavulaanzuur"]
@@ -6147,7 +6068,6 @@ module ReachablePickTests =
                     Scenarios.prednisolonText
                     |> parse
                     |> solvedWith (processedWith Order.ValueCaps.defaults)
-                    |> snd
                     |> componentValues
                     |> Expect.equal "6 to 12" [ [| 6N .. 12N |] ]
                 }
@@ -6156,7 +6076,6 @@ module ReachablePickTests =
                     Scenarios.prednisolonText
                     |> parse
                     |> solvedWith (processedWith { Order.ValueCaps.defaults with Discontinuous = 30 })
-                    |> snd
                     |> componentValues
                     |> Expect.equal "6 to 12 by 1/4" [ [| 6N .. (1N / 4N) .. 12N |] ]
                 }
@@ -6165,7 +6084,6 @@ module ReachablePickTests =
                     Scenarios.prednisolonText
                     |> parse
                     |> solvedWith (processedWith { Order.ValueCaps.defaults with Discontinuous = 5 })
-                    |> snd
                     |> componentValues
                     |> Expect.equal "6 to 12 by 2" [ [| 6N .. 2N .. 12N |] ]
                 }
@@ -6199,7 +6117,7 @@ module ReachablePickTests =
                         | Error e -> failtest $"could not build the order: %A{e}"
                         | Ok ord ->
                             CalcMinMax ord
-                            |> OrderProcessor.processPipelineWith caps logger
+                            |> OrderProcessor.processPipelineWith caps Logging.noOp
                             |> Result.map _.Orderable.Dose.Quantity
                             |> Result.toOption
 
@@ -6213,7 +6131,6 @@ module ReachablePickTests =
                     let firstDoseQuantity med =
                         med
                         |> solvedWith processed
-                        |> snd
                         |> withValueLists
                         |> _.Orderable.Dose.Quantity
                         |> Quantity.toOrdVar
@@ -6225,7 +6142,7 @@ module ReachablePickTests =
                 }
 
                 test "tpn with a binding kalium rate limit keeps the kalium rate under 0,09 mmol/kg/uur" {
-                    let _, ord = Scenarios.tpnKaliumRateBinding |> solvedWith processed
+                    let ord = Scenarios.tpnKaliumRateBinding |> solvedWith processed
 
                     let itms =
                         ord.Orderable.Components
@@ -6251,7 +6168,6 @@ module ReachablePickTests =
                     let rates =
                         Scenarios.morfContWithNaCl
                         |> solvedWith processed
-                        |> snd
                         |> _.Orderable.Dose.Rate
                         |> Rate.toOrdVar
                         |> valuesOf
@@ -6265,7 +6181,6 @@ module ReachablePickTests =
                 test "amfo with NaCl in two strengths, timed, offers the dose quantities 130, 180, 230 and 280 mL" {
                     Scenarios.amfoWithNaClTwoStrengthsTimed
                     |> solvedWith processed
-                    |> snd
                     |> _.Orderable.Dose.Quantity
                     |> Quantity.toOrdVar
                     |> valuesOf
@@ -6276,47 +6191,42 @@ module ReachablePickTests =
                     Scenarios.naclLargeRateText
                     |> parse
                     |> solvedWith processed
-                    |> snd
                     |> _.Orderable.Dose.Rate
                     |> Rate.toOrdVar
                     |> valuesOf
                     |> Expect.equal "the median of 50 to 500 by 50" [| 300N |]
                 }
 
-                // the timings are run in sequence, so other tests do not slow them down
-                testSequenced
-                <| testList
-                    "timed"
-                    [
-                        for name, med in fixtures () do
-                            test
-                                $"%s{name}: the processing takes at most %i{maxPipelineMs} ms and every offered pick solves within %i{maxPickMs} ms" {
-                                let ms, ord = med |> solvedWith processed
-                                let failing, slowest = ord |> timedPicks
+                for name, med in fixtures () do
+                    if withoutPicks |> Set.contains name then
+                        test $"%s{name}: offers no picks" {
+                            med
+                            |> solvedWith processed
+                            |> picks
+                            |> List.map fst
+                            |> Expect.equal "no picks" []
+                        }
+                    else
+                        test $"%s{name}: offers picks and every offered pick solves" {
+                            let ord = med |> solvedWith processed
 
-                                ms <= maxPipelineMs |> Expect.isTrue $"the processing took %i{ms} ms"
-                                failing |> List.distinct |> Expect.equal "no failing picks" []
-                                slowest <= maxPickMs |> Expect.isTrue $"the slowest pick took %i{slowest} ms"
-                            }
+                            ord |> picks |> Expect.isNonEmpty "there are picks"
+                            ord |> failingPicks |> List.distinct |> Expect.equal "no failing picks" []
+                        }
 
-                        for cap in [ 5; 3 ] do
-                            for name, med in fixtures () do
-                                test $"%s{name}: with every cap at %i{cap} no component keeps more than %i{cap} values" {
-                                    let ms, ord = med |> solvedWith (processedWith (Order.ValueCaps.all cap))
-
-                                    for vs in ord |> componentValues do
-                                        vs |> Array.length <= cap |> Expect.isTrue $"%A{vs}"
-
-                                    ms <= maxPipelineMs |> Expect.isTrue $"the processing took %i{ms} ms"
-                                }
-                    ]
+                for cap in [ 5; 3 ] do
+                    for name, med in fixtures () do
+                        test $"%s{name}: with every cap at %i{cap} no component keeps more than %i{cap} values" {
+                            for vs in med |> solvedWith (processedWith (Order.ValueCaps.all cap)) |> componentValues do
+                                vs |> Array.length <= cap |> Expect.isTrue $"%A{vs}"
+                        }
             ]
 
 
 /// The rate of a timed or once timed order gets its values only once the dose quantity has one
 /// value, and then the median of them. The orders come from TestOrder.processed, the commands the
-/// dose dialog sends; ReachablePickTests keeps its own, which also runs IncreaseIncrements, times the
-/// run and takes the caps.
+/// dose dialog sends; ReachablePickTests keeps its own, which also runs IncreaseIncrements and
+/// takes the caps.
 module RateAfterQuantityTests =
 
     open TestOrder

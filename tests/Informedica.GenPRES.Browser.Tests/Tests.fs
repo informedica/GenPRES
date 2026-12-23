@@ -50,7 +50,7 @@ module Tests =
                                 // Another patient by url loads the Formulary page again.
                                 let! h = page |> Api.hold "processFormulary"
                                 let! _ = page.GotoAsync(Browser.clientUrl "/patient?yrs=6&wgt=22000&pag=fm")
-                                do! h.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
+                                do! h.Arrived.WaitAsync Browser.hangLimit
 
                                 // Any request without an answer disables the title bar, the side menu and the patient
                                 // panel. The parts are therefore read when the held load is the only such request.

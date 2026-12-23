@@ -252,7 +252,7 @@ module SigningTests =
                                 do! app |> Signing.enterPin
                                 let! submission = app |> Api.hold "processSigning"
                                 do! app |> Signing.submit
-                                do! submission.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
+                                do! submission.Arrived.WaitAsync Browser.hangLimit
 
                                 do! supersede ()
 

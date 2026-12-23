@@ -8,6 +8,7 @@
 //
 // Run:  dotnet run -c Release           (full BenchmarkDotNet run)
 //       dotnet run -c Release -- quick  (per-scenario stopwatch only, fast)
+//       dotnet run -c Release -- picks  (the waits of the user in the dose dialog, no pass or fail)
 
 open System.Diagnostics
 open System.Collections.Generic
@@ -107,6 +108,48 @@ let quickReport () =
             printfn "%-16s %12s   (%s)" name "ERROR" e.Message
 
     printfn "%-16s %12.3f" "TOTAL" totalMs
+
+
+/// Prints per medication the two waits of the user in the dose dialog: the full processing of the order, and
+/// solving the order again after a pick. Each time is the median of 5 runs after one run that is not timed.
+/// The report has no limit, so no result counts as a failure.
+let picksReport () =
+    let medianMs f =
+        f () |> ignore
+
+        [
+            for _ in 1..5 do
+                let sw = Stopwatch.StartNew()
+                f () |> ignore
+                sw.Stop()
+                sw.Elapsed.TotalMilliseconds
+        ]
+        |> List.sort
+        |> List.item 2
+
+    printfn "Processing of the order and solving each offered pick (median of 5 runs, in ms):"
+    printfn "%-42s %12s %8s %12s  %s" "medication" "processing" "picks" "slowest pick" "slowest variable"
+
+    for name, med in OfferedPicks.fixtures () do
+        let ord = buildOrder med
+        let processOrder () = ord |> OfferedPicks.processedWith Order.ValueCaps.defaults
+
+        match processOrder () with
+        | Error(_, msgs) -> printfn "%-42s %12s   (%A)" name "ERROR" (msgs |> List.truncate 1)
+        | Ok solved ->
+            let processingMs = medianMs processOrder
+
+            let timed =
+                [
+                    for var, picked in solved |> OfferedPicks.picks do
+                        var, medianMs (fun () -> solved |> OfferedPicks.solvePick picked)
+                ]
+
+            match timed with
+            | [] -> printfn "%-42s %12.1f %8d" name processingMs 0
+            | _ ->
+                let var, slowestMs = timed |> List.maxBy snd
+                printfn "%-42s %12.1f %8d %12.1f  %s" name processingMs timed.Length slowestMs var
 
 
 /// Coarse stage profiler. Times the two DTO stages directly, and attributes
@@ -241,6 +284,9 @@ let main argv =
         0
     | [| "profile" |] ->
         profile ()
+        0
+    | [| "picks" |] ->
+        picksReport ()
         0
     | [| "quick" |] ->
         quickReport ()
