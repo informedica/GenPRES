@@ -122,7 +122,7 @@ let overviewPdfTests =
                 |> Expect.equal
                     "the texts of the header"
                     [
-                        [ 0, "WERKBRIEF INFUUSSAMENSTELLING NEONATOLOGIE"; 4, "Bed:"; 5, "" ]
+                        [ 0, "WERKBRIEF INFUUSSAMENSTELLING NEONATOLOGIE"; 4, "Bed:"; 5, "NEO 12" ]
                         [
                             0, "Patient:"
                             1, "Test, Baby"

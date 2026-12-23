@@ -93,6 +93,7 @@ let tests =
                 use reader =
                     reader
                         [
+                            "Bed", typeof<string>
                             "LogicalUnit", typeof<string>
                             "DischargeDate", typeof<DateTime>
                             "AdmissionDate", typeof<DateTime>
@@ -103,8 +104,18 @@ let tests =
                             "AdmissionId", typeof<int>
                         ]
                         [
-                            [ "Demo NICU"; discharged; admitted; birthDate; "Piet"; "Jansen"; "1234567"; 1 ]
-                            [ none; none; none; none; none; none; "1234567"; 2 ]
+                            [
+                                "12"
+                                "Demo NICU"
+                                discharged
+                                admitted
+                                birthDate
+                                "Piet"
+                                "Jansen"
+                                "1234567"
+                                1
+                            ]
+                            [ none; none; none; none; none; none; none; "1234567"; 2 ]
                         ]
 
                 let! rows = Sql.readRows Queries.admissions Sql.admissionRow reader CancellationToken.None
@@ -122,6 +133,7 @@ let tests =
                             AdmissionDate = Some admitted
                             DischargeDate = Some discharged
                             LogicalUnit = Some "Demo NICU"
+                            Bed = Some "12"
                         }
                         {
                             AdmissionId = 2
@@ -132,6 +144,7 @@ let tests =
                             AdmissionDate = None
                             DischargeDate = None
                             LogicalUnit = None
+                            Bed = None
                         }
                     ]
             }
@@ -144,6 +157,20 @@ let tests =
 
                 result
                 |> Expect.equal "the column" (Error "the activePatient query does not return: HospitalNumber")
+            }
+
+            testTask "an admissions query without the column Bed fails" {
+                use reader =
+                    Queries.admissions.Columns
+                    |> List.filter ((<>) "Bed")
+                    |> List.map (fun name -> name, typeof<string>)
+                    |> fun columns -> reader columns []
+
+                let! result =
+                    Sql.run (TimeSpan.FromSeconds 5.) (Sql.readRows Queries.admissions Sql.admissionRow reader)
+
+                result
+                |> Expect.equal "the column" (Error "the admissions query does not return: Bed")
             }
 
             test "a hospital number of a row is the requested one when it is the same without spaces" {

@@ -1063,9 +1063,10 @@ module PharmacyCommand =
         | PharmacyDocumentError.NoWeight -> PharmacyRefusal.NoWeight
 
 
-    /// Returns the user, the patient identity and the signed version of the session in the cookie. Refused when the
-    /// token is not the token of the session, when the session does not show the version with the id, or when the
-    /// version has no patient identity.
+    /// Returns the user, the patient identity, the bed and the signed version of the session in the cookie. The bed is
+    /// the bed of the latest EHR reading of the session, an empty string without a reading or without a bed. Refused
+    /// when the token is not the token of the session, when the session does not show the version with the id, or when
+    /// the version has no patient identity.
     let shownVersion (env: AppEnv) (cookie: SessionCookie) opened id =
         async {
             match cookie.read () with
@@ -1076,14 +1077,17 @@ module PharmacyCommand =
                     return Error PharmacyRefusal.InactiveTab
                 | SessionLookup.Found {
                                           User = Some user
+                                          EhrPatient = ehr
                                           Head = Some(StoredVersion.Readable(version, identity))
                                       } ->
                     return
                         if version.Id <> id then
                             Error PharmacyRefusal.NotTheShownVersion
                         else
+                            let bed = ehr |> Option.bind _.Bed |> Option.defaultValue ""
+
                             identity
-                            |> Option.map (fun identity -> user, identity, version)
+                            |> Option.map (fun identity -> user, identity, bed, version)
                             |> Result.requireSome PharmacyRefusal.NoPatientIdentity
                 | _ -> return Error PharmacyRefusal.NoSignedVersion
         }
@@ -1144,7 +1148,7 @@ module PharmacyCommand =
                 | PharmacyCommand.Preview(id, set, opened)
                 | PharmacyCommand.Send(id, set, _, opened) -> id, set |> toDocumentSet, opened
 
-            let! user, identity, version = versionId |> shownVersion env cookie opened
+            let! user, identity, bed, version = versionId |> shownVersion env cookie opened
 
             let rules = version.Plan.PatientData |> env.solutionRules
             let printedAt = env.utcNow () |> env.localTime
@@ -1155,7 +1159,7 @@ module PharmacyCommand =
             | PharmacyCommand.Preview _ ->
                 let! files =
                     printed
-                    |> PharmacySending.filesOf env.productLabel rules printedAt identity set
+                    |> PharmacySending.filesOf env.productLabel rules printedAt identity bed set
                     |> Result.mapError toRefusal
 
                 let pdfs =
@@ -1182,7 +1186,7 @@ module PharmacyCommand =
 
                         do!
                             printed
-                            |> PharmacySending.send env.pharmacy env.productLabel rules printedAt identity set
+                            |> PharmacySending.send env.pharmacy env.productLabel rules printedAt identity bed set
                             |> AsyncResult.mapError (fun error ->
                                 match error with
                                 | PharmacySending.SendError.NotCreated error -> error |> toRefusal

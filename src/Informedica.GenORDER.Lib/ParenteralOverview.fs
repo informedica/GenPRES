@@ -95,7 +95,8 @@ module ParenteralOverview =
     /// G-Standaard name of a product by its GPK. Refused with NoOrders for a plan without an order for the parenteral
     /// overview, with IncompleteOrders for an order that is not solved, and with MissingValue for an order without a
     /// value the overview needs.
-    let create productLabel printedAt identity versionNo prescriber signedAt (plan: OrderPlan) =
+    /// The bed is an empty string when it is not known.
+    let create productLabel printedAt identity bed versionNo prescriber signedAt (plan: OrderPlan) =
         result {
             let! orders =
                 plan
@@ -132,6 +133,7 @@ module ParenteralOverview =
                         productLabel
                         printedAt
                         identity
+                        bed
                         plan.PatientData
                         versionNo
                         prescriber
@@ -142,7 +144,7 @@ module ParenteralOverview =
                 {
                     Identity = identity
                     PatientData = plan.PatientData
-                    Bed = ""
+                    Bed = bed
                     Prescriber = prescriber
                     PrintedAt = printedAt
                     VersionNo = versionNo

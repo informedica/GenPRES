@@ -17,6 +17,8 @@ open Informedica.GenPRES.Server.Tests.PharmacySendingTests
 
 module Formulary = Informedica.GenPRES.Shared.Models.Formulary
 module StubAdapters = StubAdapterTests.StubAdapters
+module CorePatient = Informedica.GenCore.Lib.Patients.Patient
+module CorePatientData = Informedica.GenCore.Lib.Patients.PatientData
 
 
 let user = AgeOnRequestTests.prescriber
@@ -26,13 +28,18 @@ let user = AgeOnRequestTests.prescriber
 let token = Some(OpenedToken "opened-1")
 
 
+/// The EHR reading of the session: the patient of the cases in the bed of the cases.
+let ehrPatient =
+    { CorePatient.create (Some ProtocolCases.identity) CorePatientData.unknown with Bed = Some ProtocolCases.bed }
+
+
 /// The answer of the session port for an open session of the user, None for an anonymous session, on the head.
 let foundFor user head =
     SessionLookup.Found
         {
             User = user
             PatientId = Some ProtocolCases.identity.Id
-            EhrPatient = None
+            EhrPatient = Some ehrPatient
             OpenedToken = token
             KeyThumbprint = None
             Head = head
@@ -170,6 +177,39 @@ let pharmacyCommandTests =
                     |> List.map (_.Content >> readPdf >> snd)
                     |> (=) expected
                     |> Expect.isTrue "the pages that are sent"
+                }
+
+            for name, ehr in
+                [
+                    "without an EHR reading", None
+                    "with an EHR reading without a bed", Some { ehrPatient with Bed = None }
+                ] do
+                test $"a session %s{name} gives documents without a bed" {
+                    let lookup =
+                        match picuVersion.Value |> showing with
+                        | SessionLookup.Found session -> SessionLookup.Found { session with EhrPatient = ehr }
+                        | other -> other
+
+                    let expected =
+                        { picuVersion.Value with SignedAt = ProtocolCases.signedAt.AddHours 2.0 }
+                        |> PharmacySending.filesOf
+                            ProtocolCases.productLabel
+                            PicuCases.rulesC
+                            ProtocolCases.printedAt
+                            ProtocolCases.identity
+                            ""
+                            PharmacyDocumentSet.Picu
+                        |> Result.map (List.map (_.Content >> readPdf >> snd))
+
+                    match preview PharmacySet.Picu |> run (lookup |> envOf |> snd) with
+                    | PharmacyResponse.Preview(pdfs, _) ->
+                        pdfs
+                        |> Array.toList
+                        |> List.map (_.Content >> readPdf >> snd)
+                        |> Ok
+                        |> (=) expected
+                        |> Expect.isTrue "the pages of the preview"
+                    | other -> failtest $"expected a preview, got %A{other}"
                 }
 
             test "the solution rules are those of the patient of the version" {

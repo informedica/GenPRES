@@ -291,7 +291,7 @@ module PreparationProtocol =
 
     /// Makes the preparation protocol of a solved continuous medication order. The first component holds the
     /// substance, the other components are the diluent. Refused with MissingValue for the first value the order lacks.
-    let ofScenario productLabel printedAt identity patientData versionNo prescriber signedAt (sc: OrderScenario) =
+    let ofScenario productLabel printedAt identity bed patientData versionNo prescriber signedAt (sc: OrderScenario) =
         let ord = sc.Order
         let require what = PharmacyDocument.require sc.Name what
 
@@ -367,7 +367,7 @@ module PreparationProtocol =
                 {
                     Identity = identity
                     PatientData = patientData
-                    Bed = ""
+                    Bed = bed
                     Prescriber = prescriber
                     PrintedAt = printedAt
                     VersionNo = versionNo
@@ -404,9 +404,10 @@ module PreparationProtocol =
     /// signedAt. The productLabel lookup gives the G-Standaard name of a product by its GPK. Refused with NoOrders for
     /// a plan without continuous medication, with IncompleteOrders for an order that is not solved, and with
     /// MissingValue for an order without a value the protocol needs.
-    let create productLabel printedAt identity versionNo prescriber signedAt (plan: OrderPlan) =
+    /// The bed is an empty string when it is not known.
+    let create productLabel printedAt identity bed versionNo prescriber signedAt (plan: OrderPlan) =
         let ofScenario =
-            ofScenario productLabel printedAt identity plan.PatientData versionNo prescriber signedAt
+            ofScenario productLabel printedAt identity bed plan.PatientData versionNo prescriber signedAt
 
         plan
         |> PharmacyDocument.scenariosOf PharmacyDocumentKind.ContinuousMedication

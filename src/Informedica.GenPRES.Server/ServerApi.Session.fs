@@ -513,15 +513,17 @@ module Session =
         }
 
 
-    /// Compares two EHR readings of a patient without the calculated age and post-menstrual age, so a reading on
-    /// another day is not a change.
+    /// Compares two EHR readings of a patient without the calculated age and post-menstrual age, and without the bed,
+    /// so a reading on another day or in another bed is not a change.
     module Reads =
 
-        /// Whether two EHR reads hold the same data, leaving out the age and the post-menstrual age
-        /// each read calculated; the birthdate and the gestational age they come from are compared.
-        let sameDataApartFromAges (read: CorePatient option) (other: CorePatient option) =
-            let withoutAges (ehr: CorePatient) =
+        /// Whether two EHR reads hold the same data for the orders. The age and the post-menstrual age each read
+        /// calculated are left out; the birthdate and the gestational age they come from are compared. The bed is
+        /// left out, because no order depends on it.
+        let sameData (read: CorePatient option) (other: CorePatient option) =
+            let withoutAgesAndBed (ehr: CorePatient) =
                 { ehr with
+                    Bed = None
                     Data =
                         { ehr.Data with
                             Age = None
@@ -529,13 +531,13 @@ module Session =
                         }
                 }
 
-            (read |> Option.map withoutAges) = (other |> Option.map withoutAges)
+            (read |> Option.map withoutAgesAndBed) = (other |> Option.map withoutAgesAndBed)
 
 
         /// Whether a new EHR reading is a change: no reading, or other data than the reading the session
         /// opened on. For a session that opened without a reading, every reading is a change.
         let changed (opened: CorePatient option) (current: CorePatient option) =
-            current.IsNone || not (sameDataApartFromAges current opened)
+            current.IsNone || not (sameData current opened)
 
 
         /// Returns the notice of the session that the token names, when the notice was given for the
@@ -545,7 +547,7 @@ module Session =
             |> Option.bind (fun token ->
                 notices
                 |> Map.tryFind sid
-                |> Option.filter (fun n -> n.Nonce = token && sameDataApartFromAges n.EhrPatient current)
+                |> Option.filter (fun n -> n.Nonce = token && sameData n.EhrPatient current)
             )
 
 

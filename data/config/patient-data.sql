@@ -7,9 +7,10 @@
 -- patient-data.json.
 
 -- name: admissions
--- Every admission of the hospital number @hn. AdmissionId is an int.
+-- Every admission of the hospital number @hn. AdmissionId is an int. Bed is the name of the bed, null when it is not
+-- known.
 SELECT a.Id AS AdmissionId, a.HospitalNumber, a.LastName, a.FirstName, a.BirthDate,
-       a.Admitted AS AdmissionDate, a.Discharged AS DischargeDate, a.Ward AS LogicalUnit
+       a.Admitted AS AdmissionDate, a.Discharged AS DischargeDate, a.Ward AS LogicalUnit, a.Bed
 FROM {schema}.DemoAdmissions a
 WHERE a.HospitalNumber = @hn
 

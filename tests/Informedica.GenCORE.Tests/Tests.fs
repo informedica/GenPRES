@@ -2049,11 +2049,24 @@ module Tests =
                                 }
 
                                 test "a patient reads back from its Dto, identified or anonymous" {
-                                    for pat in [ identified; Patient.create None complete; Patient.unknown ] do
+                                    for pat in
+                                        [
+                                            identified
+                                            { identified with Bed = Some "12" }
+                                            Patient.create None complete
+                                            Patient.unknown
+                                        ] do
                                         pat
                                         |> Patient.Dto.toDto
                                         |> Patient.Dto.fromDto readAt None
                                         |> Expect.equal "the same patient" (Ok pat)
+                                }
+
+                                test "the ages at another date keep the bed" {
+                                    { identified with Bed = Some "12" }
+                                    |> Patient.atDate later
+                                    |> _.Bed
+                                    |> Expect.equal "the same bed" (Some "12")
                                 }
 
                                 test "patient data that does not parse is an error" {

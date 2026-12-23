@@ -77,7 +77,7 @@ let picuTpnPdfTests =
                         ]
                         [ 0, "D.D."; 1, "17 september 2026"; 3, "1234567" ]
                         [ 0, "Afdeling"; 1, "PICU"; 3, "Test, Baby" ]
-                        [ 0, "Bed"; 3, "10-09-2026" ]
+                        [ 0, "Bed"; 1, "NEO 12"; 3, "10-09-2026" ]
                         [ 0, "Arts"; 1, "Dr. Test"; 3, "Gewicht: 10 kg" ]
                         [ (0, "Zoemer") ]
                     ]

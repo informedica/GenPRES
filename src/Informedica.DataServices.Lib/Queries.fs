@@ -60,6 +60,7 @@ module Queries =
                     "AdmissionDate"
                     "DischargeDate"
                     "LogicalUnit"
+                    "Bed"
                 ]
         }
 

@@ -19,8 +19,9 @@ module PharmacySending =
 
     /// Makes the PDF files of the document set for a signed version. The preparation protocols of the NICU set are
     /// numbered in the order of the plan. Only the NICU set uses productLabel and only the PICU set uses rules, the
-    /// solution rules for the patient. Returns an error when a document cannot be made.
-    let filesOf productLabel rules printedAt identity set (version: OrderPlanVersion) =
+    /// solution rules for the patient. The bed is an empty string when it is not known. Returns an error when a
+    /// document cannot be made.
+    let filesOf productLabel rules printedAt identity bed set (version: OrderPlanVersion) =
         match set with
         | PharmacyDocumentSet.Nicu ->
             version.Plan
@@ -28,6 +29,7 @@ module PharmacySending =
                 productLabel
                 printedAt
                 identity
+                bed
                 version.No
                 version.SignedBy.DisplayName
                 version.SignedAt
@@ -47,7 +49,7 @@ module PharmacySending =
             )
         | PharmacyDocumentSet.Picu ->
             version.Plan
-            |> PicuTpn.create rules printedAt identity version.No version.SignedBy.DisplayName version.SignedAt
+            |> PicuTpn.create rules printedAt identity bed version.No version.SignedBy.DisplayName version.SignedAt
             |> Result.map (fun letter ->
                 [
                     {
@@ -70,11 +72,11 @@ module PharmacySending =
 
     /// Sends the documents of the set for a signed version as a single message through the port. When a document cannot
     /// be made, nothing is sent.
-    let send port productLabel rules printedAt identity set version =
+    let send port productLabel rules printedAt identity bed set version =
         asyncResult {
             let! files =
                 version
-                |> filesOf productLabel rules printedAt identity set
+                |> filesOf productLabel rules printedAt identity bed set
                 |> Result.mapError SendError.NotCreated
 
             return!

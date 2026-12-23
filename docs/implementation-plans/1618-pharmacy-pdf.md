@@ -102,7 +102,7 @@ The user decided these on 2026-12-22.
 
 Each step is one pull request with its tests, and a step starts after the pull request of the step before it is merged.
 The line counts are the added and changed lines of shipped code under `src/`, without comments, taken from the
-prototype; steps 13, 14, 16 and 17 are not in the prototype and are estimated after their script. The code is ported by
+prototype; steps 13, 14, 16 and 17 are not in the prototype and are counted after their script. The code is ported by
 hand, edit by edit; the prototype is read, never merged or copied. `dotnet run servertests` runs in full before each
 pull request.
 
@@ -127,7 +127,7 @@ tests the content only, and the render check of the same cases moves to the PDF 
 | 14 | The pharmacy machine in the lanes, the client and the trail (Client.Core) | 130 | |
 | 15 | The pharmacy dialog | 270 | #1559 |
 | 16 | The dose warnings on the preparation protocol | 68 | |
-| 17 | The bed from the EHR | after the prototype | #1618 |
+| 17 | The bed from the EHR | 61 | #1618 |
 
 ### Step 1: preparation text, shelf life and storage condition on the order scenario (GenFORM, GenORDER, Shared)
 
@@ -508,10 +508,26 @@ the browser prints it.
   a concentration above and below its limits, each notice alone and all together, and the red texts and the number of
   pages of the PDF.
 
-### Step 17: the bed from the EHR
+### Step 17: the bed from the EHR (GenCORE, DataServices, GenORDER, server)
 
-Size estimated after the prototype. Not in the prototype. Step 17 closes #1618.
+61 lines. Not in the prototype. Step 17 closes #1618.
 
-- The bed of the patient read from the EHR at launch, added to the patient data, and printed on the letters, where the
-  bed is empty today.
-- Where the bed is kept is decided when this step is prototyped.
+The user decided on 2026-12-23:
+
+- The bed is the field `Bed` of the GenCORE `Patient`, next to the identity and the patient data. It is stored with the
+  EHR reading, so the API, the client and the database schema do not change.
+- The documents print the bed of the latest EHR reading of the session: at the launch, a refresh or the signing. The bed
+  is empty without a reading or without a bed.
+- A change of only the bed gives no data notice at the signing, because no order depends on the bed.
+- The `admissions` query must return the column `Bed`, which may be null. An installation adds the column to its own
+  `patient-data.sql`; without it the read of the EHR patient fails and a session opens without EHR data.
+
+The code:
+
+- `Mapping.bed` in DataServices gives the bed of the current admission, without the spaces around it.
+- `Session.Reads.sameData` replaces `sameDataApartFromAges` and leaves out the bed as well as the ages.
+- `PreparationProtocol.create`, `ParenteralOverview.create` and `PicuTpn.create` take the bed after the identity.
+- The test patients of the stub EHR are in the beds "NEO 1" and "ICK 1".
+- Tests: the bed in the JSON and in JSON stored without the field, the column of the query, a blank bed, the bed of the
+  current admission, a challenge and an accepted notice after a move to another bed, the bed of the session after the
+  signing, and the bed on the prints.
