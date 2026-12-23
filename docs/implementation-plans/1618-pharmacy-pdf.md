@@ -126,7 +126,7 @@ tests the content only, and the render check of the same cases moves to the PDF 
 | 13 | The state machine of the pharmacy dialog (Client.Core) | 315 | |
 | 14 | The pharmacy machine in the lanes, the client and the trail (Client.Core) | 130 | |
 | 15 | The pharmacy dialog | 270 | #1559 |
-| 16 | The dose warnings on the preparation protocol | after the script | |
+| 16 | The dose warnings on the preparation protocol | 68 | |
 | 17 | The bed from the EHR | after the prototype | #1618 |
 
 ### Step 1: preparation text, shelf life and storage condition on the order scenario (GenFORM, GenORDER, Shared)
@@ -489,11 +489,24 @@ the browser prints it.
 
 ### Step 16: the dose warnings on the preparation protocol (GenORDER, server)
 
-Size estimated after the script. Not in the prototype.
+68 lines. Not in the prototype.
 
-- The notice of the GenPRES order on the preparation protocol, printed in red bold next to "Aantal spuiten", as the
-  AfsprakenProgramma does.
-- Written and tested in a script first, and migrated after the user's review.
+- `ProtocolWarning` and `ProtocolDocument.Warnings` in `PreparationProtocol`: the reasons for the pharmacist to check
+  the order, printed in red bold next to "Aantal spuiten", as the AfsprakenProgramma does. The user decided on
+  2026-12-23 which warnings are printed:
+  - "Te hoge dosering" when the dose is above a maximum of the dose rule, per kg or for the whole patient, and
+    "Afwijkende dosering" when it is below a minimum;
+  - "Onjuiste concentratie" when the concentration in the syringe is outside the limits of the solution rule. A substance
+    quantity or a syringe volume outside its limits gives no warning;
+  - the notices of the order: not calculated on the current patient data, the rules no longer apply, and not preparable
+    with the divisibility of the product.
+- The dose of the product, and the dose and the concentration of every substance in it, are checked. A pump rate outside
+  the drip rate of the solution rule gives no warning, because it is not a dose.
+- `PreparationProtocolPdf.warningText` holds the texts, and `PreparationProtocolPdf.addSyringes` prints each warning on
+  a line of its own.
+- Tests: a dose at and just past each limit, a dose for the whole patient, a dose of the product, a second substance,
+  a concentration above and below its limits, each notice alone and all together, and the red texts and the number of
+  pages of the PDF.
 
 ### Step 17: the bed from the EHR
 

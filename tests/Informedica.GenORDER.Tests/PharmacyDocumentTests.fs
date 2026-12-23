@@ -12,6 +12,8 @@ open Expecto.Flip
 
 module Fixtures = OrderPlanTests.Fixtures
 
+type ProtocolWarning = PreparationProtocol.ProtocolWarning
+
 
 /// A product of morphine 1 mg/mL with the GPK.
 let morphineProduct gpk : ComponentProduct =
@@ -860,6 +862,231 @@ let protocolContentTests =
                     "the incomplete order"
                     (PharmacyDocumentError.IncompleteOrders [| Fixtures.infusion.Value.Name |]
                      |> Error)
+            }
+        ]
+
+
+/// Orders outside the limits of their rules.
+module WarningCases =
+
+    open Informedica.GenCore.Lib.Ranges
+
+
+    /// Returns the warnings of a scenario; the first component of its order is the product.
+    let warningsOf (sc: OrderScenario) =
+        sc |> PreparationProtocol.warningsOf sc.Order.Orderable.Components.Head
+
+
+    /// Changes the dose rate of a scenario with a number of steps, as the order dialog does.
+    let stepRate cmd steps (sc: OrderScenario) =
+        { sc with Order = sc.Order |> run (fun o -> ChangeProperty(o, cmd (steps, false))) }
+
+
+    /// Returns the solved morphine infusion of 0,2 mg/mL with the limits of a rule that is changed by f, as after new
+    /// patient data.
+    let withLimitsOf f =
+        let current =
+            Scenarios.morfCont
+            |> f
+            |> Medication.toOrder Scenarios.testStart
+            |> Result.defaultWith (fun e -> failtest $"no order: %A{e}")
+
+        let sc = solvedInfusion.Value
+        { sc with Order = sc.Order |> Order.withDefinedLimitsOf current |> run SolveOrder }
+
+
+    /// Returns the solved morphine infusion with the limits minMax on the concentration of the morphine.
+    let withConcentrationLimits minMax =
+        withLimitsOf (
+            Scenarios.mapSubstances
+                "morfine"
+                (fun sub ->
+                    { sub with Dilution = sub.Dilution |> Option.map (fun d -> { d with Concentration = minMax }) }
+                )
+        )
+
+
+    /// Returns the solved morphine infusion with the limits minMax on the dose rate of the product.
+    let withProductRateLimits minMax =
+        withLimitsOf (
+            Scenarios.mapComponent
+                "morfine"
+                (fun c ->
+                    { c with
+                        Dose =
+                            { DoseLimit.limit with
+                                DoseLimitTarget = ComponentLimitTarget "morfine"
+                                Rate = minMax
+                            }
+                            |> Some
+                    }
+                )
+        )
+
+
+    /// Returns limits with only the minimum br in the unit u.
+    let minimumIn u br =
+        { MinMax.empty with Min = br |> ValueUnit.singleWithUnit u |> Limit.inclusive |> Some }
+
+
+    /// Returns limits with only the maximum br in the unit u.
+    let maximumIn u br =
+        { MinMax.empty with Max = br |> ValueUnit.singleWithUnit u |> Limit.inclusive |> Some }
+
+
+    let mgPerML = Units.Mass.milliGram |> ValueUnit.per Units.Volume.milliLiter
+    let mLPerHour = Units.Volume.milliLiter |> ValueUnit.per Units.Time.hour
+
+
+    /// The solved morphine infusion of 0,2 mg/mL with a maximum of 0,1 mg/mL.
+    let tooConcentrated = lazy (1N / 10N |> maximumIn mgPerML |> withConcentrationLimits)
+
+
+[<Tests>]
+let warningTests =
+    testList
+        "PreparationProtocol.warningsOf"
+        [
+            for case in ProtocolCases.cases do
+                test $"%s{case.Generic} with %s{case.DoseText} has no warnings" {
+                    case
+                    |> ProtocolCases.scenarioOf
+                    |> WarningCases.warningsOf
+                    |> Expect.equal "none" []
+                }
+
+            // The dose is 25,7 microg/kg/hour and the limits are 10 to 40; a step is 1,43 microg/kg/hour.
+            for name, cmd, steps, expected in
+                [
+                    "at the maximum per kg", IncreaseOrderableDoseRate, 10, []
+                    "above the maximum per kg", IncreaseOrderableDoseRate, 11, [ ProtocolWarning.DoseTooHigh ]
+                    "at the minimum per kg", DecreaseOrderableDoseRate, 11, []
+                    "below the minimum per kg", DecreaseOrderableDoseRate, 12, [ ProtocolWarning.DoseTooLow ]
+                ] do
+                test $"a dose %s{name}" {
+                    let sc = solvedInfusion.Value |> WarningCases.stepRate cmd steps
+                    sc.Order |> Order.isSolved |> Expect.isTrue "the order is solved"
+                    sc |> WarningCases.warningsOf |> Expect.equal "the warnings" expected
+                }
+
+            test "a dose above the maximum for the whole patient" {
+                ProtocolCases.cases
+                |> List.find _.Dose.IsRate
+                |> ProtocolCases.scenarioOf
+                |> WarningCases.stepRate IncreaseOrderableDoseRate 1
+                |> WarningCases.warningsOf
+                |> Expect.equal "too high" [ ProtocolWarning.DoseTooHigh ]
+            }
+
+            test "the dose of the second substance of the product counts" {
+                let items (sc: OrderScenario) = sc.Order.Orderable.Components.Head.Items
+                let sc = solvedInfusion.Value
+                let tooHigh = sc |> WarningCases.stepRate IncreaseOrderableDoseRate 11 |> items
+
+                sc
+                |> PreparationProtocol.warningsOf
+                    { sc.Order.Orderable.Components.Head with Items = (sc |> items) @ tooHigh }
+                |> Expect.equal "too high" [ ProtocolWarning.DoseTooHigh ]
+            }
+
+            for name, limits, expected in
+                [
+                    "above the maximum",
+                    1N / 1000N |> WarningCases.maximumIn WarningCases.mLPerHour,
+                    ProtocolWarning.DoseTooHigh
+
+                    "below the minimum",
+                    1000N |> WarningCases.minimumIn WarningCases.mLPerHour,
+                    ProtocolWarning.DoseTooLow
+                ] do
+                test $"a dose of the product %s{name}" {
+                    let sc = WarningCases.withProductRateLimits limits
+                    sc.Order |> Order.isSolved |> Expect.isTrue "the order is solved"
+                    sc |> WarningCases.warningsOf |> Expect.equal "the dose" [ expected ]
+                }
+
+            test "a concentration below the minimum of the solution rule" {
+                let sc =
+                    3N / 10N
+                    |> WarningCases.minimumIn WarningCases.mgPerML
+                    |> WarningCases.withConcentrationLimits
+
+                sc.Order |> Order.isSolved |> Expect.isTrue "the order is solved"
+
+                sc
+                |> WarningCases.warningsOf
+                |> Expect.equal "the concentration" [ ProtocolWarning.ConcentrationOutsideLimits ]
+            }
+
+            test "the concentration of the second substance of the product counts" {
+                let items (sc: OrderScenario) = sc.Order.Orderable.Components.Head.Items
+                let sc = solvedInfusion.Value
+
+                sc
+                |> PreparationProtocol.warningsOf
+                    { sc.Order.Orderable.Components.Head with
+                        Items = (sc |> items) @ (WarningCases.tooConcentrated.Value |> items)
+                    }
+                |> Expect.equal "the concentration" [ ProtocolWarning.ConcentrationOutsideLimits ]
+            }
+
+            for name, withNotice, expected in
+                [
+                    "not recalculated",
+                    (fun (sc: OrderScenario) -> { sc with NotRecalculated = true }),
+                    ProtocolWarning.NotRecalculated
+
+                    "rules that no longer apply",
+                    (fun (sc: OrderScenario) -> { sc with RulesNoLongerApply = true }),
+                    ProtocolWarning.RulesNoLongerApply
+
+                    "an order that fits only without the divisibility",
+                    (fun (sc: OrderScenario) -> { sc with FitsOnlyWithoutDivisible = true }),
+                    ProtocolWarning.NotPreparable
+                ] do
+                test $"only the notice of %s{name}" {
+                    solvedInfusion.Value
+                    |> withNotice
+                    |> WarningCases.warningsOf
+                    |> Expect.equal "the notice" [ expected ]
+                }
+
+            test "a concentration above the maximum of the solution rule" {
+                WarningCases.tooConcentrated.Value.Order
+                |> Order.isSolved
+                |> Expect.isTrue "the order is solved"
+
+                WarningCases.tooConcentrated.Value
+                |> WarningCases.warningsOf
+                |> Expect.equal "the concentration" [ ProtocolWarning.ConcentrationOutsideLimits ]
+            }
+
+            test "the notices of the scenario come after the dose and the concentration" {
+                { (WarningCases.tooConcentrated.Value
+                   |> WarningCases.stepRate IncreaseOrderableDoseRate 11) with
+                    NotRecalculated = true
+                    RulesNoLongerApply = true
+                    FitsOnlyWithoutDivisible = true
+                }
+                |> WarningCases.warningsOf
+                |> Expect.equal
+                    "every warning"
+                    [
+                        ProtocolWarning.DoseTooHigh
+                        ProtocolWarning.ConcentrationOutsideLimits
+                        ProtocolWarning.NotRecalculated
+                        ProtocolWarning.RulesNoLongerApply
+                        ProtocolWarning.NotPreparable
+                    ]
+            }
+
+            test "the warnings are on the preparation protocol" {
+                match
+                    [ solvedInfusion.Value |> WarningCases.stepRate IncreaseOrderableDoseRate 11 ]
+                    |> ProtocolCases.create
+                with
+                | Ok [| doc |] -> doc.Warnings |> Expect.equal "the dose" [ ProtocolWarning.DoseTooHigh ]
+                | other -> failtest $"expected one protocol, got %A{other}"
             }
         ]
 

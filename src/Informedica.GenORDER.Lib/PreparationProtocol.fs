@@ -17,6 +17,7 @@ module PreparationProtocol =
     module VariableName = Informedica.GenSolver.Lib.Variable.Name
     module Minimum = Informedica.GenSolver.Lib.Variable.ValueRange.Minimum
     module Maximum = Informedica.GenSolver.Lib.Variable.ValueRange.Maximum
+    module ValueRange = Informedica.GenSolver.Lib.Variable.ValueRange
 
 
     /// A part of a preparation text on the preparation protocol: a line of text, or a step of the bulleted list.
@@ -46,6 +47,23 @@ module PreparationProtocol =
             /// The expiry with the storage condition, such as "Exp: 18-09-26 22:00 KT".
             Expiry: string
         }
+
+
+    /// A reason for the pharmacist to check the order before the syringe is prepared.
+    [<RequireQualifiedAccess>]
+    type ProtocolWarning =
+        /// The dose of a substance or of the product is above the maximum of the dose rule.
+        | DoseTooHigh
+        /// The dose of a substance or of the product is below the minimum of the dose rule.
+        | DoseTooLow
+        /// The concentration of a substance in the syringe is outside the limits of the solution rule.
+        | ConcentrationOutsideLimits
+        /// The order is not calculated for the current patient data.
+        | NotRecalculated
+        /// The rules the order is made with no longer apply to the patient.
+        | RulesNoLongerApply
+        /// The order cannot be prepared with the divisibility of the product.
+        | NotPreparable
 
 
     /// The content of a NICU preparation protocol: the preparation of a single continuous medication order in a
@@ -101,6 +119,8 @@ module PreparationProtocol =
             /// The number of syringes for 24 hours: 24 hours times the rate divided by the volume, rounded up, at
             /// least 1.
             Syringes: int
+            /// The warnings that are printed next to the number of syringes; empty for an order within its rules.
+            Warnings: ProtocolWarning list
             /// The preparation instructions of the solution rule.
             PreparationText: string
             /// The time the prepared syringe expires: the time the document is made plus the shelf life; None
@@ -170,6 +190,54 @@ module PreparationProtocol =
             |> BigRational.ToInt32
             |> Some
         | _ -> None
+
+
+    /// Returns whether the highest value of an order variable is above the maximum of its constraints; false without
+    /// a value or a maximum.
+    let isAboveMax ovar =
+        Option.map2
+            Maximum.maxGTmax
+            (ovar |> OrderVariable.getConstraints |> Constraints.getMax)
+            (ovar.Variable.Values |> ValueRange.getMax)
+        |> Option.defaultValue false
+
+
+    /// Returns the warnings of an order. Checks the dose of the product, and the dose and the concentration of every
+    /// substance in the product, and adds the notices of the scenario.
+    let warningsOf (product: Component) (sc: OrderScenario) =
+        let isOutside = OrderVariable.isWithinConstraints false >> not
+
+        let doses =
+            product.Dose :: (product.Items |> List.map _.Dose)
+            |> List.collect (fun dose ->
+                [
+                    dose.Rate |> OrderVariable.Rate.toOrdVar
+                    dose.RateAdjust |> OrderVariable.RateAdjust.toOrdVar
+                ]
+            )
+
+        let concentrations =
+            product.Items
+            |> List.map (_.OrderableConcentration >> OrderVariable.Concentration.toOrdVar)
+
+        [
+            if doses |> List.exists isAboveMax then
+                ProtocolWarning.DoseTooHigh
+            elif doses |> List.exists isOutside then
+                ProtocolWarning.DoseTooLow
+
+            if concentrations |> List.exists isOutside then
+                ProtocolWarning.ConcentrationOutsideLimits
+
+            if sc.NotRecalculated then
+                ProtocolWarning.NotRecalculated
+
+            if sc.RulesNoLongerApply then
+                ProtocolWarning.RulesNoLongerApply
+
+            if sc.FitsOnlyWithoutDivisible then
+                ProtocolWarning.NotPreparable
+        ]
 
 
     /// Returns the diluent volume of the preparation: the syringe volume less the product volume.
@@ -319,6 +387,7 @@ module PreparationProtocol =
                     Product = product |> productNameOf productLabel
                     DiluentProduct = diluents |> List.map (productNameOf productLabel) |> String.concat " + "
                     Syringes = syringes
+                    Warnings = sc |> warningsOf product
                     PreparationText = sc.PreparationText
                     ExpiresAt =
                         sc.ShelfLife

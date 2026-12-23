@@ -415,3 +415,114 @@ let fontResolverTests =
                     |> Expect.equal "a TrueType font" [| 0uy; 1uy; 0uy; 0uy |]
                 }
         ]
+
+
+/// Every warning that can be on one protocol, in the order they are printed.
+let allWarnings =
+    [
+        ProtocolWarning.DoseTooHigh
+        ProtocolWarning.ConcentrationOutsideLimits
+        ProtocolWarning.NotRecalculated
+        ProtocolWarning.RulesNoLongerApply
+        ProtocolWarning.NotPreparable
+    ]
+
+
+/// Returns the paragraph with the number of syringes.
+let syringesParagraph (document: Document) =
+    document.LastSection.Elements
+    |> Seq.cast<obj>
+    |> Seq.pick (
+        function
+        | :? Paragraph as p when
+            p.Elements
+            |> Seq.cast<obj>
+            |> Seq.exists (
+                function
+                | :? Text as text -> text.Content.StartsWith "Aantal spuiten"
+                | _ -> false
+            )
+            ->
+            Some p
+        | _ -> None
+    )
+
+
+/// Returns the texts of a paragraph that are printed in red.
+let redTextsOf (p: Paragraph) =
+    p.Elements
+    |> Seq.cast<obj>
+    |> Seq.choose (
+        function
+        | :? FormattedText as text when text.Font.Color = Colors.Red ->
+            text.Elements
+            |> Seq.cast<obj>
+            |> Seq.map (
+                function
+                | :? Text as t -> t.Content
+                | :? Character -> " "
+                | other -> failtest $"unexpected %A{other}"
+            )
+            |> String.concat ""
+            |> Some
+        | _ -> None
+    )
+    |> Seq.toList
+
+
+[<Tests>]
+let warningPdfTests =
+    testList
+        "PreparationProtocolPdf warnings"
+        [
+            test "the warnings are printed in red bold next to the number of syringes" {
+                let p =
+                    { alprostadil.Value with Warnings = allWarnings }
+                    |> PreparationProtocolPdf.toMigraDoc
+                    |> syringesParagraph
+
+                p.Format.Font.Bold |> Expect.isTrue "bold"
+
+                p
+                |> redTextsOf
+                |> Expect.equal
+                    "the texts"
+                    [
+                        "N.B. Te hoge dosering!"
+                        "N.B. Onjuiste concentratie!"
+                        "N.B. Niet berekend op de huidige patiëntgegevens!"
+                        "N.B. De regels gelden niet meer voor deze order!"
+                        "N.B. Niet te bereiden met de deelbaarheid van het product!"
+                    ]
+            }
+
+            for warning, text in
+                [
+                    ProtocolWarning.DoseTooHigh, "N.B. Te hoge dosering!"
+                    ProtocolWarning.DoseTooLow, "N.B. Afwijkende dosering!"
+                    ProtocolWarning.ConcentrationOutsideLimits, "N.B. Onjuiste concentratie!"
+                    ProtocolWarning.NotRecalculated, "N.B. Niet berekend op de huidige patiëntgegevens!"
+                    ProtocolWarning.RulesNoLongerApply, "N.B. De regels gelden niet meer voor deze order!"
+                    ProtocolWarning.NotPreparable, "N.B. Niet te bereiden met de deelbaarheid van het product!"
+                ] do
+                test $"the text of %A{warning}" {
+                    warning |> PreparationProtocolPdf.warningText |> Expect.equal "the text" text
+                }
+
+            test "a protocol without warnings prints nothing in red" {
+                alprostadil.Value
+                |> PreparationProtocolPdf.toMigraDoc
+                |> syringesParagraph
+                |> redTextsOf
+                |> Expect.equal "nothing" []
+            }
+
+            test "a protocol with a long preparation text and every warning stays on a single page" {
+                { withSteps 16 with Warnings = allWarnings }
+                |> PreparationProtocolPdf.render
+                |> readPdf
+                |> snd
+                |> List.length
+                |> Expect.equal "pages" 1
+            }
+        ]

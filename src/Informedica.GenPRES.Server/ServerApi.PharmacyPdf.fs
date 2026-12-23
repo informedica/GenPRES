@@ -406,7 +406,40 @@ module PreparationProtocolPdf =
         format p
 
 
-    /// Adds the number of syringes, the preparation text in the font size textSize, and the signature.
+    /// Returns the text of a warning on the preparation protocol.
+    let warningText warning =
+        match warning with
+        | PreparationProtocol.ProtocolWarning.DoseTooHigh -> "N.B. Te hoge dosering!"
+        | PreparationProtocol.ProtocolWarning.DoseTooLow -> "N.B. Afwijkende dosering!"
+        | PreparationProtocol.ProtocolWarning.ConcentrationOutsideLimits -> "N.B. Onjuiste concentratie!"
+        | PreparationProtocol.ProtocolWarning.NotRecalculated -> "N.B. Niet berekend op de huidige patiëntgegevens!"
+        | PreparationProtocol.ProtocolWarning.RulesNoLongerApply -> "N.B. De regels gelden niet meer voor deze order!"
+        | PreparationProtocol.ProtocolWarning.NotPreparable ->
+            "N.B. Niet te bereiden met de deelbaarheid van het product!"
+
+
+    /// Adds the number of syringes with the warnings in red next to it, each warning on a line of its own.
+    let addSyringes (doc: PreparationProtocol.ProtocolDocument) section =
+        // The warnings start at column F, as on the print of the AfsprakenProgramma.
+        let indent = columns |> Array.take 5 |> Array.sum |> mm
+
+        let format (p: Paragraph) =
+            bold p
+            p.Format.LeftIndent <- indent
+            p.Format.FirstLineIndent <- mm columns[0] - indent
+            p.Format.TabStops.AddTabStop indent |> ignore
+
+            doc.Warnings
+            |> List.iteri (fun i warning ->
+                if i = 0 then p.AddTab() else p.AddLineBreak()
+
+                p.AddFormattedText(warning |> warningText).Font.Color <- Colors.Red
+            )
+
+        section |> addLine format 3.0 $"Aantal spuiten: %i{doc.Syringes}"
+
+
+    /// Adds the number of syringes with the warnings, the preparation text in the font size textSize, and the signature.
     let addPreparation textSize (doc: PreparationProtocol.ProtocolDocument) section =
         // The second line of a step starts below the text of the first line, not below the bullet.
         let step (p: Paragraph) =
@@ -415,7 +448,7 @@ module PreparationProtocolPdf =
             p.Format.FirstLineIndent <- mm -4.0
             p.Format.TabStops.AddTabStop p.Format.LeftIndent |> ignore
 
-        section |> addLine bold 3.0 $"Aantal spuiten: %i{doc.Syringes}"
+        section |> addSyringes doc
         section |> addLine bold 1.5 "Bereidingstekst"
 
         for part in doc.PreparationText |> PreparationProtocol.preparationParts do
