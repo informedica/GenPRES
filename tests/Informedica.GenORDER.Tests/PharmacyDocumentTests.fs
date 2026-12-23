@@ -695,12 +695,16 @@ module ProtocolCases =
         |> PatientIdentity.create "1234567" "Test, Baby"
 
 
+    /// The bed of the patient of the cases.
+    let bed = "NEO 12"
+
+
     /// Makes the preparation protocols of the order plan with the scenarios as medication orders.
     let create scenarios =
         scenarios
         |> List.map (fun sc -> OrderCategory.Medication, sc)
         |> planOf
-        |> PreparationProtocol.create productLabel printedAt identity 1 "Dr. Test" signedAt
+        |> PreparationProtocol.create productLabel printedAt identity bed 1 "Dr. Test" signedAt
 
 
 [<Tests>]
@@ -774,7 +778,7 @@ let protocolContentTests =
                         "the label"
                         {
                             Date = "17-9-2026"
-                            Bed = ""
+                            Bed = "NEO 12"
                             Patient = "Test, Baby 1234567"
                             Substance = "alprostadil 0,1 mg"
                             Volume = "in 24 ml glucose 10%"
@@ -1332,6 +1336,7 @@ module OverviewCases =
             ProtocolCases.productLabel
             ProtocolCases.printedAt
             ProtocolCases.identity
+            ProtocolCases.bed
             1
             "Dr. Test"
             ProtocolCases.signedAt
@@ -1910,6 +1915,7 @@ module LetterCases =
             PicuCases.rulesC
             ProtocolCases.printedAt
             ProtocolCases.identity
+            ProtocolCases.bed
             1
             "Dr. Test"
             ProtocolCases.signedAt

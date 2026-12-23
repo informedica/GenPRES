@@ -122,6 +122,7 @@ module Sql =
             AdmissionDate = opt r "AdmissionDate"
             DischargeDate = opt r "DischargeDate"
             LogicalUnit = opt r "LogicalUnit"
+            Bed = opt r "Bed"
         }
 
 

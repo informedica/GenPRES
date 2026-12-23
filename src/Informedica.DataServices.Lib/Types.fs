@@ -48,7 +48,7 @@ type SourceSchemas =
     }
 
 
-/// One admission of a patient, with the name of its logical unit.
+/// One admission of a patient, with the names of its logical unit and its bed.
 type AdmissionRow =
     {
         /// The id of the admission in the source.
@@ -67,6 +67,8 @@ type AdmissionRow =
         DischargeDate: DateTime option
         /// The name of the logical unit (the ward) of the admission.
         LogicalUnit: string option
+        /// The name of the bed of the admission.
+        Bed: string option
     }
 
 

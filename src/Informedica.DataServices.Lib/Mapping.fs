@@ -276,6 +276,11 @@ module Mapping =
             |> Option.defaultValue (lu.Trim() |> Department.otherDepartment)
 
 
+    /// The name of the bed of an admission, trimmed; None without a bed or with a blank name.
+    let bed (adm: AdmissionRow) =
+        adm.Bed |> Option.map _.Trim() |> Option.filter (String.IsNullOrEmpty >> not)
+
+
     /// The full name: the first name and the last name, trimmed; either may be missing or blank.
     let fullName (firstName: string option) lastName =
         [ firstName; lastName ]
@@ -418,8 +423,9 @@ module Mapping =
         |> Option.defaultValue UnknownGender
 
 
-    /// Maps the record of a hospital number to a patient with its ages at now. The patient id is the hospital number
-    /// GenPRES was launched with. Diagnoses, accesses and the renal function are not read: the user enters them.
+    /// Maps the record of a hospital number to a patient with its ages at now and the bed of the current admission.
+    /// The patient id is the hospital number GenPRES was launched with. Diagnoses, accesses and the renal function are
+    /// not read: the user enters them.
     let toPatient settings (now: DateTime) (patientId: string) (record: SourceRecord) =
         match record.Admissions |> currentAdmission with
         | None -> Error MappingError.NoAdmission
@@ -434,13 +440,15 @@ module Mapping =
                     PatientIdentity.create patientId (fullName adm.FirstName adm.LastName) (BirthDate.fromDate bd)
                     |> Some
 
-                PatientData.create
-                    (department settings adm.LogicalUnit)
-                    [||]
-                    (gender settings record.Signals)
-                    None
-                    (weight ids record.Signals)
-                    (height ids record.Signals)
-                    (gestationalAge ids record.Signals)
-                |> Patient.createAt now identity
-                |> Ok
+                let patient =
+                    PatientData.create
+                        (department settings adm.LogicalUnit)
+                        [||]
+                        (gender settings record.Signals)
+                        None
+                        (weight ids record.Signals)
+                        (height ids record.Signals)
+                        (gestationalAge ids record.Signals)
+                    |> Patient.createAt now identity
+
+                Ok { patient with Bed = adm |> bed }

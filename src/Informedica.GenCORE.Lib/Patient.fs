@@ -366,7 +366,7 @@ type PatientIdentity =
     }
 
 
-/// Every patient characteristic except the identity.
+/// Every patient characteristic except the identity and the bed.
 type PatientData =
     {
         /// The location of the patient, with the name the rules use.
@@ -455,14 +455,16 @@ type PatientDataEdit =
     | SetMarkedAdult of bool
 
 
-/// The patient: the identity of an identified patient and the patient data. An anonymous patient
-/// has no identity.
+/// The patient: the identity of an identified patient, the patient data and the bed. An anonymous
+/// patient has no identity.
 type Patient =
     {
         /// The id, the name and the birthdate the EHR gives; none for an anonymous patient.
         Identity: PatientIdentity option
-        /// Every other patient characteristic.
+        /// Every other patient characteristic, except the bed.
         Data: PatientData
+        /// The name of the bed of the patient; None when it is not known.
+        Bed: string option
     }
 
 
@@ -3029,11 +3031,12 @@ module PatientDataEdit =
 module Patient =
 
 
-    /// Creates a patient from an identity, None for an anonymous patient, and the patient data.
+    /// Creates a patient without a bed from an identity, None for an anonymous patient, and the patient data.
     let create idn dat =
         {
             Identity = idn
             Data = dat
+            Bed = None
         }
 
 
@@ -3124,8 +3127,8 @@ module Patient =
         ]
 
 
-    /// Holds the Dto of a patient, with the identity fields and the patient data, and converts a patient to and from
-    /// the Dto. Returns the validation errors of an invalid Dto.
+    /// Holds the Dto of a patient, with the identity fields, the bed and the patient data, and converts a patient to
+    /// and from the Dto. Returns the validation errors of an invalid Dto.
     module Dto =
 
         open Validus
@@ -3136,6 +3139,7 @@ module Patient =
             member val Id: string = "" with get, set
             member val Name: string = "" with get, set
             member val BirthDate: BirthDate.Dto.Dto option = None with get, set
+            member val Bed: string option = None with get, set
             member val Data = PatientData.Dto.dto () with get, set
 
 
@@ -3160,7 +3164,7 @@ module Patient =
                         >> Result.map (PatientIdentity.create dto.Id dto.Name)
                     )
 
-                return create idn dat
+                return { create idn dat with Bed = dto.Bed }
             }
 
 
@@ -3175,6 +3179,7 @@ module Patient =
                 dto.BirthDate <- idn.BirthDate |> BirthDate.Dto.toDto |> Some
             | None -> ()
 
+            dto.Bed <- pat.Bed
             dto.Data <- pat.Data |> PatientData.Dto.toDto
 
             dto

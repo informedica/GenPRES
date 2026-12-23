@@ -57,6 +57,7 @@ let sendTo port set version =
         PicuCases.rulesC
         ProtocolCases.printedAt
         ProtocolCases.identity
+        ProtocolCases.bed
         set
     |> Async.RunSynchronously
 
@@ -129,6 +130,7 @@ let pharmacySendingTests =
                         ProtocolCases.productLabel
                         ProtocolCases.printedAt
                         ProtocolCases.identity
+                        ProtocolCases.bed
                         3
                         "Dr. Test"
                         ProtocolCases.signedAt
@@ -149,6 +151,7 @@ let pharmacySendingTests =
                         PicuCases.rulesC
                         ProtocolCases.printedAt
                         ProtocolCases.identity
+                        ProtocolCases.bed
                         3
                         "Dr. Test"
                         ProtocolCases.signedAt

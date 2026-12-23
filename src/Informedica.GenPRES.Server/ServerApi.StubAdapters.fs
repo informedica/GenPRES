@@ -241,6 +241,8 @@ module StubEhrPatient =
             Name: string
             /// The ward the patient is admitted to.
             Department: Department
+            /// The name of the bed; the test patients of a ward are in the same bed.
+            Bed: string
             /// The gender.
             Gender: Gender
             /// The age at the moment the EHR data is read.
@@ -261,6 +263,7 @@ module StubEhrPatient =
             Id = $"neo-%i{weeks}wk"
             Name = $"NEO %i{weeks} weeks"
             Department = Department.neonatalICU "NEO"
+            Bed = "NEO 1"
             Gender = gender
             Age = AgeValue.create None None None (Some(Conversions.dayFromInt 2))
             Weight = WeightValue.weightInGram gram
@@ -290,6 +293,7 @@ module StubEhrPatient =
                 Id = $"ick-%s{ageType |> ageTypeName}"
                 Name = $"ICK %s{ageType |> ageTypeName}"
                 Department = Department.pediatricICU "ICK"
+                Bed = "ICK 1"
                 Gender = gender
                 Age = AgeValue.fromAgeType ageType
                 Weight = weight
@@ -331,15 +335,18 @@ module StubEhrPatient =
             |> PatientIdentity.create tp.Id tp.Name
             |> Some
 
-        PatientData.create
-            tp.Department
-            [||]
-            tp.Gender
-            None
-            (Weight.create [ weight ] None [] (Some(Measured weight)))
-            (Height.create [ height ] None (Some(Measured height)))
-            tp.GestationalAge
-        |> Patient.createAt measuredOn identity
+        let patient =
+            PatientData.create
+                tp.Department
+                [||]
+                tp.Gender
+                None
+                (Weight.create [ weight ] None [] (Some(Measured weight)))
+                (Height.create [ height ] None (Some(Measured height)))
+                tp.GestationalAge
+            |> Patient.createAt measuredOn identity
+
+        { patient with Bed = Some tp.Bed }
 
 
     /// Reads the EHR data for a patient id: a test patient, None for no-data, and the fixed patient for any other id.

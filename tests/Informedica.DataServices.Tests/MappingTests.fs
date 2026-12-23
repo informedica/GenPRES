@@ -101,6 +101,7 @@ let admission id admitted discharged =
         AdmissionDate = Some admitted
         DischargeDate = discharged
         LogicalUnit = Some "Demo NICU"
+        Bed = Some $" NEO %i{id} "
     }
 
 
@@ -170,6 +171,7 @@ let tests =
                         (BirthDate.fromDate (DateTime(2026, 11, 19)))
                     pat.Data.Gender |> Expect.equal "the gender signal Man" Male
                     pat.Data.Department |> Expect.equal "Demo NICU" (Department.neonatalICU "NEO")
+                    pat.Bed |> Expect.equal "the bed of the open admission, trimmed" (Some "NEO 2")
                     pat.Data.GestationalAge
                     |> Expect.equal "26 weeks 3 days" (Some(AgeWeeksDays.create 26<week> 3<day>))
                     pat.Data.Weight.Birth
@@ -257,6 +259,11 @@ let tests =
                     |> Expect.equal "other" (Department.otherDepartment "Kinderchirurgie")
                 | Error e -> failtest $"%A{e}"
             }
+
+            for name, bed in [ "a blank bed", Some " "; "no bed", None ] do
+                test $"an admission with %s{name} gives no bed" {
+                    { admission 1 now None with Bed = bed } |> Mapping.bed |> Expect.isNone "no bed"
+                }
 
             test "the gender is the text of the latest gender signal, compared without case" {
                 [ text ids.Gender now " vrouw "; text ids.Gender (now.AddDays -1.) "Man" ]

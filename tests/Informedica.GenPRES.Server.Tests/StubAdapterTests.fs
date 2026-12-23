@@ -3035,8 +3035,34 @@ module SessionStubTests =
                         answer
                         |> Expect.equal "issued, not a notice" (SigningOutcome.ChallengeIssued("n-1", false))
 
-                        Session.Reads.sameDataApartFromAges state.Challenges[sid].EhrPatient (Some ehr)
+                        Session.Reads.sameData state.Challenges[sid].EhrPatient (Some ehr)
                         |> Expect.isTrue "the same EHR data apart from the calculated ages"
+                    }
+
+                    test
+                        "a challenge after the patient moved to another bed: issued on the new reading, without a notice" {
+                        let sid, record = session "s-1" (Some prescriber) (Some("stub-patient", stubPatient)) None
+                        let ehr = StubEhrPatient.patient t0 "stub-patient"
+                        let moved = { ehr with Bed = Some "NEO 2" }
+
+                        let opened = { record.Opened with EhrPatient = Some { ehr with Bed = Some "NEO 1" } }
+
+                        let state, answer =
+                            Machine.challenge
+                                t0
+                                (counter "n")
+                                StubDatabase.digest
+                                { StubEhrPatient.port with read = fun _ -> async { return Some moved } }
+                                sid
+                                (parsed plan, token "s-1", None)
+                                (stateOf [ (sid, { record with Opened = opened }) ] [])
+
+                        answer
+                        |> Expect.equal "issued, not a notice" (SigningOutcome.ChallengeIssued("n-1", false))
+
+                        state.Challenges[sid].EhrPatient
+                        |> Option.bind _.Bed
+                        |> Expect.equal "the new bed" (Some "NEO 2")
                     }
 
                     test "refuses a Reader (Rule 26) before the token is looked at, and a stale token (Rule 34)" {
@@ -3158,6 +3184,40 @@ module SessionStubTests =
                         |> Expect.equal "issued unverified" (SigningOutcome.ChallengeIssued("n-4", false))
 
                         state.Challenges["s-2"].EhrPatient |> Expect.isNone "unverified"
+                    }
+
+                    test "an accepted notice after the patient moved to another bed: issued on the new reading" {
+                        let nonces = counter "n"
+
+                        let ask notice bed state =
+                            let ehr = StubEhrPatient.patient StubEhrPatient.measuredOn "stub-patient"
+
+                            Machine.challenge
+                                t0
+                                nonces
+                                StubDatabase.digest
+                                { StubEhrPatient.port with
+                                    read = fun _ -> async { return Some { ehr with Bed = Some bed } }
+                                }
+                                "s-1"
+                                (parsed plan, token "s-1", notice)
+                                state
+
+                        let state, told =
+                            stateOf [ session "s-1" (Some prescriber) (Some("stub-patient", otherData)) None ] []
+                            |> ask None "NEO 1"
+
+                        told
+                        |> Expect.equal "told of the other data" (SigningOutcome.DataNotice("n-1", Some ehrPatient))
+
+                        let state, answer = state |> ask (Some "n-1") "NEO 2"
+
+                        answer
+                        |> Expect.equal "issued, not a second notice" (SigningOutcome.ChallengeIssued("n-2", false))
+
+                        state.Challenges["s-1"].EhrPatient
+                        |> Option.bind _.Bed
+                        |> Expect.equal "the new bed" (Some "NEO 2")
                     }
 
                     test "a wrong, spent, expired or unfitting notice token is a fresh notice, never a refusal" {
@@ -3699,8 +3759,10 @@ module SessionStubTests =
                         | other -> failtest $"expected Submitted, got {other}"
                     }
 
-                    test "a changed reading taken at the notice: the Session's patient is the one signed" {
+                    test "a changed reading taken at the notice: the Session's patient and bed are the ones signed" {
                         let sid, over = challenged "s-1" t0
+
+                        let reading = { ehrOf "stub-patient" otherData with Bed = Some "NEO 2" }
 
                         let ready =
                             stateOf
@@ -3710,7 +3772,7 @@ module SessionStubTests =
                                     (sid,
                                      { over with
                                          Digest = StubDatabase.digest (parsed (OrderPlan.create otherData [||]))
-                                         EhrPatient = Some(ehrOf "stub-patient" otherData)
+                                         EhrPatient = Some reading
                                      })
                                 ]
 
@@ -3728,6 +3790,10 @@ module SessionStubTests =
                             |> Session.sessionPatientData t0 (fun () -> None) StubEhrPatient.port
                             |> Option.bind PatientData.department
                             |> Expect.equal "the data signed, not the data opened on" otherData.Department
+
+                            state.Sessions["s-1"].Opened.EhrPatient
+                            |> Option.bind _.Bed
+                            |> Expect.equal "the bed at the signing" (Some "NEO 2")
                         | other -> failtest $"expected Submitted, got {other}"
                     }
 

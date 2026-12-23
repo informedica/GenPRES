@@ -396,7 +396,7 @@ type OpenedSession =
         User: UserContext option
         /// None for a launch without an active patient.
         PatientId: string option
-        /// The patient as the EHR gave it at the launch; None for no-data and for a launch without EHR data.
+        /// The patient of the latest EHR reading: at the launch, a refresh or the signing; None without EHR data.
         EhrPatient: CorePatient option
         OpenedToken: OpenedToken option
         /// The RFC 7638 thumbprint of the public key the session signs requests with.

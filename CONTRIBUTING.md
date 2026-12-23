@@ -155,7 +155,9 @@ A new package is noted here with the library that takes it and what for.
   `postgres:17` service container for them on the ubuntu leg. `compose.postgres.yaml` runs the database as a
   `postgres:17` service next to the server; see DEVELOPMENT.md.
 - **Microsoft.Data.SqlClient** (6.1.8, Main group), in Informedica.DataServices.Lib: the driver that reads the
-  patient data from the SQL Server database of the hospital patient data provider.
+  patient data from the SQL Server database of the hospital patient data provider. An installation has its own
+  queries in `config/patient-data.sql`. The `admissions` query must return the column `Bed`, the name of the bed,
+  which may be null; without the column the read fails and a session opens without EHR data.
 - **PDFsharp** and **PDFsharp-MigraDoc** (6.2.4, Main group), in the server: they make the PDF files for the
   pharmacy. 6.2.4 is the last release under the MIT licence; later releases are AGPL-3.0-only, so do not update them.
 - **Liberation Sans and Liberation Mono** (2.1.5, SIL Open Font License), in the server: the font files in

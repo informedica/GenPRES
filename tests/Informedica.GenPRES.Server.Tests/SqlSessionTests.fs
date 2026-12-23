@@ -860,11 +860,12 @@ let writerTests engine =
                 |> Expect.equal "the same patient data" (Ok patient)
             }
 
-            test "EHR data reads back from its JSON, with an access and a renal function" {
+            test "EHR data reads back from its JSON, with a bed, an access and a renal function" {
                 let ehr = StubEhrPatient.patient StubEhrPatient.measuredOn "stub-patient"
 
                 let full =
                     { ehr with
+                        Bed = Some "12"
                         Data.Access =
                             [
                                 Informedica.GenCore.Lib.Patients.CVL
@@ -877,6 +878,17 @@ let writerTests engine =
                 SqlEhrPatient.ehrPatientJson full
                 |> SqlEhrPatient.readEhrPatient t0 SqlEhrPatient.ehrPatientJsonVersion
                 |> Expect.equal "the same patient" (Ok full)
+            }
+
+            test "EHR JSON stored without a field for the bed reads as a patient without a bed" {
+                let ehr = StubEhrPatient.patient StubEhrPatient.measuredOn "stub-patient"
+                let field = "\"Bed\":null,"
+                let json = SqlEhrPatient.ehrPatientJson ehr
+                json |> Expect.stringContains "the field" field
+
+                json.Replace(field, "")
+                |> SqlEhrPatient.readEhrPatient t0 SqlEhrPatient.ehrPatientJsonVersion
+                |> Expect.equal "without a bed" (Ok ehr)
             }
 
             test "EHR data read just after local midnight reads back on the local date, not on the UTC date" {

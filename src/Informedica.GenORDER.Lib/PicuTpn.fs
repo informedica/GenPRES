@@ -430,7 +430,8 @@ module PicuTpn =
     /// the TPN, otherwise from the weight. Refused with NoOrders for a plan without a TPN, lipid or electrolyte and
     /// glucose order, with IncompleteOrders for an order that is not solved, with MissingValue for an order without a
     /// value the letter needs, and with NoWeight when no TPN has a protein solution and the patient has no weight.
-    let create rules printedAt identity versionNo prescriber signedAt (plan: OrderPlan) =
+    /// The bed is an empty string when it is not known.
+    let create rules printedAt identity bed versionNo prescriber signedAt (plan: OrderPlan) =
         result {
             let! orders =
                 plan
@@ -464,7 +465,7 @@ module PicuTpn =
                     Form = form
                     Identity = identity
                     PatientData = plan.PatientData
-                    Bed = ""
+                    Bed = bed
                     Prescriber = prescriber
                     PrintedAt = printedAt
                     VersionNo = versionNo

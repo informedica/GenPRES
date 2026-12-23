@@ -138,6 +138,8 @@ let protocolPdfTests =
                     [
                         "datum:"
                         "17-sep-2026"
+                        "bed:"
+                        "NEO 12"
                         "patient:"
                         "Test, Baby"
                         "naam arts:"
@@ -159,22 +161,23 @@ let protocolPdfTests =
             }
 
             test "alprostadil prints three labels next to each other" {
-                let texts =
+                // Each row of a label, with its texts from left to right.
+                let rows =
                     [
-                        "17-9-2026"
-                        "Test, Baby 1234567"
-                        "alprostadil 0,1 mg"
-                        "in 24 ml glucose 10%"
-                        "0,5 ml/uur = 13,9 nanog/kg/min"
-                        "Exp: 18-09-26 17:50"
+                        [ "17-9-2026"; "NEO 12" ]
+                        [ "Test, Baby 1234567" ]
+                        [ "alprostadil 0,1 mg" ]
+                        [ "in 24 ml glucose 10%" ]
+                        [ "0,5 ml/uur = 13,9 nanog/kg/min" ]
+                        [ "Exp: 18-09-26 17:50" ]
                     ]
 
                 alprostadil.Value
                 |> linesOf
                 // The substance is also printed in the composition block, above the labels.
                 |> List.skipWhile ((<>) "17-9-2026")
-                |> onlyTexts texts
-                |> Expect.equal "each text three times" (texts |> List.collect (List.replicate 3))
+                |> onlyTexts (rows |> List.concat)
+                |> Expect.equal "each row three times" (rows |> List.collect (List.replicate 3 >> List.concat))
 
                 let labels = alprostadil.Value |> PreparationProtocolPdf.toMigraDoc |> labelTableOf
 

@@ -155,6 +155,13 @@ let tests =
                 |> Expect.equal "2 days" (Some 2N)
             }
 
+            test "a test patient is in a bed of its ward" {
+                StubEhrPatient.testPatients
+                |> List.choose (fun tp -> StubEhrPatient.read (fun () -> now) tp.Id)
+                |> List.countBy (fun ehr -> ehr.Data |> FormPatientData.department, ehr.Bed)
+                |> Expect.equal "the ward and the bed" [ (Some "NEO", Some "NEO 1"), 6; (Some "ICK", Some "ICK 1"), 6 ]
+            }
+
             test "another PatientId gives the fixed patient" {
                 StubEhrPatient.read (fun () -> now) "p1"
                 |> Expect.equal "the fixed patient, read now" (Some(StubEhrPatient.patient now "p1"))
