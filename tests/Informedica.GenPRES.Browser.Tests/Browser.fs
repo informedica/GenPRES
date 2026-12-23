@@ -46,6 +46,11 @@ module Browser =
     open Microsoft.Playwright
 
 
+    /// The time after which a test stops waiting for something that never happens. It only keeps a fault from blocking
+    /// the test run: a slow machine must not reach it.
+    let hangLimit = TimeSpan.FromMinutes 2.
+
+
     /// The address of the running client.
     let baseUrl () =
         Environment.GetEnvironmentVariable "GENPRES_BROWSER_URL"
@@ -86,7 +91,10 @@ module Browser =
         lazy
             (task {
                 let! pw = Playwright.CreateAsync()
-                return! pw.Chromium.LaunchAsync(BrowserTypeLaunchOptions(Headless = headless ()))
+                return!
+                    pw.Chromium.LaunchAsync(
+                        BrowserTypeLaunchOptions(Headless = headless (), Timeout = float32 hangLimit.TotalMilliseconds)
+                    )
              }
              |> Async.AwaitTask
              |> Async.RunSynchronously)
@@ -161,6 +169,7 @@ module Browser =
             headers["X-Forwarded-For"] <- contextAddress
             let! ctx = browser.Value.NewContextAsync(BrowserNewContextOptions(ExtraHTTPHeaders = headers))
             use _ = ctx
+            ctx.SetDefaultTimeout(float32 hangLimit.TotalMilliseconds)
             let! _ = ctx.RouteAsync("**/api/**", continueFromNewAddress)
 
             // The client logs that it continues without the Redux DevTools debugger when the browser has no Redux
@@ -267,14 +276,14 @@ module Browser =
         }
 
 
-    /// Waits until the condition holds, and checks it every 50 milliseconds. After 30 seconds, raises a
+    /// Waits until the condition holds, and checks it every 50 milliseconds. After hangLimit, raises a
     /// TimeoutException with the text that describe returns.
     let waitFor (describe: unit -> string) (condition: unit -> bool) =
         task {
             let sw = Stopwatch.StartNew()
 
             while not (condition ()) do
-                if sw.Elapsed > TimeSpan.FromSeconds 30. then
+                if sw.Elapsed > hangLimit then
                     raise (TimeoutException(describe ()))
 
                 do! Task.Delay 50
@@ -356,11 +365,11 @@ module Browser =
     let startupLoads = startupRequests |> List.map snd
 
 
-    /// Returns whether the element reaches the state within five seconds.
+    /// Waits until the element reaches the state, and returns whether it did within hangLimit.
     let reaches state (locator: ILocator) =
         task {
             try
-                do! locator.WaitForAsync(LocatorWaitForOptions(State = Nullable state, Timeout = 5000.0f))
+                do! locator.WaitForAsync(LocatorWaitForOptions(State = Nullable state))
                 return true
             with :? TimeoutException ->
                 return false
@@ -605,7 +614,7 @@ module Api =
     /// api request without an answer, as pending gives them.
     let waitUntilHeld apiMethod (hold: Hold) pending =
         task {
-            do! hold.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
+            do! hold.Arrived.WaitAsync Browser.hangLimit
             do! pending |> waitUntilOnly apiMethod
         }
 

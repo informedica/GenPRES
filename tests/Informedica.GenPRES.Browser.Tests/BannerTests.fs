@@ -40,16 +40,24 @@ module BannerTests =
         testList
             "Server check"
             [
-                testTask "an unreachable server shows its sentence and no snackbar, and is checked every five seconds" {
+                testTask
+                    "an unreachable server shows its sentence and no snackbar, and is checked again after five seconds" {
                     do!
                         Browser.withPage (fun page ->
                             task {
                                 let checks = page |> sentAt "testApi"
-                                do! page |> Api.fail 2 "testApi"
+                                let! stopFailing = page |> Api.failUntilStopped "testApi"
                                 do! page |> Browser.openClient (Browser.patientRoute "pr")
                                 do! page |> Browser.waitForTrailLine "ServerErrorRaised Server"
                                 let! sentence = (page |> Ui.errorBanner).InnerTextAsync()
                                 let! snackbars = (page |> Ui.snackbar).CountAsync()
+
+                                do!
+                                    Browser.waitFor
+                                        (fun () -> "the client does not check the server again")
+                                        (fun () -> checks () |> List.length >= 2)
+
+                                stopFailing ()
                                 do! page |> Browser.waitForTrailLine "ServerErrorCleared Server"
                                 do! page |> Browser.waitUntilReady
                                 let! after = (page |> Ui.errorBanner).CountAsync()
@@ -60,13 +68,12 @@ module BannerTests =
                                 |> Expect.stringContains "the banner tells the server cannot be reached" unreachable
                                 snackbars |> Expect.equal "no snackbar shows" 0
 
+                                // The client waits five seconds after a failed answer, and the test gives that answer
+                                // after it has recorded the check, so a slow machine only makes a gap longer.
                                 gaps
-                                |> List.length
-                                |> Expect.equal "the server is checked three times: twice down, once up" 2
-
-                                gaps
-                                |> List.forall (fun s -> s >= 4.5 && s <= 7.0)
-                                |> Expect.isTrue $"each check comes 4.5 to 7 seconds after the one before: %A{gaps}"
+                                |> List.forall (fun s -> s >= 4.5)
+                                |> Expect.isTrue
+                                    $"each check comes five seconds or more after the one before: %A{gaps}"
 
                                 after |> Expect.equal "the answer of the server clears the banner" 0
                             }
@@ -87,7 +94,12 @@ module BannerTests =
                                 let! step = page |> Browser.lastStep
                                 do! page |> Ui.pickWeight "23"
                                 do! page |> Browser.waitForTrailLineSince "ServerErrorRaised Formulary" step
-                                do! check.Arrived.WaitAsync(TimeSpan.FromSeconds 30.)
+                                // A patient edit loads the formulary twice. Both loads have failed before the check is
+                                // released, so no failure raises the banner again after it.
+                                let! raised = page |> Browser.linesWith "ServerErrorRaised Formulary" step
+                                let first = raised |> List.head |> Browser.stepNo
+                                do! page |> Browser.waitForTrailLineSince "ServerErrorRaised Formulary" first
+                                do! check.Arrived.WaitAsync Browser.hangLimit
                                 let! before = (page |> Ui.errorBanner).InnerTextAsync()
                                 let! step = page |> Browser.lastStep
                                 stopFailing ()

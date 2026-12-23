@@ -8,7 +8,6 @@ module TabTests =
 
 
     open System
-    open System.Threading.Tasks
     open Expecto
     open Expecto.Flip
     open Microsoft.Playwright
@@ -275,23 +274,22 @@ module TabTests =
                                 let patientId = Signing.newPatientId ()
                                 let! old = ctx |> launchWithOrder patientId
 
-                                do!
+                                let! gate, heard, answers =
                                     Browser.withContext (fun other ->
                                         task {
                                             let! fresh = other |> Launch.launchPatient "prescriber" patientId
-                                            // The question goes out before the trail records, so the test waits a
-                                            // second for an answer that should not come.
-                                            do! Task.Delay 1000
-                                            let! offers = (fresh |> takeOver).CountAsync()
-                                            offers |> Expect.equal "the new tab offers nothing" 0
+                                            // The question goes out during the launch, so the old tab would hear it
+                                            // before it learns from this request that its Session has ended.
+                                            do! old |> sendRequest
+                                            let! gate = old |> waitForGate
+                                            let! heard = old |> Browser.linesWith "CarryOver Received Asking" 0
+                                            let! answers = fresh |> Browser.linesWith "CarryOver Received Holding" 0
+                                            return gate, heard, answers
                                         }
                                     )
 
-                                do! old |> sendRequest
-                                let! gate = old |> waitForGate
-                                let! heard = old |> Browser.linesWith "CarryOver Received Asking" 0
-
                                 heard |> Expect.isEmpty "the old tab hears no question"
+                                answers |> Expect.isEmpty "the new tab hears of no orders to take over"
                                 gate
                                 |> Expect.stringContains "the old tab's Session ended" "Your session was ended"
                             }

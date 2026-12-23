@@ -2657,20 +2657,36 @@ module Tests =
                                     x
                                 )
 
-                        // the build of 1 runs and blocks
-                        let first = Threading.Tasks.Task.Run(fun () -> memo 1)
+                        // the calls for 1 wait for the release, so each runs on a thread of its own and not on
+                        // one of the pool; the build of 1 runs and blocks
+                        let first =
+                            Threading.Tasks.Task.Factory.StartNew(
+                                (fun () -> memo 1),
+                                Threading.Tasks.TaskCreationOptions.LongRunning
+                            )
+
                         started.Wait()
 
                         // 2 fills the cache; 3 finds it full while 1 is still being built
                         memo 2 |> ignore
                         memo 3 |> ignore
 
-                        // a second call for 1 joins the running build
-                        let second = Threading.Tasks.Task.Run(fun () -> memo 1)
-                        Threading.Thread.Sleep 50
-                        release.Set()
+                        // a second call for 1 joins the running build: its thread waits, or has ended, before the
+                        // release
+                        let second = ref 0
+                        let secondCall = Threading.Thread(fun () -> second.Value <- memo 1)
+                        secondCall.Start()
 
-                        [ first.Result; second.Result ]
+                        let waitsOrEnded () =
+                            secondCall.ThreadState
+                            &&& (Threading.ThreadState.WaitSleepJoin ||| Threading.ThreadState.Stopped)
+                            <> Threading.ThreadState.Running
+
+                        Threading.SpinWait.SpinUntil waitsOrEnded
+                        release.Set()
+                        secondCall.Join()
+
+                        [ first.Result; second.Value ]
                         |> Expect.equal "both calls get the result" [ 1; 1 ]
                         callsOfOne.Value |> Expect.equal "f ran once for the argument being built" 1
 

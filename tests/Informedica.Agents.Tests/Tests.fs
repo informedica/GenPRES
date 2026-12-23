@@ -43,7 +43,14 @@ module Tests =
 
     module AgentTests  =
 
-        // Poll until a condition holds or a timeout elapses, for `testAsync` bodies.
+        // The time after which a test stops waiting for a condition that never holds. It
+        // only keeps a fault from blocking the test run: a slow machine or a busy thread
+        // pool must not reach it, so it is far longer than any work of a test.
+        let hangLimit = TimeSpan.FromMinutes 5.
+
+
+        // Poll until a condition holds, for `testAsync` bodies. The assertion after the
+        // wait reports a condition that never holds.
         // Used instead of a fixed Async.Sleep after Post so the tests stay
         // deterministic on slow or heavily-loaded CI runners. It MUST yield the
         // thread (Async.Sleep) rather than block it (Thread.Sleep): Expecto runs
@@ -51,11 +58,11 @@ module Tests =
         // loops on thread-pool threads. A blocking wait here would occupy those
         // threads and starve the agents — on a few-core CI runner that prevents
         // the posted messages from ever being processed.
-        let waitUntilAsync (timeoutMs: int) (predicate: unit -> bool) =
+        let waitUntilAsync (predicate: unit -> bool) =
             async {
                 let sw = Diagnostics.Stopwatch.StartNew()
 
-                while not (predicate ()) && sw.ElapsedMilliseconds < int64 timeoutMs do
+                while not (predicate ()) && sw.Elapsed < hangLimit do
                     do! Async.Sleep 5
             }
 
@@ -86,7 +93,7 @@ module Tests =
 
                     agent.Post "Hello, World!"
 
-                    do! waitUntilAsync 5000 (fun () -> receivedMessage = Some "Hello, World!")
+                    do! waitUntilAsync (fun () -> receivedMessage = Some "Hello, World!")
 
                     receivedMessage |> Expect.equal "Should receive the message" (Some "Hello, World!")
                     agent |> Agent.dispose
@@ -106,7 +113,7 @@ module Tests =
                     agent.Post "Second"
                     agent.Post "Third"
 
-                    do! waitUntilAsync 5000 (fun () -> List.length receivedMessages = 3)
+                    do! waitUntilAsync (fun () -> List.length receivedMessages = 3)
 
                     let expectedOrder = ["Third"; "Second"; "First"] // Reversed due to cons
                     receivedMessages |> Expect.equal "Should process messages in order" expectedOrder
@@ -124,11 +131,11 @@ module Tests =
                         })
 
                     agent.Post (SimpleMessage "test")
-                    do! waitUntilAsync 5000 (fun () -> lastMessage = Some (SimpleMessage "test"))
+                    do! waitUntilAsync (fun () -> lastMessage = Some (SimpleMessage "test"))
                     lastMessage |> Expect.equal "Should handle SimpleMessage" (Some (SimpleMessage "test"))
 
                     agent.Post (NumberMessage 42)
-                    do! waitUntilAsync 5000 (fun () -> lastMessage = Some (NumberMessage 42))
+                    do! waitUntilAsync (fun () -> lastMessage = Some (NumberMessage 42))
                     lastMessage |> Expect.equal "Should handle NumberMessage" (Some (NumberMessage 42))
 
                     agent |> Agent.dispose
@@ -152,11 +159,11 @@ module Tests =
                         newState)
 
                     agent.Post (AddToState 5)
-                    do! waitUntilAsync 5000 (fun () -> observedState = 5)
+                    do! waitUntilAsync (fun () -> observedState = 5)
                     observedState |> Expect.equal "State should be 5 after first add" 5
 
                     agent.Post (AddToState 3)
-                    do! waitUntilAsync 5000 (fun () -> observedState = 8)
+                    do! waitUntilAsync (fun () -> observedState = 8)
                     observedState |> Expect.equal "State should be 8 after second add" 8
 
                     agent |> Agent.dispose
@@ -210,7 +217,7 @@ module Tests =
 
                     agent.Post (ErrorMessage "trigger error")
 
-                    do! waitUntilAsync 5000 (fun () -> errorReceived.IsSome)
+                    do! waitUntilAsync (fun () -> errorReceived.IsSome)
 
                     errorReceived |> Expect.isSome "Should receive error event"
                     errorReceived.Value |> Expect.stringContains "Should contain error message" "Test exception"
@@ -235,7 +242,7 @@ module Tests =
                     agent.Post (ErrorMessage "error")
                     agent.Post (SimpleMessage "second")
 
-                    do! waitUntilAsync 5000 (fun () -> messageCount = 2 && errorCount = 1)
+                    do! waitUntilAsync (fun () -> messageCount = 2 && errorCount = 1)
 
                     messageCount |> Expect.equal "Should process normal messages" 2
                     errorCount |> Expect.equal "Should handle one error" 1
@@ -289,10 +296,9 @@ module Tests =
                     let agent : Agent<_> = Agent.Start (fun agent ->
                         async {
                             while true do
-                                let! _, (replyChannel: AsyncReplyChannel<obj>) = agent.Receive()
-                                // Delay longer than timeout
-                                do! Async.Sleep 200
-                                replyChannel.Reply "too late"
+                                // The agent never replies
+                                let! _, (_: AsyncReplyChannel<obj>) = agent.Receive()
+                                ()
                         })
 
                     let result = agent |> Agent.tryPostAndReply 50 "test"
@@ -308,17 +314,19 @@ module Tests =
             testList "Performance and Queue Tests" [
 
                 test "QueueLength should reflect pending messages" {
-                    let agent = Agent.createSimple (fun _ ->
-                        // Slow processing to build up queue
-                        Thread.Sleep 100)
+                    // The agent stays on the first message until the test releases it. The event is not
+                    // disposed, as the agent can still read it after the test
+                    let release = new ManualResetEventSlim(false)
+                    let agent = Agent.createSimple (fun _ -> release.Wait hangLimit |> ignore)
 
-                    // Post multiple messages quickly
                     for i in 1..5 do
                         agent.Post i
 
-                    // Queue length should be > 0 due to slow processing
+                    // At most one message has left the queue
                     let queueLength = agent |> Agent.getCurrentQueueLength
-                    Expect.isGreaterThan "Queue should have pending messages" (queueLength, 0)
+                    release.Set()
+
+                    Expect.isGreaterThan "Queue should have pending messages" (queueLength, 3)
 
                     agent |> Agent.dispose
                 }
@@ -333,7 +341,7 @@ module Tests =
                     for i in 1..messageCount do
                         agent.Post i
 
-                    do! waitUntilAsync 10000 (fun () -> processedCount = messageCount)
+                    do! waitUntilAsync (fun () -> processedCount = messageCount)
 
                     processedCount |> Expect.equal "Should process all messages" messageCount
 
@@ -341,10 +349,14 @@ module Tests =
                 }
 
                 testAsync "slow processor should not block indefinitely with timeout" {
+                    // The agent does not reply before the test releases it, so the call always times out.
+                    // The event is not disposed, as the agent can still read it after the test
+                    let release = new ManualResetEventSlim(false)
                     let agent = Agent.createReply (fun _ ->
-                        Thread.Sleep 2_000    // keep > timeout, but avoid long ThreadPool blocking on CI
+                        release.Wait hangLimit |> ignore
                         "done")
-                    let result = agent |> Agent.tryPostAndReply 500 "test"
+                    let result = agent |> Agent.tryPostAndReply 50 "test"
+                    release.Set()
                     result |> Expect.isNone "should time out, not hang"
                     agent |> Agent.dispose
                 }
@@ -358,7 +370,7 @@ module Tests =
                     // Wait until at least one message has been processed before
                     // disposing, so the assertion is guaranteed to hold regardless
                     // of scheduler timing on slow CI runners.
-                    do! waitUntilAsync 5000 (fun () -> processed >= 1)
+                    do! waitUntilAsync (fun () -> processed >= 1)
                     agent |> Agent.dispose
                     Expect.isGreaterThan "some should have processed before disposal" (processed, 0)
                 }
@@ -402,12 +414,12 @@ module Tests =
                     agent.Post "test"
                     // Make sure the agent is actually running its receive loop
                     // before we dispose it, so the `finally` is reached.
-                    do! waitUntilAsync 5000 (fun () -> started)
+                    do! waitUntilAsync (fun () -> started)
 
                     agent |> Agent.dispose
                     // Disposal cancels the agent's Receive loop; wait for the
                     // `finally` to run rather than guessing a fixed duration.
-                    do! waitUntilAsync 5000 (fun () -> not isProcessing)
+                    do! waitUntilAsync (fun () -> not isProcessing)
 
                     isProcessing |> Expect.isFalse "Agent should stop processing after disposal"
                 }
@@ -448,7 +460,7 @@ module Tests =
                         // Set from the agent's thread once every posted message has been
                         // handled, and waited on here. A poll with Thread.Sleep 5 has ~15 ms
                         // granularity on Windows, which made these 100-case properties take
-                        // up to 9 s there; the 30 s wait is a hang guard, not a timing budget.
+                        // up to 9 s there; the wait is a hang guard, not a timing budget.
                         let allProcessed = new ManualResetEventSlim(false)
 
                         let agent = Agent.createSimple (fun msg ->
@@ -460,7 +472,7 @@ module Tests =
                                 messages |> List.iter agent.Post
 
                                 // Nothing to wait for when nothing was posted.
-                                let completed = expected = 0 || allProcessed.Wait 30_000
+                                let completed = expected = 0 || allProcessed.Wait hangLimit
                                 completed && List.rev receivedMessages = messages
                             with _ ->
                                 false
@@ -490,7 +502,7 @@ module Tests =
                             try
                                 operations |> List.iter agent.Post
 
-                                allProcessed.Wait 30_000 && finalState = Some (List.sum operations)
+                                allProcessed.Wait hangLimit && finalState = Some (List.sum operations)
                             with _ ->
                                 false
                         finally
@@ -536,7 +548,7 @@ module Tests =
                             receivedNull <- true)
 
                     agent.Post null
-                    do! waitUntilAsync 5000 (fun () -> receivedNull)
+                    do! waitUntilAsync (fun () -> receivedNull)
 
                     receivedNull |> Expect.isTrue "Should handle null messages"
                     agent |> Agent.dispose
@@ -603,17 +615,23 @@ module Tests =
                 }
 
                 test "postAndReply should use AGENT_REPLY_TIMEOUT_MS env var when set" {
-                    withEnvVar "200" (fun () ->
+                    withEnvVar "50" (fun () ->
+                        // The agent does not reply before the test releases it, so the call always times out.
+                        // The event is not disposed, as the agent can still read it after the test
+                        let release = new ManualResetEventSlim(false)
                         use agent = Agent.createReply<string, string>(fun msg ->
-                            Thread.Sleep(800) // 800ms — exceeds the 200ms env var timeout
+                            release.Wait hangLimit |> ignore
                             $"done: {msg}"
                         )
                         try
-                            let _ = agent |> Agent.postAndReply "should-timeout"
-                            failtest "should have thrown timeout"
-                        with
-                        | :? TimeoutException as ex ->
-                            ex.Message |> Expect.stringContains "should mention timeout duration" "200 ms"
+                            try
+                                let _ = agent |> Agent.postAndReply "should-timeout"
+                                failtest "should have thrown timeout"
+                            with
+                            | :? TimeoutException as ex ->
+                                ex.Message |> Expect.stringContains "should mention timeout duration" "after 50 ms"
+                        finally
+                            release.Set()
                     )
                 }
 
@@ -628,7 +646,7 @@ module Tests =
 
                 test "postAndReply with explicit DefaultTimeout should bypass fallback" {
                     use agent = Agent.createReply<int, int>(fun n -> n * 3)
-                    agent |> Agent.setDefaultTimeout 5000 // explicit 5s timeout
+                    agent |> Agent.setDefaultTimeout (int hangLimit.TotalMilliseconds)
                     let result = agent |> Agent.postAndReply 10
                     result |> Expect.equal "should use explicit timeout path" 30
                 }

@@ -8,6 +8,7 @@ open Expecto
 open Expecto.Flip
 open Informedica.GenPRES.Shared.Types
 open ServerApi
+open Informedica.GenPRES.Server.Tests.TestHelpers
 open Informedica.GenPRES.Server.Tests.StubAdapterTests.SessionStubTests
 open Informedica.GenPRES.Server.Tests.IdleSessionTests
 
@@ -15,17 +16,17 @@ open Informedica.GenPRES.Server.Tests.IdleSessionTests
 module Stub = Informedica.GenPRES.Server.Tests.StubAdapterTests.StubAdapters
 
 
-/// An EHR port whose read starts, signals started and then waits until release is set.
+/// An EHR port whose read counts itself in Started and then waits until Release is set.
 type SlowEhr =
     {
         Port: EhrPatientPort
-        Started: TaskCompletionSource
+        Started: int ref
         Release: TaskCompletionSource
     }
 
 
 let slowEhr () =
-    let started = TaskCompletionSource()
+    let started = ref 0
     let release = TaskCompletionSource()
 
     {
@@ -34,7 +35,7 @@ let slowEhr () =
                 read =
                     fun pid ->
                         async {
-                            started.TrySetResult() |> ignore
+                            started.Value <- started.Value + 1
                             do! release.Task |> Async.AwaitTask
                             return! Stub.ehrPatients.read pid
                         }
@@ -72,8 +73,13 @@ let portWith ehr =
         twoSessions
 
 
-/// Waits for a task at most a few seconds; false when the task did not complete.
-let completes (task: Task) = task.Wait(TimeSpan.FromSeconds 5.)
+/// Starts a request on this thread. The request runs until it has to wait, so a refresh has started its EHR read when
+/// this returns.
+let start request = request |> Async.StartImmediateAsTask
+
+
+/// Waits for the answer of a request. Raises a TimeoutException when the request never answers.
+let answerOf (request: Task<'T>) = request.WaitAsync hangLimit
 
 
 let tokenOf sid = Some(OpenedToken $"opened-%s{sid}")
@@ -84,50 +90,49 @@ let tests =
     testList
         "The session gate"
         [
-            test "a request on another session is answered while an EHR read runs" {
+            testTask "a request on another session is answered while an EHR read runs" {
                 let ehr = slowEhr ()
                 let port = portWith ehr.Port
-                let refresh = port.refresh "s1" (tokenOf "s1") |> Async.StartAsTask
+                let refresh = port.refresh "s1" (tokenOf "s1") |> start
+                ehr.Started.Value |> Expect.equal "the read started" 1
 
-                ehr.Started.Task |> completes |> Expect.isTrue "the read started"
-
-                port.find "s2"
-                |> Async.StartAsTask
-                |> completes
-                |> Expect.isTrue "find on s2 answered during the read"
+                // Without the answer of find on s2, this wait never ends: the read ends only after it.
+                let! _ = port.find "s2" |> start |> answerOf
 
                 refresh.IsCompleted |> Expect.isFalse "the refresh still waits for its read"
                 ehr.Release.SetResult()
 
-                match refresh.Result with
+                match! refresh |> answerOf with
                 | OnOwnToken.Done(Some opened) -> opened.EhrPatient |> Expect.isSome "refreshed on the read"
                 | other -> failtest $"expected a refresh, got %A{other}"
             }
 
-            test "a session closed while its EHR read runs is not refreshed" {
+            testTask "a session closed while its EHR read runs is not refreshed" {
                 let ehr = slowEhr ()
                 let port = portWith ehr.Port
-                let refresh = port.refresh "s1" (tokenOf "s1") |> Async.StartAsTask
+                let refresh = port.refresh "s1" (tokenOf "s1") |> start
+                ehr.Started.Value |> Expect.equal "the read started" 1
 
-                ehr.Started.Task |> completes |> Expect.isTrue "the read started"
-                let closed = port.close "s1" |> Async.StartAsTask
-                let closedDuringRead = closed |> completes
+                // The read ends only after the close, so the session is closed during the read.
+                do! port.close "s1" |> start |> answerOf
                 ehr.Release.SetResult()
-                closedDuringRead |> Expect.isTrue "closed during the read"
 
-                refresh.Result |> Expect.equal "nothing refreshed" (OnOwnToken.Done None)
+                let! refreshed = refresh |> answerOf
+                refreshed |> Expect.equal "nothing refreshed" (OnOwnToken.Done None)
             }
 
-            test "a refresh whose token changed during the read is an inactive tab" {
+            testTask "a refresh whose token changed during the read is an inactive tab" {
                 let ehr = slowEhr ()
                 let port = portWith ehr.Port
-                let first = port.refresh "s1" (tokenOf "s1") |> Async.StartAsTask
-                let second = port.refresh "s1" (tokenOf "s1") |> Async.StartAsTask
-
-                ehr.Started.Task |> completes |> Expect.isTrue "the reads started"
+                let first = port.refresh "s1" (tokenOf "s1") |> start
+                let second = port.refresh "s1" (tokenOf "s1") |> start
+                ehr.Started.Value |> Expect.equal "both reads started" 2
                 ehr.Release.SetResult()
 
-                [ first.Result; second.Result ]
+                let! first = first |> answerOf
+                let! second = second |> answerOf
+
+                [ first; second ]
                 |> List.filter ((=) OnOwnToken.InactiveTab)
                 |> Expect.hasLength "one refresh finds the token of the other" 1
             }

@@ -7,6 +7,7 @@ module Informedica.GenPRES.Server.Tests.SqlAdapterTests
 open System
 open System.IO
 open System.Threading
+open System.Threading.Tasks
 open Expecto
 open Expecto.Flip
 open Microsoft.Data.Sqlite
@@ -14,6 +15,7 @@ open Microsoft.Data.Sqlite
 open Informedica.GenPRES.Shared.Types
 open ServerApi
 open ServerApi.SqlSchema
+open Informedica.GenPRES.Server.Tests.TestHelpers
 open Informedica.GenPRES.Server.Tests.StubAdapterTests.SessionStubTests
 open Informedica.GenPRES.Server.Tests.StubAdapterTests.StubAdapters
 open Informedica.GenPRES.Server.Tests.SqlSchemaTests
@@ -746,7 +748,7 @@ let tests engine =
                                         // only a signature meets the other port: every other
                                         // request writes its own rows and passes
                                         if (versionOf writes).IsSome then
-                                            if not (barrier.SignalAndWait(TimeSpan.FromSeconds 10.0)) then
+                                            if not (barrier.SignalAndWait hangLimit) then
                                                 raise (TimeoutException "the other port never reached its write")
 
                                         inner.persist writes
@@ -759,10 +761,19 @@ let tests engine =
                         let! signatureA = challenged portA sidA openedA "k-a"
                         let! signatureB = challenged portB sidB openedB "k-b"
 
+                        // The barrier holds the thread of each submit until the other submit arrives, so each
+                        // submit runs on a thread of its own and not on one of the pool.
+                        let onOwnThread submit =
+                            Task.Factory.StartNew(
+                                (fun () -> (submit |> Async.StartImmediateAsTask).GetAwaiter().GetResult()),
+                                TaskCreationOptions.LongRunning
+                            )
+
                         let! answers =
-                            [ portA.submit sidA signatureA; portB.submit sidB signatureB ]
-                            |> List.map (fun a -> Async.StartAsTask a |> Async.AwaitTask)
-                            |> Async.Parallel
+                            [| portA.submit sidA signatureA; portB.submit sidB signatureB |]
+                            |> Array.map onOwnThread
+                            |> Task.WhenAll
+                            |> Async.AwaitTask
 
                         let submitted = answers |> Array.filter (noOf >> Option.isSome)
 

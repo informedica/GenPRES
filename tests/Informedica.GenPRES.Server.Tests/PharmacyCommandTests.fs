@@ -11,6 +11,7 @@ open Informedica.GenPRES.Shared.Api
 open Informedica.GenOrder.Lib.Types
 open ServerApi
 open PharmacyDocumentTests
+open Informedica.GenPRES.Server.Tests.TestHelpers
 open Informedica.GenPRES.Server.Tests.PreparationProtocolPdfTests
 open Informedica.GenPRES.Server.Tests.PharmacySendingTests
 
@@ -19,10 +20,6 @@ module StubAdapters = StubAdapterTests.StubAdapters
 
 
 let user = AgeOnRequestTests.prescriber
-
-
-/// The time after which a test fails when a send still waits for another send. A send takes less than a second.
-let timeLimit = TimeSpan.FromSeconds 10.0
 
 
 /// The token of the tab that has the session.
@@ -75,12 +72,15 @@ let envOf lookup =
     }
 
 
-/// Runs the command for a browser with the session id in its cookie, or without a cookie for None. Raises a
-/// TimeoutException after the time limit.
+/// Runs the command for a browser with the session id in its cookie, or without a cookie for None. The command starts
+/// on this thread, so it needs no free thread of the pool. Raises a TimeoutException when the command never ends.
 let runWith id env cmd =
-    let answer = cmd |> PharmacyCommand.processCmd env (StubAdapterTests.BoundTests.cookieOf id)
+    let answer =
+        cmd
+        |> PharmacyCommand.processCmd env (StubAdapterTests.BoundTests.cookieOf id)
+        |> Async.StartImmediateAsTask
 
-    Async.RunSynchronously(answer, timeout = int timeLimit.TotalMilliseconds)
+    answer.WaitAsync(hangLimit).GetAwaiter().GetResult()
 
 
 /// Runs the command for the browser with the session cookie.
@@ -284,7 +284,7 @@ let pharmacyCommandTests =
                 let second = start ()
                 accept.SetResult()
 
-                let! (answers: PharmacyResponse[]) = (Task.WhenAll [| first; second |]).WaitAsync timeLimit
+                let! (answers: PharmacyResponse[]) = (Task.WhenAll [| first; second |]).WaitAsync hangLimit
 
                 answers
                 |> Expect.equal

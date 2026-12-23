@@ -1,6 +1,7 @@
 module Informedica.GenPRES.Server.Tests.StubAdapterTests
 
 open System
+open System.Threading
 open System.Threading.Tasks
 open Expecto
 open Expecto.Flip
@@ -1481,7 +1482,7 @@ module SessionStubTests =
                                     fun code ->
                                         async {
                                             let! identity = d.idp.redeem code
-                                            redeemed.Value <- redeemed.Value + 1
+                                            Interlocked.Increment(&redeemed.contents) |> ignore
 
                                             if identity.IsSome then
                                                 do! release.Task |> Async.AwaitTask
@@ -1523,11 +1524,10 @@ module SessionStubTests =
                                 Error = None
                             }
 
-                        let first = port.callback cb |> Async.StartAsTask
-                        let second = port.callback cb |> Async.StartAsTask
-
-                        // Without the sharing, the second callback answers while the first one waits.
-                        let! _ = Task.WhenAny(second, Task.Delay 500) |> Async.AwaitTask
+                        // Each callback runs on this thread until it has to wait, so both are under way before the
+                        // release. Without the sharing, the second callback redeems the code again.
+                        let first = port.callback cb |> Async.StartImmediateAsTask
+                        let second = port.callback cb |> Async.StartImmediateAsTask
                         release.SetResult()
 
                         let! first = first |> Async.AwaitTask

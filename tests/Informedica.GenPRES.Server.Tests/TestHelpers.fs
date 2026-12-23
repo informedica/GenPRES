@@ -2,6 +2,7 @@
 /// mappers that build a version of the record, and the count of the options of an order context.
 module Informedica.GenPRES.Server.Tests.TestHelpers
 
+open System
 open Informedica.GenForm.Lib
 open Informedica.GenOrder.Lib
 open ServerApi
@@ -9,6 +10,11 @@ open ServerApi
 open Informedica.GenPRES.Shared.Types
 
 module ModelTotals = Informedica.GenPRES.Shared.Models.Totals
+
+
+/// The time after which a test stops waiting for work that never ends. It only keeps a fault from blocking the test
+/// run: a slow machine or a busy thread pool must not reach it, so it is far longer than any work of a test.
+let hangLimit = TimeSpan.FromMinutes 5.
 
 
 /// The session machine members the tests compose from the members the server calls.

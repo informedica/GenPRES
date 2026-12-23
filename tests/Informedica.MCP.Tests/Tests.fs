@@ -1093,6 +1093,9 @@ module Tests =
             | true, req -> [ for e in req.EnumerateArray() -> e.GetString() ]
             | false, _ -> []
 
+        /// The time after which a call that hangs is stopped. A slow machine does not reach it.
+        let hangLimit = TimeSpan.FromMinutes 5.
+
         /// Starts a server with the GenORDER tools and calls the tool with the given arguments.
         let callTool name args =
             task {
@@ -1100,7 +1103,7 @@ module Tests =
 
                 let clientToServer = Pipe()
                 let serverToClient = Pipe()
-                use cts = new CancellationTokenSource(TimeSpan.FromSeconds 30.)
+                use cts = new CancellationTokenSource(hangLimit)
 
                 let options = McpServerOptions()
                 options.ToolCollection <- McpServerPrimitiveCollection<McpServerTool>()

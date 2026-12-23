@@ -6,7 +6,6 @@ module Tests =
 
         open System
         open System.IO
-        open System.Threading
         open System.Threading.Tasks
 
         open Informedica.Logging.Lib
@@ -65,14 +64,6 @@ module Tests =
                 if File.Exists tempFile then
                     File.Delete tempFile
 
-        let waitForCondition (condition: unit -> bool) (timeout: TimeSpan) =
-            let sw = System.Diagnostics.Stopwatch.StartNew()
-
-            while not (condition ()) && sw.Elapsed < timeout do
-                Thread.Sleep(10)
-
-            condition ()
-
         // Basic Logging Module Tests
         let basicLoggingTests =
             testList
@@ -81,15 +72,16 @@ module Tests =
 
                     test "createMessage should set timestamp and level" {
                         let msg = createTestMessage "test"
+                        let before = DateTime.Now
                         let event = Logging.createMessage Level.Warning msg
+                        let after = DateTime.Now
 
                         Expect.equal event.Level Level.Warning "Level should be set correctly"
                         Expect.equal event.Message msg "Message should be preserved"
 
-                        Expect.isGreaterThan
-                            event.TimeStamp
-                            (DateTime.Now.AddSeconds(-1.0))
-                            "Timestamp should be recent"
+                        Expect.isTrue
+                            (before <= event.TimeStamp && event.TimeStamp <= after)
+                            "Timestamp should be the time the message was made"
                     }
 
                     test "logWith should create and send event to logger" {
@@ -164,9 +156,6 @@ module Tests =
                                 let msg = createTestMessage "file test"
 
                                 Logging.logInfo logger msg
-
-                                // Give it a moment to write
-                                Thread.Sleep(100)
 
                                 let content = File.ReadAllText(tempFile)
                                 Expect.stringContains content "Test: file test" "File should contain formatted message"
@@ -648,9 +637,6 @@ module Tests =
                         let msg = createTestMessage "agent test"
                         Logging.logInfo logger.Logger msg
 
-                        // Wait a bit for processing
-                        do! Async.Sleep 1000
-
                         // Stop the logger
                         do! logger.StopAsync()
                     }
@@ -667,9 +653,6 @@ module Tests =
                                     for i in 1..5 do
                                         let msg = createTestMessage $"Message {i}"
                                         Logging.logInfo logger.Logger msg
-
-                                    // Wait for processing and flushing
-                                    do! Async.Sleep 2000
 
                                     // Stop logger to ensure flush
                                     do! logger.StopAsync()
@@ -699,9 +682,6 @@ module Tests =
                             let msg = createTestMessage $"Message {i}"
                             Logging.logInfo logger.Logger msg
 
-                        // Wait for processing
-                        do! Async.Sleep 200
-
                         // Get report
                         let! lines = logger.ReportAsync()
 
@@ -730,9 +710,6 @@ module Tests =
 
                         sw.Stop()
 
-                        // Wait for processing
-                        do! Async.Sleep 1000
-
                         let! lines = logger.ReportAsync()
                         let messageLines = lines |> Array.filter _.Contains("Value =")
 
@@ -756,9 +733,6 @@ module Tests =
                         Logging.logWarning logger.Logger warningMsg
                         Logging.logError logger.Logger errorMsg
 
-                        // Wait for processing
-                        do! Async.Sleep 500
-
                         let! lines = logger.ReportAsync()
                         let messageLines = lines |> Array.filter _.Contains("Text = \"error\"")
 
@@ -781,9 +755,6 @@ module Tests =
                                     for i in 1..3 do
                                         let msg = createTestMessage $"Snapshot {i}"
                                         Logging.logInfo logger.Logger msg
-
-                                    // Wait for processing
-                                    do! Async.Sleep 200
 
                                     // Write snapshot
                                     let! writeResult = logger.WriteAsync tempFile
@@ -839,9 +810,6 @@ module Tests =
                         // Wait for all tasks to complete
                         Task.WaitAll(tasks |> Array.ofList)
 
-                        // Wait for processing
-                        do! Async.Sleep 1000
-
                         let! lines = logger.ReportAsync()
                         let messageLines = lines |> Array.filter _.Contains("Value =")
 
@@ -870,8 +838,6 @@ module Tests =
                         let msg = createTestMessage "test"
                         Logging.logInfo logger.Logger msg
 
-                        do! Async.Sleep 200
-
                         // Logger should still be responsive
                         let! lines = logger.ReportAsync()
                         Expect.isGreaterThan lines.Length 0 "Should have error message in report"
@@ -895,9 +861,6 @@ module Tests =
                         let msg = createTestMessage "auto-dispose test"
                         Logging.logInfo logger.Logger msg
 
-                        // Wait briefly for processing
-                        do! Async.Sleep 200
-
                         // Stop the logger
                         do! logger.StopAsync()
                     }
@@ -911,9 +874,6 @@ module Tests =
                         for i in 1..3 do
                             let msg = createTestMessage $"Quick {i}"
                             Logging.logDebug logger.Logger msg
-
-                        // Brief wait
-                        do! Async.Sleep 100
 
                         let! lines = logger.ReportAsync()
                         let messageLines = lines |> Array.filter _.Contains("Text = \"Quick")
@@ -931,9 +891,6 @@ module Tests =
                         for i in 1..50 do
                             let msg = createNumberMessage i
                             Logging.logInfo logger.Logger msg
-
-                        // Wait for processing
-                        do! Async.Sleep 300
 
                         let! lines = logger.ReportAsync()
                         let messageLines = lines |> Array.filter _.Contains("Value =")
@@ -958,9 +915,6 @@ module Tests =
                             let msg = createTestMessage $"Config {i}"
                             Logging.logInfo logger.Logger msg
 
-                        // Wait for processing
-                        do! Async.Sleep 150
-
                         let! lines = logger.ReportAsync()
                         let messageLines = lines |> Array.filter _.Contains("Text = \"Config")
                         Expect.hasLength messageLines 2 "Should only keep last 2 messages due to limit"
@@ -979,9 +933,6 @@ module Tests =
 
                         Logging.logInfo logger.Logger infoMsg // Should be filtered out
                         Logging.logError logger.Logger errorMsg // Should pass through
-
-                        // Wait for processing
-                        do! Async.Sleep 200
 
                         let! lines = logger.ReportAsync()
 
@@ -1004,9 +955,6 @@ module Tests =
                                     for i in 1..3 do
                                         let msg = createTestMessage $"Snapshot {i}"
                                         Logging.logInfo logger.Logger msg
-
-                                    // Brief wait
-                                    do! Async.Sleep 100
 
                                     // Write snapshot
                                     let! writeResult = logger.WriteAsync tempFile
@@ -1036,9 +984,6 @@ module Tests =
 
                         Logging.logInfo logger1.Logger msg1
                         Logging.logDebug logger2.Logger msg2
-
-                        // Brief wait
-                        do! Async.Sleep 200
 
                         let! lines1 = logger1.ReportAsync()
                         let! lines2 = logger2.ReportAsync()
