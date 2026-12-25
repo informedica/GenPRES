@@ -301,7 +301,8 @@ This step resolves #2731.
 
 ## Open points
 
-None.
+- Decide in step 6 whether an uploaded rules workbook without dose rules is refused. A DoseRules sheet with only a
+  header row loads without an error today, so the check of step 2 accepts it.
 
 ## After the migration
 

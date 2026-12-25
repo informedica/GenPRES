@@ -3317,6 +3317,36 @@ module Tests =
                                 |> Workbook.hiddenRowsWarning "Units"
                                 |> Expect.isNone "no warning"
                             }
+
+                            test "a workbook gives a warning for each sheet with hidden rows only" {
+                                let sheet hidden =
+                                    {
+                                        Xlsx.Rows = [||]
+                                        Xlsx.HiddenRows = hidden
+                                    }
+
+                                Map [ "DoseRules", sheet 3; "RenalRules", sheet 248; "Units", sheet 0 ]
+                                |> Workbook.hiddenRowsWarnings
+                                |> Expect.equal
+                                    "two warnings"
+                                    [
+                                        "Sheet 'DoseRules': 3 rows are hidden, so those rows are not loaded."
+                                        "Sheet 'RenalRules': 248 rows are hidden, so those rows are not loaded."
+                                    ]
+                            }
+
+                            test "a workbook without hidden rows gives no warnings" {
+                                Map
+                                    [
+                                        ("Units",
+                                         {
+                                             Xlsx.Rows = [||]
+                                             Xlsx.HiddenRows = 0
+                                         })
+                                    ]
+                                |> Workbook.hiddenRowsWarnings
+                                |> Expect.isEmpty "no warnings"
+                            }
                         ]
 
                     // The workbook cache is shared, so these tests run one after the other.

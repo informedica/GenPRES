@@ -23,6 +23,7 @@ module Resources =
     type CoreNormalValueSheetWarning = Informedica.GenCore.Lib.Patients.NormalValueSheetWarning
     type CoreEGFRBandOption = Informedica.GenCore.Lib.Patients.EGFRBandOption
     type CoreEGFRBandSheetWarning = Informedica.GenCore.Lib.Patients.EGFRBandSheetWarning
+    type GenPresProduct = Informedica.ZIndex.Lib.Types.GenPresProduct
     type Stack<'T> = System.Collections.Generic.Stack<'T>
 
     type Data =
@@ -32,7 +33,7 @@ module Resources =
             ValidForms: string[]
             FormRoutes: FormRoute[]
             FormularyProducts: FormularyProduct[]
-            GenPresProducts: Informedica.ZIndex.Lib.Types.GenPresProduct[]
+            GenPresProducts: GenPresProduct[]
             DoseRuleData: DoseRuleData[]
             SolutionRuleData: SolutionRuleData[]
             RenalRuleData: RenalRuleData[]
@@ -424,8 +425,7 @@ module Resources =
         let refusedFormRoutes = ResourceKey.create<(FormRoute * string list)[]> "refusedFormRoutes"
         let formularyProducts = ResourceKey.create<FormularyProduct[]> "formularyProducts"
 
-        let genPresProducts =
-            ResourceKey.create<Informedica.ZIndex.Lib.Types.GenPresProduct[]> "genPresProducts"
+        let genPresProducts = ResourceKey.create<GenPresProduct[]> "genPresProducts"
 
         let reconstitution = ResourceKey.create<Reconstitution[]> "reconstitution"
         let predilution = ResourceKey.create<Predilution[]> "predilution"
@@ -953,6 +953,19 @@ module Resources =
 
         StopWatch.write "loaded all resources" (clock ())
         result
+
+
+    /// The default registry without G-Standaard products and with an empty Kinderformularium index. Every other
+    /// resource is read from source or built from other resources.
+    let sourceOnlyRegistry logger source : ResourceRegistry =
+        defaultRegistry logger source
+        |> Map.add Keys.genPresProducts.Name (derive (fun _ -> Array.empty<GenPresProduct>))
+        |> Map.add Keys.nkfMedications.Name (derive (fun _ -> List.empty<Source.NKFMedication>))
+
+
+    /// Loads the resources of sourceOnlyRegistry, which needs no G-Standaard files. The products, the dose rules and
+    /// the solution rules of the result are not complete.
+    let loadSourceOnly logger source = sourceOnlyRegistry logger source |> LoadEngine |> loadWithEngine
 
 
     /// The departments of a resolved resource set; none when the rules did not load.
