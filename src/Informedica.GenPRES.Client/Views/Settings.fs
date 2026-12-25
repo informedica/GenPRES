@@ -41,8 +41,8 @@ module Settings =
 
 
     /// Shows the resource files, a button that uploads files from disk, and a button per file that removes its upload.
-    /// An upload and a removal ask for a confirmation first. The upload button is disabled when no files are listed, the
-    /// remove button when there is no upload to remove.
+    /// An upload and a removal ask for a confirmation first. The upload button is disabled when no files are listed,
+    /// the remove button when there is no upload to remove.
     [<JSX.Component>]
     let ResourceFiles (props: {| appEnv: obj |}) =
         let env = AppEnv.asEnv<AppEnv.IResourceFiles> props.appEnv
