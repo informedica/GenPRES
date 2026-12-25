@@ -21,11 +21,17 @@ module Api =
         |> List.iter (fun (level, ms) -> ms |> FormLogging.LoadMessages |> Logging.logWith level logger)
 
 
-    let getCachedProvider (logger: Logger) source : IResourceProvider =
-        let provider = CachedResourceProvider(logger, (fun () -> loadAllResources logger source), None)
+    /// Creates the cached resource provider. Every load asks getSource for the source of the rules workbook, so a
+    /// reload can read another workbook.
+    let getCachedProviderFrom (logger: Logger) getSource : IResourceProvider =
+        let provider = CachedResourceProvider(logger, (fun () -> getSource () |> loadAllResources logger), None)
 
         (provider :> IResourceProvider) |> logLoadMessages logger
         provider
+
+
+    /// Creates the cached resource provider for one source of the rules workbook.
+    let getCachedProvider logger source = getCachedProviderFrom logger (fun () -> source)
 
 
     /// Returns the registered resource for a typed key.

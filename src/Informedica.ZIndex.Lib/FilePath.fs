@@ -1,8 +1,8 @@
 namespace Informedica.ZIndex.Lib
 
 
-/// Returns the paths of the data directory, the G-Standaard files and the cache files, and tells whether the demo cache
-/// files are used.
+/// Returns the paths of the data directory, the G-Standaard files, the cache files and the uploaded files, returns the
+/// source of the rules workbook, and tells whether the demo cache files are used.
 module FilePath =
 
     open System
@@ -100,6 +100,33 @@ module FilePath =
         | Some share, _ -> share |> rulesWorkbookIn |> Workbook.Source.Path |> Some
         | None, Some urlId -> urlId |> Workbook.Source.UrlId |> Some
         | None, None -> None
+
+
+    /// The directory of the uploaded resource files: data/upload.
+    let uploadDir () = Path.Combine(AppPath.dataDir (), "upload")
+
+
+    /// Returns the uploaded file with the name of path when there is one in dir, else path.
+    let uploadedIn dir (path: string) =
+        let uploaded = Path.Combine(dir, Path.GetFileName path)
+        if File.Exists uploaded then uploaded else path
+
+
+    /// Returns the uploaded file with the name of path when there is one, else path.
+    let uploadedOr path = uploadedIn (uploadDir ()) path
+
+
+    /// Returns the uploaded rules workbook when there is one in dir, else source.
+    let uploadedRulesIn dir source =
+        let uploaded = Path.Combine(dir, RulesWorkbookFileName)
+        if File.Exists uploaded then
+            Workbook.Source.Path uploaded
+        else
+            source
+
+
+    /// Returns the uploaded rules workbook when there is one, else source.
+    let uploadedRulesOr source = uploadedRulesIn (uploadDir ()) source
 
 
     /// Get the path to the Substance cache file

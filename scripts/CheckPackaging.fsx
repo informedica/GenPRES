@@ -96,6 +96,7 @@ let requiredExclusions =
         "/data/localization/"
         "/data/logs/"
         "/data/sources/"
+        "/data/upload/"
         "/data/zindex/"
         // Build output and local trees, none of which the image uses: npm ci and
         // dotnet publish regenerate them inside the build stage.

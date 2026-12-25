@@ -171,25 +171,25 @@ No behaviour changes.
 
 A file in `data/upload` is used from the next start. Without that directory nothing changes.
 
-- ZIndex `FilePath.fs`: `uploadDir`, `uploadedIn dir path`, `uploadedOr path`, and `currentRulesSource`, which returns
-  the uploaded workbook, else the result of `rulesSource` (line 98). `currentRulesSource` calls a variant that takes
-  the upload directory.
+- ZIndex `FilePath.fs`: `uploadDir`; `uploadedIn dir path` and `uploadedOr path`, which return the uploaded file, else
+  the path; `uploadedRulesIn dir source` and `uploadedRulesOr source`, which return the uploaded workbook, else the
+  source.
 - The four readers of the cache files take `uploadedOr`: `GenPresProduct.fs` (line 82), `Substance.fs` (line 57),
   `DoseRule.fs` (line 496) and `ATCGroup.fs` (line 135). `FilePath.productCache` and its siblings keep returning the
   original, so `Json.clearCache` (line 42) never deletes an upload.
-- ZForm `Utils.fs` (line 94) takes `currentRulesSource` for the Units and Frequencies sheets.
+- ZForm `Utils.fs` (line 94) takes `uploadedRulesOr` for the Units and Frequencies sheets.
 - GenFORM `Api.fs`: `getCachedProviderFrom logger getSource` asks for the source at every load. `getCachedProvider`
   (line 24) calls it with a fixed source, so the benchmark and the scripts that call it do not change.
 - `Server.fs`: `Host.resourceProvider` (line 1112) takes `getSource`, and `main` (line 1454) passes
-  `currentRulesSource`, with `startup.Rules` when it returns None.
-- MCP `Program.fs` (line 46) takes `currentRulesSource`, because the MCP server reads the uploaded cache files too.
+  `startup.Rules` through `uploadedRulesOr`.
+- MCP `Program.fs` (line 46) takes `uploadedRulesOr`, because the MCP server reads the uploaded cache files too.
 - `compose.yaml` mounts `./data/upload` on `/app/data/upload`. `DEVELOPMENT.md` adds the folder to the table of data
   kept outside the container (line 381) and says that an upload goes before the share and the spreadsheet, and that
   the share must still hold its required files. `CONTRIBUTING.md` notes the change in deployment.
 - `CreateCache.fsx` deletes the original cache files and loads them again to build new ones. With an uploaded cache
   file it would read the upload instead. Its opening comment says that `data/upload` must hold no cache files.
-- Tests: `uploadedIn` with and without an upload; the rules source with an upload, with a share and with a spreadsheet
-  id; a provider of `getCachedProviderFrom` asks for the source again on a reload.
+- Tests: `uploadedIn` with and without an upload; `uploadedRulesIn` with and without an upload; a
+  provider of `getCachedProviderFrom` asks for the source again on a reload.
 
 ### Step 4: store, list and restore the uploads (server)
 
@@ -249,6 +249,7 @@ A file in `data/upload` is used from the next start. Without that directory noth
 - `Server.fs`, `main`: `applyPending` runs before `Host.resourceProvider`, which reads the first cache file. The source
   function of step 3 also records the uploaded workbook of the last load, so the settings page can show that the rules
   wait for a reload.
+- `Server.fs`, `Config.banner`: the section on the data files and rules names the uploaded files in use.
 - `SECURITY.md`: the upload and the restore are gated by the admin token, like the other admin operations (line 132).
   `DEVELOPMENT.md` (line 924) adds the upload to the operations that `GENPRES_PASSWORD` gates, names the size limits
   and the limit that a reverse proxy can have, and says in the section on the log files that uploads are logged.

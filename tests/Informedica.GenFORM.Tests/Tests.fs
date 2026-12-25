@@ -9967,6 +9967,42 @@ module Tests =
                 ]
 
 
+    module CachedProviderTests =
+
+        open System
+        open System.IO
+        open Informedica.Utils.Lib
+        open Informedica.GenForm.Lib.Resources
+
+        module Logging = Informedica.Logging.Lib.Logging
+
+
+        let tests =
+            testList
+                "getCachedProviderFrom"
+                [
+                    test "a reload asks for the source again" {
+                        let mutable asked = 0
+
+                        // the file does not exist, so each load fails
+                        let getSource () =
+                            asked <- asked + 1
+
+                            Path.Combine(Path.GetTempPath(), $"genpres-%s{Guid.NewGuid().ToString()}.xlsx")
+                            |> Workbook.Source.Path
+
+                        let provider = Api.getCachedProviderFrom Logging.noOp getSource
+                        asked |> Expect.equal "the first load" 1
+
+                        match provider with
+                        | :? CachedResourceProvider as cached -> cached.ReloadCache()
+                        | _ -> failtest "expected a CachedResourceProvider"
+
+                        asked |> Expect.equal "the reload" 2
+                    }
+                ]
+
+
     module LoadTimeTests =
 
         open System
@@ -20555,6 +20591,7 @@ module Tests =
                 SolutionRuleLookupTests.tests
                 ResourceRegistryTests.tests
                 SourceOnlyLoadTests.tests
+                CachedProviderTests.tests
                 LoadTimeTests.tests
                 DepartmentsTests.tests
                 RuleCheckTests.tests

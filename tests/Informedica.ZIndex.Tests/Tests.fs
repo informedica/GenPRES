@@ -31,6 +31,16 @@ module Tests =
 
     module FilePathTests =
 
+        /// Runs the test with a new directory, and deletes the directory afterwards.
+        let withDir run =
+            let dir = Directory.CreateTempSubdirectory "genpres-"
+
+            try
+                run dir.FullName
+            finally
+                dir.Delete true
+
+
         let tests =
             testList
                 "FilePath"
@@ -138,6 +148,51 @@ module Tests =
 
                     test "rulesSource returns None without a share and a url id" {
                         FilePath.rulesSource None None |> Expect.isNone "no source"
+                    }
+
+                    test "uploadedIn returns the path without an upload" {
+                        withDir (fun dir ->
+                            let path = Path.Combine("cache", "product.cache")
+                            path |> FilePath.uploadedIn dir |> Expect.equal "the original" path
+                        )
+                    }
+
+                    test "uploadedIn returns the uploaded file with the same name" {
+                        withDir (fun dir ->
+                            let uploaded = Path.Combine(dir, "product.cache")
+                            File.WriteAllText(uploaded, "")
+
+                            Path.Combine("cache", "product.cache")
+                            |> FilePath.uploadedIn dir
+                            |> Expect.equal "the upload" uploaded
+
+                            let other = Path.Combine("cache", "product.demo")
+
+                            other
+                            |> FilePath.uploadedIn dir
+                            |> Expect.equal "the original of another name" other
+                        )
+                    }
+
+                    test "uploadedRulesIn returns the source without an upload" {
+                        withDir (fun dir ->
+                            let source = Workbook.Source.UrlId "sheet-id"
+
+                            source
+                            |> FilePath.uploadedRulesIn dir
+                            |> Expect.equal "the original source" source
+                        )
+                    }
+
+                    test "uploadedRulesIn returns the uploaded workbook" {
+                        withDir (fun dir ->
+                            let uploaded = Path.Combine(dir, "rules.xlsx")
+                            File.WriteAllText(uploaded, "")
+
+                            Workbook.Source.UrlId "sheet-id"
+                            |> FilePath.uploadedRulesIn dir
+                            |> Expect.equal "the uploaded workbook" (Workbook.Source.Path uploaded)
+                        )
                     }
 
                 ]
