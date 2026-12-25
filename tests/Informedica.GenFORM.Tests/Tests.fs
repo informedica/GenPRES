@@ -9879,6 +9879,94 @@ module Tests =
                 ]
 
 
+    module SourceOnlyLoadTests =
+
+        open System
+        open System.IO
+        open System.IO.Compression
+        open Informedica.Utils.Lib
+        open Informedica.GenForm.Lib.Resources
+
+        module Logging = Informedica.Logging.Lib.Logging
+
+
+        /// The rules workbook of the browser tests.
+        let rulesWorkbook =
+            Path.Combine(__SOURCE_DIRECTORY__, "..", "Informedica.GenPRES.Browser.Tests", "Share", "rules.xlsx")
+
+
+        /// Loads the workbook at path without the G-Standaard products.
+        let load path = Workbook.Source.Path path |> loadSourceOnly Logging.noOp
+
+
+        /// Runs the test with the path of a new file, and deletes the file afterwards.
+        let withFile run =
+            let path = Path.Combine(Path.GetTempPath(), $"genpres-%s{Guid.NewGuid().ToString()}.xlsx")
+
+            try
+                run path
+            finally
+                File.Delete path
+
+
+        /// Renames a sheet of the workbook at path, so the load does not find the sheet.
+        let renameSheet name path =
+            use zip = ZipFile.Open(path, ZipArchiveMode.Update)
+            let entry = zip.GetEntry "xl/workbook.xml"
+
+            let xml =
+                use reader = new StreamReader(entry.Open())
+                reader.ReadToEnd()
+
+            entry.Delete()
+            use writer = new StreamWriter(zip.CreateEntry("xl/workbook.xml").Open())
+            writer.Write(xml.Replace($"name=\"%s{name}\"", "name=\"Renamed\""))
+
+
+        let tests =
+            testList
+                "loadSourceOnly"
+                [
+                    test "a valid workbook loads without the G-Standaard products" {
+                        match load rulesWorkbook with
+                        | Error msgs -> failtest $"expected a load, got %A{msgs}"
+                        | Ok loaded ->
+                            loaded.State.Data.GenPresProducts |> Expect.isEmpty "no products are read"
+                            loaded.State.Data.DoseRuleData |> Expect.isNonEmpty "the dose rules are read"
+
+                            let provider: IResourceProvider = ResourceProvider loaded
+                            provider.Get Keys.nkfMedications |> Expect.isEmpty "the index is empty"
+
+                            // a failed fetch gives an empty index too, with this warning
+                            loaded.State.Messages
+                            |> Array.map FormLogging.formatMessage
+                            |> Array.exists _.Contains("NKF links not loaded")
+                            |> Expect.isFalse "the index is not fetched"
+                    }
+
+                    test "a file that is not a workbook is refused" {
+                        withFile (fun path ->
+                            File.WriteAllText(path, "no workbook")
+                            path |> load |> Result.isError |> Expect.isTrue "refused"
+                        )
+                    }
+
+                    for sheet in [ "DoseRules"; "SolutionRules"; "RenalRules"; "Formulary" ] do
+                        test $"a workbook without the sheet %s{sheet} is refused" {
+                            withFile (fun path ->
+                                File.Copy(rulesWorkbook, path)
+                                path |> renameSheet sheet
+
+                                Workbook.getSheet (Workbook.Source.Path path) "Renamed"
+                                |> Async.RunSynchronously
+                                |> Expect.isOk "the renamed workbook can be read"
+
+                                path |> load |> Result.isError |> Expect.isTrue "refused"
+                            )
+                        }
+                ]
+
+
     module LoadTimeTests =
 
         open System
@@ -20466,6 +20554,7 @@ module Tests =
                 SolutionRuleFilterTests.tests
                 SolutionRuleLookupTests.tests
                 ResourceRegistryTests.tests
+                SourceOnlyLoadTests.tests
                 LoadTimeTests.tests
                 DepartmentsTests.tests
                 RuleCheckTests.tests

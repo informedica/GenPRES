@@ -797,6 +797,125 @@ module Tests =
                 ]
 
 
+    module JsonTests =
+
+        let substance: Types.Substance =
+            {
+                Id = 1
+                Pk = 2
+                Name = "paracetamol"
+                Mole = 151.2
+                MoleReal = 151.2
+                Formula = "C8H9NO2"
+                Unit = "mg"
+                Density = 1.
+            }
+
+
+        let genericProduct: Types.GenericProduct =
+            {
+                Id = 1
+                Name = "paracetamol tablet 500 mg"
+                Label = "paracetamol tablet 500 mg"
+                ATC = "N02BE01"
+                ATCName = "paracetamol"
+                Form = "tablet"
+                Route = [| "oraal" |]
+                Substances = [||]
+                PrescriptionProducts = [||]
+            }
+
+
+        let product: Types.GenPresProduct =
+            {
+                Name = "paracetamol"
+                Form = "tablet"
+                Routes = [| "oraal" |]
+                PharmacologicalGroups = [||]
+                GenericProducts = [| genericProduct |]
+                DisplayName = "paracetamol"
+                Unit = "stuk"
+                Synonyms = [||]
+            }
+
+
+        /// The substance as JSON text.
+        let record = substance |> Json.serialize
+
+
+        /// The substance as JSON text, with the JSON text value as its name.
+        let recordWithName value = record.Replace("\"paracetamol\"", value)
+
+
+        /// The substance as JSON text, with an object as its name.
+        let recordWithObjectName = recordWithName "{}"
+
+
+        /// Checks the text as a cache file of 'T records.
+        let checkText<'T> (text: string) =
+            let path = Path.GetTempFileName()
+
+            try
+                File.WriteAllText(path, text)
+                path |> Json.checkCache<'T>
+            finally
+                File.Delete path
+
+
+        /// Expects a refusal with a message that contains the reason.
+        let refusedFor reason result =
+            match result with
+            | Error msg -> msg |> Expect.stringContains "gives the reason" reason
+            | Ok() -> failtest "expected a refusal"
+
+
+        let tests =
+            testList
+                "checkCache"
+                [
+                    test "a complete file is accepted" {
+                        [| substance; substance |]
+                        |> Json.serialize
+                        |> checkText<Types.Substance>
+                        |> Expect.isOk "accepted"
+                    }
+
+                    test "a field with the value null is accepted" {
+                        $"""[%s{recordWithName "null"}]"""
+                        |> checkText<Types.Substance>
+                        |> Expect.isOk "accepted"
+                    }
+
+                    for name, text, reason in
+                        [
+                            "an empty file", "", "not a JSON array of objects"
+                            "an object", "{}", "not a JSON array of objects"
+                            "an array of numbers", "[1]", "not a JSON array of objects"
+                            "a null after a record", $"[%s{record},null]", "not a JSON array of objects"
+                            "an empty array", "[]", "no records"
+                            "text", "no json", "cannot be read"
+                            "a file that breaks off after a record", $"[%s{record}", "incomplete"
+                            "a file that breaks off in a record", $"[%s{record},{record[..30]}", "cannot be read"
+                            "text after the array", $"[%s{record}] text", "Additional text"
+                            "text after the array and a comment", $"[%s{record}] /* comment */ text", "Additional text"
+                            "a wrong value type after a correct record",
+                            $"[%s{record},%s{recordWithObjectName}]",
+                            "Path '[1].Name'"
+                            "a missing field after a correct record",
+                            $"""[%s{record},%s{record.Replace("\"Pk\":2,", "")}]""",
+                            "'Pk' not found in JSON. Path '[1]'"
+                            "a file of another kind", Json.serialize [| product |], "not found in JSON"
+                        ] do
+                        test $"%s{name} is refused" { text |> checkText<Types.Substance> |> refusedFor reason }
+
+                    test "a missing field of a nested record is refused" {
+                        (Json.serialize [| product |]).Replace("\"ATC\":\"N02BE01\",", "")
+                        |> checkText<Types.GenPresProduct>
+                        |> refusedFor "'ATC' not found in JSON. Path '[0].GenericProducts[0]'"
+                    }
+                ]
+
+
     let testHelloWorld =
         test "hello world test" { "Hello World" |> Expect.equal "Strings should be equal" "Hello World" }
 
@@ -806,6 +925,7 @@ module Tests =
             testHelloWorld
             ModuleInitTests.tests
             FilePathTests.tests
+            JsonTests.tests
             DoseRuleExceptionTests.tests
             FixtureTests.tests
         (*

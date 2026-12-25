@@ -133,18 +133,23 @@ module Workbook =
     let sheetRows rows = rows |> Array.map (Array.map (String.replace "\"" ""))
 
 
-    /// Returns a sheet of the workbook of the source, and writes the time of the load to the console when the
-    /// call loads the workbook. Returns an error when the workbook cannot be loaded or has no sheet with that
-    /// name.
+    /// Returns the sheets of the workbook of the source by name, and writes the time of the load to the console
+    /// when the call loads the workbook. Returns an error when the workbook cannot be loaded.
+    let getWorkbook source =
+        // The workbook cache runs the load once, so the time is written once per load.
+        let load source =
+            match source with
+            | Source.Path path -> readFile path |> StopWatch.clockAsync "workbook read"
+            | Source.UrlId id -> GoogleSheets.downloadWorkbook id |> StopWatch.clockAsync "workbook download"
+
+        getWorkbookWith load source
+
+
+    /// Returns a sheet of the workbook of the source. Returns an error when the workbook cannot be loaded or has
+    /// no sheet with that name.
     let getSheet source name =
         async {
-            // The workbook cache runs the load once, so the time is written once per load.
-            let load source =
-                match source with
-                | Source.Path path -> readFile path |> StopWatch.clockAsync "workbook read"
-                | Source.UrlId id -> GoogleSheets.downloadWorkbook id |> StopWatch.clockAsync "workbook download"
-
-            let! workbook = getWorkbookWith load source
+            let! workbook = getWorkbook source
 
             return
                 workbook
@@ -168,6 +173,13 @@ module Workbook =
             None
         else
             Some $"Sheet '%s{name}': %i{sheet.HiddenRows} rows are hidden, so those rows are not loaded."
+
+
+    /// Returns the hidden rows warning of every sheet that has hidden rows.
+    let hiddenRowsWarnings sheets =
+        sheets
+        |> Map.toList
+        |> List.choose (fun (name, sheet) -> sheet |> hiddenRowsWarning name)
 
 
     /// Returns the rows of a sheet as text, the header row first, waiting for the result. Returns an error

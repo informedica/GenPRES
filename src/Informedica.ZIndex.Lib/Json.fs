@@ -1,14 +1,25 @@
 namespace Informedica.ZIndex.Lib
 
 
-/// Serializes a value to JSON text and back, and writes, reads and deletes the JSON cache files.
+/// Serializes a value to JSON text and back, and writes, checks, reads and deletes the JSON cache files.
 module Json =
 
     open System.IO
     open Newtonsoft.Json
+    open Newtonsoft.Json.Serialization
 
     open Informedica.Utils.Lib
     open Informedica.Utils.Lib.ConsoleWriter.NewLineNoTime
+
+
+    /// Requires every field of a record to be present in the JSON text. The value of a field can be null.
+    type RequiredFieldsResolver() =
+        inherit DefaultContractResolver()
+
+        override _.CreateProperty(memberInfo, serialization) =
+            let property = base.CreateProperty(memberInfo, serialization)
+            property.Required <- Required.AllowNull
+            property
 
 
     /// <summary>
@@ -44,6 +55,43 @@ module Json =
         File.Delete(FilePath.substanceCache useDemo)
         File.Delete(FilePath.productCache useDemo)
         File.Delete(FilePath.ruleCache useDemo)
+
+
+    /// Checks that the file at path is a complete JSON array with at least one record and that every record can be
+    /// read as a 'T with all its fields. Returns the reason when it is not. Reads one record at a time, because a
+    /// cache file can be larger than 100 MB.
+    let checkCache<'T> (path: string) =
+        use text = new StreamReader(path)
+        use reader = new JsonTextReader(text)
+
+        let serializer =
+            JsonSerializerSettings(ContractResolver = RequiredFieldsResolver())
+            |> JsonSerializer.Create
+
+        let rec checkRecords count =
+            if not (reader.Read()) then
+                Error "The file is incomplete."
+            else
+                match reader.TokenType with
+                | JsonToken.StartObject ->
+                    serializer.Deserialize<'T> reader |> ignore
+                    checkRecords (count + 1)
+                | JsonToken.EndArray when count = 0 -> Error "The file has no records."
+                | JsonToken.EndArray ->
+                    // Raises an exception when there is more text after the array. A comment is allowed, as in getCache.
+                    while reader.Read() do
+                        ()
+
+                    Ok()
+                | _ -> Error "The file is not a JSON array of objects."
+
+        try
+            if reader.Read() && reader.TokenType = JsonToken.StartArray then
+                checkRecords 0
+            else
+                Error "The file is not a JSON array of objects."
+        with :? JsonException as e ->
+            Error $"The file cannot be read: %s{e.Message}"
 
 
     /// <summary>
