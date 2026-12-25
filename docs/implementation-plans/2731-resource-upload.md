@@ -66,7 +66,7 @@ When a change is used:
 While a cache file waits for the restart, the server refuses a reload, so the resources in use stay as they are.
 
 The user made these decisions on 2026-12-25, on the points that the prototype left open or that came up while this
-implementation plan was written:
+implementation plan was written and reviewed:
 
 - **The units of ZForm get an issue of their own**, #2733. ZForm memoizes the Units and Frequencies sheets
   (`Mapping.fs`, lines 64 and 124), so the check of the dose rules against the G-Standaard keeps the sheets it read
@@ -79,6 +79,9 @@ implementation plan was written:
 - **The reasons of a refusal stay in English.** Only an admin sees them.
 - **The client and the server both check the size of a file** (steps 5 to 7 and 9): at most 1 GB for a cache file and
   100 MB for another file. The prototype checks it on the server only.
+- **The check of a cache file reads every record** (step 2) and refuses a record with a wrong value type or a missing
+  field. The prototype only looks for one field in the first record, so a faulty file could replace the file in use
+  and fail after the restart.
 
 Four more differences from the prototype. They come from checking the prototype for this implementation plan and need
 the agreement of the reviewer:
@@ -111,7 +114,7 @@ lines. The code is ported by hand, file by file, and the tests of a step move wi
 | Step | Content | Size |
 | --- | --- | --- |
 | 1 | The reload moves to the server | 15 |
-| 2 | Check a file before it is used | 40 |
+| 2 | Check a file before it is used | 50 |
 | 3 | Read an uploaded file before the original | 35 |
 | 4 | Store, list and restore the uploads | 205 |
 | 5 | The contract and its mapper | 145 |
@@ -120,8 +123,8 @@ lines. The code is ported by hand, file by file, and the tests of a step move wi
 | 8 | The settings page lists and restores the files | 190 |
 | 9 | The settings page uploads files | 130 |
 
-Steps 5 to 9 add code that the prototype does not have or are split differently, so their sizes are estimates. Steps 4
-and 7 can end just above the limit of 200 lines; they are not shortened for it.
+Steps 2 and 5 to 9 add code that the prototype does not have or are split differently, so their sizes are estimates.
+Steps 4 and 7 can end just above the limit of 200 lines; they are not shortened for it.
 
 Until step 6 nothing writes to `data/upload`. The functions of steps 2, 4 and 5 are used only by their tests until
 step 6. From step 6 a caller with an admin token can upload a file, but the settings page shows it only from step 8
@@ -150,15 +153,19 @@ No behaviour changes.
 
 - Utils `Workbook.fs`: `getWorkbook source`, taken out of `getSheet` (line 139), returns all sheets of a workbook.
   `hiddenRowsWarnings` returns the warning of `hiddenRowsWarning` (line 166) for every sheet with hidden rows.
-- ZIndex `Json.fs`: `checkCache property path` reads a cache file as a stream. It returns an error for a file that is
-  not a JSON array of objects, has no records, is incomplete, or whose first record lacks the property.
+- ZIndex `Json.fs`: `checkCache<'T> path` reads a cache file as a stream and each record as a `'T`, one at a time. It
+  returns an error for a file that is not a JSON array of objects, has no records or is incomplete, and for a record
+  with a wrong value type or a missing field. A file of another kind lacks the fields, so it is refused too. A field
+  that is present with the value null is accepted. `Json.getCache` does not change; it reads a missing field as null
+  or zero.
 - GenFORM `Resources.fs`: `sourceOnlyRegistry` is `defaultRegistry` (line 542) with empty G-Standaard products and an
   empty Kinderformularium index. `loadSourceOnly` loads it. A rules workbook can then be checked on a server without
   cache files.
 - Tests: `hiddenRowsWarnings` with and without hidden rows; `checkCache` for a complete file and for each reason of
-  refusal; `loadSourceOnly` for the workbook of the browser tests, for a file that is not a workbook and for a workbook
-  without a required sheet. The last three groups are in `ResourceUploadTests.fs` in the prototype and move to the
-  test projects of ZIndex and GenFORM.
+  refusal, with the faulty record after a correct one; `loadSourceOnly` for the workbook of the browser tests, for a
+  file that is not a workbook and for a workbook without a required sheet. The tests of `checkCache` and
+  `loadSourceOnly` are in `ResourceUploadTests.fs` in the prototype and move to the test projects of ZIndex and
+  GenFORM. The tests of a wrong value type and of a missing field are new.
 
 ### Step 3: read an uploaded file before the original (zindex, zform, genform, server, mcp, docker)
 
@@ -220,6 +227,9 @@ A file in `data/upload` is used from the next start. Without that directory noth
   line, 401 for an invalid token, 404 for an unknown key, 413 for a file over the limit, 422 for a refused file and
   500 when the file cannot be written. `Server.fs` passes the size limit of the contract, so `ResourceUpload.fs` does
   not depend on the contract.
+- Before `handler` reads the body, it sets the request body limit of that request to the size limit, through
+  `IHttpMaxRequestBodySizeFeature`. Otherwise Kestrel refuses every body over its default limit of 30,000,000 bytes,
+  and a cache file can be larger. The limit of the other requests does not change.
 - The log: each upload, refusal and restore is one event in the resources log (`genpres_resources_*.log`), with the
   resource file and the client IP address, for an upload also the size and the SHA-256 hash of the content, and for a
   refusal the reason. The time is part of every event. The level is Warning, because a server with `GENPRES_LOG=w`
@@ -227,8 +237,8 @@ A file in `data/upload` is used from the next start. Without that directory noth
   The client IP address of a restore comes from the request, so `IResourceFileApi` is built per request.
 - `Server.fs`, `Host`:
   - `checkUpload` checks each kind: the rules with `loadSourceOnly`, the localization with `Config.readLocalization`
-    (line 706) and its first header, the help settings with `Config.readHelp` (line 686), the cache files with
-    `checkCache`;
+    (line 706) and its first header, the help settings with `Config.readHelp` (line 686), each cache file with
+    `checkCache` for the type of its records;
   - `currentLocalization` and `withCurrentHelp` return the uploaded file, or the value of the start when there is none
     or it cannot be read. `CompositionRoot.compose` (line 14) and `createServerApi` (line 147) take the localization
     as a function, which only `getLocalization` calls. The settings are a function already, so the help settings are
@@ -243,8 +253,10 @@ A file in `data/upload` is used from the next start. Without that directory noth
   `DEVELOPMENT.md` (line 924) adds the upload to the operations that `GENPRES_PASSWORD` gates, names the size limits
   and the limit that a reverse proxy can have, and says in the section on the log files that uploads are logged.
 - Tests: `handler` for each status except 500, with an upload directory that the test passes in; a request with an
-  invalid token whose body is not read; `checkUpload` for a valid and a refused file of each kind; the logged event of
-  an upload, a refusal and a restore; the localization is read by `getLocalization` and by no other call.
+  invalid token whose body is not read; on a running Kestrel server, a body over 30,000,000 bytes is stored and a body
+  over a small limit that the test passes in gets a 413; `checkUpload` for a valid and a refused file of each kind;
+  the logged event of an upload, a refusal and a restore; the localization is read by `getLocalization` and by no
+  other call.
 
 ### Step 7: the admin machine and the upload in the client (client)
 
