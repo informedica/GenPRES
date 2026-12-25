@@ -41,6 +41,8 @@ module ServerErrorPolicy =
         | LogFiles
         /// Analysing one log file.
         | LogAnalysis
+        /// Listing, uploading or restoring the resource files.
+        | ResourceFiles
         /// Reloading the resources.
         | Reload
         /// The server check: the server did not answer at all.

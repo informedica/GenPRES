@@ -49,6 +49,7 @@ let allLoads =
         Load.PartTotals
         Load.LogFiles
         Load.LogAnalysis
+        Load.ResourceFiles
         Load.Reload
     ]
 
@@ -313,6 +314,7 @@ let tests =
                     Load.PartTotals, []
                     Load.LogFiles, [ Page.Page.Settings ]
                     Load.LogAnalysis, [ Page.Page.Settings ]
+                    Load.ResourceFiles, [ Page.Page.Settings ]
                     Load.Reload, [ Page.Page.Settings ]
                 ]
                 |> List.iter (fun (load, pages) -> Request.Load load |> disabled |> Expect.equal $"%A{load}" pages)

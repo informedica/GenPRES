@@ -31,6 +31,50 @@ let file =
     }
 
 
+/// Resource files of a demo server without uploads.
+let resourceFiles =
+    [|
+        ResourceFileKind.Rules, "rules.xlsx"
+        ResourceFileKind.Help, "help.json"
+        ResourceFileKind.Products, "product.demo"
+        ResourceFileKind.Groups, "group.demo"
+    |]
+    |> Array.map (fun (kind, name) ->
+        {
+            Kind = kind
+            FileName = name
+            Uploaded = None
+            Use = ResourceFileUse.InUse
+            Pending = None
+            Original = ResourceFileOriginal.Available
+        }
+    )
+
+
+/// A picked file with this name.
+let picked name =
+    {
+        Name = name
+        SizeBytes = 1L
+        Content = null
+    }
+
+
+let rules = picked "GenPRES rules.xlsx"
+
+
+let products = picked "product.demo"
+
+
+/// Logged in, with the resource files listed.
+let listed =
+    loggedIn
+    @ [
+        AdminMsg.ListResourceFiles
+        AdminMsg.Landed(Landing.ResourceFiles(Ok resourceFiles))
+    ]
+
+
 [<Tests>]
 let tests =
     testList
@@ -188,6 +232,7 @@ let tests =
                             [
                                 AdminEffect.RequestSucceeded ServerErrorPolicy.ErrorSource.Reload
                                 AdminEffect.ReloadDone
+                                AdminEffect.FetchResourceFiles "token"
                             ]
 
                         state.Reloading |> Expect.equal "ended" (Resolved())
@@ -233,6 +278,240 @@ let tests =
                             ]
 
                         state |> Expect.equal "cleared" { AdminState.initial with LoginAttempt = 2 }
+                    }
+                ]
+
+            testList
+                "the resource files"
+                [
+                    test "a listing asks under the token and is out" {
+                        let state, effects = run (loggedIn @ [ AdminMsg.ListResourceFiles ])
+
+                        effects |> Expect.equal "asked" [ AdminEffect.FetchResourceFiles "token" ]
+                        state |> out |> Expect.equal "out" [ Load.ResourceFiles ]
+                    }
+
+                    test "each picked file is uploaded to the resource file it matches" {
+                        let _, effects = run (listed @ [ AdminMsg.UploadFiles [| rules; products |] ])
+
+                        effects
+                        |> Expect.equal
+                            "uploaded"
+                            [
+                                AdminEffect.Upload(1, "token", ResourceFileKind.Rules, rules)
+                                AdminEffect.Upload(1, "token", ResourceFileKind.Products, products)
+                            ]
+                    }
+
+                    test "a file without a match and a second file for one resource file are not uploaded" {
+                        let state, effects =
+                            run (
+                                listed
+                                @ [ AdminMsg.UploadFiles [| rules; picked "notes.txt"; picked "old.xlsx" |] ]
+                            )
+
+                        effects
+                        |> Expect.equal "one upload" [ AdminEffect.Upload(1, "token", ResourceFileKind.Rules, rules) ]
+
+                        state.UploadProblems
+                        |> Expect.equal
+                            "the others are told"
+                            [ UploadProblem.NotMatched "notes.txt"; UploadProblem.NotMatched "old.xlsx" ]
+                    }
+
+                    test "a file over the size limit is reported and not sent, and the other files are" {
+                        let limit = ResourceFileKind.maxBytes ResourceFileKind.Rules
+                        let atLimit = { rules with SizeBytes = limit }
+                        let tooLarge = { picked "help.json" with SizeBytes = limit + 1L }
+                        let state, effects = run (listed @ [ AdminMsg.UploadFiles [| tooLarge; atLimit |] ])
+
+                        effects
+                        |> Expect.equal "one upload" [ AdminEffect.Upload(1, "token", ResourceFileKind.Rules, atLimit) ]
+
+                        state.UploadProblems
+                        |> Expect.equal "reported" [ UploadProblem.TooLarge("help.json", limit) ]
+                    }
+
+                    test "picking only files without a match leaves the page free" {
+                        let state, effects = run (listed @ [ AdminMsg.UploadFiles [| picked "notes.txt" |] ])
+
+                        effects |> Expect.isEmpty "nothing asked"
+                        state |> out |> Expect.isEmpty "nothing out"
+                    }
+
+                    test "the files are listed again only after the last answer" {
+                        let state, first =
+                            run (
+                                listed
+                                @ [
+                                    AdminMsg.UploadFiles [| rules; products |]
+                                    AdminMsg.Landed(Landing.Upload(1, rules, Ok [||]))
+                                ]
+                            )
+
+                        let state, last =
+                            state
+                            |> transition (AdminMsg.Landed(Landing.Upload(1, products, Error [| "incomplete" |])))
+
+                        first |> Expect.isEmpty "one upload still runs"
+                        last |> Expect.equal "listed again" [ AdminEffect.FetchResourceFiles "token" ]
+
+                        state.UploadProblems
+                        |> Expect.equal "the reason" [ UploadProblem.Refused("product.demo", "incomplete") ]
+
+                        state |> out |> Expect.equal "out until listed" [ Load.ResourceFiles ]
+                    }
+
+                    test "the warnings about a stored file are shown until the next upload or restore" {
+                        let state, _ =
+                            run (
+                                listed
+                                @ [
+                                    AdminMsg.UploadFiles [| rules |]
+                                    AdminMsg.Landed(Landing.Upload(1, rules, Ok [| "rows are hidden" |]))
+                                    AdminMsg.Landed(Landing.ResourceFiles(Ok resourceFiles))
+                                ]
+                            )
+
+                        state.UploadProblems
+                        |> Expect.equal "the warning" [ UploadProblem.Warned(rules.Name, "rows are hidden") ]
+
+                        for msg in
+                            [
+                                AdminMsg.UploadFiles [| rules |]
+                                AdminMsg.RestoreFile ResourceFileKind.Rules
+                            ] do
+                            let state, _ = state |> transition msg
+                            state.UploadProblems |> Expect.isEmpty $"cleared by %A{msg}"
+                    }
+
+                    test "a listing, an upload or a restore while an upload runs changes nothing" {
+                        let state, _ = run (listed @ [ AdminMsg.UploadFiles [| rules |] ])
+
+                        for msg in
+                            [
+                                AdminMsg.ListResourceFiles
+                                AdminMsg.UploadFiles [| products |]
+                                AdminMsg.RestoreFile ResourceFileKind.Help
+                            ] do
+                            state |> transition msg |> Expect.equal $"%A{msg}" (state, [])
+                    }
+
+                    test "an upload with an invalid token logs out, and the answers after it are ignored" {
+                        let state, effects =
+                            run (
+                                listed
+                                @ [
+                                    AdminMsg.UploadFiles [| rules; products |]
+                                    AdminMsg.Landed(Landing.Upload(1, rules, Error [| "Invalid token" |]))
+                                ]
+                            )
+
+                        effects
+                        |> Expect.equal
+                            "raised and logged out"
+                            [
+                                AdminEffect.RequestFailed(
+                                    ServerErrorPolicy.ErrorSource.ResourceFiles,
+                                    [| "Invalid token" |]
+                                )
+                                AdminEffect.LoggedOut
+                            ]
+
+                        state
+                        |> transition (AdminMsg.Landed(Landing.Upload(1, products, Ok [||])))
+                        |> Expect.equal "unchanged" (state, [])
+                    }
+
+                    test "an answer to an upload of an earlier login changes nothing while a new upload runs" {
+                        let state, _ =
+                            run (
+                                listed
+                                @ [
+                                    AdminMsg.UploadFiles [| rules |]
+                                    AdminMsg.Logout
+                                    AdminMsg.Login "secret"
+                                    AdminMsg.Landed(
+                                        Landing.Login(3, Ok(AdminResponse.PasswordValidated(true, "token 2")))
+                                    )
+                                    AdminMsg.ListResourceFiles
+                                    AdminMsg.Landed(Landing.ResourceFiles(Ok resourceFiles))
+                                    AdminMsg.UploadFiles [| products |]
+                                ]
+                            )
+
+                        state.Uploading |> Expect.equal "the new upload runs" 1
+
+                        for result in [ Ok [||]; Error [| "incomplete" |]; Error [| "Invalid token" |] ] do
+                            state
+                            |> transition (AdminMsg.Landed(Landing.Upload(1, rules, result)))
+                            |> Expect.equal $"%A{result}" (state, [])
+                    }
+
+                    test "a restore asks under the token and lists the files again" {
+                        let state, asked = run (listed @ [ AdminMsg.RestoreFile ResourceFileKind.Rules ])
+                        let state, effects = state |> transition (AdminMsg.Landed(Landing.Restore(Ok())))
+
+                        asked
+                        |> Expect.equal "asked" [ AdminEffect.Restore("token", ResourceFileKind.Rules) ]
+
+                        effects
+                        |> Expect.equal
+                            "listed again"
+                            [
+                                AdminEffect.RequestSucceeded ServerErrorPolicy.ErrorSource.ResourceFiles
+                                AdminEffect.FetchResourceFiles "token"
+                            ]
+
+                        state |> out |> Expect.equal "out until listed" [ Load.ResourceFiles ]
+                    }
+
+                    test "a failed restore shows the last list again" {
+                        let state, _ =
+                            run (
+                                listed
+                                @ [
+                                    AdminMsg.RestoreFile ResourceFileKind.Rules
+                                    AdminMsg.Landed(Landing.Restore(Error [| "down" |]))
+                                ]
+                            )
+
+                        state.ResourceFiles |> Expect.equal "the list" (Resolved resourceFiles)
+                    }
+
+                    test "a failed first listing can be asked again" {
+                        let state, _ =
+                            run (
+                                loggedIn
+                                @ [
+                                    AdminMsg.ListResourceFiles
+                                    AdminMsg.Landed(Landing.ResourceFiles(Error [| "down" |]))
+                                ]
+                            )
+
+                        state.ResourceFiles |> Expect.equal "not started" HasNotStartedYet
+                    }
+
+                    test "a reload lists the files again" {
+                        let state, effects =
+                            run (
+                                listed
+                                @ [
+                                    AdminMsg.ReloadResources
+                                    AdminMsg.Landed(Landing.Reload(Ok AdminResponse.ResourcesReloaded))
+                                ]
+                            )
+
+                        effects
+                        |> Expect.equal
+                            "done and listed"
+                            [
+                                AdminEffect.RequestSucceeded ServerErrorPolicy.ErrorSource.Reload
+                                AdminEffect.ReloadDone
+                                AdminEffect.FetchResourceFiles "token"
+                            ]
+
+                        state |> out |> Expect.equal "out" [ Load.ResourceFiles ]
                     }
                 ]
         ]

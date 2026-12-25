@@ -64,6 +64,12 @@ module private Effects =
         |> Remoting.buildProxy<Api.IServerApi>
 
 
+    let resourceFileApi =
+        Remoting.createApi ()
+        |> Remoting.withRouteBuilder Api.routerPaths
+        |> Remoting.buildProxy<Api.IResourceFileApi>
+
+
     /// Turns a server reply into the message for the lane that sent the request. The response goes
     /// to that lane, and the notice goes to the Session with the Session token sent with the request.
     let answered lane opened (reply: Api.Reply<_>) =
@@ -228,10 +234,12 @@ module private Effects =
     /// Carries out an admin effect: a call with the admin token whose answer returns as an admin message,
     /// also when the call fails on a dropped connection or an HTTP error; or a log of a reported failure.
     let admin effect =
-        let call cmd landing =
+        let callWith send arg landing =
             let landed = landing >> AdminMachine.AdminMsg.Landed >> Msg.Admin
 
-            Cmd.OfAsync.either serverApi.processAdmin cmd landed (fun ex -> Error [| ex.Message |] |> landed)
+            Cmd.OfAsync.either send arg landed (fun ex -> Error [| ex.Message |] |> landed)
+
+        let call cmd landing = callWith serverApi.processAdmin cmd landing
 
         match effect with
         | AdminMachine.AdminEffect.ValidatePassword(attempt, password) ->
@@ -244,6 +252,15 @@ module private Effects =
             call (Api.AdminCommand.AnalyzeLogFile(token, fileName)) AdminMachine.Landing.LogAnalysis
         | AdminMachine.AdminEffect.Reload token ->
             call (Api.AdminCommand.ReloadResources token) AdminMachine.Landing.Reload
+        | AdminMachine.AdminEffect.FetchResourceFiles token ->
+            callWith resourceFileApi.listResourceFiles token AdminMachine.Landing.ResourceFiles
+        | AdminMachine.AdminEffect.Upload(attempt, token, kind, file) ->
+            callWith
+                (FileUpload.post $"/api/resource-file/%s{Api.ResourceFileKind.key kind}" token)
+                (unbox file.Content)
+                (fun result -> AdminMachine.Landing.Upload(attempt, file, result))
+        | AdminMachine.AdminEffect.Restore(token, kind) ->
+            callWith resourceFileApi.restoreResourceFile (token, kind) AdminMachine.Landing.Restore
         | AdminMachine.AdminEffect.RequestFailed(_, errs) ->
             Logging.error "error" errs
             Cmd.none

@@ -34,6 +34,8 @@ module Loads =
         | PartTotals
         | LogFiles
         | LogAnalysis
+        /// The list of the resource files, also while a file is uploaded or restored.
+        | ResourceFiles
         /// The resource reload, until the server has reloaded.
         | Reload
 

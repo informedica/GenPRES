@@ -70,6 +70,7 @@
     <Compile Include="Policies/UrlPolicy.fs" />
     <Compile Include="Policies/FlushPolicy.fs" />
     <Compile Include="Policies/CompletedOrderPolicy.fs" />
+    <Compile Include="Policies/ResourceFilePolicy.fs" />
 
     <!-- the state machines -->
     <Compile Include="StateMachines/PatientMachine.fs" />

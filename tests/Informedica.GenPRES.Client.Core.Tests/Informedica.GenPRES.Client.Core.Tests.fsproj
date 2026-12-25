@@ -67,6 +67,7 @@
     <Compile Include="Policies/CompletedOrderPolicyTests.fs" />
     <Compile Include="Policies/NutritionPartPolicyTests.fs" />
     <Compile Include="Policies/DoseTypeFieldPolicyTests.fs" />
+    <Compile Include="Policies/ResourceFilePolicyTests.fs" />
 
     <!-- the state machines -->
     <Compile Include="StateMachines/OrderPlanFixtures.fs" />

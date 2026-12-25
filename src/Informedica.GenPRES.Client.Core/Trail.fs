@@ -778,6 +778,7 @@ module Trail =
             | Load.PartTotals -> "PartTotals"
             | Load.LogFiles -> "LogFiles"
             | Load.LogAnalysis -> "LogAnalysis"
+            | Load.ResourceFiles -> "ResourceFiles"
             | Load.Reload -> "Reload"
 
 
@@ -796,6 +797,7 @@ module Trail =
             | ServerErrorPolicy.ErrorSource.Login -> "Login"
             | ServerErrorPolicy.ErrorSource.LogFiles -> "LogFiles"
             | ServerErrorPolicy.ErrorSource.LogAnalysis -> "LogAnalysis"
+            | ServerErrorPolicy.ErrorSource.ResourceFiles -> "ResourceFiles"
             | ServerErrorPolicy.ErrorSource.Reload -> "Reload"
             | ServerErrorPolicy.ErrorSource.Server -> "Server"
 
@@ -980,13 +982,21 @@ module Trail =
             | AdminResponse.ResourcesReloaded -> "reloaded"
 
 
-        /// Describes an admin answer by its call and its result; never the error text.
+        /// Describes an admin answer by its call and its result; never the text of an error or a warning.
         let landing (landing: Landing) =
+            let listed files = $"%i{Array.length files} files"
+            let stored warnings = $"%i{Array.length warnings} warnings"
+            let restored () = "restored"
+
             match landing with
             | Landing.Login(attempt, r) -> $"Login attempt %i{attempt} %s{r |> Part.result response}"
             | Landing.LogFiles r -> $"LogFiles %s{r |> Part.result response}"
             | Landing.LogAnalysis r -> $"LogAnalysis %s{r |> Part.result response}"
             | Landing.Reload r -> $"Reload %s{r |> Part.result response}"
+            | Landing.ResourceFiles r -> $"ResourceFiles %s{r |> Part.result listed}"
+            | Landing.Upload(attempt, file, r) ->
+                $"Upload attempt %i{attempt} %s{file.Name} %s{r |> Part.result stored}"
+            | Landing.Restore r -> $"Restore %s{r |> Part.result restored}"
 
 
         /// An admin message.
@@ -997,6 +1007,9 @@ module Trail =
             | AdminMsg.ListLogFiles -> "ListLogFiles"
             | AdminMsg.AnalyzeLogFile fileName -> $"AnalyzeLogFile %s{fileName}"
             | AdminMsg.ReloadResources -> "ReloadResources"
+            | AdminMsg.ListResourceFiles -> "ListResourceFiles"
+            | AdminMsg.UploadFiles files -> $"UploadFiles %i{files.Length} files"
+            | AdminMsg.RestoreFile kind -> $"RestoreFile %s{ResourceFileKind.key kind}"
             | AdminMsg.Landed l -> $"Landed %s{landing l}"
 
 
@@ -1007,6 +1020,10 @@ module Trail =
             | AdminEffect.FetchLogFiles _ -> "FetchLogFiles"
             | AdminEffect.FetchLogAnalysis(_, fileName) -> $"FetchLogAnalysis %s{fileName}"
             | AdminEffect.Reload _ -> "Reload"
+            | AdminEffect.FetchResourceFiles _ -> "FetchResourceFiles"
+            | AdminEffect.Upload(attempt, _, kind, file) ->
+                $"Upload attempt %i{attempt} %s{ResourceFileKind.key kind} %s{file.Name}"
+            | AdminEffect.Restore(_, kind) -> $"Restore %s{ResourceFileKind.key kind}"
             | AdminEffect.ReloadDone -> "ReloadDone"
             | AdminEffect.LoggedOut -> "LoggedOut"
             | AdminEffect.Alert a -> $"Alert %s{Part.alert a}"

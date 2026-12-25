@@ -119,7 +119,7 @@ lines. The code is ported by hand, file by file, and the tests of a step move wi
 | 4 | Store, list and restore the uploads | 205 |
 | 5 | The contract and its mapper | 160 |
 | 6 | The endpoint, the log and the start of the server | 216 |
-| 7 | The admin machine and the upload in the client | 225 |
+| 7 | The admin machine and the upload in the client | 207 |
 | 8 | The settings page lists and restores the files | 190 |
 | 9 | The settings page uploads files | 130 |
 
@@ -317,6 +317,8 @@ a missing sheet, and this step shows that reason to the admin.
 
 - `Views/Settings.fs`: a button that picks one or more files, a confirmation that names the resource files that are
   replaced, and a notice for each file that matches no resource file, is too large, is refused or has a warning.
+- `FileUpload.fs`: a clear reason when the server cannot be reached, which is now "HTTP status 0", and when the answer is
+  an HTML page, such as the 413 answer of a reverse proxy.
 - `AppEnv.IResourceFiles` gets the upload and its problems. `Terms.fs` and `localization.tsv` get the remaining terms.
 - The test id of the file input in the prototype is not migrated, because no test uses it.
 - Check in the browser, after picking the hospital and the department: an upload of each kind, two files for the same
