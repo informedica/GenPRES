@@ -14,6 +14,7 @@
   <ItemGroup>
     <Compile Include="Logging.fs" />
     <Compile Include="LogAnalyzer.fs" />
+    <Compile Include="ResourceUpload.fs" />
     <Compile Include="ServerApi.Ports.fs" />
     <Compile Include="ServerApi.PharmacyPdf.fs" />
     <Compile Include="ServerApi.PharmacySending.fs" />

@@ -61,6 +61,7 @@
     <Compile Include="EntraIdAdapterTests.fs" />
     <Compile Include="SourceAdaptersTests.fs" />
     <Compile Include="LoggingTests.fs" />
+    <Compile Include="ResourceUploadTests.fs" />
     <Compile Include="PreparationProtocolPdfTests.fs" />
     <Compile Include="ParenteralOverviewPdfTests.fs" />
     <Compile Include="PicuTpnPdfTests.fs" />
