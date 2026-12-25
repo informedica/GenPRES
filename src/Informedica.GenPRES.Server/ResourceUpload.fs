@@ -5,6 +5,8 @@ module ResourceUpload
 open System
 open System.IO
 open System.Security.Cryptography
+open Informedica.Utils.Lib
+open Informedica.Utils.Lib.BCL
 open Informedica.ZIndex.Lib
 
 
@@ -312,6 +314,14 @@ let applyPendingIn dir =
                 File.Delete path
             else
                 File.Move(path, Path.Combine(dir, Path.GetFileName path), true)
+
+
+/// Replaces the path of an uploaded file in the reason why the file is refused. The path is that of a temporary file on
+/// the server, which the admin does not know.
+let withoutPath path reason =
+    reason
+    |> String.replace $"the %s{Workbook.Source.Path path |> Workbook.sourceText}" "the uploaded file"
+    |> String.replace path "the uploaded file"
 
 
 /// Writes content to a new temporary file under dir, checks the file and activates it. Returns the result of the check.

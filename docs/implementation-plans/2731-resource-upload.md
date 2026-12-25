@@ -102,7 +102,8 @@ a restart. This implementation plan uploads finished cache files and needs a res
 
 Medium-high. In the prototype the upload, the refusal, the reload with uploaded rules, a cache file used after a
 restart and the restore were checked in the running app with demo data. The dependency rule check passes on the
-prototype. Production mode with the real cache files was not tried, and neither was an upload through a reverse proxy.
+prototype. In step 9 the upload of the real cache files was checked in production mode, and an upload through a small
+test proxy with a body limit. An upload through a real reverse proxy, such as nginx, was not tried.
 The risk is a server that reads part of its resources from an upload and part from the original source; steps 3 and 6
 name every place that reads a resource.
 
@@ -121,7 +122,7 @@ lines. The code is ported by hand, file by file, and the tests of a step move wi
 | 6 | The endpoint, the log and the start of the server | 216 |
 | 7 | The admin machine and the upload in the client | 207 |
 | 8 | The settings page lists and restores the files | 204 |
-| 9 | The settings page uploads files | 130 |
+| 9 | The settings page uploads files | 184 |
 
 Steps 2 and 5 to 9 add code that the prototype does not have or are split differently, so their sizes are estimates.
 Steps 4 and 6 to 8 can end just above the limit of 200 lines; they are not shortened for it.
@@ -316,16 +317,17 @@ A file in `data/upload` is used from the next start. Without that directory noth
 
 ### Step 9: the settings page uploads files (client)
 
-Issue #2736 is resolved first, in its own pull request. Until then the reason of a refused rules workbook does not name
-a missing sheet, and this step shows that reason to the admin.
-
 - `Views/Settings.fs`: a button that picks one or more files, a confirmation that names the resource files that are
   replaced, and a notice for each file that matches no resource file, is too large, is refused or has a warning.
-- `FileUpload.fs`: a clear reason when the server cannot be reached, which is now "HTTP status 0", and when the answer is
-  an HTML page, such as the 413 answer of a reverse proxy.
+- Client.Core `AdminMachine.fs`: `sortPicked` sorts the picked files into the uploads and the problems. The view uses it
+  too, so the confirmation names only the files that are sent.
+- Client.Core `ResourceFilePolicy.fs`: `uploadResult` reads the answer to an upload, in place of `FileUpload.fs`. It
+  gives a clear reason when the connection fails, which was "HTTP status 0", and when the answer is an HTML page, such
+  as the 413 answer of a reverse proxy.
 - `AppEnv.IResourceFiles` gets the upload and its problems. `Terms.fs` and `localization.tsv` get the remaining terms.
-- The reason of a refused rules workbook contains the path of the file on the server and, for some sheets, the name of a
-  function, such as `getRouteMapping`. Decide whether the admin sees these.
+- `ResourceUpload.fs`: `withoutPath` replaces the path of the file on the server in the reason of a refusal by "the
+  uploaded file". The user decided this on 2026-12-25. For some sheets the reason also has the name of a function, such
+  as `getRouteMapping`; that name stays.
 - The test id of the file input in the prototype is not migrated, because no test uses it.
 - Check in the browser, after picking the hospital and the department: an upload of each kind, two files for the same
   resource file, a refused file, a rules workbook with hidden rows, the reload after an upload of the rules, the

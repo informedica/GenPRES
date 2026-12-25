@@ -73,6 +73,14 @@ module Icons =
     """
 
     [<JSX.Component>]
+    let UploadFile =
+        JSX.jsx
+            $"""
+        import UploadFile from '@mui/icons-material/UploadFile';
+        <UploadFile />
+    """
+
+    [<JSX.Component>]
     let Restore =
         JSX.jsx
             $"""

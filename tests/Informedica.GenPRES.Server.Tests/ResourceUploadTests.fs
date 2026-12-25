@@ -395,4 +395,22 @@ let tests =
                             |> Expect.equal name (Path.Combine(dir, name))
                     }
                 )
+
+            for name, reason, expected in
+                [
+                    "a missing sheet",
+                    "Failed to load sheet 'Routes' from the file '/data/upload/1.tmp'.\nNo sheet.",
+                    "Failed to load sheet 'Routes' from the uploaded file.\nNo sheet."
+
+                    "a file that is not a workbook",
+                    "Not a workbook\nFile: /data/upload/1.tmp",
+                    "Not a workbook\nFile: the uploaded file"
+
+                    "a reason without a path", "The file has no records.", "The file has no records."
+                ] do
+                test $"withoutPath replaces only the path: %s{name}" {
+                    reason
+                    |> ResourceUpload.withoutPath "/data/upload/1.tmp"
+                    |> Expect.equal "the reason" expected
+                }
         ]
