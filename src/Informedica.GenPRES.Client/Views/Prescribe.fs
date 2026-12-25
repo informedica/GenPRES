@@ -408,7 +408,7 @@ module Prescribe =
 
         // A filter in a box with a test id that names the filter for the browser tests, since the filter has no id
         // that stays the same in every language. The box takes no space of its own, so the filter keeps its place
-        // in the row. The row spaces the filters with a flex gap, because the box has no margin to space them with.
+        // in its stack. Each stack with such a box uses a flex gap, because a margin on the box has no effect.
         let hookSx = {| display = "contents" |}
 
         let testHook testId filter =
@@ -869,9 +869,7 @@ module Prescribe =
 
                          | _ -> null}
                     </Stack>
-                    <Box sx={ {| marginTop = 2 |} }>
-                        {resetBar}
-                    </Box>
+                    {resetBar}
             </React.Fragment>
             """
 
@@ -932,7 +930,7 @@ module Prescribe =
                 $"""
             import Stack from '@mui/material/Stack';
 
-            <Stack direction="column" spacing={if isMobile then 1 else 3}>
+            <Stack direction="column" spacing={if isMobile then 1 else 3} useFlexGap >
                 {filtersView}
                 {scenariosView}
             </Stack>
