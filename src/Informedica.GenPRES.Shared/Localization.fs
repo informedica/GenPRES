@@ -30,7 +30,7 @@ module Localization =
         | Italian -> "IT"
 
 
-    /// Returns the name of the language in that language, as in the header row of the Localization sheet.
+    /// Returns the name of the language in that language.
     let toString =
         function
         | English -> "English"

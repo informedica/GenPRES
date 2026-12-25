@@ -117,7 +117,7 @@ module Server =
                     (StubMail.make ()).port
                     provider.Value
 
-             CompositionRoot.compose None settings env noCookie noStateCookie noEnrolment)
+             CompositionRoot.compose (fun () -> None) settings env noCookie noStateCookie noEnrolment)
 
 
     /// Sends an order view command with the order context, as the client does, and waits for the reply.

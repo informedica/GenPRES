@@ -13,6 +13,7 @@ type Event = Informedica.Logging.Lib.Event
 type Level = Informedica.Logging.Lib.Level
 type IMessage = Informedica.Logging.Lib.IMessage
 type MessageKind = Informedica.GenForm.Lib.Types.MessageKind
+type ResourceFileEvent = Logging.ServerLogging.ResourceFileEvent
 type FormMessage = Informedica.GenForm.Lib.Types.Message
 
 module FormLogging = Informedica.GenForm.Lib.FormLogging
@@ -166,6 +167,39 @@ let formatTests =
                 |> jsonLine
                 |> textOf
                 |> Expect.equal "the request" "GET /api/x from 127.0.0.1"
+            }
+
+            test "an upload, a refusal and a restore of a resource file each give one warning" {
+                let logged = ResizeArray<Event>()
+
+                let logger: Informedica.Logging.Lib.Logger =
+                    {
+                        Log = logged.Add
+                        Enabled = fun _ -> true
+                    }
+
+                [
+                    ResourceFileEvent.Stored(3L, "ab")
+                    ResourceFileEvent.Refused "wrong"
+                    ResourceFileEvent.Restored
+                ]
+                |> List.iter (Logging.ServerLogging.logResourceFile logger "10.0.0.1" "rules.xlsx")
+
+                logged
+                |> Seq.map _.Level
+                |> Seq.toList
+                |> Expect.equal "the levels" [ Level.Warning; Level.Warning; Level.Warning ]
+
+                logged
+                |> Seq.map (logEventOf >> jsonLine >> textOf)
+                |> Seq.toList
+                |> Expect.equal
+                    "the texts"
+                    [
+                        "Stored the upload of rules.xlsx from 10.0.0.1: 3 bytes, SHA-256 ab"
+                        "Refused the upload of rules.xlsx from 10.0.0.1: wrong"
+                        "Restored the original of rules.xlsx, requested from 10.0.0.1"
+                    ]
             }
 
             test "a formatter that throws still yields a line" {

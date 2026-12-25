@@ -8,9 +8,10 @@ module CompositionRoot =
     open Informedica.GenPRES.Shared.Types
 
 
-    /// Builds the server api for one request. The localization, the settings and the env are built once per host,
-    /// the cookies once per request. The settings get the departments and the locations as loaded at the time of
-    /// the request. The localization is None when the server reads no localization from a share.
+    /// Builds the server api for one request. The env is built once per host, the cookies once per request. The
+    /// settings get the departments and the locations as loaded at the time of the request. The function localization
+    /// is called by getLocalization only. It returns None when the server has no uploaded localization and reads none
+    /// from a share.
     let compose
         localization
         (settings: string[] -> string[] -> ServerSettings)
@@ -117,7 +118,7 @@ module CompositionRoot =
                         return settings (env.departments ()) (env.locations ())
                     }
 
-            getLocalization = fun () -> async { return localization }
+            getLocalization = fun () -> async { return localization () }
 
             getEmergencyList =
                 Compute.bound

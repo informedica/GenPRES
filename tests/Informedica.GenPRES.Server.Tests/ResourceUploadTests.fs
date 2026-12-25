@@ -289,6 +289,47 @@ let tests =
                 )
 
             testInDir
+                "the start deletes the temporary files, with and without a pending directory"
+                (fun dir ->
+                    task {
+                        Directory.CreateDirectory dir |> ignore
+                        let temp = Path.Combine(dir, "upload.tmp")
+
+                        File.WriteAllText(temp, "")
+                        ResourceUpload.applyPendingIn dir
+                        File.Exists temp |> Expect.isFalse "deleted without a pending directory"
+
+                        let! _ = store dir accept FileKind.Groups "[]"
+                        File.WriteAllText(temp, "")
+                        ResourceUpload.applyPendingIn dir
+                        File.Exists temp |> Expect.isFalse "deleted with a pending directory"
+
+                        ResourceUpload.activeIn dir true
+                        |> Expect.equal "the cache file is in use" [ "group.demo" ]
+                    }
+                )
+
+            testInDir
+                "an upload is found by its kind, except a cache file"
+                (fun dir ->
+                    task {
+                        FileKind.all
+                        |> List.choose (ResourceUpload.tryFindIn dir)
+                        |> Expect.isEmpty "no uploads"
+
+                        Directory.CreateDirectory dir |> ignore
+
+                        for kind in FileKind.all do
+                            File.WriteAllText(Path.Combine(dir, kind |> FileKind.fileName false), "")
+
+                        FileKind.all
+                        |> List.choose (ResourceUpload.tryFindIn dir)
+                        |> List.map Path.GetFileName
+                        |> Expect.equal "the uploads" [ "rules.xlsx"; "localization.tsv"; "help.json" ]
+                    }
+                )
+
+            testInDir
                 "a restore removes a cache file that waits and leaves the cache file in use"
                 (fun dir ->
                     task {

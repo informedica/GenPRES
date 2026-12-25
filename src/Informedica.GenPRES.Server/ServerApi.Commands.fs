@@ -478,8 +478,8 @@ module ResourceFileCommand =
 
     /// The calls that list and restore the resource files with the uploads under dir. A call with a token that isAdmin
     /// refuses returns an error. The function loadedRules returns the uploaded workbook at the last load of the
-    /// resources.
-    let api dir isDemo isAdmin localTime loadedRules : IResourceFileApi =
+    /// resources. The function logRestored gets the kind of each file that is restored.
+    let api dir isDemo isAdmin localTime loadedRules logRestored : IResourceFileApi =
         let withToken token run =
             async {
                 if not (isAdmin token) then
@@ -504,7 +504,13 @@ module ResourceFileCommand =
                         )
             restoreResourceFile =
                 fun (token, kind) ->
-                    withToken token (fun () -> kind |> ResourceFileMapper.fromSharedKind |> restoreIn dir isDemo)
+                    withToken
+                        token
+                        (fun () ->
+                            let kind = kind |> ResourceFileMapper.fromSharedKind
+                            kind |> restoreIn dir isDemo
+                            kind |> logRestored
+                        )
         }
 
 

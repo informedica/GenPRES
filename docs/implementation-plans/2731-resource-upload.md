@@ -118,13 +118,13 @@ lines. The code is ported by hand, file by file, and the tests of a step move wi
 | 3 | Read an uploaded file before the original | 35 |
 | 4 | Store, list and restore the uploads | 205 |
 | 5 | The contract and its mapper | 160 |
-| 6 | The endpoint, the log and the start of the server | 160 |
+| 6 | The endpoint, the log and the start of the server | 216 |
 | 7 | The admin machine and the upload in the client | 225 |
 | 8 | The settings page lists and restores the files | 190 |
 | 9 | The settings page uploads files | 130 |
 
 Steps 2 and 5 to 9 add code that the prototype does not have or are split differently, so their sizes are estimates.
-Steps 4 and 7 can end just above the limit of 200 lines; they are not shortened for it.
+Steps 4, 6 and 7 can end just above the limit of 200 lines; they are not shortened for it.
 
 Until step 6 nothing writes to `data/upload`. The functions of steps 2, 4 and 5 are used only by their tests until
 step 6. From step 6 a caller with an admin token can upload a file, but the settings page shows it only from step 8
@@ -224,16 +224,16 @@ A file in `data/upload` is used from the next start. Without that directory noth
 
 ### Step 6: the endpoint and the start of the server (server)
 
-- `ResourceUpload.fs`: `tryFind`, which returns the path of an upload that is not a cache file, and `applyPending`,
-  which calls `applyPendingIn` with the upload directory.
+- `ResourceUpload.fs`: `tryFindIn`, which returns the path of an upload that is not a cache file, `activeIn`, which
+  returns the names of the uploaded files in use, and `sha256`, the hash of a file.
 - `ResourceUpload.fs`: `applyPendingIn` also deletes the `.tmp` files in the upload directory, which stay there when the
   server stops during an upload. It does so also when there is no `pending` directory.
-- `ResourceUpload.fs`: `handler`, for `POST /api/resource-file/<key>` with the admin token as bearer
-  token. The token is checked before the body is read. The answers are 204 for a stored file, 200 with one warning per
-  line, 401 for an invalid token, 404 for an unknown key, 413 for a file over the limit, 422 for a refused file and
-  500 when the file cannot be written. `Server.fs` passes the size limit of the contract, so `ResourceUpload.fs` does
-  not depend on the contract.
-- Before `handler` reads the body, it sets the request body limit of that request to the size limit, through
+- `Server.fs`, `Http`: `receiveResourceFile`, for `POST /api/resource-file/<key>` with the admin token as bearer
+  token. It is not in `ResourceUpload.fs`, because `Scripts/load.fsx` loads that file without ASP.NET. The token is
+  checked before the body is read. The answers are 204 for a stored file, 200 with one warning per line, 401 for an
+  invalid token, 404 for an unknown key, 413 for a file over the limit, 422 for a refused file and 500 when the file
+  cannot be written. `Host` passes the size limit of the contract.
+- Before `receiveResourceFile` reads the body, it sets the request body limit of that request to the size limit, through
   `IHttpMaxRequestBodySizeFeature`. Otherwise Kestrel refuses every body over its default limit of 30,000,000 bytes,
   and a cache file can be larger. The limit of the other requests does not change.
 - The log: each upload, refusal and restore is one event in the resources log (`genpres_resources_*.log`), with the
@@ -242,30 +242,37 @@ A file in `data/upload` is used from the next start. Without that directory noth
   does not write informative events. The message type goes beside `ServerLogging.Message` in `Logging.fs` (line 25).
   The client IP address of a restore comes from the request, so `IResourceFileApi` is built per request.
 - `Server.fs`, `Host`:
-  - `checkUpload` checks each kind: the rules with `loadSourceOnly`, the localization with `Config.readLocalization`
-    (line 706) and its first header, the help settings with `Config.readHelp` (line 686), each cache file with
-    `checkCache` for the type of its records;
+  - `checkUpload` checks each kind: the rules with `loadSourceOnly` and without a logger, the localization with
+    `Config.readLocalization` (line 706) and `checkLocalization`, the help settings with `Config.readHelp` (line 686),
+    each cache file with `checkCache` for the type of its records. `checkLocalization` refuses a file whose columns are
+    not Term and the six languages in their fixed order, or with a term that has too few columns, because the client
+    reads each language from a fixed column. A rules workbook without dose rules is refused, which the user decided on
+    2026-12-25: it loads without an error, and after a reload nothing could be prescribed;
   - `currentLocalization` and `withCurrentHelp` return the uploaded file, or the value of the start when there is none
     or it cannot be read. `CompositionRoot.compose` (line 14) and `createServerApi` (line 147) take the localization
     as a function, which only `getLocalization` calls. The settings are a function already, so the help settings are
     read inside it. The callers of `compose` in `StubAdapterTests.fs` and in `Scripts/ScenarioReplay.fsx` (line 120)
     change with it;
-  - `build` (line 1119) takes `loadedRules`, refuses a reload while a cache file waits, passes the current localization
-    and help settings to `createServerApi`, and mounts the endpoint and `IResourceFileApi` before `webApi` (line 1325).
+  - `applyPendingUploads` calls `applyPendingIn` and returns an error when a file cannot be written;
+  - `build` (line 1119) takes the upload directory and `loadedRules`, refuses a reload while a cache file waits, passes
+    the current localization and help settings to `createServerApi`, and mounts the endpoint and `IResourceFileApi`
+    before `webApi` (line 1325).
     `IResourceFileApi` gets the conversion to the time zone of `GENPRES_TIME_ZONE`.
-- `Server.fs`, `main`: `applyPending` runs before `Host.resourceProvider`, which reads the first cache file. The source
+- `Server.fs`, `main`: `applyPendingUploads` runs before the banner, which names the uploaded files in use, and before
+  `Host.resourceProvider`, which reads the first cache file. An error refuses the start with a message. The source
   function of step 3 also records the uploaded workbook of the last load, so the settings page can show that the rules
   wait for a reload.
 - `Server.fs`, `Config.banner`: the section on the data files and rules names the uploaded files in use.
 - `SECURITY.md`: the upload and the restore are gated by the admin token, like the other admin operations (line 132).
   `DEVELOPMENT.md` (line 924) adds the upload to the operations that `GENPRES_PASSWORD` gates, names the size limits
   and the limit that a reverse proxy can have, and says in the section on the log files that uploads are logged.
-- Tests: `handler` for each status except 500, with an upload directory that the test passes in; a request with an
+- Tests: `receiveResourceFile` for each status, with an upload directory that the test passes in; a request with an
   invalid token whose body is not read; on a running Kestrel server, a body over 30,000,000 bytes is stored and a body
-  over a small limit that the test passes in gets a 413; `checkUpload` for a valid and a refused file of each kind;
-  `applyPendingIn` deletes the `.tmp` files, with and without a `pending` directory;
-  the logged event of an upload, a refusal and a restore; the localization is read by `getLocalization` and by no
-  other call; a listing through the server shows the time of an upload in the zone of `GENPRES_TIME_ZONE`.
+  over a small limit that the test passes in gets a 413; `checkUpload` for a valid and a refused file of each kind, and
+  for a rules workbook with a hidden row; `applyPendingIn` deletes the `.tmp` files, with and without a `pending`
+  directory; the logged event of an upload, a refusal and a restore; the localization is read at each `getLocalization`
+  call and not by `getSettings`; a listing through the server shows the time of an upload in the zone of
+  `GENPRES_TIME_ZONE`.
 
 ### Step 7: the admin machine and the upload in the client (client)
 
@@ -284,6 +291,8 @@ A file in `data/upload` is used from the next start. Without that directory noth
 - Client `FileUpload.fs`, new, before `TabChannel.fs`: posts a file as the body of a request, so that the browser
   streams it. `App.fs` runs the three effects. They are in this step because the match on the effects in `App.fs` must
   stay complete.
+- `ARCHITECTURE.md`: the table of the client layers (line 114) and the diagram (line 161) say that the client uploads a
+  resource file with a plain HTTP request, next to the calls through Fable.Remoting.
 - Tests: the tests of `AdminMachineTests.fs`, `BusyTests.fs` and `ServerErrorPolicyTests.fs`; the matching of
   names; and two new tests: an answer to an upload of an earlier login changes nothing while a new upload runs, and a
   file that is too large is reported and not sent, while the other picked files are.
@@ -303,6 +312,9 @@ A file in `data/upload` is used from the next start. Without that directory noth
 
 ### Step 9: the settings page uploads files (client)
 
+Issue #2736 is resolved first, in its own pull request. Until then the reason of a refused rules workbook does not name
+a missing sheet, and this step shows that reason to the admin.
+
 - `Views/Settings.fs`: a button that picks one or more files, a confirmation that names the resource files that are
   replaced, and a notice for each file that matches no resource file, is too large, is refused or has a warning.
 - `AppEnv.IResourceFiles` gets the upload and its problems. `Terms.fs` and `localization.tsv` get the remaining terms.
@@ -310,13 +322,10 @@ A file in `data/upload` is used from the next start. Without that directory noth
 - Check in the browser, after picking the hospital and the department: an upload of each kind, two files for the same
   resource file, a refused file, a rules workbook with hidden rows, the reload after an upload of the rules, the
   refused reload while a cache file waits, and the restart. Once in production mode with the real cache files.
+- Check an upload of a cache file through a reverse proxy: once with a body limit of the proxy below the size of the
+  file, which gives a notice, and once with a higher limit, which stores the file.
 
 This step resolves #2731.
-
-## Open points
-
-- Decide in step 6 whether an uploaded rules workbook without dose rules is refused. A DoseRules sheet with only a
-  header row loads without an error today, so the check of step 2 accepts it.
 
 ## After the migration
 

@@ -779,7 +779,7 @@ let bannerTests =
 
     let bannerLines () =
         settings
-        |> Config.banner systemInfo
+        |> Config.banner systemInfo []
         |> _.Split(Environment.NewLine)
         |> List.ofArray
 
@@ -794,7 +794,7 @@ let bannerTests =
 
             test "starts with the heading" {
                 settings
-                |> Config.banner systemInfo
+                |> Config.banner systemInfo []
                 |> Expect.stringStarts "the heading" "GenPRES start-up"
             }
 
@@ -816,6 +816,19 @@ let bannerTests =
                 |> Expect.equal "one column" 1
             }
 
+            test "names the uploaded files in use, or none" {
+                let uploads names =
+                    settings
+                    |> Config.banner [] names
+                    |> _.Split(Environment.NewLine)
+                    |> Array.find _.Contains("uploaded files")
+
+                uploads [] |> Expect.stringEnds "no uploads" "  none"
+
+                uploads [ "rules.xlsx"; "help.json" ]
+                |> Expect.stringEnds "the names" "  rules.xlsx, help.json"
+            }
+
             test "shows a blank GENPRES_LOG as unset" {
                 bannerLines ()
                 |> List.find _.Contains("GENPRES_LOG")
@@ -826,7 +839,7 @@ let bannerTests =
 
 let bannerVariableTests =
     let banner vars =
-        Config.fromEnv (fun key -> vars |> Map.tryFind key) |> Config.banner []
+        Config.fromEnv (fun key -> vars |> Map.tryFind key) |> Config.banner [] []
 
     // the value the banner shows for a variable; fails when the variable does not have exactly one line
     let valueOf (name: string) (text: string) =
@@ -1017,7 +1030,7 @@ let shareTests =
             }
 
             test "the banner shows the share and that GENPRES_URL_ID is ignored" {
-                let lines = demoShare |> Config.banner []
+                let lines = demoShare |> Config.banner [] []
 
                 lines |> Expect.stringContains "the share" share
                 lines |> Expect.stringContains "url id ignored" "ignored (GENPRES_SHARE is set)"
@@ -1265,7 +1278,7 @@ let patientDataTests =
                             "GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION", "secret-arch"
                         ]
                     |> settings
-                    |> Config.banner []
+                    |> Config.banner [] []
 
                 lines |> Expect.stringContains "the source" "mv6"
                 lines.Contains "secret-prod" |> Expect.isFalse "no connection"
@@ -1350,7 +1363,7 @@ let userRegistryTests =
             test "the banner shows the source" {
                 Map [ ("GENPRES_USER_REGISTRY", "mv6") ]
                 |> settings
-                |> Config.banner []
+                |> Config.banner [] []
                 |> Expect.stringContains "the source" "mv6"
             }
         ]
@@ -1480,13 +1493,13 @@ let identityProviderTests =
             }
 
             test "the banner shows the identity provider and never the secret" {
-                let banner = entra |> settings |> Config.banner []
+                let banner = entra |> settings |> Config.banner [] []
                 banner |> Expect.stringContains "the provider" "entra"
                 banner.Contains "the-client-secret" |> Expect.isFalse "never the secret"
 
                 Map.empty
                 |> settings
-                |> Config.banner []
+                |> Config.banner [] []
                 |> Expect.stringContains "the stub" "unset (stub identity provider)"
             }
         ]
