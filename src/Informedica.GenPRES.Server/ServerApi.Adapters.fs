@@ -72,6 +72,19 @@ module Adapters =
         }
 
 
+    /// Reloads the resources of the server.
+    module ResourceReload =
+
+        /// Loads the resources of a cached provider again and logs the messages of the load. A failed load returns
+        /// normally and leaves the provider unloaded. Raises an ArgumentException for a provider without a cache.
+        let reload logger (provider: Resources.IResourceProvider) =
+            match provider with
+            | :? Resources.CachedResourceProvider as cached ->
+                cached.ReloadCache()
+                provider |> Api.logLoadMessages logger
+            | _ -> invalidArg (nameof provider) "The resource provider has no cache to reload"
+
+
     /// Maps an order plan error to its message and logs a warning for each unknown category in the rule set rows.
     module RuleSets =
 
@@ -436,13 +449,13 @@ module Adapters =
                                     return Error [| ex.Message |]
                             }
                     analyzeLogFile = fun fileName -> async { return LogAnalyzer.analyzeFile fileName }
-                    // A reload that leaves the provider unloaded is a failure with its messages; reloadCache records
-                    // the state and returns normally.
+                    // ResourceReload.reload returns normally when the load fails, so the provider is asked whether
+                    // it is loaded. If it is not, its messages are returned as the error.
                     reloadResources =
                         fun () ->
                             async {
                                 try
-                                    Informedica.GenForm.Lib.Api.reloadCache orderLogger provider
+                                    ResourceReload.reload orderLogger provider
                                     RuleSets.warnUnknownCategories orderLogger provider
 
                                     return

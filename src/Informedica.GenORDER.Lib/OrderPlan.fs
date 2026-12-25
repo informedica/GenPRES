@@ -62,14 +62,14 @@ module PlanContext =
 
 
     /// Evaluates the plan context against the rules and returns the outcome. An update of the order context
-    /// looks the rules up again, and a reload does so after reloading the resources. A pick that the rules no
-    /// longer offer for the patient gives a refusal with the context as sent, so the pick is not lost without
-    /// notice. A refusal of the lookup, except one for a missing diluent, has each pick list narrowed by the
-    /// other picks. After a successful lookup, restore sets the component quantities of the sent context
-    /// again. Any other command runs on the reconciled context. The totals are calculated after the
-    /// evaluation, except for the refusal of a pick that the rules no longer offer. Each total is checked against
-    /// the norm in norms with the name of its Totals row, or else against the standard norm of the row. The id,
-    /// the category and the link do not change. Returns an error when the evaluation fails.
+    /// looks the rules up again. A pick that the rules no longer offer for the patient gives a refusal with the
+    /// context as sent, so the pick is not lost without notice. A refusal of the lookup, except one for a missing
+    /// diluent, has each pick list narrowed by the other picks. After a successful lookup, restore sets the
+    /// component quantities of the sent context again. Any other command runs on the reconciled context. The
+    /// totals are calculated after the evaluation, except for the refusal of a pick that the rules no longer
+    /// offer. Each total is checked against the norm in norms with the name of its Totals row, or else against
+    /// the standard norm of the row. The id, the category and the link do not change. Returns an error when the
+    /// evaluation fails.
     let evaluateSent
         (start: System.DateTime)
         logger
@@ -126,9 +126,6 @@ module PlanContext =
 
         match sent |> cmd with
         | OrderContext.UpdateOrderContext _ -> lookUp ()
-        | OrderContext.ReloadResources _ ->
-            Api.reloadCache logger provider
-            lookUp ()
         | _ ->
             sent
             |> OrderContext.reconcile logger provider

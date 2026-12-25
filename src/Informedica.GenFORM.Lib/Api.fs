@@ -1,7 +1,7 @@
 namespace Informedica.GenForm.Lib
 
 
-/// Creates the cached resource provider for a rules workbook and reloads its cache, gives access to the loaded
+/// Creates the cached resource provider for a rules workbook, logs the messages of a load, gives access to the loaded
 /// resources of a provider, and filters dose rules, solution rules and prescription rules for a patient.
 module Api =
 
@@ -14,7 +14,7 @@ module Api =
 
     /// Logs the messages of a resource load as one event per level, so that the console can write each level
     /// grouped.
-    let private logGenFormMessages (logger: Logger) (provider: IResourceProvider) =
+    let logLoadMessages (logger: Logger) (provider: IResourceProvider) =
         provider.GetResourceInfo().Messages
         |> Array.toList
         |> List.groupBy (FormLogging.levelContent >> fst)
@@ -24,16 +24,8 @@ module Api =
     let getCachedProvider (logger: Logger) source : IResourceProvider =
         let provider = CachedResourceProvider(logger, (fun () -> loadAllResources logger source), None)
 
-        (provider :> IResourceProvider) |> logGenFormMessages logger
+        (provider :> IResourceProvider) |> logLoadMessages logger
         provider
-
-
-    let reloadCache (logger: Logger) (provider: IResourceProvider) =
-        match provider with
-        | :? CachedResourceProvider as cachedProvider ->
-            cachedProvider.ReloadCache()
-            (cachedProvider :> IResourceProvider) |> logGenFormMessages logger
-        | _ -> invalidArg (nameof provider) "Provider is not a CachedResourceProvider instance"
 
 
     /// Returns the registered resource for a typed key.
