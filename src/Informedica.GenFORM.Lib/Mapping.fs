@@ -43,10 +43,7 @@ module Mapping =
         try
             match data |> Array.tryHead with
             | None ->
-                [
-                    (MessageContent.create MessageKind.DataNotRead [] "empty or not found", None)
-                    |> ErrorMsg
-                ]
+                [ (MessageContent.create MessageKind.DataNotRead [] "empty", None) |> ErrorMsg ]
                 |> Error
             | Some h ->
                 let getStringColumn = Csv.getStringColumn h
@@ -65,7 +62,8 @@ module Mapping =
             Result.createError "getData" exn
 
 
-    let getData source sheet apply = Workbook.getDataFromSheet source sheet |> parseSheet apply
+    let getData source sheet apply =
+        Workbook.getDataFromSheet source sheet |> Result.bind (parseSheet apply)
 
 
     /// Map one row of the "Routes" sheet. A separate function so the column-contract test runs without IO.
@@ -282,16 +280,13 @@ module Mapping =
 
     /// Fetches the rows of each of the sheets, by sheet name. Returns an error when any sheet fails to load.
     /// GenCORE parses and checks the rows.
-    let getSheetRows source sheets : Result<Map<string, string[][]>, Message list> =
+    let getSheetRows source sheets =
         sheets
         |> List.fold
             (fun acc sheet ->
                 acc
                 |> Result.bind (fun rows ->
-                    Workbook.getRowsFromSheetSync source sheet
-                    |> Result.mapError (fun e ->
-                        [ ErrorMsg(MessageContent.create MessageKind.DataNotRead [ sheet ] e, None) ]
-                    )
+                    Workbook.getDataFromSheet source sheet
                     |> Result.map (fun data -> rows |> Map.add sheet data)
                 )
             )

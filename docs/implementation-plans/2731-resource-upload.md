@@ -9,7 +9,7 @@ The issues:
 - #2731, the upload: `feat(server): upload the resource files on the settings page`
 - #2732, the reload, which is step 1: `refactor(genform): move the resource reload to the server`
 - #2733, a fault that exists today and that no step waits for:
-  `fix(zform): a resource reload keeps the old units and frequencies`
+  `fix(zform): a resource reload keeps the old units`
 
 ## Problem description
 
@@ -68,8 +68,8 @@ While a cache file waits for the restart, the server refuses a reload, so the re
 The user made these decisions on 2026-12-25, on the points that the prototype left open or that came up while this
 implementation plan was written and reviewed:
 
-- **The units of ZForm get an issue of their own**, #2733. ZForm memoizes the Units and Frequencies sheets
-  (`Mapping.fs`, lines 64 and 124), so the check of the dose rules against the G-Standaard keeps the sheets it read
+- **The units of ZForm get an issue of their own**, #2733. ZForm memoizes the Units sheet
+  (`Mapping.fs`, line 64), so the check of the dose rules against the G-Standaard keeps the sheet it read
   first until a restart, also after a reload. A changed spreadsheet has the same fault today. GenFORM reads the Units
   sheet again at every reload, so prescribing is not affected. No step waits for #2733.
 - **Every upload, refusal and restore is written to a log file** (step 6), when `GENPRES_LOG` is set. The admin
@@ -324,6 +324,8 @@ a missing sheet, and this step shows that reason to the admin.
 - `FileUpload.fs`: a clear reason when the server cannot be reached, which is now "HTTP status 0", and when the answer is
   an HTML page, such as the 413 answer of a reverse proxy.
 - `AppEnv.IResourceFiles` gets the upload and its problems. `Terms.fs` and `localization.tsv` get the remaining terms.
+- The reason of a refused rules workbook contains the path of the file on the server and, for some sheets, the name of a
+  function, such as `getRouteMapping`. Decide whether the admin sees these.
 - The test id of the file input in the prototype is not migrated, because no test uses it.
 - Check in the browser, after picking the hospital and the department: an upload of each kind, two files for the same
   resource file, a refused file, a rules workbook with hidden rows, the reload after an upload of the rules, the

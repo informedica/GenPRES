@@ -9923,6 +9923,10 @@ module Tests =
             writer.Write(xml.Replace($"name=\"%s{name}\"", "name=\"Renamed\""))
 
 
+        /// Returns the messages as one text.
+        let textOf msgs = msgs |> Seq.map FormLogging.formatMessage |> String.concat "\n"
+
+
         let tests =
             testList
                 "loadSourceOnly"
@@ -9944,26 +9948,62 @@ module Tests =
                             |> Expect.isFalse "the index is not fetched"
                     }
 
-                    test "a file that is not a workbook is refused" {
+                    test "the error for a file that is not a workbook gives the reason" {
                         withFile (fun path ->
                             File.WriteAllText(path, "no workbook")
-                            path |> load |> Result.isError |> Expect.isTrue "refused"
+
+                            match load path with
+                            | Ok _ -> failtest "expected an error"
+                            | Error msgs ->
+                                msgs
+                                |> textOf
+                                |> Expect.stringContains "the reason" "The bytes are not an xlsx workbook"
                         )
                     }
 
-                    for sheet in [ "DoseRules"; "SolutionRules"; "RenalRules"; "Formulary" ] do
-                        test $"a workbook without the sheet %s{sheet} is refused" {
+                    for sheet in
+                        [
+                            "DoseRules"
+                            "SolutionRules"
+                            "RenalRules"
+                            "Reconstitution"
+                            "Predilution"
+                            "Formulary"
+                            "Units"
+                            "Routes"
+                            "ValidForms"
+                            "FormRoute"
+                            "RuleSets"
+                            "LinkRules"
+                            "calc_weight"
+                        ] do
+                        test $"the error for a workbook without the sheet %s{sheet} names the sheet" {
                             withFile (fun path ->
                                 File.Copy(rulesWorkbook, path)
                                 path |> renameSheet sheet
 
-                                Workbook.getSheet (Workbook.Source.Path path) "Renamed"
-                                |> Async.RunSynchronously
-                                |> Expect.isOk "the renamed workbook can be read"
-
-                                path |> load |> Result.isError |> Expect.isTrue "refused"
+                                match load path with
+                                | Ok _ -> failtest "expected an error"
+                                | Error msgs ->
+                                    msgs
+                                    |> textOf
+                                    |> Expect.stringContains "the name" $"The workbook has no sheet '%s{sheet}'"
                             )
                         }
+
+                    test "a workbook without the sheet Totals loads with a warning that names the sheet" {
+                        withFile (fun path ->
+                            File.Copy(rulesWorkbook, path)
+                            path |> renameSheet "Totals"
+
+                            match load path with
+                            | Error msgs -> failtest $"expected a load, got %s{textOf msgs}"
+                            | Ok loaded ->
+                                loaded.State.Messages
+                                |> textOf
+                                |> Expect.stringContains "the name" "The workbook has no sheet 'Totals'"
+                        )
+                    }
                 ]
 
 

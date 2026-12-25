@@ -124,8 +124,7 @@ module Product =
 
 
     let getFormularyProducts source =
-        Workbook.getRowsFromSheetSync source "Formulary"
-        |> Result.mapError (fun err -> [ MessageContent.create MessageKind.DataNotRead [ "Formulary" ] err |> Warning ])
+        Workbook.getDataFromSheet source "Formulary"
         |> Result.bind parseFormularyProducts
 
 
@@ -267,8 +266,9 @@ module Product =
                 Result.createError "Reconstitution.parseReconstitution" exn
 
 
-        let get source : Result<_, _> =
-            Workbook.getDataFromSheet source "Reconstitution" |> parseReconstitution
+        let get source =
+            Workbook.getDataFromSheet source "Reconstitution"
+            |> Result.bind parseReconstitution
 
 
         /// Whether a reconstitution applies to a location, a department and a route, as matchesSetting
@@ -350,7 +350,7 @@ module Product =
 
 
         let get source =
-            Workbook.getDataFromSheet source "Predilution" |> parsePredilution
+            Workbook.getDataFromSheet source "Predilution" |> Result.bind parsePredilution
 
 
         /// Whether a predilution applies to a location, a department, a route and an indication: the setting

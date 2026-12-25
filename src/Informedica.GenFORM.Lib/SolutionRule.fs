@@ -161,7 +161,8 @@ module SolutionRule =
 
 
     let getData source =
-        Workbook.getDataFromSheet source "SolutionRules" |> parseSolutionRuleData
+        Workbook.getDataFromSheet source "SolutionRules"
+        |> Result.bind parseSolutionRuleData
 
 
     /// The Component value of a SolutionRules row that limits the diluent of the rule, whichever diluent

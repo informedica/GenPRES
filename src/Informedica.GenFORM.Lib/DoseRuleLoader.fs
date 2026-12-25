@@ -10,7 +10,8 @@ module DoseRuleLoader =
 
 
     let getData source =
-        Workbook.getDataFromSheet source "DoseRules" |> DoseRuleData.parseDoseRuleData
+        Workbook.getDataFromSheet source "DoseRules"
+        |> Result.bind DoseRuleData.parseDoseRuleData
 
 
     /// Returns the products whose generic equals, ignoring case, a component of one of the rows.
