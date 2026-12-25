@@ -214,14 +214,21 @@ A file in `data/upload` is used from the next start. Without that directory noth
   `listResourceFiles` and `restoreResourceFile`.
 - `ServerApi.Mappers.ResourceFile.fs`, new, after `ServerApi.Mappers.Session.fs`: maps the types of step 4 to the
   contract, and `api`, which checks the admin token before each call.
+- `ResourceUpload.fs`: `originalOf`, which `api` uses to tell whether a cache file has an original.
+- `StoredAt` is in UTC. The mapper converts it to the time zone of `GENPRES_TIME_ZONE`, so the settings page shows the
+  local time of an upload.
 - A name with an extension that only one resource file has matches by extension. The cache files share an extension,
   so there the start of the name decides. A `.demo` file is refused in production, and a `.cache` file in demo mode.
 - Tests: the matching of names in `ApiTests.fs`; every kind maps to the contract and back with the same key; the
   client matches every stored file name to its own kind; the size limit of a cache file and of another file; a refused
-  token.
+  token; the time of an upload in the given time zone.
 
 ### Step 6: the endpoint and the start of the server (server)
 
+- `ResourceUpload.fs`: `tryFind`, which returns the path of an upload that is not a cache file, and `applyPending`,
+  which calls `applyPendingIn` with the upload directory.
+- `ResourceUpload.fs`: `applyPendingIn` also deletes the `.tmp` files in the upload directory, which stay there when the
+  server stops during an upload. It does so also when there is no `pending` directory.
 - `ResourceUpload.fs`: `handler`, for `POST /api/resource-file/<key>` with the admin token as bearer
   token. The token is checked before the body is read. The answers are 204 for a stored file, 200 with one warning per
   line, 401 for an invalid token, 404 for an unknown key, 413 for a file over the limit, 422 for a refused file and
@@ -256,6 +263,7 @@ A file in `data/upload` is used from the next start. Without that directory noth
 - Tests: `handler` for each status except 500, with an upload directory that the test passes in; a request with an
   invalid token whose body is not read; on a running Kestrel server, a body over 30,000,000 bytes is stored and a body
   over a small limit that the test passes in gets a 413; `checkUpload` for a valid and a refused file of each kind;
+  `applyPendingIn` deletes the `.tmp` files, with and without a `pending` directory;
   the logged event of an upload, a refusal and a restore; the localization is read by `getLocalization` and by no
   other call.
 
@@ -286,7 +294,8 @@ A file in `data/upload` is used from the next start. Without that directory noth
 - `Views/Settings.fs` gets a test id on the table of log files, and `Browser.fs` (line 1653) in the browser tests looks
   for the rows in that table, because the page now has two tables.
 - Check in the browser, after picking the hospital and the department: the table with and without an upload, a restore,
-  and the texts in each language.
+  and the texts in each language. Also a restore, a new upload and another restore of the same cache file: the table
+  then shows that the first upload is still in use and can be restored.
 
 ### Step 9: the settings page uploads files (client)
 

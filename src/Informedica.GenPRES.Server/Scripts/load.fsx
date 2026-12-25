@@ -27,6 +27,7 @@
 
 #load "../Logging.fs"
 #load "../LogAnalyzer.fs"
+#load "../ResourceUpload.fs"
 #load "../ServerApi.Ports.fs"
 #load "../ServerApi.PharmacyPdf.fs"
 #load "../ServerApi.PharmacySending.fs"
