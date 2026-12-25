@@ -12,6 +12,7 @@
     <!-- the code from Shared the client alone uses; it reads only Shared -->
     <Compile Include="Models/NumberText.fs" />
     <Compile Include="Models/Terms.fs" />
+    <Compile Include="Models/ResourceFileText.fs" />
     <Compile Include="Models/LocalizationText.fs" />
     <Compile Include="Models/RenalFunctionText.fs" />
     <Compile Include="Models/PatientRead.fs" />

@@ -4,6 +4,7 @@
 
 #load "../Models/NumberText.fs"
 #load "../Models/Terms.fs"
+#load "../Models/ResourceFileText.fs"
 #load "../Models/LocalizationText.fs"
 #load "../Models/RenalFunctionText.fs"
 #load "../Models/PatientRead.fs"

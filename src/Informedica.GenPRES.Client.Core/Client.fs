@@ -583,6 +583,10 @@ module Client =
     let logAnalysisReport (state: ClientState) = state.Admin.LogAnalysisReport
 
 
+    /// The resource files with their uploads.
+    let resourceFiles (state: ClientState) = state.Admin.ResourceFiles
+
+
     /// The workbench as the page shows it.
     let orderContext (state: ClientState) = state.Lanes.OrderContext |> OrderContextState.view
 

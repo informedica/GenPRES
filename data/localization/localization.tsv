@@ -434,3 +434,22 @@ Pharmacy Value Component Volume	volume of a component	volume van een component	v
 Pharmacy Value Substance Quantity	quantity of the substance	hoeveelheid van de stof	quantité de la substance	Menge des Wirkstoffs	cantidad de la sustancia	quantità della sostanza
 Pharmacy Value Product Concentration	strength of the product	sterkte van het product	concentration du produit	Stärke des Produkts	concentración del producto	concentrazione del prodotto
 Pharmacy Value Dose	dose	dosering	dose	Dosis	dosis	dose
+Settings Resource Files	Resource files	Resourcebestanden	Fichiers de ressources	Ressourcendateien	Archivos de recursos	File delle risorse
+Settings Resource	Resource	Resource	Ressource	Ressource	Recurso	Risorsa
+Settings File	File	Bestand	Fichier	Datei	Archivo	File
+Settings After Restart	After a restart	Na een herstart	Après un redémarrage	Nach einem Neustart	Después de reiniciar	Dopo un riavvio
+Settings Original File	Original file	Oorspronkelijk bestand	Fichier d'origine	Originaldatei	Archivo original	File originale
+Settings Uploaded File	Uploaded {0}, {1}	Geüpload {0}, {1}	Téléversé {0}, {1}	Hochgeladen {0}, {1}	Subido {0}, {1}	Caricato {0}, {1}
+Settings No File	No file	Geen bestand	Aucun fichier	Keine Datei	Ningún archivo	Nessun file
+Settings After Reload	{0}. Not in use yet: click Reload resources	{0}. Nog niet in gebruik: klik op Herladen resources	{0}. Pas encore utilisé : cliquez sur Recharger les ressources	{0}. Noch nicht verwendet: klicken Sie auf Ressourcen neu laden	{0}. Aún no se usa: haga clic en Recargar recursos	{0}. Non ancora in uso: fare clic su Ricarica risorse
+Settings Rules After Restart	{0}. Not in use yet: restart the server	{0}. Nog niet in gebruik: herstart de server	{0}. Pas encore utilisé : redémarrez le serveur	{0}. Noch nicht verwendet: starten Sie den Server neu	{0}. Aún no se usa: reinicie el servidor	{0}. Non ancora in uso: riavviare il server
+Settings Remove Upload	Remove the uploaded file	Geüpload bestand verwijderen	Supprimer le fichier téléversé	Hochgeladene Datei entfernen	Eliminar el archivo subido	Rimuovi il file caricato
+Settings Restore Confirm	The uploaded file is removed, for all users: {0}. Do you want to continue?	Het geüploade bestand wordt verwijderd, voor alle gebruikers: {0}. Wilt u doorgaan?	Le fichier téléversé est supprimé, pour tous les utilisateurs : {0}. Voulez-vous continuer ?	Die hochgeladene Datei wird entfernt, für alle Benutzer: {0}. Möchten Sie fortfahren?	El archivo subido se elimina, para todos los usuarios: {0}. ¿Desea continuar?	Il file caricato viene rimosso, per tutti gli utenti: {0}. Vuole continuare?
+Settings No Original File	There is no original file on the server.	Er is geen oorspronkelijk bestand op de server.	Il n'y a pas de fichier d'origine sur le serveur.	Auf dem Server gibt es keine Originaldatei.	No hay ningún archivo original en el servidor.	Non c'è alcun file originale sul server.
+Resource File Rules	Rules	Regels	Règles	Regeln	Reglas	Regole
+Resource File Localization	Localization	Vertalingen	Localisation	Übersetzungen	Localización	Localizzazione
+Resource File Help	Help settings	Helpinstellingen	Paramètres d'aide	Hilfeeinstellungen	Configuración de ayuda	Impostazioni della guida
+Resource File Products	G-Standaard products	G-Standaard producten	Produits G-Standaard	G-Standaard-Produkte	Productos G-Standaard	Prodotti G-Standaard
+Resource File Substances	G-Standaard substances	G-Standaard stoffen	Substances G-Standaard	G-Standaard-Wirkstoffe	Sustancias G-Standaard	Sostanze G-Standaard
+Resource File Dose Rules	G-Standaard dose rules	G-Standaard doseerregels	Règles de dosage G-Standaard	G-Standaard-Dosierregeln	Reglas de dosificación G-Standaard	Regole di dosaggio G-Standaard
+Resource File Groups	G-Standaard ATC groups	G-Standaard ATC-groepen	Groupes ATC G-Standaard	G-Standaard-ATC-Gruppen	Grupos ATC G-Standaard	Gruppi ATC G-Standaard

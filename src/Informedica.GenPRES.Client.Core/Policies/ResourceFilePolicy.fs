@@ -1,6 +1,6 @@
 namespace Informedica.GenPRES.Client.Core.Policies
 
-/// Finds the resource file that a file picked by the user is meant for.
+/// Finds the resource file that a file picked by the user is meant for, and decides whether an upload can be removed.
 module ResourceFilePolicy =
 
     open Informedica.GenPRES.Shared.Api
@@ -22,3 +22,13 @@ module ResourceFilePolicy =
         | sameExtension ->
             sameExtension
             |> Array.tryFind (fun file -> name.ToLowerInvariant().StartsWith(ResourceFileKind.key file.Kind))
+
+
+    /// Whether an upload can be removed. False when there is no upload, and when the upload in use is already
+    /// removed at the next restart.
+    let canRestore file =
+        match file.Uploaded, file.Pending with
+        | _, Some(PendingFile.Replace _)
+        | Some _, None -> true
+        | None, None
+        | _, Some PendingFile.Restore -> false

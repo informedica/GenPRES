@@ -575,7 +575,7 @@ module Api =
         {
             /// Lists the resource files.
             listResourceFiles: string -> Async<Result<ResourceFile[], string[]>>
-            /// Removes the upload of this kind, so the original file is used again.
+            /// Removes the upload of this kind. Of two uploads, only the one that waits for the restart is removed.
             restoreResourceFile: string * ResourceFileKind -> Async<Result<unit, string[]>>
         }
 
