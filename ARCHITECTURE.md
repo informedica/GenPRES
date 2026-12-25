@@ -111,7 +111,7 @@ The client is layered in four layers, each with its own purpose:
 | Layer (diagram) | Project | Responsibility | Key modules | References | Tested with |
 | --- | --- | --- | --- | --- | --- |
 | ① UI | `Informedica.GenPRES.Client` | Renders what the projection gives it and dispatches messages on user input; holds no decisions | `Pages/GenPres.fs`, `Views/*` (Patient, Order, OrderPlan, Prescribe, Nutrition …), `Components/*` (PickField, QuantityField, ActionBar …) | ② State · Msg · update, ③ Client.Core (read-only: models, policy queries), ④ Contract | Browser |
-| ② State · Msg · update | `Informedica.GenPRES.Client` | Runs the Elmish program over `Client.transition`, carries out the effects that leave the client, calls the server through Fable.Remoting, and gives the views their projection through the `AppEnv` interfaces | `App.fs` (State, Msg, effects, Remoting proxy, `Projection`), `Main.fs`, `StepTrail.fs`, local `useElmish` hooks in `GenPres.fs`, `Order.fs`, `NutritionSlot.fs` and `Interactions.fs` | ③ Client.Core, ④ Contract | Browser |
+| ② State · Msg · update | `Informedica.GenPRES.Client` | Runs the Elmish program over `Client.transition`, carries out the effects that leave the client, calls the server through Fable.Remoting, uploads a resource file with a plain HTTP request, and gives the views their projection through the `AppEnv` interfaces | `App.fs` (State, Msg, effects, Remoting proxies, `Projection`), `FileUpload.fs`, `Main.fs`, `StepTrail.fs`, local `useElmish` hooks in `GenPres.fs`, `Order.fs`, `NutritionSlot.fs` and `Interactions.fs` | ③ Client.Core, ④ Contract | Browser |
 | ③ Policy · Decision · Behaviour · State transitions | `Informedica.GenPRES.Client.Core` | Decides what is allowed and what comes next as pure F#: no React, no Browser types, no Fable packages | Entry files: `Client`, `Lanes`, `Trail`; the rest by kind, see [Inside Client.Core](#inside-clientcore) | ④ Contract only | Expecto, FSI |
 | ④ Contract | `Informedica.GenPRES.Shared` | Defines the wire models and the API contract shared by client and server | `Types.fs`, `Models.fs`, `Api.fs` (`IServerApi`, routes), `Localization.fs`, `Utils.fs`, `Calculations.fs` | Nothing | Expecto, FSI |
 
@@ -131,7 +131,7 @@ flowchart TB
 
     subgraph ELM["② State · Msg · update layer · Informedica.GenPRES.Client"]
         direction LR
-        App["App.fs<br/>State · Msg · effects<br/>Remoting proxy · Projection"]
+        App["App.fs<br/>State · Msg · effects<br/>Remoting proxies · Projection"]
         Local["Local Elmish hooks<br/>useElmish in Views and Pages<br/>Model · Msg · update"]
     end
 
@@ -159,6 +159,7 @@ flowchart TB
     ELM -- "Client.transition: message and state" --> CORE
     CORE -- "new state · effects" --> ELM
     ELM -- "Fable.Remoting, with a request id" --> Server
+    ELM -- "HTTP request with a resource file" --> Server
     Server -. "implements" .-> Api
 
     UI -. "references" .-> SHARED

@@ -39,7 +39,7 @@ module BusyPolicy =
         | Request.Load Load.Parenteralia, Page.Parenteralia
         | Request.Load Load.Interactions, Page.Interactions
         | Request.Load Load.DrugNames, Page.Interactions
-        | Request.Load(Load.LogFiles | Load.LogAnalysis | Load.Reload), Page.Settings -> true
+        | Request.Load(Load.LogFiles | Load.LogAnalysis | Load.ResourceFiles | Load.Reload), Page.Settings -> true
         | _ -> false
 
 

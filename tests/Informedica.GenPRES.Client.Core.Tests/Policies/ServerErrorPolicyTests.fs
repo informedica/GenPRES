@@ -27,6 +27,7 @@ module ServerErrorPolicyTests =
             ErrorSource.Login
             ErrorSource.LogFiles
             ErrorSource.LogAnalysis
+            ErrorSource.ResourceFiles
             ErrorSource.Reload
             ErrorSource.Server
         ]

@@ -547,6 +547,27 @@ let tests =
                 |> Expect.equal "the call" "FetchLogFiles"
             }
 
+            test "an upload reads by the name of the file, never the token, a warning or an error text" {
+                let file: AdminMachine.PickedFile =
+                    {
+                        Name = "GenPRES rules.xlsx"
+                        SizeBytes = 1L
+                        Content = null
+                    }
+
+                AdminMachine.AdminEffect.Upload(1, "token", ResourceFileKind.Rules, file)
+                |> Trail.Admin.effect
+                |> Expect.equal "the call" "Upload attempt 1 rules GenPRES rules.xlsx"
+
+                AdminMachine.Landing.Upload(1, file, Ok [| "rows are hidden" |])
+                |> Trail.Admin.landing
+                |> Expect.equal "the warning" "Upload attempt 1 GenPRES rules.xlsx Ok 1 warnings"
+
+                AdminMachine.Landing.Upload(1, file, Error [| "incomplete" |])
+                |> Trail.Admin.landing
+                |> Expect.equal "the refusal" "Upload attempt 1 GenPRES rules.xlsx Error"
+            }
+
             test "the lanes' alerts and the plan's answer read by their case" {
                 SessionEffect.Alert(
                     Alert.Alert.PatientDataChanged
