@@ -1,5 +1,5 @@
 ---
-last_commit_released: 1153ea4bbc72da6f98f1400b948122232246ed95
+last_commit_released: 9631811b0283fe2f75a62faaae0af109f55e7a9b
 pre_release: alpha
 name: GenPRES
 updaters:
@@ -20,6 +20,30 @@ All notable changes to GenPRES will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## 0.1.2-alpha.84 - 2026-12-25
+
+### 🚀 Features
+
+* *(api)* Add the contract of the resource files ([4ea0f15f](https://github.com/informedica/GenPRES/commit/4ea0f15f828f281ab87c6775ca7006aa67937d66))
+* *(client)* Upload and restore resource files ([cfb06014](https://github.com/informedica/GenPRES/commit/cfb060145e71736a1bcea5d77a411458a355fc33))
+* *(client)* List and restore the resource files ([604d94b0](https://github.com/informedica/GenPRES/commit/604d94b0b5f5a7b57955f58d24c513ac97a89654))
+* *(client)* Upload the resource files ([75691cf5](https://github.com/informedica/GenPRES/commit/75691cf571bbc79eb7ad52b7fa8218663f35eb69))
+* *(genform)* Check a resource file before use ([bb37a13e](https://github.com/informedica/GenPRES/commit/bb37a13e0e942393adf7efb5d9cf97bc8d0df2c5))
+* *(server)* Read uploaded resource files first ([48531551](https://github.com/informedica/GenPRES/commit/485315518a8e68f76f1b9b0a3503cf59b177b34e))
+* *(server)* Store uploaded resource files ([afe06555](https://github.com/informedica/GenPRES/commit/afe06555a42f2f7b4f1140924353c5220a2e0bd1))
+* *(server)* Receive uploaded resource files ([13e73f45](https://github.com/informedica/GenPRES/commit/13e73f457420e7efb07d4c8a3b90eaf942846d00))
+
+### 🐞 Bug Fixes
+
+* *(client)* Correct the heading of the file column ([89ab01e6](https://github.com/informedica/GenPRES/commit/89ab01e623ec6c5d036c0f2209c70f791826d263))
+* *(genform)* Name the missing rules sheet ([362536eb](https://github.com/informedica/GenPRES/commit/362536ebcf74fa235e713d583d3edae7e6f946ee))
+* *(server)* Print missing variables in the banner ([e2edf191](https://github.com/informedica/GenPRES/commit/e2edf191ee76db368f74de206904f5ec1b0d52f7))
+* *(server)* Check the localization columns ([55df42d6](https://github.com/informedica/GenPRES/commit/55df42d6f9e9b64f5b3139bb631f918636d74be4))
+* *(ui)* Restore the space below Prescribe heading ([498dd6b0](https://github.com/informedica/GenPRES/commit/498dd6b0160d5ff1671c9fcefd4c61e7a16aeb9a))
+* *(zindex)* Refuse text after a trailing comment ([80b465a8](https://github.com/informedica/GenPRES/commit/80b465a8f3ca5509a1f5527e5397c485243774b8))
+
+<strong><small>[View changes on Github](https://github.com/informedica/GenPRES/compare/1153ea4bbc72da6f98f1400b948122232246ed95..9631811b0283fe2f75a62faaae0af109f55e7a9b)</small></strong>
 
 ## 0.1.2-alpha.83 - 2026-12-23
 
