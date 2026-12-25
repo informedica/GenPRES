@@ -798,7 +798,7 @@ let bannerTests =
                 |> Expect.stringStarts "the heading" "GenPRES start-up"
             }
 
-            test "aligns the values of both sections in one column" {
+            test "aligns the values of all groups in one column" {
                 let lines = bannerLines ()
 
                 let valueStart (value: string) =
@@ -820,6 +820,112 @@ let bannerTests =
                 bannerLines ()
                 |> List.find _.Contains("GENPRES_LOG")
                 |> Expect.stringEnds "unset" "unset"
+            }
+        ]
+
+
+let bannerVariableTests =
+    let banner vars =
+        Config.fromEnv (fun key -> vars |> Map.tryFind key) |> Config.banner []
+
+    // the value the banner shows for a variable; fails when the variable does not have exactly one line
+    let valueOf (name: string) (text: string) =
+        text.Split Environment.NewLine
+        |> Array.map _.Trim()
+        |> Array.filter _.StartsWith($"%s{name} ")
+        |> Array.exactlyOne
+        |> _.Substring(name.Length).Trim()
+
+    let secrets =
+        [
+            "GENPRES_PATIENT_DATA_CONNECTION"
+            "GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION"
+            "GENPRES_CLIENT_SECRET"
+        ]
+
+    testList
+        "banner variables"
+        [
+            for name, expected in
+                [
+                    "GENPRES_ROOT", "unset (from .env, data/zindex or the current directory)"
+                    "SERVER_PORT", "8085"
+                    "GENPRES_TRUSTED_PROXIES", "127.0.0.1, ::1"
+                    "GENPRES_DB_ENGINE", "unset (sqlite)"
+                    "GENPRES_PATIENT_DATA_CONNECTION", "unset"
+                    "GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION", "unset"
+                    "GENPRES_TENANT_ID", "unset"
+                    "GENPRES_CLIENT_ID", "unset"
+                    "GENPRES_CLIENT_SECRET", "unset"
+                    "GENPRES_REDIRECT_URI", "unset"
+                    "GENPRES_LOGIN_CLAIM", "unset (preferred_username)"
+                ] do
+                test $"shows %s{name} when it is not set" {
+                    Map.empty |> banner |> valueOf name |> Expect.equal name expected
+                }
+
+            for name, value in
+                [
+                    "GENPRES_ROOT", "/app"
+                    "SERVER_PORT", "9090"
+                    "GENPRES_TRUSTED_PROXIES", "10.0.0.5, 10.0.0.6"
+                    "GENPRES_DB_ENGINE", "postgres"
+                    "GENPRES_TENANT_ID", "the-tenant"
+                    "GENPRES_CLIENT_ID", "the-client"
+                    "GENPRES_REDIRECT_URI", "https://genpres.example/callback"
+                    "GENPRES_LOGIN_CLAIM", "upn"
+                ] do
+                test $"shows the value of %s{name}" {
+                    Map.empty
+                    |> Map.add name value
+                    |> banner
+                    |> valueOf name
+                    |> Expect.equal name value
+                }
+
+            for name in secrets do
+                test $"shows that %s{name} is set and never the value" {
+                    let text = Map.empty |> Map.add name "the-secret" |> banner
+                    text |> valueOf name |> Expect.equal name "set"
+                    text.Contains "the-secret" |> Expect.isFalse "never the value"
+                }
+
+            for name in secrets do
+                test $"shows a blank %s{name} as unset" {
+                    Map.empty
+                    |> Map.add name " "
+                    |> banner
+                    |> valueOf name
+                    |> Expect.equal name "unset"
+                }
+
+            test "shows the groups in order" {
+                Map.empty
+                |> banner
+                |> _.Split(Environment.NewLine)
+                |> List.ofArray
+                |> List.filter (fun line -> line.StartsWith "  " && line.StartsWith "   " |> not)
+                |> List.map _.Trim()
+                |> Expect.equal
+                    "the groups"
+                    [
+                        "Server"
+                        "Logging"
+                        "Data files and rules"
+                        "Hospital"
+                        "Session store"
+                        "Patient data and users"
+                        "Identity provider"
+                        "System"
+                    ]
+            }
+
+            test "shows none when no trusted proxy is a valid address" {
+                Map.empty
+                |> Map.add "GENPRES_TRUSTED_PROXIES" "bad"
+                |> banner
+                |> valueOf "GENPRES_TRUSTED_PROXIES"
+                |> Expect.equal "no proxy" "none"
             }
         ]
 
@@ -1403,6 +1509,7 @@ let tests =
             productionDebugTests
             helpTests
             bannerTests
+            bannerVariableTests
             shareTests
             localizationTests
             patientDataTests

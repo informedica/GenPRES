@@ -143,7 +143,7 @@ We handle reports in order of severity: the more severe the issue, the higher it
    - *No retention limit yet: every store table is insert-only and no row is ever deleted. The retention period, and the legal basis for keeping what the audit records, are open questions of plan 516, to be answered before production stores patient data (#580)*
    - GDPR-compliant data handling
    - Secure communication channels
-   - **Secrets redacted in startup banner**: `GENPRES_URL_ID` is masked to its last-5 characters prefixed with `***`; `GENPRES_PASSWORD` is shown only as `***` or `NOT SET`. The full proprietary Sheet ID never reaches logs, screenshots, or bug reports
+   - **Secrets redacted in startup banner**: `GENPRES_URL_ID` is masked to its last-5 characters prefixed with `***`; `GENPRES_PASSWORD` is shown only as `***` or `NOT SET`; `GENPRES_CLIENT_SECRET`, `GENPRES_DB_CONNECTION` and the two patient data connection strings are shown only as set or unset. The full proprietary Sheet ID never reaches logs, screenshots, or bug reports
 
 5. **Code Security**
    - Type-safe F# implementation

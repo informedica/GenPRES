@@ -867,7 +867,7 @@ the ID token with the signing keys of the tenant.
   `GENPRES_REDIRECT_URI`, an absolute url with the path `/callback` and without a query or a
   fragment. Entra ID accepts http only on localhost, for example `http://localhost:8085/callback`.
 - The client secret of the app registration goes in `GENPRES_CLIENT_SECRET`. The server never shows
-  or logs it; the banner shows only `GENPRES_IDENTITY_PROVIDER`.
+  or logs it; the banner shows only whether it is set.
 - `GENPRES_LOGIN_CLAIM` names the claim of the ID token that holds the login the user registry
   knows; unset means `preferred_username`. The name is written in the same upper and lower case as
   in the token. Of a value `DOMAIN\login` or `login@domain`, the login is used. Another claim, such
