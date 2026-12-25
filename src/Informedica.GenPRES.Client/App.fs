@@ -916,7 +916,9 @@ type private Projection(state: State, dispatch: Msg -> unit, latest: unit -> Sta
 
     interface AppEnv.IResourceFiles with
         member _.ResourceFiles = Client.resourceFiles state
+        member _.UploadProblems = Client.uploadProblems state
         member _.ListResourceFiles() = Msg.Admin AdminMachine.AdminMsg.ListResourceFiles |> dispatch
+        member _.UploadFiles files = Msg.Admin(AdminMachine.AdminMsg.UploadFiles files) |> dispatch
         member _.RestoreFile kind = Msg.Admin(AdminMachine.AdminMsg.RestoreFile kind) |> dispatch
 
     interface AppEnv.IEmergencyList with

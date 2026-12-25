@@ -122,6 +122,27 @@ module AdminTests =
                         )
                 }
 
+                testTask "a picked file that matches no resource file gives a notice and asks no confirmation" {
+                    do!
+                        Browser.withPage (fun page ->
+                            task {
+                                do! page |> Browser.openClient (Browser.patientRoute "pr")
+                                do! page |> Admin.openSettings
+                                do! page |> Admin.pickResourceFile "notes.txt"
+
+                                let! notice =
+                                    page.Locator(Part.selector Part.Page).GetByRole(AriaRole.Alert).InnerTextAsync()
+
+                                let! dialogs = (page |> Ui.dialog).CountAsync()
+
+                                notice
+                                |> Expect.stringContains "the notice names the file" "notes.txt: no resource file"
+
+                                dialogs |> Expect.equal "no confirmation shows" 0
+                            }
+                        )
+                }
+
                 testTask "a resource reload with a patient seeds the workbench again" {
                     do!
                         Browser.withPage (fun page ->

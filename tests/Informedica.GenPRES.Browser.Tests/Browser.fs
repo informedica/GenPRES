@@ -1653,6 +1653,14 @@ module Admin =
     let resourceFileRows (page: IPage) = page.GetByTestId("resource-files").Locator "tbody tr"
 
 
+    /// Picks a file with this name in the file input of the Settings page, which has one file input.
+    let pickResourceFile name (page: IPage) =
+        task {
+            let file = FilePayload(Name = name, MimeType = "text/plain", Buffer = "content"B)
+            do! page.Locator("input[type=file]").SetInputFilesAsync file
+        }
+
+
     /// The rows of the table of log files on the Settings page, the newest first.
     let logFileRows (page: IPage) = page.GetByTestId("log-files").Locator "tbody tr"
 

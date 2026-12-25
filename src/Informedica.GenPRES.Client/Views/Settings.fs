@@ -8,7 +8,9 @@ module Settings =
     open Informedica.GenPRES.Client.Core.Models
     open Informedica.GenPRES.Client.Core.Helpers
     open Informedica.GenPRES.Client.Core.Policies
+    open Informedica.GenPRES.Client.Core.StateMachines.AdminMachine
 
+    open Browser.Types
     open Fable.Core
     open Feliz
     open Informedica.GenPRES.Shared
@@ -29,8 +31,18 @@ module Settings =
             $"%s{decimal bytes / (1024m * 1024m) |> oneDecimal} MB"
 
 
-    /// Shows the resource files. Each file has a button that removes its upload after a confirmation. The button is
-    /// disabled when there is no upload to remove.
+    /// A change of the resource files that waits for the confirmation of the admin.
+    [<RequireQualifiedAccess>]
+    type FileChange =
+        /// Upload the picked files.
+        | Upload of PickedFile[]
+        /// Remove the upload of this resource file.
+        | Restore of ResourceFile
+
+
+    /// Shows the resource files, a button that uploads files from disk, and a button per file that removes its upload.
+    /// An upload and a removal ask for a confirmation first. The upload button is disabled when no files are listed, the
+    /// remove button when there is no upload to remove.
     [<JSX.Component>]
     let ResourceFiles (props: {| appEnv: obj |}) =
         let env = AppEnv.asEnv<AppEnv.IResourceFiles> props.appEnv
@@ -41,8 +53,8 @@ module Settings =
         let lang = context.Localization
         let getTerm = Global.getLocalizedTerm localizationTerms lang
 
-        // The resource file whose restore waits for the confirmation of the admin.
-        let toRestore, setToRestore = React.useState<ResourceFile option> None
+        let inputRef = React.useRef<HTMLInputElement option> None
+        let change, setChange = React.useState<FileChange option> None
 
         React.useEffect (
             fun () ->
@@ -52,6 +64,7 @@ module Settings =
         )
 
         let titleText = Terms.``Settings Resource Files`` |> getTerm "Resource files"
+        let uploadText = Terms.``Settings Upload Files`` |> getTerm "Upload files"
         let resourceHeading = Terms.``Settings Resource`` |> getTerm "Resource"
         let fileNameHeading = Terms.``Settings File Name`` |> getTerm "File Name"
         let fileHeading = Terms.``Settings File`` |> getTerm "File"
@@ -73,6 +86,24 @@ module Settings =
             Terms.``Settings Rules After Restart``
             |> getTerm "{0}. Not in use yet: restart the server"
 
+        let noteText =
+            Terms.``Settings Resource Files Note``
+            |> getTerm
+                "An uploaded rules workbook is used after Reload resources, the localization and the help settings after the page is reloaded, and the G-Standaard files after a restart of the server."
+
+        let notMatchedText =
+            Terms.``Settings File Not Matched``
+            |> getTerm "{0}: no resource file with this name and extension, or picked twice"
+
+        let tooLargeText =
+            Terms.``Settings File Too Large``
+            |> getTerm "{0}: not uploaded. The file is larger than {1}"
+
+        let refusedText = Terms.``Settings File Refused`` |> getTerm "{0}: not uploaded. {1}"
+        let warningText = Terms.``Settings File Warning`` |> getTerm "{0}: uploaded. {1}"
+
+        let files = env.ResourceFiles |> Deferred.defaultValue [||]
+
         let nameOf kind =
             let term = ResourceFileText.term kind
             term |> getTerm (ResourceFileText.english term)
@@ -81,9 +112,33 @@ module Settings =
             uploadedText
             |> TermText.fill [ upload.UploadedAt; formatSize lang upload.SizeBytes ]
 
+        let handleUploadClick = fun _ -> inputRef.current |> Option.iter _.click()
+
+        let handlePicked (e: Event) =
+            let input: HTMLInputElement = unbox e.target
+
+            let picked =
+                [|
+                    for i in 0 .. input.files.length - 1 do
+                        let file = input.files[i]
+
+                        {
+                            Name = file.name
+                            SizeBytes = int64 file.size
+                            Content = file
+                        }
+                |]
+
+            // Without this, picking the same file again raises no event.
+            input.value <- ""
+
+            match picked |> sortPicked files |> fst with
+            // Nothing is uploaded, so there is nothing to confirm. The page shows the problems.
+            | [] -> env.UploadFiles picked
+            | _ -> FileChange.Upload picked |> Some |> setChange
+
         let rows =
-            env.ResourceFiles
-            |> Deferred.defaultValue [||]
+            files
             |> Array.map (fun file ->
                 let nameText = nameOf file.Kind
 
@@ -108,7 +163,7 @@ module Settings =
                     | Some PendingFile.Restore -> withoutUploadText
 
                 let restoreDisabled = file |> ResourceFilePolicy.canRestore |> not
-                let handleRestore = fun _ -> Some file |> setToRestore
+                let handleRestore = fun _ -> FileChange.Restore file |> Some |> setChange
                 let restoreLabel = $"%s{removeText}: %s{nameText}"
 
                 JSX.jsx
@@ -133,9 +188,40 @@ module Settings =
             )
 
         let confirmDialog =
-            match toRestore with
+            let dialog title text run =
+                let onConfirm () =
+                    setChange None
+                    run ()
+
+                Components.ConfirmDialog.View
+                    {|
+                        isOpen = true
+                        title = title
+                        text = text
+                        confirmLabel = Terms.Confirm |> getTerm "Confirm"
+                        cancelLabel = Terms.Cancel |> getTerm "Cancel"
+                        onConfirm = onConfirm
+                        onCancel = fun () -> setChange None
+                    |}
+
+            match change with
             | None -> null
-            | Some file ->
+            | Some(FileChange.Upload picked) ->
+                let names =
+                    picked
+                    |> sortPicked files
+                    |> fst
+                    |> List.map (fun (kind, file) -> $"%s{nameOf kind} (%s{file.Name})")
+                    |> String.concat ", "
+
+                let text =
+                    Terms.``Settings Upload Confirm``
+                    |> getTerm
+                        "These files replace the files the server uses, for all users: {0}. Do you want to continue?"
+                    |> TermText.fill [ names ]
+
+                dialog uploadText text (fun () -> env.UploadFiles picked)
+            | Some(FileChange.Restore file) ->
                 let confirmText =
                     Terms.``Settings Restore Confirm``
                     |> getTerm "The uploaded file is removed, for all users: {0}. Do you want to continue?"
@@ -146,24 +232,50 @@ module Settings =
                     | ResourceFileOriginal.Available -> confirmText
                     | ResourceFileOriginal.Missing -> TermText.sentences [ noOriginalText; confirmText ]
 
-                let onRestoreConfirmed () =
-                    setToRestore None
-                    env.RestoreFile file.Kind
+                dialog removeText text (fun () -> env.RestoreFile file.Kind)
 
-                Components.ConfirmDialog.View
+        let problems =
+            env.UploadProblems
+            |> List.map (fun problem ->
+                let kind, message =
+                    match problem with
+                    | UploadProblem.NotMatched name ->
+                        Components.Notice.Kind.Error, notMatchedText |> TermText.fill [ name ]
+                    | UploadProblem.TooLarge(name, maxBytes) ->
+                        Components.Notice.Kind.Error, tooLargeText |> TermText.fill [ name; formatSize lang maxBytes ]
+                    | UploadProblem.Refused(name, reason) ->
+                        Components.Notice.Kind.Error, refusedText |> TermText.fill [ name; reason ]
+                    | UploadProblem.Warned(name, warning) ->
+                        Components.Notice.Kind.Warning, warningText |> TermText.fill [ name; warning ]
+
+                "problem",
+                Components.Notice.View
                     {|
-                        isOpen = true
-                        title = removeText
-                        text = text
-                        confirmLabel = Terms.Confirm |> getTerm "Confirm"
-                        cancelLabel = Terms.Cancel |> getTerm "Cancel"
-                        onConfirm = onRestoreConfirmed
-                        onCancel = fun () -> setToRestore None
+                        kind = kind
+                        title = None
+                        message = message
+                        action = None
+                        onClose = None
                     |}
+            )
+            |> List.toArray
+
+        let headerSx =
+            {|
+                display = "flex"
+                alignItems = "center"
+                gap = 2
+                mb = 1
+            |}
+
+        let uploadDisabled = files |> Array.isEmpty
+        let hiddenStyle = {| display = "none" |}
 
         JSX.jsx
             $"""
         import Box from '@mui/material/Box';
+        import Button from '@mui/material/Button';
+        import Stack from '@mui/material/Stack';
         import Typography from '@mui/material/Typography';
         import Table from '@mui/material/Table';
         import TableBody from '@mui/material/TableBody';
@@ -175,7 +287,28 @@ module Settings =
         import IconButton from '@mui/material/IconButton';
 
         <Box sx={ {| mb = 3 |} }>
-            <Typography variant="subtitle1" sx={ {| mb = 1 |} }>{titleText}</Typography>
+            <Box sx={headerSx}>
+                <Typography variant="subtitle1">{titleText}</Typography>
+                <Button
+                    variant="outlined"
+                    size="small"
+                    disabled={uploadDisabled}
+                    startIcon={Mui.Icons.UploadFile}
+                    onClick={handleUploadClick}>
+                    {uploadText}
+                </Button>
+                <input
+                    ref={inputRef}
+                    type="file"
+                    multiple={true}
+                    accept=".xlsx,.tsv,.json,.cache,.demo"
+                    style={hiddenStyle}
+                    onChange={handlePicked} />
+            </Box>
+            <Typography variant="body2" color="text.secondary" sx={ {| mb = 1 |} }>{noteText}</Typography>
+            <Stack spacing={1} sx={ {| mb = 1 |} }>
+                {problems |> withKey}
+            </Stack>
             {confirmDialog}
             <TableContainer component={{Paper}} data-testid="resource-files">
                 <Table size="small">

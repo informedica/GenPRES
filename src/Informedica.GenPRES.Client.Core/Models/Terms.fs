@@ -546,8 +546,8 @@ type Terms =
     | ``Pharmacy Value Product Concentration``
     | ``Pharmacy Value Dose``
     // the resource files on the settings page; in the uploaded text {0} is the time and {1} the size, in the after
-    // reload text and the rules after restart text {0} is the text of the file, in the confirmation of a restore {0}
-    // is the name of the resource file
+    // reload text and the rules after restart text {0} is the text of the file, in the confirmation of an upload or a
+    // restore {0} has the names of the resource files
     | ``Settings Resource Files``
     | ``Settings Resource``
     | ``Settings File``
@@ -560,6 +560,14 @@ type Terms =
     | ``Settings Remove Upload``
     | ``Settings Restore Confirm``
     | ``Settings No Original File``
+    | ``Settings Upload Files``
+    | ``Settings Resource Files Note``
+    | ``Settings Upload Confirm``
+    // the problems of an upload, with {0} the file name and {1} the size limit, the reason or the warning
+    | ``Settings File Not Matched``
+    | ``Settings File Too Large``
+    | ``Settings File Refused``
+    | ``Settings File Warning``
     // the names of the resource files
     | ``Resource File Rules``
     | ``Resource File Localization``

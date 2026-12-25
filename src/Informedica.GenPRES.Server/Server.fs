@@ -1256,6 +1256,7 @@ module Host =
         | FileKind.Substances -> path |> Json.checkCache<Types.Substance> |> withoutWarnings
         | FileKind.DoseRules -> path |> Json.checkCache<Types.DoseRule> |> withoutWarnings
         | FileKind.Groups -> path |> Json.checkCache<Types.ATCGroup> |> withoutWarnings
+        |> Result.mapError (withoutPath path)
 
 
     /// Returns the rows of the localization uploaded under dir, or the given rows when none is uploaded or the file

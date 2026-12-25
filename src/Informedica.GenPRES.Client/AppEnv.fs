@@ -326,7 +326,11 @@ type ILogAnalyzer =
 [<Interface>]
 type IResourceFiles =
     abstract ResourceFiles: Deferred<Api.ResourceFile[]>
+    /// The files of the last upload that are not used or have a warning.
+    abstract UploadProblems: AdminMachine.UploadProblem list
     abstract ListResourceFiles: unit -> unit
+    /// Uploads each file to the resource file that its name matches.
+    abstract UploadFiles: AdminMachine.PickedFile[] -> unit
     /// Removes the upload of this kind. Of two uploads, only the one that waits for the restart is removed.
     abstract RestoreFile: Api.ResourceFileKind -> unit
 

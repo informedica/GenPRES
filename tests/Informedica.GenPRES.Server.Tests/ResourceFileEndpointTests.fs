@@ -383,6 +383,20 @@ let checkUploadTests =
                 )
 
             testInDir
+                "the reason for rules that are not a workbook does not show the path"
+                (fun dir ->
+                    task {
+                        let path = write dir "upload" "text"
+
+                        match path |> Host.checkUpload FileKind.Rules with
+                        | Ok _ -> failtest "the file must be refused"
+                        | Error reason ->
+                            reason |> Expect.stringContains "the replacement" "from the uploaded file"
+                            reason.Contains path |> Expect.isFalse "no path"
+                    }
+                )
+
+            testInDir
                 "a rules workbook without dose rules is refused"
                 (fun dir ->
                     task {

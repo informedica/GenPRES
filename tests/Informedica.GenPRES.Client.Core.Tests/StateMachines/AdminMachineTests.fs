@@ -332,6 +332,21 @@ let tests =
                         |> Expect.equal "reported" [ UploadProblem.TooLarge("help.json", limit) ]
                     }
 
+                    test "sortPicked returns the files to upload and the problems of the other files" {
+                        let limit = ResourceFileKind.maxBytes ResourceFileKind.Help
+                        let tooLarge = { picked "help.json" with SizeBytes = limit + 1L }
+
+                        [| tooLarge; rules; picked "notes.txt" |]
+                        |> sortPicked resourceFiles
+                        |> Expect.equal
+                            "the uploads and the problems"
+                            ([ (ResourceFileKind.Rules, rules) ],
+                             [
+                                 UploadProblem.NotMatched "notes.txt"
+                                 UploadProblem.TooLarge("help.json", limit)
+                             ])
+                    }
+
                     test "picking only files without a match leaves the page free" {
                         let state, effects = run (listed @ [ AdminMsg.UploadFiles [| picked "notes.txt" |] ])
 

@@ -248,14 +248,28 @@ module AdminMachine =
         List.rev pairs, List.rev rest
 
 
-    /// Starts the upload of each picked file that matches a resource file and is not too large. The other files are
-    /// reported as problems.
-    let startUploads picked (state: AdminState) =
-        let pairs, notMatched = picked |> matchFiles (state.ResourceFiles |> Deferred.defaultValue [||])
+    /// Sorts the picked files. Returns the files to upload, each with the kind of its resource file, and the problems
+    /// of the other files: a file without a match, and a file that is too large.
+    let sortPicked files picked =
+        let pairs, notMatched = picked |> matchFiles files
 
         let uploads, tooLarge =
             pairs
             |> List.partition (fun (kind, file) -> file.SizeBytes <= ResourceFileKind.maxBytes kind)
+
+        uploads,
+        [
+            for file in notMatched do
+                UploadProblem.NotMatched file.Name
+            for kind, file in tooLarge do
+                UploadProblem.TooLarge(file.Name, ResourceFileKind.maxBytes kind)
+        ]
+
+
+    /// Starts the upload of each picked file that matches a resource file and is not too large. The other files are
+    /// reported as problems.
+    let startUploads picked (state: AdminState) =
+        let uploads, problems = picked |> sortPicked (state.ResourceFiles |> Deferred.defaultValue [||])
 
         { state with
             ResourceFiles =
@@ -264,13 +278,7 @@ module AdminMachine =
                 else
                     state.ResourceFiles |> Deferred.refresh
             Uploading = uploads.Length
-            UploadProblems =
-                [
-                    for file in notMatched do
-                        UploadProblem.NotMatched file.Name
-                    for kind, file in tooLarge do
-                        UploadProblem.TooLarge(file.Name, ResourceFileKind.maxBytes kind)
-                ]
+            UploadProblems = problems
         },
         uploads
         |> List.map (fun (kind, file) -> AdminEffect.Upload(state.LoginAttempt, state.AuthToken, kind, file))

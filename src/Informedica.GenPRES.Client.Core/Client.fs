@@ -587,6 +587,10 @@ module Client =
     let resourceFiles (state: ClientState) = state.Admin.ResourceFiles
 
 
+    /// The files of the last upload that are not used or have a warning.
+    let uploadProblems (state: ClientState) = state.Admin.UploadProblems
+
+
     /// The workbench as the page shows it.
     let orderContext (state: ClientState) = state.Lanes.OrderContext |> OrderContextState.view
 
