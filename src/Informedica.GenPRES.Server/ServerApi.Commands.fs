@@ -467,6 +467,47 @@ module AdminCommand =
                 )
 
 
+/// Lists the resource files and restores the original files.
+module ResourceFileCommand =
+
+    open System
+    open System.IO
+    open Informedica.GenPRES.Shared.Api
+    open ResourceUpload
+
+
+    /// The calls that list and restore the resource files with the uploads under dir. A call with a token that isAdmin
+    /// refuses returns an error. The function loadedRules returns the uploaded workbook at the last load of the
+    /// resources.
+    let api dir isDemo isAdmin localTime loadedRules : IResourceFileApi =
+        let withToken token run =
+            async {
+                if not (isAdmin token) then
+                    return Error [| "Invalid token" |]
+                else
+                    try
+                        return Ok(run ())
+                    with
+                    | :? IOException
+                    | :? UnauthorizedAccessException as e -> return Error [| e.Message |]
+            }
+
+        {
+            listResourceFiles =
+                fun token ->
+                    withToken
+                        token
+                        (fun () ->
+                            loadedRules ()
+                            |> listIn dir isDemo (originalOf File.Exists isDemo)
+                            |> Array.map (ResourceFileMapper.toShared localTime)
+                        )
+            restoreResourceFile =
+                fun (token, kind) ->
+                    withToken token (fun () -> kind |> ResourceFileMapper.fromSharedKind |> restoreIn dir isDemo)
+        }
+
+
 /// Handles a command on an order context: checks the patient data, reads the order context and runs the mapped GenORDER
 /// command. Also answers a totals query of an order context with the totals over every scenario, checked against the
 /// norms of the query.

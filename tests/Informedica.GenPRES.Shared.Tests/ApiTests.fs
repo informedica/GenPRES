@@ -29,4 +29,18 @@ let tests =
                             }
                         ]
                 ]
+
+            testList
+                "ResourceFileKind"
+                [
+                    test "a cache file can be 1 GB and another file 100 MB" {
+                        ResourceFileKind.Products
+                        |> ResourceFileKind.maxBytes
+                        |> Expect.equal "a cache file" 1_073_741_824L
+
+                        ResourceFileKind.Rules
+                        |> ResourceFileKind.maxBytes
+                        |> Expect.equal "another file" 104_857_600L
+                    }
+                ]
         ]

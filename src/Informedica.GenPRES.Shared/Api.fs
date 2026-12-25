@@ -464,6 +464,122 @@ module Api =
             | AdminCommand.ReloadResources _ -> "ReloadResources"
 
 
+    /// The resource files an admin can upload.
+    [<RequireQualifiedAccess>]
+    type ResourceFileKind =
+        /// The rules workbook, an xlsx export of the spreadsheet.
+        | Rules
+        /// The localization, a tsv export of the Localization sheet.
+        | Localization
+        /// The help settings per location.
+        | Help
+        /// The G-Standaard cache file of the products.
+        | Products
+        /// The G-Standaard cache file of the substances.
+        | Substances
+        /// The G-Standaard cache file of the dose rules.
+        | DoseRules
+        /// The G-Standaard cache file of the ATC groups.
+        | Groups
+
+
+    /// The size and the time of an uploaded file.
+    type UploadedFile =
+        {
+            SizeBytes: int64
+            /// The local time of the upload, to the minute.
+            UploadedAt: string
+        }
+
+
+    /// A change of a cache file that the server applies at its next start.
+    [<RequireQualifiedAccess>]
+    type PendingFile =
+        /// The uploaded file replaces the file in use.
+        | Replace of UploadedFile
+        /// The uploaded file in use is removed, so the original file is used again.
+        | Restore
+
+
+    /// Whether the server has loaded the file that it uses for a resource.
+    [<RequireQualifiedAccess>]
+    type ResourceFileUse =
+        /// The file is in use.
+        | InUse
+        /// The file is used after a reload of the resources. Until then the server uses the file it loaded before.
+        | AfterReload
+        /// The file is used after a restart, because a reload is refused while an uploaded cache file waits for the
+        /// restart.
+        | AfterRestart
+
+
+    /// Whether the server has an original file for a resource.
+    [<RequireQualifiedAccess>]
+    type ResourceFileOriginal =
+        /// The original file exists, or the resource is not a cache file.
+        | Available
+        /// The cache file does not exist.
+        | Missing
+
+
+    /// A resource file with its uploads.
+    type ResourceFile =
+        {
+            Kind: ResourceFileKind
+            /// The name under which the server stores the file. The name of a cache file ends in .cache in
+            /// production and in .demo otherwise.
+            FileName: string
+            /// The active upload; None when the server reads the original file.
+            Uploaded: UploadedFile option
+            /// Whether the active upload, or the original file without an upload, is loaded.
+            Use: ResourceFileUse
+            /// The change that waits for the next start of the server.
+            Pending: PendingFile option
+            /// Whether there is an original file to use without an upload.
+            Original: ResourceFileOriginal
+        }
+
+
+    /// Gives the key and the size limit of a kind.
+    module ResourceFileKind =
+
+        /// The key of the kind in the url of an upload, which is also the start of its file name.
+        let key kind =
+            match kind with
+            | ResourceFileKind.Rules -> "rules"
+            | ResourceFileKind.Localization -> "localization"
+            | ResourceFileKind.Help -> "help"
+            | ResourceFileKind.Products -> "product"
+            | ResourceFileKind.Substances -> "substance"
+            | ResourceFileKind.DoseRules -> "rule"
+            | ResourceFileKind.Groups -> "group"
+
+
+        /// The largest size of an upload in bytes: 1 GB for a cache file and 100 MB for another file.
+        let maxBytes kind =
+            let megaByte = 1024L * 1024L
+
+            match kind with
+            | ResourceFileKind.Rules
+            | ResourceFileKind.Localization
+            | ResourceFileKind.Help -> 100L * megaByte
+            | ResourceFileKind.Products
+            | ResourceFileKind.Substances
+            | ResourceFileKind.DoseRules
+            | ResourceFileKind.Groups -> 1024L * megaByte
+
+
+    /// The calls that list and restore the resource files. Both need the admin token. An upload is a plain HTTP
+    /// request, because a cache file is too large for this protocol.
+    type IResourceFileApi =
+        {
+            /// Lists the resource files.
+            listResourceFiles: string -> Async<Result<ResourceFile[], string[]>>
+            /// Removes the upload of this kind, so the original file is used again.
+            restoreResourceFile: string * ResourceFileKind -> Async<Result<unit, string[]>>
+        }
+
+
     /// The interaction commands: check the interactions between the medications of a plan, or get the
     /// medication names of the interaction source.
     [<RequireQualifiedAccess>]

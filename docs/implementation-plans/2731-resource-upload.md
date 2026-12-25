@@ -117,9 +117,9 @@ lines. The code is ported by hand, file by file, and the tests of a step move wi
 | 2 | Check a file before it is used | 50 |
 | 3 | Read an uploaded file before the original | 35 |
 | 4 | Store, list and restore the uploads | 205 |
-| 5 | The contract and its mapper | 145 |
+| 5 | The contract and its mapper | 160 |
 | 6 | The endpoint, the log and the start of the server | 160 |
-| 7 | The admin machine and the upload in the client | 210 |
+| 7 | The admin machine and the upload in the client | 225 |
 | 8 | The settings page lists and restores the files | 190 |
 | 9 | The settings page uploads files | 130 |
 
@@ -209,19 +209,18 @@ A file in `data/upload` is used from the next start. Without that directory noth
 ### Step 5: the contract and its mapper (api, server)
 
 - `Shared/Api.fs`, after the module `AdminCommand` (line 455): `ResourceFileKind`, `UploadedFile`, `PendingFile`,
-  `ResourceFileUse`, `ResourceFileOriginal`, `ResourceFile`, the module `ResourceFileKind` that matches the name of a
-  picked file with a resource file and holds `maxBytes`, the size limit per kind, and `IResourceFileApi` with
-  `listResourceFiles` and `restoreResourceFile`.
+  `ResourceFileUse`, `ResourceFileOriginal`, `ResourceFile`, the module `ResourceFileKind` with `key` and `maxBytes`,
+  the size limit per kind, and `IResourceFileApi` with `listResourceFiles` and `restoreResourceFile`.
 - `ServerApi.Mappers.ResourceFile.fs`, new, after `ServerApi.Mappers.Session.fs`: maps the types of step 4 to the
-  contract, and `api`, which checks the admin token before each call.
+  contract.
+- `ServerApi.Commands.fs`, after the module `AdminCommand`: the module `ResourceFileCommand` with `api`, which checks
+  the admin token before each call. `api` takes the upload directory and the conversion to local time as parameters.
 - `ResourceUpload.fs`: `originalOf`, which `api` uses to tell whether a cache file has an original.
 - `StoredAt` is in UTC. The mapper converts it to the time zone of `GENPRES_TIME_ZONE`, so the settings page shows the
   local time of an upload.
-- A name with an extension that only one resource file has matches by extension. The cache files share an extension,
-  so there the start of the name decides. A `.demo` file is refused in production, and a `.cache` file in demo mode.
-- Tests: the matching of names in `ApiTests.fs`; every kind maps to the contract and back with the same key; the
-  client matches every stored file name to its own kind; the size limit of a cache file and of another file; a refused
-  token; the time of an upload in the given time zone.
+- Tests: every kind maps to the contract and back with the same key; every stored file name starts with the contract
+  key of its kind; the size limit of a cache file and of another file; a refused and an accepted token; a restore that
+  cannot be written; the time of an upload in the given time zone; `originalOf` with and without the original file.
 
 ### Step 6: the endpoint and the start of the server (server)
 
@@ -253,6 +252,7 @@ A file in `data/upload` is used from the next start. Without that directory noth
     change with it;
   - `build` (line 1119) takes `loadedRules`, refuses a reload while a cache file waits, passes the current localization
     and help settings to `createServerApi`, and mounts the endpoint and `IResourceFileApi` before `webApi` (line 1325).
+    `IResourceFileApi` gets the conversion to the time zone of `GENPRES_TIME_ZONE`.
 - `Server.fs`, `main`: `applyPending` runs before `Host.resourceProvider`, which reads the first cache file. The source
   function of step 3 also records the uploaded workbook of the last load, so the settings page can show that the rules
   wait for a reload.
@@ -265,7 +265,7 @@ A file in `data/upload` is used from the next start. Without that directory noth
   over a small limit that the test passes in gets a 413; `checkUpload` for a valid and a refused file of each kind;
   `applyPendingIn` deletes the `.tmp` files, with and without a `pending` directory;
   the logged event of an upload, a refusal and a restore; the localization is read by `getLocalization` and by no
-  other call.
+  other call; a listing through the server shows the time of an upload in the zone of `GENPRES_TIME_ZONE`.
 
 ### Step 7: the admin machine and the upload in the client (client)
 
@@ -273,6 +273,10 @@ A file in `data/upload` is used from the next start. Without that directory noth
   `UploadFiles` and `RestoreFile`; the effects `FetchResourceFiles`, `Upload` and `Restore`, and the landings of their
   answers. One listing, upload or restore runs at a time. After the last answer the files are listed again, also when
   an upload failed. A reload of the resources lists the files again too.
+- Client.Core `ResourceFilePolicy.fs`, new, in `Policies`: `extension` and `tryMatch`, which matches the name of a
+  picked file with a resource file. A name with an extension that only one resource file has matches by extension. The
+  cache files share an extension, so there the start of the name decides. A `.demo` file is refused in production, and
+  a `.cache` file in demo mode.
 - `PickedFile` holds the size of the file. A file over `maxBytes` is not sent and becomes an `UploadProblem`.
 - `Landing.Upload` carries the login attempt, as `Landing.Login` does. An answer of an earlier login is ignored.
 - `Loads.fs`, `BusyPolicy.fs` (line 42), `ServerErrorPolicy.fs` and `Trail.fs` get the new load, error source,
@@ -280,9 +284,9 @@ A file in `data/upload` is used from the next start. Without that directory noth
 - Client `FileUpload.fs`, new, before `TabChannel.fs`: posts a file as the body of a request, so that the browser
   streams it. `App.fs` runs the three effects. They are in this step because the match on the effects in `App.fs` must
   stay complete.
-- Tests: the tests of `AdminMachineTests.fs`, `BusyTests.fs` and `ServerErrorPolicyTests.fs`, and two new
-  tests: an answer to an upload of an earlier login changes nothing while a new upload runs, and a file that is too
-  large is reported and not sent, while the other picked files are.
+- Tests: the tests of `AdminMachineTests.fs`, `BusyTests.fs` and `ServerErrorPolicyTests.fs`; the matching of
+  names; and two new tests: an answer to an upload of an earlier login changes nothing while a new upload runs, and a
+  file that is too large is reported and not sent, while the other picked files are.
 
 ### Step 8: the settings page lists and restores the files (client)
 

@@ -67,6 +67,24 @@ let tests =
 
             test "an unknown key gives no kind" { "other" |> FileKind.ofKey |> Expect.isNone "no kind" }
 
+            for isDemo in [ true; false ] do
+                for kind in FileKind.all |> List.filter FileKind.isCache do
+                    test
+                        $"only the original %s{kind |> FileKind.fileName isDemo} is found when no other cache file exists" {
+                        let exists (path: string) = Path.GetFileName path = (kind |> FileKind.fileName isDemo)
+
+                        FileKind.all
+                        |> List.filter FileKind.isCache
+                        |> List.filter (ResourceUpload.originalOf exists isDemo >> (=) OriginalFile.Available)
+                        |> Expect.equal "one original" [ kind ]
+                    }
+
+            test "a file that is not a cache file always has an original" {
+                FileKind.all
+                |> List.filter (ResourceUpload.originalOf (fun _ -> false) false >> (=) OriginalFile.Available)
+                |> Expect.equal "the other files" [ FileKind.Rules; FileKind.Localization; FileKind.Help ]
+            }
+
             testInDir
                 "without uploads every resource file is the original file"
                 (fun dir ->

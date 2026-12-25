@@ -22,6 +22,7 @@
     <Compile Include="ServerApi.Mappers.Order.fs" />
     <Compile Include="ServerApi.Mappers.OrderContext.fs" />
     <Compile Include="ServerApi.Mappers.Session.fs" />
+    <Compile Include="ServerApi.Mappers.ResourceFile.fs" />
     <Compile Include="ServerApi.Services.fs" />
     <Compile Include="ServerApi.Session.fs" />
     <Compile Include="ServerApi.StubAdapters.fs" />
