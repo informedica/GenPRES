@@ -726,8 +726,9 @@ module Config =
 
 
     /// The start-up banner, with the settings in groups and the system information as names and values in two aligned
-    /// columns. Secrets are redacted; systemInfo is passed in because collecting it is an effect.
-    let banner systemInfo (settings: Settings) =
+    /// columns. Secrets are redacted. The system information and the names of the uploaded files in use are passed in,
+    /// because collecting them is an effect.
+    let banner systemInfo uploads (settings: Settings) =
         let unsetWhenBlank s = if String.IsNullOrWhiteSpace s then "unset" else s
 
         let groups =
@@ -756,6 +757,10 @@ module Config =
                     (match settings.Share with
                      | Some _ -> $"ignored (%s{FilePath.GENPRES_SHARE} is set)"
                      | None -> settings.UrlId |> redactUrlId)
+                    "uploaded files",
+                    (match uploads with
+                     | [] -> "none"
+                     | names -> names |> String.concat ", ")
                 ]
                 "Hospital",
                 [
@@ -823,7 +828,14 @@ module Config =
 module Http =
 
     open System
+    open System.IO
+    open Microsoft.AspNetCore.Http.Features
     open Microsoft.Extensions.Logging
+
+    open ResourceUpload
+
+    type ResourceFileEvent = Logging.ServerLogging.ResourceFileEvent
+
 
     /// Returns the IP address of the peer, or "unknown". Behind a trusted proxy, UseForwardedHeaders has
     /// replaced it with the client IP, so a client cannot pick its own rate-limiter partition by sending
@@ -1091,6 +1103,59 @@ module Http =
             }
 
 
+    /// Receives an upload of the resource file with this key. The file is the body of the request, and the admin token
+    /// is the bearer token. The token is checked before the body is read. Answers 204 when the file is stored, 200 with
+    /// one warning per line when the file is stored with warnings, and otherwise an error status with the reason as
+    /// text. The function log is called for each stored and each refused file.
+    let receiveResourceFile dir isDemo isAdmin maxBytes check log key : HttpHandler =
+        fun next ctx ->
+            let answer status (msg: string) = (setStatusCode status >=> text msg) next ctx
+
+            let token =
+                match ctx.Request.Headers.Authorization.ToString() with
+                | header when header.StartsWith("Bearer ", StringComparison.Ordinal) -> header.Substring 7
+                | _ -> ""
+
+            match FileKind.ofKey key with
+            | _ when not (isAdmin token) -> answer 401 "Invalid token"
+            | None -> answer 404 "Unknown resource file"
+            | Some kind ->
+                let refuse status reason =
+                    ResourceFileEvent.Refused reason |> log ctx kind
+                    answer status reason
+
+                let checkStored kind path =
+                    path
+                    |> check kind
+                    |> Result.map (fun warnings ->
+                        warnings, ResourceFileEvent.Stored(FileInfo(path).Length, sha256 path)
+                    )
+
+                // The default limit of Kestrel, 30 MB, is smaller than a cache file. The feature is absent when another
+                // server than Kestrel runs the request.
+                match ctx.Features.Get<IHttpMaxRequestBodySizeFeature>() with
+                | null -> ()
+                | feature -> feature.MaxRequestBodySize <- Nullable(maxBytes kind)
+
+                task {
+                    try
+                        match! storeIn dir isDemo checkStored kind ctx.Request.Body with
+                        | Error reason -> return! refuse 422 reason
+                        | Ok(warnings, stored) ->
+                            stored |> log ctx kind
+
+                            match warnings with
+                            // A 204 answer cannot have a body, not even an empty one.
+                            | [] -> return! setStatusCode 204 next ctx
+                            | _ -> return! answer 200 (warnings |> String.concat "\n")
+                    with
+                    // A body over the size limit, or a body that breaks off.
+                    | :? BadHttpRequestException as e -> return! refuse e.StatusCode e.Message
+                    | :? IOException
+                    | :? UnauthorizedAccessException as e -> return! refuse 500 e.Message
+                }
+
+
     /// Stops every logger this process forced into existence when the host shuts down.
     type LoggerShutdown() =
         interface IHostedService with
@@ -1105,9 +1170,17 @@ module Http =
 module Host =
 
     open System
+    open System.IO
     open System.Net.Http
 
+    open Informedica.ZIndex.Lib
+    open ResourceUpload
+
+    module ServerLogging = Logging.ServerLogging
     module GenFormApi = Informedica.GenForm.Lib.Api
+    module Resources = Informedica.GenForm.Lib.Resources
+    module FormLogging = Informedica.GenForm.Lib.FormLogging
+    module LoggingLib = Informedica.Logging.Lib.Logging
 
 
     /// The cached GenFORM resource provider, with the resources logger attached when GENPRES_LOG is
@@ -1120,7 +1193,80 @@ module Host =
         provider
 
 
-    let build (settings: Config.Settings) localization (provider: Informedica.GenForm.Lib.Resources.IResourceProvider) =
+    /// Applies the uploads and restores that wait under dir for the start of the server. Returns an error when a file
+    /// cannot be written.
+    let applyPendingUploads dir =
+        try
+            dir |> applyPendingIn |> Ok
+        with
+        | :? IOException
+        | :? UnauthorizedAccessException as e -> Error $"The uploaded files in %s{dir} cannot be applied: %s{e.Message}"
+
+
+    /// Checks the content of an uploaded file before the server uses the file. Returns the reason when the file is
+    /// refused, and a warning for each sheet of a rules workbook with hidden rows. A rules workbook is loaded without
+    /// the G-Standaard files, so it can be uploaded before the cache files.
+    let checkUpload kind path =
+        let withoutWarnings result = result |> Result.map (fun _ -> [])
+
+        match kind with
+        | FileKind.Rules ->
+            let source = Workbook.Source.Path path
+
+            // Without a logger, so the resources log has no messages about rules that are not in use.
+            source
+            |> Resources.loadSourceOnly LoggingLib.noOp
+            |> Result.mapError (List.map FormLogging.formatMessage >> String.concat "\n")
+            |> Result.bind (fun loaded ->
+                if loaded.State.Data.DoseRuleData |> Array.isEmpty then
+                    Error "The rules workbook has no dose rules."
+                else
+                    source |> Workbook.getWorkbook |> Async.RunSynchronously
+            )
+            |> Result.map Workbook.hiddenRowsWarnings
+        | FileKind.Localization ->
+            path
+            |> Config.readLocalization
+            |> Result.bind (fun rows ->
+                match rows |> Array.tryHead |> Option.bind Array.tryHead with
+                | Some "Term" when rows.Length > 1 -> Ok []
+                | _ -> Error "The first column of the localization must be Term, followed by at least one term."
+            )
+        | FileKind.Help -> path |> Config.readHelp |> withoutWarnings
+        | FileKind.Products -> path |> Json.checkCache<Types.GenPresProduct> |> withoutWarnings
+        | FileKind.Substances -> path |> Json.checkCache<Types.Substance> |> withoutWarnings
+        | FileKind.DoseRules -> path |> Json.checkCache<Types.DoseRule> |> withoutWarnings
+        | FileKind.Groups -> path |> Json.checkCache<Types.ATCGroup> |> withoutWarnings
+
+
+    /// Returns the rows of the localization uploaded under dir, or the given rows when none is uploaded or the file
+    /// cannot be read.
+    let currentLocalization dir rows =
+        match FileKind.Localization |> tryFindIn dir with
+        | None -> rows
+        | Some path -> path |> Config.readLocalization |> Result.map Some |> Result.defaultValue rows
+
+
+    /// Returns the settings with the help settings uploaded under dir, or the given settings when none are uploaded or
+    /// the file cannot be read.
+    let withCurrentHelp dir (settings: Config.Settings) =
+        match FileKind.Help |> tryFindIn dir with
+        | None -> settings
+        | Some path ->
+            path
+            |> Config.readHelp
+            |> Result.map (fun help -> { settings with Help = help })
+            |> Result.defaultValue settings
+
+
+    /// Builds the web host. The uploads are stored in uploadDir. The value localization is the localization of the
+    /// start, and the function loadedRules returns the uploaded workbook at the last load of the resources.
+    let build uploadDir (settings: Config.Settings) localization loadedRules (provider: Resources.IResourceProvider) =
+        let isDemo = not settings.IsProd
+
+        // validated at the start, so the error cannot happen
+        let timeZone = Config.parseTimeZone settings.TimeZone |> Result.defaultWith invalidOp
+
         // These values hold the stub session state, so they are built once per host and not inside
         // Remoting.fromContext, which runs per request. A new launch key per start refuses a launch
         // token from an earlier run.
@@ -1163,18 +1309,22 @@ module Host =
                     (Config.patientData settings |> Result.defaultWith invalidOp)
                     // validated at the start, so the error cannot happen
                     (Config.userRegistry settings |> Result.defaultWith invalidOp)
-                    (not settings.IsProd)
+                    isDemo
                     (Config.defaultLocation settings)
                     // validated at the start, so the error cannot happen
                     (Config.store settings |> Result.defaultWith invalidOp)
-                    // validated at the start, so the error cannot happen
-                    (Config.parseTimeZone settings.TimeZone |> Result.defaultWith invalidOp)
+                    timeZone
                     // validated at the start, so the error cannot happen
                     (Config.parseSessionIdle settings.SessionIdle |> Result.defaultWith invalidOp)
                     launchKey
                     directory
                     mail.port
                     provider
+
+            let env =
+                let isWaiting () = isDemo |> waitsForRestartIn uploadDir
+
+                { env with admin.reloadResources = env.admin.reloadResources |> reloadUnlessWaiting isWaiting }
 
             // Stop-gap until #580 decides what production exposes: a production server never opens a
             // stub session.
@@ -1183,14 +1333,18 @@ module Host =
             else
                 { env with pharmacy = pharmacy.port }
 
-        // The settings are mapped once here; the departments and the locations are added per request.
-        let serverSettings = Config.toServerSettings settings
+        // The uploaded localization and help settings are read by the calls that return them, so an upload is used
+        // without a restart.
+        let currentLocalization () = localization |> currentLocalization uploadDir
+
+        let serverSettings departments locations =
+            Config.toServerSettings (settings |> withCurrentHelp uploadDir) departments locations
 
         let webApi =
             Remoting.createApi ()
             |> Remoting.fromContext (fun ctx ->
                 createServerApi
-                    localization
+                    currentLocalization
                     serverSettings
                     env
                     (Http.sessionCookie ctx)
@@ -1199,6 +1353,31 @@ module Host =
             )
             |> Remoting.withRouteBuilder routerPaths
             |> Remoting.buildHttpHandler
+
+        let isAdmin token =
+            AdminCommand.validateToken env.admin.demo (env.admin.secret ()) (env.admin.now ()) token
+
+        let logResourceFile ctx kind event =
+            event
+            |> ServerLogging.logResourceFile
+                (Logging.getLogger Logging.ResourcesLogger)
+                (Http.getClientIP ctx)
+                (kind |> FileKind.fileName isDemo)
+
+        let resourceFileApi =
+            Remoting.createApi ()
+            |> Remoting.fromContext (fun ctx ->
+                let logRestored kind =
+                    ServerLogging.ResourceFileEvent.Restored |> logResourceFile ctx kind
+
+                ResourceFileCommand.api uploadDir isDemo isAdmin (LocalDate.localTime timeZone) loadedRules logRestored
+            )
+            |> Remoting.withRouteBuilder routerPaths
+            |> Remoting.buildHttpHandler
+
+        let receiveResourceFile =
+            let maxBytes = ResourceFileMapper.toSharedKind >> ResourceFileKind.maxBytes
+            Http.receiveResourceFile uploadDir isDemo isAdmin maxBytes checkUpload logResourceFile
 
         // The stub launch routes, not mounted in production, so production never creates a launch.
         // GET shows the launch form, POST creates a launch and redirects.
@@ -1326,6 +1505,8 @@ module Host =
                     [
                         yield! stubLaunch
                         callback
+                        POST >=> routef "/api/resource-file/%s" receiveResourceFile
+                        Http.safeWebApi resourceFileApi
                         Http.safeWebApi webApi
                         setStatusCode 404 >=> text "Not Found"
                     ]
@@ -1423,13 +1604,19 @@ let main _ =
 
     // The root in use differs from GENPRES_ROOT when that directory does not exist.
     let systemInfo = ("Root directory", AppPath.rootPath ()) :: Env.getSystemInfo ()
-    settings |> Config.banner systemInfo |> writeInfoMessage
+    let uploadDir = FilePath.uploadDir ()
+
+    // Runs before the first cache file is read, and before the banner names the uploaded files in use.
+    let pendingApplied = uploadDir |> Host.applyPendingUploads
+    let uploads = not settings.IsProd |> ResourceUpload.activeIn uploadDir
+    settings |> Config.banner systemInfo uploads |> writeInfoMessage
 
     // Refuses a bad configuration before any listener binds, with an exit code and not an exception:
     // a .NET runtime running as PID 1 in Docker can miss its own abort and leave the container up with
     // nothing listening. Other crashes stay unhandled exceptions; tini as PID 1 turns them into exit 134.
     match
-        Config.validateShareOnDisk settings
+        pendingApplied
+        |> Result.bind (fun () -> Config.validateShareOnDisk settings)
         |> Result.bind (fun () -> Config.validateStartup settings)
         // the store is made ready here, for the same reason: a file that cannot be migrated or
         // seeded is a refused start with a message and an exit code, not a crash while hosting
@@ -1456,8 +1643,21 @@ let main _ =
         // a degraded but permitted configuration is written once, before hosting
         startup.Warnings |> List.iter writeWarningMessage
 
-        // Looks for an uploaded workbook at every load, so a reload uses a new upload.
-        let rulesSource () = startup.Rules |> FilePath.uploadedRulesOr
+        // The uploaded workbook at the last load, which tells the settings page whether a reload is needed.
+        let loadedRules = ref None
 
-        Host.build settings localization (Host.resourceProvider rulesSource) |> run
+        // Looks for an uploaded workbook at every load, so a reload uses a new upload. The upload is noted before the
+        // workbook is read, so an upload during the load waits for the next reload.
+        let rulesSource () =
+            loadedRules.Value <-
+                ResourceUpload.FileKind.Rules
+                |> ResourceUpload.tryFindIn uploadDir
+                |> Option.bind ResourceUpload.tryStoredFile
+
+            startup.Rules |> FilePath.uploadedRulesIn uploadDir
+
+        Host.resourceProvider rulesSource
+        |> Host.build uploadDir settings localization (fun () -> loadedRules.Value)
+        |> run
+
         0

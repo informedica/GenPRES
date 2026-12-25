@@ -389,8 +389,11 @@ Keep these folders when you update the deployment, and back them up with the hos
 
 **Uploaded resource files**: a file in `data/upload` goes before the file with the same name on the share or in
 `data/cache`, and an uploaded `rules.xlsx` goes before the workbook on the share and the spreadsheet of
-`GENPRES_URL_ID`. This holds for `rules.xlsx` and for the product, substance, rule and group cache files. The server
-uses an uploaded cache file after a restart, and an uploaded `rules.xlsx` after a restart or a reload of the resources.
+`GENPRES_URL_ID`. This holds for `rules.xlsx`, `localization.tsv`, `help.json` and the product, substance, rule and
+group cache files. The server uses an uploaded cache file after a restart, an uploaded `rules.xlsx` after a restart or
+a reload of the resources, and an uploaded `localization.tsv` or `help.json` after a reload of the page.
+An admin uploads a file with `POST /api/resource-file/<key>`. A cache file can be 1 GB and another file 100 MB. A
+reverse proxy in front of the server can have a lower limit for the body of a request; raise it to upload a cache file.
 The check of the dose rules against the G-Standaard uses its Units and Frequencies sheets only after a restart.
 The start-up checks do not change: a share must still hold its required files, and without a share `GENPRES_URL_ID`
 must be set.
@@ -930,7 +933,8 @@ cannot be parsed gives a warning at start-up and the placeholders. In Docker, mo
 
 #### Password policy
 
-`GENPRES_PASSWORD` gates all admin operations (settings page, log analysis, resource reload).
+`GENPRES_PASSWORD` gates all admin operations (settings page, log analysis, resource reload, upload and
+restore of the resource files).
 
 - **Development (`GENPRES_PROD=0`)**: any value is accepted.
 - **Production (`GENPRES_PROD=1`)**: a missing or blank password starts the server with admin
@@ -978,7 +982,15 @@ Every file holds one JSON object per line:
 ```
 
 `@t` is the time, `@l` the level, `EventType` the kind of message and `Text` the rendered message
-with line feeds escaped. Filter with `jq`:
+with line feeds escaped.
+
+Every upload, refused upload and restore of a resource file is a warning in `genpres_resources_*.log`
+with the `EventType` `ResourceFileMessage`. It holds the file and the client IP address, for a stored
+file also the size and the SHA-256 hash of the content, and for a refused file the reason. It cannot
+name the person, because the admin password is shared. With `GENPRES_LOG=e` or without `GENPRES_LOG`
+these messages are not written.
+
+Filter with `jq`:
 
 ```bash
 # every warning and error of a run, as text

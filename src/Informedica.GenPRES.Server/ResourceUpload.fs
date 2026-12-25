@@ -4,6 +4,7 @@ module ResourceUpload
 
 open System
 open System.IO
+open System.Security.Cryptography
 open Informedica.ZIndex.Lib
 
 
@@ -144,6 +145,10 @@ module FileKind =
 let restoreExtension = ".restore"
 
 
+/// The extension of the file that holds an upload until the upload is checked.
+let tempExtension = ".tmp"
+
+
 /// The directory of the changes that wait for the next start, under the directory of the uploads.
 let pendingDirIn dir = Path.Combine(dir, "pending")
 
@@ -160,6 +165,30 @@ let tryStoredFile path =
             }
     else
         None
+
+
+/// Returns the path of the uploaded file of this kind under dir, or None without an upload. Returns None for a
+/// cache file.
+let tryFindIn dir kind =
+    let path = Path.Combine(dir, kind |> FileKind.fileName false)
+
+    if not (FileKind.isCache kind) && File.Exists path then
+        Some path
+    else
+        None
+
+
+/// Returns the names of the uploaded files under dir that the server uses.
+let activeIn dir isDemo =
+    FileKind.all
+    |> List.map (FileKind.fileName isDemo)
+    |> List.filter (fun name -> Path.Combine(dir, name) |> File.Exists)
+
+
+/// Returns the SHA-256 hash of the content of the file at path, as hexadecimal text.
+let sha256 path =
+    use content = File.OpenRead path
+    content |> SHA256.HashData |> Convert.ToHexStringLower
 
 
 /// Returns whether the server has an original file of this kind. Only a cache file is looked up, with the function
@@ -270,9 +299,12 @@ let restoreIn dir isDemo kind =
             File.Delete active
 
 
-/// Applies the changes that wait under dir: replaces and removes the uploaded cache files. Call it at the start,
-/// before a cache file is read.
+/// Applies the changes that wait under dir: replaces and removes the uploaded cache files. Deletes the temporary files
+/// that stay behind when the server stops during an upload. Call it at the start, before a cache file is read.
 let applyPendingIn dir =
+    if Directory.Exists dir then
+        Directory.GetFiles(dir, $"*%s{tempExtension}") |> Array.iter File.Delete
+
     if Directory.Exists(pendingDirIn dir) then
         for path in Directory.GetFiles(pendingDirIn dir) do
             if Path.GetExtension path = restoreExtension then
@@ -288,7 +320,7 @@ let storeIn dir isDemo check kind (content: Stream) =
     task {
         Directory.CreateDirectory dir |> ignore
         // A new name for each upload, because the workbook cache remembers a workbook by its path.
-        let temp = Path.Combine(dir, $"%s{Guid.NewGuid().ToString()}.tmp")
+        let temp = Path.Combine(dir, $"%s{Guid.NewGuid().ToString()}%s{tempExtension}")
 
         try
             do!

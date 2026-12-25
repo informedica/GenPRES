@@ -46,6 +46,52 @@ module ServerLogging =
         | _ -> ""
 
 
+    /// What happened to a resource file that an admin uploads or restores.
+    [<RequireQualifiedAccess>]
+    type ResourceFileEvent =
+        /// The uploaded file is stored, with its size and the SHA-256 hash of its content.
+        | Stored of sizeBytes: int64 * sha256: string
+        /// The uploaded file is not stored.
+        | Refused of reason: string
+        /// The uploaded file is removed, so the original file is used again.
+        | Restored
+
+
+    /// The log message of an upload or a restore of a resource file.
+    type ResourceFileMessage =
+        {
+            FileName: string
+            ClientIP: string
+            Event: ResourceFileEvent
+        }
+
+        interface IMessage
+
+
+    /// Logs an upload or a restore of a resource file. The level is Warning, because a server with GENPRES_LOG=w does
+    /// not write informative messages.
+    let logResourceFile logger clientIP fileName event =
+        {
+            FileName = fileName
+            ClientIP = clientIP
+            Event = event
+        }
+        |> Logging.logWarning logger
+
+
+    /// The text of a resource file message; blank for a message of another type.
+    let formatResourceFileMessage (msg: IMessage) =
+        match msg with
+        | :? ResourceFileMessage as m ->
+            match m.Event with
+            | ResourceFileEvent.Stored(size, sha256) ->
+                $"Stored the upload of %s{m.FileName} from %s{m.ClientIP}: %i{size} bytes, SHA-256 %s{sha256}"
+            | ResourceFileEvent.Refused reason ->
+                $"Refused the upload of %s{m.FileName} from %s{m.ClientIP}: %s{reason}"
+            | ResourceFileEvent.Restored -> $"Restored the original of %s{m.FileName}, requested from %s{m.ClientIP}"
+        | _ -> ""
+
+
 [<Literal>]
 let MAX_LOG_FILES = 10_000
 
@@ -192,6 +238,7 @@ module EventFormat =
                 typeof<Informedica.GenForm.Lib.Types.Message>, FormLogging.formatMessage
                 typeof<FormLogging.LoadMessages>, FormLogging.formatMessage
                 typeof<ServerLogging.Message>, ServerLogging.formatMessage
+                typeof<ServerLogging.ResourceFileMessage>, ServerLogging.formatResourceFileMessage
             ]
 
     /// Renders the text and the message type name of a log event once for all sinks, because rendering
