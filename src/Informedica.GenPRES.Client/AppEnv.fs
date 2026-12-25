@@ -322,6 +322,15 @@ type ILogAnalyzer =
     abstract AnalyzeLogFile: string -> unit
 
 
+/// The resource files of the server and their commands.
+[<Interface>]
+type IResourceFiles =
+    abstract ResourceFiles: Deferred<Api.ResourceFile[]>
+    abstract ListResourceFiles: unit -> unit
+    /// Removes the upload of this kind. Of two uploads, only the one that waits for the restart is removed.
+    abstract RestoreFile: Api.ResourceFileKind -> unit
+
+
 /// The rows of the emergency list, calculated by the server for the patient data.
 [<Interface>]
 type IEmergencyList =

@@ -53,7 +53,7 @@ module ServerLogging =
         | Stored of sizeBytes: int64 * sha256: string
         /// The uploaded file is not stored.
         | Refused of reason: string
-        /// The uploaded file is removed, so the original file is used again.
+        /// The uploaded file is removed.
         | Restored
 
 

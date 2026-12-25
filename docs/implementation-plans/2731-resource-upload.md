@@ -120,11 +120,11 @@ lines. The code is ported by hand, file by file, and the tests of a step move wi
 | 5 | The contract and its mapper | 160 |
 | 6 | The endpoint, the log and the start of the server | 216 |
 | 7 | The admin machine and the upload in the client | 207 |
-| 8 | The settings page lists and restores the files | 190 |
+| 8 | The settings page lists and restores the files | 204 |
 | 9 | The settings page uploads files | 130 |
 
 Steps 2 and 5 to 9 add code that the prototype does not have or are split differently, so their sizes are estimates.
-Steps 4, 6 and 7 can end just above the limit of 200 lines; they are not shortened for it.
+Steps 4 and 6 to 8 can end just above the limit of 200 lines; they are not shortened for it.
 
 Until step 6 nothing writes to `data/upload`. The functions of steps 2, 4 and 5 are used only by their tests until
 step 6. From step 6 a caller with an admin token can upload a file, but the settings page shows it only from step 8
@@ -301,11 +301,15 @@ A file in `data/upload` is used from the next start. Without that directory noth
 
 - `ResourceFileText.fs` in Client.Core names the resource files. `Terms.fs` and `localization.tsv` get the terms that
   this step shows.
+- `ResourceFilePolicy.fs` gets `canRestore`, which decides whether an upload can be removed, with tests for each case.
+  In the prototype the view decides this.
 - `AppEnv.IResourceFiles` with the files, the listing and the restore; `App.fs` and `Client.fs` provide them.
 - `Views/Settings.fs`: a table above the log files with, per resource file, the file in use, the change that waits for
-  a restart, and a button that restores the original after a confirmation.
+  a restart, and a button that removes the upload after a confirmation. When the server
+  has no original file, the confirmation says so.
 - `Views/Settings.fs` gets a test id on the table of log files, and `Browser.fs` (line 1653) in the browser tests looks
-  for the rows in that table, because the page now has two tables.
+  for the rows in that table, because the page now has two tables. The table of resource files gets a test id too, and
+  the browser test of the login checks that it lists the seven files.
 - Check in the browser, after picking the hospital and the department: the table with and without an upload, a restore,
   and the texts in each language. Also a restore, a new upload and another restore of the same cache file: the table
   then shows that the first upload is still in use and can be restored.

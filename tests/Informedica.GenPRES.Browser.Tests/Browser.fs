@@ -1649,8 +1649,12 @@ module Admin =
         }
 
 
+    /// The rows of the table of resource files on the Settings page.
+    let resourceFileRows (page: IPage) = page.GetByTestId("resource-files").Locator "tbody tr"
+
+
     /// The rows of the table of log files on the Settings page, the newest first.
-    let logFileRows page = page |> Ui.tableRows
+    let logFileRows (page: IPage) = page.GetByTestId("log-files").Locator "tbody tr"
 
 
     /// Clicks the refresh button of the log files on the Settings page, which lists the log files again.

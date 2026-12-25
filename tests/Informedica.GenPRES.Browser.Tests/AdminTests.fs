@@ -26,17 +26,19 @@ module AdminTests =
         testList
             "Login"
             [
-                testTask "a login with the password shows the Settings page with the log files" {
+                testTask "a login with the password shows the Settings page with the resource files and the log files" {
                     do!
                         Browser.withPage (fun page ->
                             task {
                                 do! page |> Browser.openClient (Browser.patientRoute "pr")
                                 do! page |> Admin.openSettings
                                 let! shown = page |> Ui.shownPageOnceItReads "Settings"
+                                let! resourceFiles = (page |> Admin.resourceFileRows).CountAsync()
                                 let! files = (page |> Admin.logFileRows).CountAsync()
                                 let! logout = (page |> Admin.titleBarButton "logout").CountAsync()
 
                                 shown |> Expect.equal "the Settings page shows" "Settings"
+                                resourceFiles |> Expect.equal "the Settings page lists the resource files" 7
                                 files > 0 |> Expect.isTrue "the Settings page lists the log files"
                                 logout |> Expect.equal "the title bar offers the logout" 1
                             }

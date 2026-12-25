@@ -914,6 +914,11 @@ type private Projection(state: State, dispatch: Msg -> unit, latest: unit -> Sta
         member _.AnalyzeLogFile fileName =
             Msg.Admin(AdminMachine.AdminMsg.AnalyzeLogFile fileName) |> dispatch
 
+    interface AppEnv.IResourceFiles with
+        member _.ResourceFiles = Client.resourceFiles state
+        member _.ListResourceFiles() = Msg.Admin AdminMachine.AdminMsg.ListResourceFiles |> dispatch
+        member _.RestoreFile kind = Msg.Admin(AdminMachine.AdminMsg.RestoreFile kind) |> dispatch
+
     interface AppEnv.IEmergencyList with
         member _.EmergencyList = Client.emergencyList state
         member _.OnEmergencyListRowChosen number =

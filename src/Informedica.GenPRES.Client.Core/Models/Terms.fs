@@ -545,3 +545,26 @@ type Terms =
     | ``Pharmacy Value Substance Quantity``
     | ``Pharmacy Value Product Concentration``
     | ``Pharmacy Value Dose``
+    // the resource files on the settings page; in the uploaded text {0} is the time and {1} the size, in the after
+    // reload text and the rules after restart text {0} is the text of the file, in the confirmation of a restore {0}
+    // is the name of the resource file
+    | ``Settings Resource Files``
+    | ``Settings Resource``
+    | ``Settings File In Use``
+    | ``Settings After Restart``
+    | ``Settings Original File``
+    | ``Settings Uploaded File``
+    | ``Settings No File``
+    | ``Settings After Reload``
+    | ``Settings Rules After Restart``
+    | ``Settings Remove Upload``
+    | ``Settings Restore Confirm``
+    | ``Settings No Original File``
+    // the names of the resource files
+    | ``Resource File Rules``
+    | ``Resource File Localization``
+    | ``Resource File Help``
+    | ``Resource File Products``
+    | ``Resource File Substances``
+    | ``Resource File Dose Rules``
+    | ``Resource File Groups``

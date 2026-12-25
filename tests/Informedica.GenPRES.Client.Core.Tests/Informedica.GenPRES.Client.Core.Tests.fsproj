@@ -26,6 +26,7 @@
     <!-- the code from Shared -->
     <Compile Include="Models/NumberTextTests.fs" />
     <Compile Include="Models/PatientTextTests.fs" />
+    <Compile Include="Models/ResourceFileTextTests.fs" />
     <Compile Include="Models/RenalFunctionTextTests.fs" />
     <Compile Include="Models/SeverityTests.fs" />
     <Compile Include="Models/TextBlockDisplayTests.fs" />
