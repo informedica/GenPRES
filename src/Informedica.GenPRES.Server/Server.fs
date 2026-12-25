@@ -1203,6 +1203,28 @@ module Host =
         | :? UnauthorizedAccessException as e -> Error $"The uploaded files in %s{dir} cannot be applied: %s{e.Message}"
 
 
+    /// The first columns of a localization file, in this order. The client reads the terms of each language from a fixed
+    /// column.
+    let localizationColumns = [| "Term"; "English"; "Dutch"; "French"; "German"; "Spanish"; "Italian" |]
+
+
+    /// Checks that the rows of a localization file start with the header row, that there is at least one term, and that
+    /// each term has a cell for every language. A cell can be empty.
+    let checkLocalization (rows: string[][]) =
+        let count = localizationColumns.Length
+        let columns = localizationColumns |> String.concat ", "
+
+        match rows |> List.ofArray with
+        | header :: terms when header |> Array.truncate count = localizationColumns ->
+            match terms |> List.tryFind (fun row -> row.Length < count) with
+            | Some row ->
+                Error
+                    $"The term '%s{row[0]}' has %i{row.Length} columns, but the localization needs %i{count}: %s{columns}."
+            | None when terms.IsEmpty -> Error "The localization has no terms."
+            | None -> Ok rows
+        | _ -> Error $"The localization must start with the columns %s{columns}, in this order."
+
+
     /// Checks the content of an uploaded file before the server uses the file. Returns the reason when the file is
     /// refused, and a warning for each sheet of a rules workbook with hidden rows. A rules workbook is loaded without
     /// the G-Standaard files, so it can be uploaded before the cache files.
@@ -1227,11 +1249,8 @@ module Host =
         | FileKind.Localization ->
             path
             |> Config.readLocalization
-            |> Result.bind (fun rows ->
-                match rows |> Array.tryHead |> Option.bind Array.tryHead with
-                | Some "Term" when rows.Length > 1 -> Ok []
-                | _ -> Error "The first column of the localization must be Term, followed by at least one term."
-            )
+            |> Result.bind checkLocalization
+            |> withoutWarnings
         | FileKind.Help -> path |> Config.readHelp |> withoutWarnings
         | FileKind.Products -> path |> Json.checkCache<Types.GenPresProduct> |> withoutWarnings
         | FileKind.Substances -> path |> Json.checkCache<Types.Substance> |> withoutWarnings

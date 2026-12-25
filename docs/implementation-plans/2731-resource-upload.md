@@ -118,7 +118,7 @@ lines. The code is ported by hand, file by file, and the tests of a step move wi
 | 3 | Read an uploaded file before the original | 35 |
 | 4 | Store, list and restore the uploads | 205 |
 | 5 | The contract and its mapper | 160 |
-| 6 | The endpoint, the log and the start of the server | 206 |
+| 6 | The endpoint, the log and the start of the server | 216 |
 | 7 | The admin machine and the upload in the client | 225 |
 | 8 | The settings page lists and restores the files | 190 |
 | 9 | The settings page uploads files | 130 |
@@ -243,9 +243,11 @@ A file in `data/upload` is used from the next start. Without that directory noth
   The client IP address of a restore comes from the request, so `IResourceFileApi` is built per request.
 - `Server.fs`, `Host`:
   - `checkUpload` checks each kind: the rules with `loadSourceOnly` and without a logger, the localization with
-    `Config.readLocalization` (line 706) and its first header, the help settings with `Config.readHelp` (line 686), each
-    cache file with `checkCache` for the type of its records. A rules workbook without dose rules is refused, which the
-    user decided on 2026-12-25: it loads without an error, and after a reload nothing could be prescribed;
+    `Config.readLocalization` (line 706) and `checkLocalization`, the help settings with `Config.readHelp` (line 686),
+    each cache file with `checkCache` for the type of its records. `checkLocalization` refuses a file whose columns are
+    not Term and the six languages in their fixed order, or with a term that has too few columns, because the client
+    reads each language from a fixed column. A rules workbook without dose rules is refused, which the user decided on
+    2026-12-25: it loads without an error, and after a reload nothing could be prescribed;
   - `currentLocalization` and `withCurrentHelp` return the uploaded file, or the value of the start when there is none
     or it cannot be read. `CompositionRoot.compose` (line 14) and `createServerApi` (line 147) take the localization
     as a function, which only `getLocalization` calls. The settings are a function already, so the help settings are

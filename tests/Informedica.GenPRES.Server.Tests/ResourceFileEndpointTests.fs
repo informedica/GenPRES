@@ -272,18 +272,28 @@ let withoutRows (xml: string) =
 let withHiddenRow (xml: string) = xml.Replace("<row r=\"2\">", "<row r=\"2\" hidden=\"1\">")
 
 
+/// The text of a localization file with the given rows below the header row.
+let localization rows =
+    Array.append [| Host.localizationColumns |> String.concat "\t" |] rows
+    |> String.concat "\n"
+
+
 let checkUploadTests =
     // Each case has a description, the kind and the content of the file.
     let accepted =
         [
-            "a localization with a term", FileKind.Localization, "Term\tEnglish\nHello\tHello"
+            "a localization with an empty translation",
+            FileKind.Localization,
+            localization [| "Hello\tHello\tHallo\t\t\t\t" |]
             "help settings", FileKind.Help, """{ "UMCU": { "pharmacy": "Apotheek" } }"""
         ]
 
     let refused =
         [
-            "a localization with another first column", FileKind.Localization, "Name\tEnglish\nHello\tHello"
-            "a localization without terms", FileKind.Localization, "Term\tEnglish"
+            "a localization with two languages in another order",
+            FileKind.Localization,
+            "Term\tDutch\tEnglish\tFrench\tGerman\tSpanish\tItalian\nHello\tHallo\tHello\t\t\t\t"
+            "a localization without terms", FileKind.Localization, localization [||]
             "an empty localization", FileKind.Localization, ""
             "help settings that are not JSON", FileKind.Help, "text"
             "rules that are not a workbook", FileKind.Rules, "text"
@@ -318,6 +328,30 @@ let checkUploadTests =
                             |> Expect.isError "the reason"
                         }
                     )
+
+            testInDir
+                "a localization with a term without a cell for Italian is refused with a reason that names the term"
+                (fun dir ->
+                    task {
+                        localization
+                            [|
+                                "Yes\tYes\tJa\tOui\tJa\tSí\tSì"
+                                "Hello\tHello\tHallo\tBonjour\tHallo\tHola"
+                            |]
+                        |> write dir "upload"
+                        |> Host.checkUpload FileKind.Localization
+                        |> Expect.equal
+                            "the reason"
+                            (Error
+                                "The term 'Hello' has 6 columns, but the localization needs 7: Term, English, Dutch, French, German, Spanish, Italian.")
+                    }
+                )
+
+            test "the localization of the repository is accepted" {
+                Path.Combine(__SOURCE_DIRECTORY__, "..", "..", "data", "localization", "localization.tsv")
+                |> Host.checkUpload FileKind.Localization
+                |> Expect.equal "no warnings" (Ok [])
+            }
 
             for file in caches do
                 test $"%s{file |> FileKind.fileName true} is accepted for its own kind only" {
@@ -504,7 +538,8 @@ let serverTests =
                                     new HttpRequestMessage(HttpMethod.Post, "/api/resource-file/localization")
 
                                 request.Headers.Authorization <- AuthenticationHeaderValue("Bearer", token)
-                                request.Content <- new StringContent("Term\tEnglish\nUploaded\tUploaded")
+                                request.Content <-
+                                    new StringContent(localization [| "Uploaded\tUploaded\t\t\t\t\t" |])
                                 use! answer = client.SendAsync request
                                 answer.StatusCode |> Expect.equal "stored" HttpStatusCode.NoContent
 
