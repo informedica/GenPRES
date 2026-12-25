@@ -54,7 +54,7 @@ module Settings =
         let titleText = Terms.``Settings Resource Files`` |> getTerm "Resource files"
         let resourceHeading = Terms.``Settings Resource`` |> getTerm "Resource"
         let fileNameHeading = Terms.``Settings File Name`` |> getTerm "File Name"
-        let inUseHeading = Terms.``Settings File In Use`` |> getTerm "File in use"
+        let fileHeading = Terms.``Settings File`` |> getTerm "File"
         let restartHeading = Terms.``Settings After Restart`` |> getTerm "After a restart"
         let originalText = Terms.``Settings Original File`` |> getTerm "Original file"
         let uploadedText = Terms.``Settings Uploaded File`` |> getTerm "Uploaded {0}, {1}"
@@ -94,7 +94,7 @@ module Settings =
 
                 let fileText = file.Uploaded |> Option.map describe |> Option.defaultValue withoutUploadText
 
-                let inUseText, inUseColor =
+                let useText, useColor =
                     match file.Use with
                     | ResourceFileUse.InUse -> fileText, "text.primary"
                     | ResourceFileUse.AfterReload -> afterReloadText |> TermText.fill [ fileText ], "warning.main"
@@ -116,7 +116,7 @@ module Settings =
                     <TableRow key={file.FileName}>
                         <TableCell>{nameText}</TableCell>
                         <TableCell>{file.FileName}</TableCell>
-                        <TableCell sx={ {| color = inUseColor |} }>{inUseText}</TableCell>
+                        <TableCell sx={ {| color = useColor |} }>{useText}</TableCell>
                         <TableCell>{restartText}</TableCell>
                         <TableCell align="right">
                             <IconButton
@@ -146,6 +146,10 @@ module Settings =
                     | ResourceFileOriginal.Available -> confirmText
                     | ResourceFileOriginal.Missing -> TermText.sentences [ noOriginalText; confirmText ]
 
+                let onRestoreConfirmed () =
+                    setToRestore None
+                    env.RestoreFile file.Kind
+
                 Components.ConfirmDialog.View
                     {|
                         isOpen = true
@@ -153,10 +157,7 @@ module Settings =
                         text = text
                         confirmLabel = Terms.Confirm |> getTerm "Confirm"
                         cancelLabel = Terms.Cancel |> getTerm "Cancel"
-                        onConfirm =
-                            fun () ->
-                                setToRestore None
-                                env.RestoreFile file.Kind
+                        onConfirm = onRestoreConfirmed
                         onCancel = fun () -> setToRestore None
                     |}
 
@@ -182,7 +183,7 @@ module Settings =
                         <TableRow>
                             <TableCell>{resourceHeading}</TableCell>
                             <TableCell>{fileNameHeading}</TableCell>
-                            <TableCell>{inUseHeading}</TableCell>
+                            <TableCell>{fileHeading}</TableCell>
                             <TableCell>{restartHeading}</TableCell>
                             <TableCell />
                         </TableRow>

@@ -550,7 +550,7 @@ type Terms =
     // is the name of the resource file
     | ``Settings Resource Files``
     | ``Settings Resource``
-    | ``Settings File In Use``
+    | ``Settings File``
     | ``Settings After Restart``
     | ``Settings Original File``
     | ``Settings Uploaded File``

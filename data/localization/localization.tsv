@@ -436,7 +436,7 @@ Pharmacy Value Product Concentration	strength of the product	sterkte van het pro
 Pharmacy Value Dose	dose	dosering	dose	Dosis	dosis	dose
 Settings Resource Files	Resource files	Resourcebestanden	Fichiers de ressources	Ressourcendateien	Archivos de recursos	File delle risorse
 Settings Resource	Resource	Resource	Ressource	Ressource	Recurso	Risorsa
-Settings File In Use	File in use	Bestand in gebruik	Fichier utilisé	Verwendete Datei	Archivo en uso	File in uso
+Settings File	File	Bestand	Fichier	Datei	Archivo	File
 Settings After Restart	After a restart	Na een herstart	Après un redémarrage	Nach einem Neustart	Después de reiniciar	Dopo un riavvio
 Settings Original File	Original file	Oorspronkelijk bestand	Fichier d'origine	Originaldatei	Archivo original	File originale
 Settings Uploaded File	Uploaded {0}, {1}	Geüpload {0}, {1}	Téléversé {0}, {1}	Hochgeladen {0}, {1}	Subido {0}, {1}	Caricato {0}, {1}

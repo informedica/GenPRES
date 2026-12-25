@@ -24,8 +24,8 @@ module ResourceFilePolicy =
             |> Array.tryFind (fun file -> name.ToLowerInvariant().StartsWith(ResourceFileKind.key file.Kind))
 
 
-    /// Whether an upload can be removed. False when there is no upload, and when the upload in use is already removed at
-    /// the next restart.
+    /// Whether an upload can be removed. False when there is no upload, and when the upload in use is already
+    /// removed at the next restart.
     let canRestore file =
         match file.Uploaded, file.Pending with
         | _, Some(PendingFile.Replace _)
