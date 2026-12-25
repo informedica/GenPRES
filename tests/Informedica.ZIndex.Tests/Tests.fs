@@ -897,6 +897,7 @@ module Tests =
                             "a file that breaks off after a record", $"[%s{record}", "incomplete"
                             "a file that breaks off in a record", $"[%s{record},{record[..30]}", "cannot be read"
                             "text after the array", $"[%s{record}] text", "Additional text"
+                            "text after the array and a comment", $"[%s{record}] /* comment */ text", "Additional text"
                             "a wrong value type after a correct record",
                             $"[%s{record},%s{recordWithObjectName}]",
                             "Path '[1].Name'"

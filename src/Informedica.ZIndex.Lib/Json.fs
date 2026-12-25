@@ -78,8 +78,10 @@ module Json =
                     checkRecords (count + 1)
                 | JsonToken.EndArray when count = 0 -> Error "The file has no records."
                 | JsonToken.EndArray ->
-                    // Raises an exception when there is more text after the array.
-                    reader.Read() |> ignore
+                    // Raises an exception when there is more text after the array. A comment is allowed, as in getCache.
+                    while reader.Read() do
+                        ()
+
                     Ok()
                 | _ -> Error "The file is not a JSON array of objects."
 
