@@ -8,6 +8,8 @@ open Informedica.GenForm.Lib
 open Informedica.GenForm.Lib.Resources
 open Informedica.GenPRES.Server.Tests.TestProviders
 
+module ResourceReload = ServerApi.Adapters.ResourceReload
+
 let private errMsg s : Message =
     ErrorMsg(MessageContent.create MessageKind.LoadFailed [] s, None)
 
@@ -354,7 +356,7 @@ let processCmdGuardTests =
         ]
 
 
-/// The admin reload over a provider whose loader fails: reloadCache records the failed state
+/// The admin reload over a provider whose loader fails: the reload records the failed state
 /// and returns normally, so the port must ask the provider and answer its messages.
 let adminReloadTests =
     testList
@@ -373,6 +375,42 @@ let adminReloadTests =
                 | Ok() -> failtest "expected Error"
 
                 env.requireLoaded () |> Expect.isSome "still not loaded"
+            }
+
+            test "a reload runs the loader again" {
+                let mutable loads = 0
+
+                let load () =
+                    loads <- loads + 1
+                    Error [ errMsg "load failed" ]
+
+                let provider = CachedResourceProvider(Logging.noOp, load, None)
+                (provider :> IResourceProvider).GetResourceInfo() |> ignore
+
+                let env = Adapters.makeAppEnv provider
+                env.admin.reloadResources () |> Async.RunSynchronously |> ignore
+
+                loads |> Expect.equal "the first load and the reload" 2
+            }
+
+            test "a reload logs the messages of the load" {
+                let logged = ResizeArray<Message list>()
+
+                let logger =
+                    Logging.create (fun event ->
+                        match event.Message with
+                        | :? FormLogging.LoadMessages as FormLogging.LoadMessages msgs -> logged.Add msgs
+                        | _ -> ()
+                    )
+
+                let msg = errMsg "load failed"
+
+                CachedResourceProvider(Logging.noOp, (fun () -> Error [ msg ]), None)
+                |> ResourceReload.reload logger
+
+                logged
+                |> List.ofSeq
+                |> Expect.equal "one event with the message of the load" [ [ msg ] ]
             }
         ]
 

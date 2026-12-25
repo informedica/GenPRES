@@ -447,7 +447,6 @@ module OrderContext =
         | SelectOrderScenario of OrderContext
         | UpdateOrderScenario of OrderContext
         | ResetOrderScenario of OrderContext
-        | ReloadResources of OrderContext
         // Frequency property commands
         | DecreaseScheduleFrequencyProperty of OrderContext
         | IncreaseScheduleFrequencyProperty of OrderContext
@@ -513,7 +512,6 @@ module OrderContext =
             | SelectOrderScenario ctx -> ctx
             | UpdateOrderScenario ctx -> ctx
             | ResetOrderScenario ctx -> ctx
-            | ReloadResources ctx -> ctx
             // Frequency property commands
             | DecreaseScheduleFrequencyProperty ctx -> ctx
             | IncreaseScheduleFrequencyProperty ctx -> ctx
@@ -555,7 +553,6 @@ module OrderContext =
             | SelectOrderScenario _ -> "SelectOrderScenario"
             | UpdateOrderScenario _ -> "UpdateOrderScenario"
             | ResetOrderScenario _ -> "ResetOrderScenario"
-            | ReloadResources _ -> "ReloadResources"
             | DecreaseScheduleFrequencyProperty _ -> "DecreaseScheduleFrequencyProperty"
             | IncreaseScheduleFrequencyProperty _ -> "IncreaseScheduleFrequencyProperty"
             | SetMinScheduleFrequencyProperty _ -> "SetMinScheduleFrequencyProperty"
@@ -1884,12 +1881,6 @@ Scenarios: {scenarios}
                 scenarios |> withScenarios ctx meds |> Ok
 
 
-    let reloadResources (start: System.DateTime) logger provider ctx =
-        Api.reloadCache logger provider
-
-        ctx |> getScenarios start logger provider
-
-
     /// Whether the change sets or recalculates a dose per kg or per m2. A new change of a dose per kg
     /// or per m2 must be added here; the last case answers false for every change not listed.
     let changesAdjustedDose change =
@@ -2000,10 +1991,6 @@ Scenarios: {scenarios}
             ctx
             |> getScenarios start logger provider
             |> Result.map (Outcome.map UpdateOrderContext)
-        | ReloadResources ctx ->
-            ctx
-            |> reloadResources start logger provider
-            |> Result.map (Outcome.map ReloadResources)
         // TODO: need to implement validation
         | SelectOrderScenario ctx ->
             ctx

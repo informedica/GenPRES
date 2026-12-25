@@ -469,7 +469,6 @@ DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	union case Informedica.GenO
 DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	union case Informedica.GenOrder.Lib.OrderContext.Command.IncreaseOrderableDoseQuantityProperty
 DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	union case Informedica.GenOrder.Lib.OrderContext.Command.IncreaseOrderableDoseRateProperty
 DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	union case Informedica.GenOrder.Lib.OrderContext.Command.IncreaseScheduleFrequencyProperty
-DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	union case Informedica.GenOrder.Lib.OrderContext.Command.ReloadResources
 DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	union case Informedica.GenOrder.Lib.OrderContext.Command.ResetOrderScenario
 DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	union case Informedica.GenOrder.Lib.OrderContext.Command.SelectOrderScenario
 DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	union case Informedica.GenOrder.Lib.OrderContext.Command.SetMaxComponentQuantityProperty
@@ -495,7 +494,6 @@ DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	value or function Informedi
 DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	value or function Informedica.GenOrder.Lib.OrderContext.Helpers.processEvaluationResults
 DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	value or function Informedica.GenOrder.Lib.OrderContext.applyToOrderScenario
 DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	value or function Informedica.GenOrder.Lib.OrderContext.logOrderContext
-DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	value or function Informedica.GenOrder.Lib.OrderContext.reloadResources
 DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	value or function Informedica.GenOrder.Lib.OrderContext.setFilter
 DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	value or function Informedica.GenOrder.Lib.OrderContext.setFilterForm
 DOC-001	src/Informedica.GenORDER.Lib/OrderContext.fs	value or function Informedica.GenOrder.Lib.OrderContext.setFilterGeneric
