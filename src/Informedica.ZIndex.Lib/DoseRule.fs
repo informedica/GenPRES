@@ -493,7 +493,7 @@ module DoseRule =
         let useDemo = FilePath.useDemo ()
 
         fun () ->
-            let p = FilePath.ruleCache useDemo
+            let p = FilePath.ruleCache useDemo |> FilePath.uploadedOr
 
             if p |> File.exists then
                 p |> Json.getCache<DoseRule[]>

@@ -1,6 +1,7 @@
 open System
 
 open Informedica.Utils.Lib
+open Informedica.ZIndex.Lib
 open Informedica.GenForm.Lib
 
 open Informedica.MCP.Lib
@@ -39,16 +40,17 @@ let main _ =
     // Set working directory to the resolved app root so data paths resolve
     Environment.CurrentDirectory <- AppPath.rootPath ()
 
-    let dataUrlId =
+    let rulesSource =
         match Environment.GetEnvironmentVariable "GENPRES_URL_ID" with
         | null
         | "" -> invalidOp "GENPRES_URL_ID environment variable must be set before starting the MCP server."
-        | value -> Workbook.Source.UrlId value
+        // The uploaded cache files are read here too, so the uploaded workbook must be used with them.
+        | value -> Workbook.Source.UrlId value |> FilePath.uploadedRulesOr
 
     let logger, disposeLogger =
         McpLogging.getLogger (fun name -> Environment.GetEnvironmentVariable name |> Option.ofObj)
 
-    let provider = Api.getCachedProvider logger dataUrlId
+    let provider = Api.getCachedProvider logger rulesSource
 
     try
         McpServer.run logger provider

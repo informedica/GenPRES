@@ -54,7 +54,7 @@ module Substance =
         let useDemo = FilePath.useDemo ()
 
         fun () ->
-            let p = FilePath.substanceCache useDemo
+            let p = FilePath.substanceCache useDemo |> FilePath.uploadedOr
 
             if p |> File.exists then
                 p |> Json.getCache

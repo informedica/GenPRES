@@ -79,7 +79,7 @@ module GenPresProduct =
         let useDemo = FilePath.useDemo ()
 
         fun () ->
-            let p = FilePath.productCache useDemo
+            let p = FilePath.productCache useDemo |> FilePath.uploadedOr
 
             if p |> File.exists then
                 p

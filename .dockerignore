@@ -64,6 +64,7 @@
 /data/localization/
 /data/logs/
 /data/sources/
+/data/upload/
 /data/zindex/
 
 # Build output and local trees. `!/src/**/*.fs` above matches at every depth, so it also matches the generated

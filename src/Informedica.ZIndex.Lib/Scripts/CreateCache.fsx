@@ -8,6 +8,8 @@
 // enough for the repository.
 //
 // Needs a build (dotnet run build) and the G-Standaard files in data/zindex.
+// The folder data/upload must hold no cache files, because they are read instead of the
+// new cache files.
 // Run from this directory:
 //
 //   dotnet fsi CreateCache.fsx           runs the tests, then builds the cache and the demo files

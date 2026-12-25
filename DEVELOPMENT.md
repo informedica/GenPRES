@@ -383,8 +383,17 @@ mounts these host folders:
 | `data/db` | `/app/data/db` | The SQLite session store for test and development, when `GENPRES_DB_CONNECTION` points there; production refuses SQLite and runs the store on PostgreSQL |
 | `data/cache` | `/app/data/cache` | The `*.cache` files production reads; the image ships only `*.demo` |
 | `data/logs` | `/app/data/logs` | The log files, written when `GENPRES_LOG` is set; in production the only record of how a dose was calculated |
+| `data/upload` | `/app/data/upload` | The uploaded resource files, which the server reads before the original files |
 
 Keep these folders when you update the deployment, and back them up with the host.
+
+**Uploaded resource files**: a file in `data/upload` goes before the file with the same name on the share or in
+`data/cache`, and an uploaded `rules.xlsx` goes before the workbook on the share and the spreadsheet of
+`GENPRES_URL_ID`. This holds for `rules.xlsx` and for the product, substance, rule and group cache files. The server
+uses an uploaded cache file after a restart, and an uploaded `rules.xlsx` after a restart or a reload of the resources.
+The check of the dose rules against the G-Standaard uses its Units and Frequencies sheets only after a restart.
+The start-up checks do not change: a share must still hold its required files, and without a share `GENPRES_URL_ID`
+must be set.
 
 **Resources from a share**: the server can read the cache files, the rules workbook, the
 localization and the help settings from a share in the local network, in place of `data/cache`, the

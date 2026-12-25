@@ -62,9 +62,9 @@ module MinMax =
         |> toString "van " "van " "tot " "tot "
 
 
-/// Reads the rows of a sheet of the rules workbook on the share named by the GENPRES_SHARE setting, else of the
-/// spreadsheet named by the GENPRES_URL_ID setting. Raises an InvalidOperationException when neither setting is
-/// present, and returns an empty array when the sheet cannot be read.
+/// Reads the rows of a sheet of the uploaded rules workbook, else of the workbook on the share named by the
+/// GENPRES_SHARE setting, else of the spreadsheet named by the GENPRES_URL_ID setting. Raises an
+/// InvalidOperationException when neither setting is present, and returns an empty array when the sheet cannot be read.
 module Workbook =
 
 
@@ -91,7 +91,10 @@ module Workbook =
         // The url id is read first, because reading it loads .env, which can set GENPRES_SHARE.
         let urlId = genpresUrlId ()
 
-        match FilePath.rulesSource (FilePath.share ()) urlId with
+        match
+            FilePath.rulesSource (FilePath.share ()) urlId
+            |> Option.map FilePath.uploadedRulesOr
+        with
         | None ->
             let msg = "Neither GENPRES_SHARE nor GENPRES_URL_ID is set"
             ConsoleWriter.writeErrorMessage msg true false

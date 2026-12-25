@@ -56,4 +56,7 @@ services:
       # how a dose was calculated, so they must survive an update or a return to a previous
       # version of the container.
       - ./data/logs:/app/data/logs
+      # The uploaded resource files, which the server reads before the original files: they survive
+      # an update of the container.
+      - ./data/upload:/app/data/upload
     restart: unless-stopped

@@ -22,6 +22,8 @@ open Microsoft.AspNetCore.HttpOverrides
 open Microsoft.AspNetCore.RateLimiting
 open System.Threading.RateLimiting
 
+module FilePath = Informedica.ZIndex.Lib.FilePath
+
 
 /// Reads the server settings from an environment getter and checks them at start-up. The check returns a Result, so
 /// the entry point decides whether to stop. The module also builds the text of the start-up banner with the secrets
@@ -33,7 +35,6 @@ module Config =
     open System.IO
     open System.Text.Json
 
-    open Informedica.ZIndex.Lib
     open Informedica.DataServices.Lib
     open FsToolkit.ErrorHandling
 
@@ -1106,12 +1107,15 @@ module Host =
     open System
     open System.Net.Http
 
-    /// The cached GenFORM resource provider for the source of the rules workbook, with the
-    /// resources logger attached when GENPRES_LOG is set. Logs a warning for
-    /// each category in the RuleSets sheet that is not a rule set category.
-    let resourceProvider source =
+    module GenFormApi = Informedica.GenForm.Lib.Api
+
+
+    /// The cached GenFORM resource provider, with the resources logger attached when GENPRES_LOG is
+    /// set. Every load asks getSource for the source of the rules workbook. Logs a warning for each
+    /// category in the RuleSets sheet that is not a rule set category.
+    let resourceProvider getSource =
         let logger = Logging.getLogger Logging.ResourcesLogger
-        let provider = source |> Informedica.GenForm.Lib.Api.getCachedProvider logger
+        let provider = getSource |> GenFormApi.getCachedProviderFrom logger
         provider |> ServerApi.Adapters.RuleSets.warnUnknownCategories logger
         provider
 
@@ -1451,5 +1455,9 @@ let main _ =
     | Ok(startup, localization) ->
         // a degraded but permitted configuration is written once, before hosting
         startup.Warnings |> List.iter writeWarningMessage
-        Host.build settings localization (Host.resourceProvider startup.Rules) |> run
+
+        // Looks for an uploaded workbook at every load, so a reload uses a new upload.
+        let rulesSource () = startup.Rules |> FilePath.uploadedRulesOr
+
+        Host.build settings localization (Host.resourceProvider rulesSource) |> run
         0

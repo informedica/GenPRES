@@ -132,7 +132,7 @@ module ATCGroup =
         let useDemo = FilePath.useDemo ()
 
         fun () ->
-            let p = FilePath.groupCache useDemo
+            let p = FilePath.groupCache useDemo |> FilePath.uploadedOr
 
             if p |> File.exists then
                 p |> Json.getCache
