@@ -65,15 +65,16 @@ module Utils =
                 (Ok [||])
 
 
-    /// Reads a sheet of a workbook as rows of cells. A failed read gives an empty array.
+    /// Reads a sheet of a workbook as rows of cells.
     module Workbook =
 
-        /// <summary>Reads a sheet of a workbook as rows of cells.</summary>
-        /// <param name="source">The xlsx file or the Google spreadsheet the workbook is loaded from.</param>
-        /// <param name="sheet">The name of the sheet.</param>
-        /// <returns>The rows of cells; an empty array when the read fails.</returns>
+        /// Reads a sheet of a workbook as rows of cells. Returns an error with the name of the sheet and the reason
+        /// when the workbook cannot be loaded or has no sheet with that name.
         let getDataFromSheet source sheet =
-            Workbook.getRowsFromSheetSync source sheet |> Result.defaultValue [||]
+            Workbook.getRowsFromSheetSync source sheet
+            |> Result.mapError (fun err ->
+                [ ErrorMsg(MessageContent.create MessageKind.DataNotRead [ sheet ] err, None) ]
+            )
 
 
     /// Cleans a text for a TSV cell by replacing each tab and line break with a space. A null text gives an empty text.

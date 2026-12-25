@@ -143,8 +143,8 @@ module RenalRule =
             Result.createError "RenalRule.getDetails" exn
 
 
-    let getData source : Result<_, Message list> =
-        Workbook.getDataFromSheet source "RenalRules" |> parseRenalRuleData
+    let getData source =
+        Workbook.getDataFromSheet source "RenalRules" |> Result.bind parseRenalRuleData
 
 
     let fromTupleInclExcl = MinMax.fromTuple Inclusive Exclusive
