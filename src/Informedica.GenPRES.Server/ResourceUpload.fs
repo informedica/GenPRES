@@ -4,6 +4,7 @@ module ResourceUpload
 
 open System
 open System.IO
+open Informedica.ZIndex.Lib
 
 
 /// The resource files an admin can upload.
@@ -159,6 +160,25 @@ let tryStoredFile path =
             }
     else
         None
+
+
+/// Returns whether the server has an original file of this kind. Only a cache file is looked up, with the function
+/// exists, which returns whether there is a file at a path.
+let originalOf exists isDemo kind =
+    let ofCache path =
+        if exists path then
+            OriginalFile.Available
+        else
+            OriginalFile.Missing
+
+    match kind with
+    | FileKind.Rules
+    | FileKind.Localization
+    | FileKind.Help -> OriginalFile.Available
+    | FileKind.Products -> FilePath.productCache isDemo |> ofCache
+    | FileKind.Substances -> FilePath.substanceCache isDemo |> ofCache
+    | FileKind.DoseRules -> FilePath.ruleCache isDemo |> ofCache
+    | FileKind.Groups -> FilePath.groupCache isDemo |> ofCache
 
 
 /// Whether an uploaded cache file under dir waits for the next start.
