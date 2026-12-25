@@ -43,6 +43,9 @@ module Config =
         {
             /// SERVER_PORT, default 8085
             Port: uint16
+            /// GENPRES_ROOT, the directory that holds the data directory; None when unset or blank.
+            /// Shown in the banner; AppPath reads the variable itself.
+            Root: string option
             /// True when GENPRES_PROD is 1.
             IsProd: bool
             /// GENPRES_URL_ID; None when unset or blank
@@ -124,6 +127,13 @@ module Config =
         |> Option.defaultValue "NOT SET (admin operations disabled)"
 
 
+    /// Shows in the banner whether a secret is set, never the value.
+    let displaySecret raw =
+        match raw with
+        | Some _ -> "set"
+        | None -> "unset"
+
+
     /// Shows only the last 5 characters of the Sheet ID in the banner, so the full ID never appears in
     /// logs or screenshots. Returns "NOT SET" when unset.
     let redactUrlId (raw: string option) =
@@ -153,6 +163,13 @@ module Config =
             )
         )
         |> Option.defaultValue [| System.Net.IPAddress.Loopback; System.Net.IPAddress.IPv6Loopback |]
+
+
+    /// Shows the trusted proxies in the banner, or "none" without a valid address.
+    let displayTrustedProxies proxies =
+        match proxies with
+        | [||] -> "none"
+        | _ -> proxies |> Array.map string |> String.concat ", "
 
 
     /// The shortest admin password allowed in production. A shorter password refuses the start; a missing
@@ -599,6 +616,7 @@ module Config =
     let fromEnv (getEnv: string -> string option) : Settings =
         {
             Port = "SERVER_PORT" |> getEnv |> Option.map uint16 |> Option.defaultValue 8085us
+            Root = getEnv AppPath.GENPRES_ROOT |> nonBlank
             IsProd =
                 getEnv "GENPRES_PROD"
                 |> Option.map (fun v -> v = "1")
@@ -706,60 +724,95 @@ module Config =
         |> List.map (fun (name: string, value) -> $"    %s{name.PadRight width}  %s{value}")
 
 
-    /// The start-up banner, with the settings and the system information as names and values in two aligned columns.
-    /// Secrets are redacted; systemInfo is passed in because collecting it is an effect.
+    /// The start-up banner, with the settings in groups and the system information as names and values in two aligned
+    /// columns. Secrets are redacted; systemInfo is passed in because collecting it is an effect.
     let banner systemInfo (settings: Settings) =
         let unsetWhenBlank s = if String.IsNullOrWhiteSpace s then "unset" else s
 
-        let environment =
+        let groups =
             [
-                FilePath.GENPRES_SHARE,
-                settings.Share
-                |> Option.defaultValue "unset (data directory and GENPRES_URL_ID)"
-                "GENPRES_URL_ID",
-                (match settings.Share with
-                 | Some _ -> $"ignored (%s{FilePath.GENPRES_SHARE} is set)"
-                 | None -> settings.UrlId |> redactUrlId)
-                "GENPRES_LOG", settings.Log |> unsetWhenBlank
-                "GENPRES_PROD", (if settings.IsProd then "1" else "0")
-                "GENPRES_DEBUG", settings.Debug |> unsetWhenBlank
-                "GENPRES_LANG", settings |> displayLanguage
-                "GENPRES_PASSWORD", settings.Password |> displayPassword
-                "GENPRES_DB_CONNECTION",
-                (match store settings with
-                 | Ok(Some db) when db.Engine = SqlSchema.Engine.Postgres -> "set (PostgreSQL session store)"
-                 | Ok(Some _) -> "set (SQLite session store)"
-                 | Ok None -> "unset (in-memory session store)"
-                 | Error _ -> "NOT A KNOWN GENPRES_DB_ENGINE")
-                "GENPRES_PATIENT_DATA", settings.PatientData |> Option.defaultValue "unset (stub EHR patients)"
-                "GENPRES_USER_REGISTRY", settings.UserRegistry |> Option.defaultValue "unset (stub user registry)"
-                "GENPRES_IDENTITY_PROVIDER",
-                settings.IdentityProvider
-                |> Option.defaultValue "unset (stub identity provider)"
-                "GENPRES_SESSION_IDLE_MINUTES", settings.SessionIdle |> Option.defaultValue "unset (an hour)"
-                "GENPRES_TIME_ZONE", settings.TimeZone |> Option.defaultValue $"unset (%s{LocalDate.defaultZoneId})"
-                "GENPRES_LOCATION",
-                settings.Location
-                |> Option.defaultValue (
-                    if settings.IsProd then
-                        "unset (no default location)"
-                    else
-                        "unset (UMCU)"
-                )
-                "help settings", settings.Help |> helpSettingsText
+                "Server",
+                [
+                    "GENPRES_PROD", (if settings.IsProd then "1" else "0")
+                    "SERVER_PORT", $"%i{settings.Port}"
+                    "GENPRES_TRUSTED_PROXIES", settings.TrustedProxies |> displayTrustedProxies
+                    "GENPRES_PASSWORD", settings.Password |> displayPassword
+                ]
+                "Logging",
+                [
+                    "GENPRES_LOG", settings.Log |> unsetWhenBlank
+                    "GENPRES_DEBUG", settings.Debug |> unsetWhenBlank
+                ]
+                "Data files and rules",
+                [
+                    AppPath.GENPRES_ROOT,
+                    settings.Root
+                    |> Option.defaultValue "unset (from .env, data/zindex or the current directory)"
+                    FilePath.GENPRES_SHARE,
+                    settings.Share
+                    |> Option.defaultValue "unset (data directory and GENPRES_URL_ID)"
+                    "GENPRES_URL_ID",
+                    (match settings.Share with
+                     | Some _ -> $"ignored (%s{FilePath.GENPRES_SHARE} is set)"
+                     | None -> settings.UrlId |> redactUrlId)
+                ]
+                "Hospital",
+                [
+                    "GENPRES_LOCATION",
+                    settings.Location
+                    |> Option.defaultValue (
+                        if settings.IsProd then
+                            "unset (no default location)"
+                        else
+                            "unset (UMCU)"
+                    )
+                    "GENPRES_LANG", settings |> displayLanguage
+                    "GENPRES_TIME_ZONE", settings.TimeZone |> Option.defaultValue $"unset (%s{LocalDate.defaultZoneId})"
+                    "help settings", settings.Help |> helpSettingsText
+                ]
+                "Session store",
+                [
+                    "GENPRES_DB_ENGINE", settings.DbEngine |> Option.defaultValue "unset (sqlite)"
+                    "GENPRES_DB_CONNECTION",
+                    (match store settings with
+                     | Ok(Some db) when db.Engine = SqlSchema.Engine.Postgres -> "set (PostgreSQL session store)"
+                     | Ok(Some _) -> "set (SQLite session store)"
+                     | Ok None -> "unset (in-memory session store)"
+                     | Error _ -> "NOT A KNOWN GENPRES_DB_ENGINE")
+                    "GENPRES_SESSION_IDLE_MINUTES", settings.SessionIdle |> Option.defaultValue "unset (an hour)"
+                ]
+                "Patient data and users",
+                [
+                    "GENPRES_PATIENT_DATA", settings.PatientData |> Option.defaultValue "unset (stub EHR patients)"
+                    "GENPRES_USER_REGISTRY", settings.UserRegistry |> Option.defaultValue "unset (stub user registry)"
+                    "GENPRES_PATIENT_DATA_CONNECTION", settings.PatientDataConnection |> displaySecret
+                    "GENPRES_PATIENT_DATA_ARCHIVE_CONNECTION", settings.PatientDataArchiveConnection |> displaySecret
+                ]
+                "Identity provider",
+                [
+                    "GENPRES_IDENTITY_PROVIDER",
+                    settings.IdentityProvider
+                    |> Option.defaultValue "unset (stub identity provider)"
+                    "GENPRES_TENANT_ID", settings.EntraTenantId |> Option.defaultValue "unset"
+                    "GENPRES_CLIENT_ID", settings.EntraClientId |> Option.defaultValue "unset"
+                    "GENPRES_CLIENT_SECRET", settings.EntraClientSecret |> displaySecret
+                    "GENPRES_REDIRECT_URI", settings.EntraRedirectUri |> Option.defaultValue "unset"
+                    "GENPRES_LOGIN_CLAIM",
+                    settings.EntraLoginClaim
+                    |> Option.defaultValue $"unset (%s{EntraIdAdapter.defaultLoginClaim})"
+                ]
+                "System", systemInfo
             ]
 
-        let width = environment @ systemInfo |> List.map (fst >> String.length) |> List.max
+        let width = groups |> List.collect snd |> List.map (fst >> String.length) |> List.max
 
         [
             "GenPRES start-up"
             ""
-            "  Environment variables"
-            yield! environment |> nameValueLines width
-            ""
-            "  System"
-            yield! systemInfo |> nameValueLines width
-            ""
+            for title, pairs in groups do
+                $"  %s{title}"
+                yield! pairs |> nameValueLines width
+                ""
         ]
         |> String.concat Environment.NewLine
 
@@ -1364,7 +1417,9 @@ let main _ =
             PatientDataMapping = patientDataMapping
         }
 
-    settings |> Config.banner (Env.getSystemInfo ()) |> writeInfoMessage
+    // The root in use differs from GENPRES_ROOT when that directory does not exist.
+    let systemInfo = ("Root directory", AppPath.rootPath ()) :: Env.getSystemInfo ()
+    settings |> Config.banner systemInfo |> writeInfoMessage
 
     // Refuses a bad configuration before any listener binds, with an exit code and not an exception:
     // a .NET runtime running as PID 1 in Docker can miss its own abort and leave the container up with
